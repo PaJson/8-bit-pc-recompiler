@@ -43,6 +43,7 @@ options; everything is our own implementation.
 | superzazu/z80 | Nicolas Allemand (superzazu), MIT | Z80 interpreter (fallback path and `--interp` reference). |
 | emu2413 | Mitsutaka Okazaki, MIT (`runner/audio/LICENSE.emu2413`) | YM2413 FM sound. |
 | stb_image | Sean Barrett, public domain / MIT | Loading the cover and logo images. |
+| tomlc99 | CK Tan, MIT (<https://github.com/cktan/tomlc99>) | Reading `game.toml` in the recompiler. |
 
 ## Bundled in the release zip
 
