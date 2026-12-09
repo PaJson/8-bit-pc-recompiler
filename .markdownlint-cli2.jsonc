@@ -1,0 +1,5 @@
+// markdownlint settings (read by the VS Code markdownlint extension and markdownlint-cli2).
+{
+  // LICENSE is the plain license text, not Markdown.
+  "ignores": ["LICENSE"]
+}

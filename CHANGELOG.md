@@ -85,7 +85,8 @@ First release (private test release).
 game on your PC the first time you play it (1-2 minutes, Golvellius about 5). Everything needed is in
 the zip, including the C compiler. No games or ROMs are included.
 
-**Games**
+### Games
+
 - Phantasy Star: Rev A (English), the first USA / Europe version, Japan, Japan Rev 1, Brazil, Korea,
   Sega Ages (English and Japanese), and the Phantasy Star Retranslation 2.6.1 by SMS Power! (Catalan,
   German, English, English literal, Spanish, French, French extended, Latin, Brazilian Portuguese).
@@ -94,7 +95,10 @@ the zip, including the C compiler. No games or ROMs are included.
 - Miracle Warriors - Seal of the Dark Lord.
 - Sonic the Hedgehog, Sonic the Hedgehog 2 (both versions) and Sonic Chaos, used to test the engine.
 
-**Extras** (all off or at the original game's setting unless you change them in the F1 overlay)
+### Extras
+
+All off or at the original game's setting unless you change them in the F1 overlay.
+
 - Phantasy Star: maps of the overworlds, towns and dungeons (filled in as you explore), side panel,
   walk speed, EXP / meseta / encounter options, FM or PSG sound, typo fixes.
 - Golvellius: overworld and cave maps, side panel, options. Golvellius Plus adds its own options page.
