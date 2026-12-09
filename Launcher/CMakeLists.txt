@@ -26,6 +26,12 @@ endif()
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${APP_INFO}")
 target_compile_definitions(Launcher PRIVATE "APP_NAME=\"${APP_NAME}\"" "APP_VERSION=\"${APP_VERSION}\"")
 target_compile_options(Launcher PRIVATE -Wall -Wextra -Wno-format-truncation -Wno-missing-field-initializers -O2)
+# Reproducible, path-free release binary: __FILE__ strings without the builder's folders (a later map
+# wins), no PE link time stamp.
+get_filename_component(_project_root "${CMAKE_CURRENT_SOURCE_DIR}/.." ABSOLUTE)
+target_compile_options(Launcher PRIVATE "-ffile-prefix-map=${_project_root}/=./"
+    "-ffile-prefix-map=${CMAKE_CURRENT_BINARY_DIR}/=build/")
+target_link_options(Launcher PRIVATE "-Wl,--no-insert-timestamp")
 if (TARGET SDL2::SDL2main)
     target_link_libraries(Launcher PRIVATE SDL2::SDL2main)
 endif()
