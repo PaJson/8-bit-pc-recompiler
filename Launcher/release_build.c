@@ -18,7 +18,7 @@
  * which the launcher sends to Games\<platform>\<slug>\build_log.txt):
  *   1 recompile: <recompiler> "<rom>" --game game.toml   (cwd = the game folder -> generated\)
  *   2 compile <prefix>_full.c, _dispatch.c, _layout.c at the same time -> build\obj\
- *   3 link -> build\<exe> (+ SDL2.dll copied from the release folder)
+ *   3 link -> build\<exe> (+ the release folder's DLLs: SDL2.dll and what it needs)
  *   4 done
  * The compiler runs with Engine\Compiler\mingw64\bin first in PATH (its DLLs live there).
  * Exit code 0 = the program exists.
@@ -95,6 +95,26 @@ static DWORD finish(HANDLE h)
     return code;
 }
 
+/* every DLL in the release folder (SDL2.dll and what it needs, see Tools/make_release.py) -> next to the game */
+static bool copy_dlls(const char *root, const char *bdir)
+{
+    char pat[MAX_PATH], src[MAX_PATH], dst[MAX_PATH];
+    snprintf(src, sizeof src, "%s\\SDL2.dll", root);
+    if (!exists(src)) { say("missing %s\n", src); return false; }
+    snprintf(pat, sizeof pat, "%s\\*.dll", root);
+    WIN32_FIND_DATAA fd;
+    HANDLE h = FindFirstFileA(pat, &fd);
+    if (h == INVALID_HANDLE_VALUE) { say("cannot list %s\n", pat); return false; }
+    bool ok = true;
+    do {
+        snprintf(src, sizeof src, "%s\\%s", root, fd.cFileName);
+        snprintf(dst, sizeof dst, "%s\\%s", bdir, fd.cFileName);
+        if (!CopyFileA(src, dst, FALSE)) { say("cannot copy %s\n", src); ok = false; }
+    } while (ok && FindNextFileA(h, &fd));
+    FindClose(h);
+    return ok;
+}
+
 int release_build(const char *root, const char *gdir, const char *rom)
 {
     s_out = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -161,10 +181,7 @@ int release_build(const char *root, const char *gdir, const char *rom)
              gcc, out, obj, obj, obj, lib, lib, hl, libs);
     say("> %s\n", cmd);
     if (finish(spawn(cmd, gdir)) || !exists(out)) { say("linking failed\n"); return 1; }
-    char sdl_src[MAX_PATH], sdl_dst[MAX_PATH];
-    snprintf(sdl_src, sizeof sdl_src, "%s\\SDL2.dll", root);
-    snprintf(sdl_dst, sizeof sdl_dst, "%s\\SDL2.dll", bdir);
-    if (!CopyFileA(sdl_src, sdl_dst, FALSE)) { say("cannot copy %s\n", sdl_src); return 1; }
+    if (!copy_dlls(root, bdir)) return 1;
     step(gdir, 4, "Build ready");
     say("%s\n", out);
     return 0;
