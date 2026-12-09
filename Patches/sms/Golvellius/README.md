@@ -18,7 +18,7 @@ python -I Tools/sms/gv_build_patch.py [<ROM>]            # ROM found in ROMs/ by
 Needs the MSYS2 tool chain (`C:\msys64\mingw64`: gcc, cmake, ninja); WLA-DX is built on first use
 into `External/build/wla-dx`. Output (git-ignored):
 
-- `Patches/Golvellius/build/Golvellius Plus.ips` and `.bps` (the BPS refuses a wrong source ROM)
+- `Patches/sms/Golvellius/build/Golvellius Plus.ips` and `.bps` (the BPS refuses a wrong source ROM)
 - `ROMs/sms/Patched/Golvellius - Valley of Doom (USA, Europe, Brazil) (En) [Golvellius Plus].sms`
   (used by `Games/sms/golvellius-plus`; rebuild that game after a new patch: `Games/sms/golvellius-plus/build.ps1`)
 - `ROMs/sms/Patches/Golvellius - Valley of Doom/Golvellius Plus/`: the same `.ips` / `.bps` +

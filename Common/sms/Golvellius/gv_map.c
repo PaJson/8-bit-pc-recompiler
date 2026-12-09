@@ -3,8 +3,9 @@
  *
  * The overworld is 13 x 14 screens; RAM $C80D = screen index = row * 13 + column (scroll up -13,
  * down +13, left -1, right +1: $2198/$2234/$22CE/$235B). A password starts at 180 ($B4, $13DE /
- * $202A) = L14. Overworld = $C802 6 (after a password continue, $2025) or 7 (New Game / after a
- * cave, $1DD3). Index 182 ($B6) is NOT an overworld screen: it is the side-view vine area where a
+ * $202A) = L14. Overworld = $C802 6 (stored at $13DE, $2023, $25DE); 7 is the side-view dungeon /
+ * New Game start area ($1DD3, next to $1D96 = 8 top-down), never the overworld: the capture below
+ * accepts 6 or 7 but also needs VDP reg 0 bit 5, the overworld's display. Index 182 ($B6) is NOT an overworld screen: it is the side-view vine area where a
  * New Game starts (the "first dungeon": the witch scene in mode 5, then you walk it in mode 7 with
  * the POWER bar at the top; $1309 / $13E9, $1F08 `sub $B6 ; jp z,$1F84` loads its graphics); the
  * screen loader's 183-byte screen -> room table ($1918) has it as the last entry. Not on the map.

@@ -17,7 +17,7 @@ rom           = "../../../ROMs/sms/Miracle Warriors - Seal of The Dark Lord (USA
 # player_object = 0x____
 
 [hooks]
-on_post_reset = "mw_on_post_reset"   # Common/MiracleWarriors/mw_qol.c: options (HUD, mw_qol.ini)
+on_post_reset = "mw_on_post_reset"   # Common/sms/MiracleWarriors/mw_qol.c: options (HUD, mw_qol.ini)
 on_frame_post = "mw_on_frame_post"   # mw_qol.c: music / sound effects volume
 
 [insn_hooks]

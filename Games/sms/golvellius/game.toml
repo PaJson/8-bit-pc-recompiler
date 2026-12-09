@@ -17,7 +17,7 @@ rom           = "../../../ROMs/sms/Golvellius - Valley of Doom (USA, Europe, Bra
 # player_object = 0x____
 
 [hooks]
-on_post_reset = "gv_on_post_reset"   # Common/Golvellius/gv_qol.c: options, map fixes
+on_post_reset = "gv_on_post_reset"   # Common/sms/Golvellius/gv_qol.c: options, map fixes
 on_frame_post = "gv_on_frame_post"   # gv_qol.c: test hooks
 
 # QoL hooks (gv_qol.c; each returns 0 = original code): sword hit spots (`ld a,4 ; ld ($C120),a`), password made / password screen

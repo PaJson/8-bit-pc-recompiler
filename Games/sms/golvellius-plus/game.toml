@@ -1,4 +1,4 @@
-# game.toml - Golvellius with our own ROM patch "Golvellius Plus" (Patches/Golvellius, Tools/sms/gv_build_patch.py)
+# game.toml - Golvellius with our own ROM patch "Golvellius Plus" (Patches/sms/Golvellius, Tools/sms/gv_build_patch.py)
 # Z80, 512 KB ROM (32 x 16KB banks: 0-15 = the original, 16-31 = the patch), Sega mapper.
 # Copied from Games/golvellius (same code addresses: the patch only adds code / data in new space).
 
@@ -18,7 +18,7 @@ rom           = "../../../ROMs/sms/Patched/Golvellius - Valley of Doom (USA, Eur
 # player_object = 0x____
 
 [hooks]
-on_post_reset = "gv_on_post_reset"   # Common/Golvellius/gv_qol.c: options, map fixes
+on_post_reset = "gv_on_post_reset"   # Common/sms/Golvellius/gv_qol.c: options, map fixes
 on_frame_post = "gv_on_frame_post"   # gv_qol.c: test hooks
 
 # QoL hooks (gv_qol.c; each returns 0 = original code). Password made / password screen ($8553 / $85F6 / $8620): PASSWORD SAVE

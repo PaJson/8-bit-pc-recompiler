@@ -54,7 +54,7 @@
  *    the driver's frame update (gv_snd_update at $6DEF, frame interrupt, bank 2 mapped): attach /
  *    detach, $C004, $770D again, the playing song (structure 0) restarted through $77B6.
  *    Each sound has an FM and a PSG version with their own flags: e.g. the big enemies' death sound
- *    $35 protects the effect channel in FM only, so pickups are not heard for ~2 s (CLAUDE.md).
+ *    $35 protects the effect channel in FM only, so pickups are not heard for ~2 s (Docs/notes/golvellius.md "Sound").
  *  GOLVELLIUS PLUS (our ROM patch, found by its ID block at bank 16 $8000): the ROM does TEXT FIXES, MAP
  *    FIXES, SWORD HIT FIX, SWORD REACH, CAVE DOWN SPEED, OVERWORLD SPEED, EASY CAVE ENTRY, KEEP GOLD and
  *    the multipliers itself (title -> OPTIONS), so the HUD leaves them out (no MULTIPLIERS tab; user
@@ -104,7 +104,7 @@ static const char *const k_speed[] ={ "1X (ORIGINAL)", "1.5X", "2X" };   /* CAVE
 static const char *const k_mult[] = { "0X", "1X (ORIGINAL)", "2X", "3X", "4X", "5X", "6X", "7X", "8X", "9X", "10X" };
 static const char *const k_dina[] = { "150 GOLD (ORIGINAL)", "2600 GOLD (ALIANGER)" };
 static const char *const k_tp[]   = { "OFF (ORIGINAL)", "VISITED SCREENS", "PASSWORD CAVES" };
-/* Golvellius Plus (our ROM patch, Patches/Golvellius) does its options in the ROM: they are left out of
+/* Golvellius Plus (our ROM patch, Patches/sms/Golvellius) does its options in the ROM: they are left out of
    the HUD (see the header) */
 static bool s_plus;
 static bool plus_rom(void)

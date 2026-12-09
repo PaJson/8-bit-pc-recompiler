@@ -9,7 +9,7 @@
  * Patched ROMs: a game.toml with `patch_base_crc32`, `patch_crc32` (+ `patch_name`, `patch_from`,
  * `rom_name`) whose ROM is missing but whose base ROM is present is listed as "Play makes the patched
  * ROM first": the IPS / BPS patch is found by its CRC32 in ROMs/Patches (any name, loose or inside a
- * .zip), applied, checked against `crc32` and written to ROMs/Patched/<rom_name>. Without the patch
+ * .zip), applied, checked against `crc32` and written to ROMs/<platform>/Patched/<rom_name>. Without the patch
  * file the entry says which file to put there.
  * A game is started like its play.ps1 does: <exe> "<rom>" --window <scale>, working directory = the
  * game folder, SMS_SAVE_DIR = Games/<slug>/saves, no console window (output -> Games/<slug>/run.log), focus
@@ -458,7 +458,7 @@ typedef struct {
     int  title_frame;                            /* game.toml `title_frame = N`: take that frame (0 = find it) */
     int  state;
     uint32_t crc;                                /* the ROM this build is made for */
-    /* a patched ROM the launcher can make (game.toml patch_* keys): base ROM + patch, out = ROMs/Patched/<rom_name> */
+    /* a patched ROM the launcher can make (game.toml patch_* keys): base ROM + patch, out = ROMs/<platform>/Patched/<rom_name> */
     uint32_t base_crc, patch_crc; char patch_name[160], patch_from[260], rom_name[200], base_rom[MAX_PATH];
 } Game;
 static Game *g_games; static int g_ngames, g_capgames;
@@ -1400,7 +1400,7 @@ static void render(void)
 /* ---------------- actions ---------------- */
 static void set_error(const char *msg) { snprintf(g_status, sizeof g_status, "%s", msg); g_status_col = 0xFFFF6060; }
 
-/* base ROM + patch -> ROMs/Patched/<rom_name>, checked against the build's CRC32; then rescans */
+/* base ROM + patch -> ROMs/<platform>/Patched/<rom_name>, checked against the build's CRC32; then rescans */
 static bool make_patched_rom(Game *g)
 {
     const PatchFile *pf = patch_by_crc(g->patch_crc);
