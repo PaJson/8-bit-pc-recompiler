@@ -38,10 +38,12 @@ screen taken from your ROM, and the first time you play a game it builds it on y
    `git clone --recursive https://github.com/PaJson/8-bit-pc-recompiler.git`
    (after a plain clone: `git submodule update --init --recursive`)
 5. **Build the recompiler** once (MSYS2 `bin` first on the PATH), in `Recomp/smsggrecomp/recompiler`:
-   ```
+
+   ```sh
    cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=C:/msys64/mingw64/bin/gcc.exe -DCMAKE_MAKE_PROGRAM=C:/msys64/mingw64/bin/ninja.exe
    cmake --build build
    ```
+
 6. **Copy your ROMs into `ROMs/sms/` (or `ROMs/gg/`)**, named exactly as the `rom = "..."` line in each
    `Games/<platform>/<slug>/game.toml` (No-Intro names, e.g. `Phantasy Star (USA, Europe) (Rev A).sms`).
 
@@ -59,6 +61,7 @@ screen taken from your ROM, and the first time you play a game it builds it on y
 
 The translations and Golvellius Plus run a patched ROM, made from your own original ROM. The patch files
 come with the project:
+
 - **Phantasy Star Retranslation 2.6.1** (SMS Power!, 7 languages, 9 versions): the official zips in
   `ThirdParty/sms/Patches/`, unchanged, as their terms require for passing them on. Needs the first
   Japanese ROM, "Phantasy Star (Japan)" (not Rev 1).
