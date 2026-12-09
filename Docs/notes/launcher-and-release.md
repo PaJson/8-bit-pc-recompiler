@@ -80,7 +80,7 @@
   recipe from the BPS footers of the SHIPPED patch files) + the family's `.txt` data files (ps_item_names.txt),
   `Engine/SmsRecomp.exe`, `Engine/Compiler/`, `Engine/sms/{build.txt (recompiler, cflags = -DNDEBUG + the runner's definitions,
   libs), include/ (core + runner headers, flat), lib/, SmsInterp.exe}`, `Engine/LICENSES/` (smsggrecomp + core PolyForm NC +
-  PERMISSIONS, core LICENSES/, emu2413, superzazu, stb_image), `release_info.txt` (version, commit; only a folder with it is ever
+  PERMISSIONS, core LICENSES/, emu2413, superzazu, stb_image, tomlc99), `release_info.txt` (version, commit; only a folder with it is ever
   deleted by the script). Ends with **`smoke_test()`**: a 32 KB test ROM of our own (`smoke_rom()`: di/im1/ei + `jr $`, valid
   header) as `Games/sms/_smoketest`, built by `Launcher.exe --build` with PATH = Windows only, run 120 frames + SmsInterp 120
   frames, removed again. Whole run ~1 min here.

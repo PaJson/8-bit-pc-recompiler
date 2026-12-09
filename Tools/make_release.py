@@ -285,6 +285,15 @@ def main():
     with open(os.path.join(lic, "stb_image", "LICENSE.txt"), "w", newline="\r\n") as f:
         f.write("stb_image.h (Sean Barrett), the license text at the end of the header:\n\n" + stb[i:])
 
+    with open(os.path.join(eng, "recompiler", "src", "toml.c"), encoding="utf-8", errors="replace") as f:
+        toml_c = f.read()
+    i, j = toml_c.find("MIT License"), toml_c.find("*/")
+    if i < 0 or j < i or "CK Tan" not in toml_c[i:j]:
+        sys.exit("toml.c: license text not found")
+    os.makedirs(os.path.join(lic, "tomlc99"), exist_ok=True)
+    with open(os.path.join(lic, "tomlc99", "LICENSE.txt"), "w", newline="\r\n") as f:
+        f.write("tomlc99, the license text at the start of toml.c:\n\n" + toml_c[i:j].rstrip() + "\n")
+
     # 4. patches the launcher can apply
     gp_src = os.path.join(ROOT, "Patches", "sms", "Golvellius", "dist")
     for f in os.listdir(gp_src):
