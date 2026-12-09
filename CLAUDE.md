@@ -10,13 +10,17 @@ the recompiler or runner.
 ## Docs: read what you need
 
 This file holds what applies to any task; details are in `Docs/notes/`. Those files are long (up to
-80 KB): search them for the feature, address or option name and read those sections, not the whole file.
+35 KB): search them for the feature, address or option name and read those sections, not the whole file.
 
 | File (in `Docs/notes/`) | Read before working on |
 | --- | --- |
-| `phantasy-star.md` | Every PS build, ROM facts, all PS options and their hooks, PSRP |
-| `golvellius.md` | Golvellius ROM facts, options, maps, caves, panel |
-| `golvellius-plus.md` | Our Golvellius ROM patch (steps, options, RAM / bank 1 use), save-slot preview |
+| `phantasy-star.md` | PS builds, PSRP, shared RAM / ROM facts, PS testing, PS plans |
+| `phantasy-star-maps.md` | PS dungeon / overworld map, MAP tab, side panel, save-slot preview |
+| `phantasy-star-options.md` | PS HUD tabs and every option with its hooks, sound chip / volume |
+| `golvellius.md` | Golvellius ROM, recompiling, RAM / ROM facts, sound, plans |
+| `golvellius-options.md` | Golvellius PC options and their hooks, password save slots, test routes |
+| `golvellius-maps.md` | Golvellius MAP tab, side panel, dungeon map, area names / cave info |
+| `golvellius-plus.md` | Our Golvellius ROM patch (build, bank rules, hooks, saves, options, map), PC build, slot preview |
 | `miracle-warriors.md` | MW ROM facts, options, map, Plus plan |
 | `engine.md` | Our recompiler / runner changes, idioms, reviews, Sonic regression |
 | `testing.md` | Lockstep, scenarios, coverage, diagnostic build, test env vars |
@@ -105,10 +109,6 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
 - Not yet tested by the user: Golvellius Plus save-slot preview; saving from Game Over (also not
   re-tested since the in-game OPTIONS entry); a patched game in the launcher's Build all queue.
 - All game profiles (Sonic too) stay in the release.
-- Next: slim the notes (own PR). `phantasy-star.md` (82 KB), `golvellius.md` (65 KB) and
-  `golvellius-plus.md` (50 KB): split by topic, describe how things work now, drop the dated build
-  history, keep every ROM address, RAM use and gotcha; update the docs table above. GHAADD PR #58
-  and HOARD PR #100 are examples.
 - Next (user's plan): new profiles Golden Axe Warrior, Ultima IV, Wonder Boy, Ys (ROMs are in
   `ROMs/sms/`; discuss each before building). Later: MSYS2 MINGW64 -> UCRT64 (setup-msys2 deprecation
   warning; dev PC, workflows, bundled compiler).
