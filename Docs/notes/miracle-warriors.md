@@ -1,45 +1,164 @@
-# Miracle Warriors notes
+# Miracle Warriors
 
-*Moved here word for word from CLAUDE.md on 2026-11-24 (the dates in the text are when each note was written; later notes can correct earlier ones). CLAUDE.md keeps the rules for every task and lists all notes files.*
+ROM facts, the PC build's options, the map / side panel, tests and plans. Code:
+`Common/sms/MiracleWarriors/` (`mw_qol.c` options + hooks, `mw_map.c` map, side panel, slot preview; both
+headers repeat the ROM facts they use). Game folder `Games/sms/miracle-warriors`.
 
-## Useful / ruled-out links (checked 2026-11-12)  *(part; the rest of this section is in another notes file)*
+## ROM and recompiling
 
-- **Miracle Warriors (2026-11-12): 0 misses, 100% static over 6000 frames** of `generic_press.txt`. Jump tables via `Tools/find_ptr_tables.py "<ROM>"` (finds the GetPtr helper `add a,a;ld e,a;ld d,0;add hl,de;ld a,(hl);inc hl;ld h,(hl);ld l,a;ret` at `$0010` and every `ld hl,TBL ; call $0010 ; jp (hl)` site; 1-based tables are shifted; 13 tables). Earlier "identical to interpreter" results for this ROM were unreliable: `verify_game.sh` does not delete old dump PNGs, so a run that stops early (here: "reset routine returned" at frame 1696) can compare stale files. Always check the `stopped after N frames` line equals the requested frames.
+- No-Intro "Miracle Warriors - Seal of The Dark Lord (USA, Europe, Brazil)", CRC32 `0E333B6E`, 256 KB;
+  header size code `$40` (256 KB), checksum `$D135`. Free space: bank 1 `$7EA9-$7FEF` (327 B of `$FF`, the
+  same spot Golvellius Plus uses), bank 0 only 43 B at `$003B`.
+- 0 dispatch misses, 100 % static. 13 `[jump_tables]` found with `Tools/sms/find_ptr_tables.py "<ROM>"`: it
+  finds the GetPtr helper at `$0010` (`add a,a ; ld e,a ; ld d,0 ; add hl,de ; ld a,(hl) ; inc hl ; ld
+  h,(hl) ; ld l,a ; ret`) and every `ld hl,TBL ; call $0010 ; jp (hl)` site (1-based tables are shifted).
+- Recompiler fixes found through MW (`engine.md`): `inc sp ; inc sp` = a pop (divide routine `$249F`), and
+  the sound driver's `$8F60` command loop (`ld hl,$9066 ; push hl ; sub $F0 ; jp c,$90D9 ; ... jp (hl)`: the
+  `$90D9` path ends in `ret` / `jp $947D` / `jp $8EEA`, all resuming at `$9066`).
+- One bogus entry `rst_28` (a mid-instruction vector, never run).
 
-### Night 2026-11-17 (user asleep; user reports + PSRP languages)  *(part; the rest of this section is in another notes file)*
+## RAM and ROM facts
 
-- **Miracle Warriors `[stack]` after a battle (user report, PSG mode) = a recompiler bug, fixed (engine `36f3da4`).** Sound driver bank 15 `$8F60` (command loop): `ld hl,$9066 ; push hl ; sub $F0 ; jp c,$90D9 ; ... jp (hl)`; the `$90D9` path (commands `$E0-$EF`) ends in `ret` (`$90E2`), `jp $947D` (PSG) or `jp $8EEA` (FM), all of which resume at `$9066`. The codegen made `jp c,$90D9` a goto (target inside the function) but the stack dataflow treated it as a call and never followed it, so the RET and both tail jumps returned out of the whole C function (SP 2 too low: `[stack] call at 0x9380 / 0x8A00 / 0x013B ...`). Reproduced with every sound request (`--poke-file` `DD03=81..AF` every 400 frames): sound `$9F` (the battle reward jingle). Fix (function_finder.c / code_generator.c): the dataflow follows `jp cc` into labels of the function (as the codegen does); `trace_tail_jump_cont()`: a `jp` / `jp cc` to ANOTHER function while this function's own constant continuation is on the stack = a call with that continuation (same run-time contract as `push cont ; jp T`); a RET-jump whose constant target is a label of the function = `goto`. Side effect caught by the all-builds diff: during discovery the dataflow then followed PS AGES En bank 32 `$85F0 jp nz,$8748` (`$8748` not yet an entry) and registered `$85F6` as an entry, which broke the existing call form; claims made through a `push cont ; jp cc,T` edge (`DfState.cc`) no longer register entries that are inside the trace (`trace_ret_jump_target_reg`). Generated C of all other 18 builds identical; MW: exactly the 3 sites. Verified: all sounds in PSG and FM mode: 0 `[stack]`; lockstep `rand1` final SAME; the all-sounds lockstep ends with ONE differing RAM byte (`$DFF2`, the IRQ-pushed PC = timing). MW in PSG mode was never soaked before today's PSG default: that is why this was not seen earlier. Tool: `sh Tools/regen_all.sh <outdir>` regenerates every game into a scratch folder (compare two recompilers with `diff -r`).
+- **Main state** `$C481 & $7F`, table `$00BA`: 0 `$7169`, 1 `$6CEA` title, 2 `$5DED`, 3 `$2D4A` game, 4
+  `$1AFD`, 5 `$6ED6` CONTINUE. Title: Left / Right moves START / CONTINUE (`$C457`), button 2 confirms;
+  CONTINUE sets state 5 (only at `$6D85`). CONTINUE screen "SELECT PLEASE." NO. 1-5: cursor `$C30A` (0 at
+  `$6F02`, Up / Down wrap at `$6F21..$6F35`), button 1 or 2 = load `$6F5C` (empty slot -> state 2). New Game
+  `$02AE`.
+- **Menus**: one generic routine `$40E5` (definition pointer in `$C166`; 7 bytes copied to `$C170..`, cursor
+  `$C178`, count `$C179`, loop `$412F`, `$C160-$C17F` zeroed on close at `$4177`). Main menu (`$D3F8`) HEAL
+  `$12` / STATUS `$11` / ITEMS `$10` / QUIT `$13` / FEATHER `$1F`; QUIT (`$D3A0`) `$1C` / `$2D`; SAVE slots
+  (`$D3D8`) `$27` NO SAVE, `$28-$2C` SAVE 1-5. The choice = code | `$80` in `$C468` (`$A8-$AC` -> `$31B9 +
+  $2D n`). Battle menu: `$87` ATTACK (then `$8C-$8F` = the member), `$88` RETREAT, `$89` TALK (needs `$C140`
+  bit 6), `$8A`, `$8B`.
+- **Party**: 4 members, block `$C500 + $40 n`: +0 alive (0 = dead, `$0414` clears it at HP 0), +1 level
+  (max 15; 0 = not in the party, the blocks are zero until a companion joins, `$2632`), +2 / +4 other stats,
+  +6 EXP bar, +8 bar limit (128 / 256 / 384 ...), +A HP, +C max HP (16 + 8 per level). Hero name RAM `$C464`
+  (4 tiles; `$C460` = accent marks above); companions = ROM strings `$2600` / `$2617` / `$262E` (GUY, MEDI,
+  TREO). Status bars: EXP name table `$7C0A + $80 n`, HP `$7C4A + $80 n`.
+- **Experience** = the level bar, per hit: each member that lands a hit (`$45B9` / `$4621` / `$4689` / `$46F1`,
+  from the battle code `$1144` / `$1366`) gets table `$4769[level * 16 + enemy class $C14C]` (`$4759`) added
+  (`$495D`); at the limit the level rises AT ONCE, mid-battle (`$4971` / `$49A5` / `$49D9` / `$4A0D`: level,
+  stats, new limit; the rest stays in the bar; max HP grows, HP is NOT refilled). Level 15 = no gain
+  (`$45BC`). Members are strong / weak against different enemies.
+- **Money and points** (16-bit, each add = `add hl,bc`, cap `$494E`, digits `$4AF4` / `$4B23` into the panel
+  buffer `$C48C`): `$C430` guilders (stored in tens, cap 60000; add `$4A41`, sub `$4A4F`), `$C432` (cap 50, the
+  bag row; not identified), `$C434` fangs (cap 60000; add `$4A81`; the shop `$59D0` turns fangs into 5
+  guilders each), `$C436` character points ("C": + for evil monsters, - for killing friendly NPCs and some
+  bosses; below zero some towns / NPCs refuse you; cap 64000, a new game starts at 32000 = "+0", shown with
+  a sign; add `$4AA1` / sub `$4AAF`; NPC code at `$0F73..` compares with 32000).
+- **Enemy record** `$C140..$C157` (from bank 7 `$82D8 + 32 id`): `$C140` bit 7 = the battle COSTS character
+  points, bit 6 = TALK possible; `$C142` HP; `$C144` defense %; `$C145` retreat difficulty (0..127; bosses
+  127); `$C148` character points; `$C14A` guilders; `$C14C` class; `$C14D` fangs (8-bit); `$C14E` != 0 ->
+  `call $0660` (an item / event after the battle).
+- **Battle won** (`$0388..`): `$039A ld bc,($C14D) ; ld b,0 ; $03A0 call $4A81 ; $03A3 ld bc,($C14A) ;
+  $03A7 call $4A41 ; ld bc,($C148) ; bit 7 of $C140 ; $03B3 call z,$4AA1 ; call nz,$4AAF`. Victory text
+  `$4DC0` "THY FOE HAD n FANGS, n GUILDERS." with `call $4E78` (5 digits into `$C305..`); the line = digits +
+  "0 GUILDERS." (`$4EE3`), the box is 15 characters wide. Shop price line `$4E33` / `$4EFB`.
+- **Encounters**: after every step (`$C44A`) `$08F4` rolls `$243A` (`(seed * 5 + $3211)` + R): overworld
+  (mode 1) battle below `$18`, other modes below `$20` with table `$8050[$C449]` (towns: none); zone = bank 7
+  `$8000[cell type]`, 16 monster ids at `$8068 + 16 zone` (`$63` = none). `$C412` set = monsters of class < 3
+  don't attack; `$C3FF` != 0 = no encounters. Battles placed on the map start at `$0962`. Battle loop `$02E4`
+  (`$CD80` = 4 while it runs; `$C474` = 2 won).
+- **Damage**: dealt = `$1432` (`(HL + DE) * (100 - $C144) / 100 * (256 + rand & 15) / 256`, 8 callers) ->
+  `jp $4878` (enemy HP `$C142`); enemy hits on member n = `$152B / $15EA / $16A1 / $1758` -> `$45FD / $4665 /
+  $46CD / $4735` (HP +`$0A`).
+- **Retreat** `$0C96`: away when (rand & `$7F`) >= `$C145`, away = `$0F52` (no reward); else message `$28`
+  "THOU ART SURROUNDED!" and the enemy attacks all four (`$0EFE`). No battle forbids it.
+- **Movement**: one map cell per step; the frame interrupt counts `$C44B` 0..15 (`$00E7`); the move handlers
+  (map mode `$C440` via table `$2C28`: 1 overworld `$2E24` -> `$2F29`, 2 towns `$4F14` -> `$5007`, 3 caverns
+  `$65D3` -> `$682B`) start with `ld a,($C44B) ; or a ; ret nz` = one step every 16 frames. Pad `$C484` (low
+  nibble = directions), `$C485` bit 5 = button 2; `$C422` / `$C423` = the first-person panorama scroll.
+- **Text**: not ASCII: letters A = `$01`, digits `$46-$4F`; messages: pointer table bank 4 `$870C` (`$62`
+  new line, `$63` end).
+- **Sound** (bank 15 driver, the same Sega slot scheme as PS): boot `$3D00` detects the FM unit via port
+  `$F2` -> `$DD00` (1 = FM; FM / PSG record tables `$8BED` / `$8B53`); update `$89AF` (from the IRQ `$013B`),
+  stop all `$9294`, requests `$DD03` -> `$DD02` via the priority table `$8B2C` (songs `$81-$88`, priority
+  `$80`; `>= $A8` = stop all; processed at `$8AC6`). 32-byte slots `$DD0E + $20 n`: +0 bit 7 playing (`$C0`
+  rhythm), +1 output (PSG `$80 / $A0 / $C0 / $E0`, FM `$10 + n`); music `$DD0E..$DD8E` = FM 0-4, `$DDAE`
+  rhythm, effects `$DDCE / $DDEE / $DE0E`.
+- **Pause**: MW ignores it (NMI handler = `retn`).
 
-## Golvellius patch options + credits (2026-11-15)  *(part; the rest of this section is in another notes file)*
+### Maps (bank 2 byte arrays)
 
-- **Miracle Warriors QoL v1 (2026-11-15 night): `Common/MiracleWarriors/mw_qol.c`** (game.toml `[hooks]` `mw_on_post_reset` / `mw_on_frame_post`, `mw_qol.ini` in the game folder or `$MW_QOL_INI`, HUD "MIRACLE WARRIORS - OPTIONS": OPTIONS = FAST FORWARD, SOUND = MUSIC / SOUND EFFECTS 0..100 %). Its bank-15 sound driver uses PS's Sega slot scheme (found with `SMS_PSGLOG_IX`): 32-byte slots at `$DD0E + $20 n`, +0 bit 7 playing (`$C0` rhythm), +1 output (PSG `$80/$A0/$C0/$E0`, FM `$10+n`); music `$DD0E..$DD8E` = FM 0-4, `$DDAE` rhythm, effects `$DDCE / $DDEE / $DE0E` (random play: `$DE0E` on FM 5, sometimes 3 / 4); FM because port `$F2` reported the unit (until 2026-11-17: now PSG by default, SOUND CHIP option). WAV check (rand1, 9000 frames): music 0 % -> 933 of 1001 windows silent, effects kept; effects 0 % -> music unchanged. Test env `MW_SND_LOG=1`. 0 misses after regeneration.
-- **Miracle Warriors MULTIPLIERS (built 2026-11-18, user request): HUD tab MULTIPLIERS = EXP, GUILDERS, FANGS, CHARACTER POINTS x0..x100** (ini `exp_multiplier`, `guilders_multiplier`, `fangs_multiplier`, `char_points_multiplier`; x1 = original). **Experience = the level bar, per hit (user's correction, same day):** each of the 4 party members (block `$C500 + $40 n`: +1 level (max 15), +6 bar, +8 bar limit (128 / 256 / 384 ...), +A HP, +C max HP (16 + 8 per level), +2 / +4 other stats set at a level-up); on every hit (`$45B9` / `$4621` / `$4689` / `$46F1`, from the battle code `$1144` / `$1366`) the gain = table `$4769[level * 16 + enemy class $C14C]` (`$4759`) is added to the bar (`$495D`); at the limit the level goes up AT ONCE, mid-battle (`$4971` / `$49A5` / `$49D9` / `$4A0D`: level, stats, new limit; the rest stays in the bar; max HP grows, HP is NOT refilled). EXP hooks `mw_exp_bar` at the four `call $495D` (`$45CA $4632 $469A $4702`: BC = gain, HL = bar). Verified (`rand1`, 23000 frames): x1 = bar +8 per hit as before; x10 = +70 / +80 per hit, level 2 at frame 7440 and level 3 at 21330 (both mid-battle), 0 misses. Found in the ROM: the status panel (`$4A41..$4AF3`) shows four 16-bit words, each with its own add (`add hl,bc`, then the cap `$494E`, then the digits via `$4AF4` / `$4B23` into the panel buffer): **`$C430` guilders** (cap 60000; add `$4A41`, sub `$4A4F`; the panel shows it with a trailing 0), `$C432` (cap 50, the bag row: not a battle reward, not identified), **`$C434` fangs** (cap 60000; add `$4A81`; the shop at `$59D0` turns all fangs into guilders, 5 each), **`$C436` character points** ("C" on the panel; user 2026-11-18: + for evil monsters, - for killing friendly NPCs (travellers, merchants) and some mandatory bosses; below zero some towns / NPCs refuse you; NOT the experience; NPC code at `$0F73..` compares it with 32000; cap 64000, a new game starts at 32000 = "+0", shown with a sign: add `$4AA1` / sub `$4AAF`). Enemy record `$C140..$C14F` (`$C142` HP, `$C148` character points, `$C14A` guilders, `$C14D` fangs (8-bit), `$C140` bit 7 = the battle COSTS character points, `$C14E` != 0 -> `call $0660` = probably an item / event after the battle). Battle won = `$0388..`: `$039A ld bc,($C14D) ; ld b,0 ; $03A0 call $4A81 ; $03A3 ld bc,($C14A) ; $03A7 call $4A41 ; ld bc,($C148) ; bit 7 of $C140 ; $03B3 call z,$4AA1 ; call nz,$4AAF`. Observing `[insn_hooks]` `mw_fangs` / `mw_guilders` / `mw_points` at `$03A0 / $03A7 / $03B3` scale BC (point gains only; losses unchanged), clamped so the game's 16-bit add cannot wrap past its cap. Not multiplied: the `$C14E` item. **Victory text** (user report: it showed the original amounts): `$4DC0` builds "THY FOE HAD n FANGS, n GUILDERS." from the record with `call $4E78` (5 digits into `$C305..`): hooks `mw_msg_fangs` / `mw_msg_guilders` at `$4DF6` / `$4E12` scale HL the same way (x1 untouched; not clamped by the current total, as the original text also shows the full reward before the cap); checked: 1 fang / 10 guilders at x100 -> "100 FANGS, 10000 GUILDERS." then the panel 10000 / 100. **6-digit guilders (user report 2026-11-18, x100 of a 3000 reward):** the text box is 15 characters wide; the line = the digits + "0 GUILDERS." (`$4EE3`; guilders are stored in tens), so 4 digits fill it exactly and 5 (only possible with a multiplier) overflowed. Hook `mw_msg_guilders_end` at `$4E19` (the copy of `$4EE3`, resume `$4E21` = its ret): when `$C305` (ten-thousands digit) != 0 the line is copied without the '.' ("300000 GUILDERS"), registers as after the ldir; otherwise the original copy. Checked: buffer + picture at x100 with a poked reward of 300 (rand1 to the win at ~21500, `--poke-file` `C14A=2C C14B=01` every 5 frames), 0 misses. The shop price line (`$4E33`, "THAT WILL BE ... GUILDERS.", `$4EFB`) is not affected. Verified: `rand1` wins one battle at ~frame 21500 (record character points 5, guilders 10, fangs 1): x10 gives 100 / 10 / +50 (panel shows $ 1000, 10, + 50), 0 misses. Test env `MW_LOG=1` (`[mw] fangs 1 x10 -> 10`), `MW_RAM_DUMP=<file>` + `MW_RAM_EVERY=n` (appends the 8 KB of RAM every n frames; diff tool idea: values that rise together). Text is not ASCII: letters A = `$01` (K `$0B`, L `$0C`), digits `$46`-`$4F`. Battery save (`.sav`, 32 KB): offset `$100 + n` looks like a copy of RAM `$C300 + ...` (the panel buffer `$C48C` = save `$18C`, stats `$C430` = save `$130`): to check before relying on it.
-- **Miracle Warriors WALK SPEED 1X / 2X / 4X (built 2026-11-18, user request; OPTIONS tab, ini `walk_speed` 1 / 2 / 4):** movement is one map cell per step; the frame interrupt counts `$C44B` 0..15 (`$00E7`) and the three move handlers (map mode `$C440` via table `$2C28`: 1 = overworld `$2E24` -> `$2F29`, 2 = `$4F14` -> `$5007`, 3 = `$65D3` -> `$682B`; probably towns / another map type, not identified) start with `ld a,($C44B) ; or a ; ret nz` = one step every 16 frames. Hook `mw_step_gate` on those 5 bytes (resume +5): step when `$C44B & 7` / `& 3` is 0, else result 2 = the RET. **Engine gotcha: insn-hook result 2 only leaves the C function; it does NOT pop the Z80 return address** (the first version gave `[stack] call at 0x2E35 ...`): a hook that stands for a RET must do `g_z80.sp += 2` itself (ps_sound's result-2 hooks run a routine whose own RET pops it). Overworld position `$C441` (16-bit cell index, map 98 cells wide: up / down = -/+98), pad `$C484` (low nibble = directions), `$C422` / `$C423` = the panorama scroll of the first-person view (x / y steps). Verified: steps every 16 / 8 / 4 frames on the overworld; 1X = the original code (hook returns 0); at the same cell the screen (VRAM, CRAM, picture) is identical for 1X and 4X; `rand1` / `rand2` 20000 frames at 4X: 0 misses, no `[stack]`. User play test 2026-11-18: works on the world map and in towns (mode 3 = probably caves, same gate).
-- **PLAN "Miracle Warriors Plus" (user goal 2026-11-18; NOT started, discuss each step first): world map + dungeon map, an in-ROM OPTIONS menu, like Golvellius Plus.** Facts so far: 256 KB, header size code `$40` (= 256 KB), checksum `$D135`; free space: **bank 1 `$7EA9-$7FEF` (327 B of `$FF`: the same spot Golvellius Plus uses for its stubs; MW and Golvellius share engine traits, e.g. sound driver records `$82FF` / protected-status bit, asset loader style)**, bank 0 only 43 B at `$003B`. Steps (the same as Golvellius Plus, re-using its tools `Tools/gv_build_patch.py` / wla-dx, `Tools/sms_checksum.py`): (1) expand to 512 KB (banks 16-31 new, size code + checksum over 512 KB), boots in Emulicious with the BIOS, own game folder `Games/miracle-warriors-plus`; (2) research written up like `Patches/Golvellius/RESEARCH.md`: title / menu flow, the in-game menu (HEAL / STATUS / ITEMS / QUIT: an extra MAP entry?), Pause (MW ignores it: `retn`), free RAM, how the overworld is stored (screens / metatiles; the first-person battle view is separate), dungeons / caves, the save format (battery RAM layout above); (3) PC side first (cheaper, like PS / Golvellius): HUD MAP tab + side panel drawn at run time from the ROM's map data (visited screens, hero position); (4) the in-ROM OPTIONS page (multipliers EXP / GUILDERS / FANGS as above, plus whatever fixes the research finds) and the map page in the ROM; (5) the PC build follows the ROM (one set of options per build, as Golvellius Plus). **Status 2026-11-18 (session break):** done and play-tested by the user = MULTIPLIERS (EXP per hit, guilders, fangs, character points, incl. the victory text) + WALK SPEED; next = step 1 of this plan when the user is back (discuss first). Useful for the research: `MW_RAM_DUMP` / `MW_RAM_EVERY` snapshots + a diff script (scratchpad `mw/ana.py`-style: bytes that change with an event), `Tools/z80dis.c` (build line in its header), scripted start: `rand1.txt` lines < 2770 reach the overworld (name entry done), then own `FRAME:KEYS` lines.
-- **Miracle Warriors ENCOUNTERS / DAMAGE / RETREAT (built 2026-11-22, user's choices: all battles, 0-200 %, tabs as PS):** OPTIONS = ENCOUNTERS 0..200 % in steps of 10 (ini `encounter_percent`) and RETREAT ORIGINAL / ALWAYS WORKS (ini `retreat_always`); MULTIPLIERS + DAMAGE DEALT / DAMAGE RECEIVED x0..x10 (ini `damage_dealt`, `damage_received`). ROM facts: encounter check `$08F4` after every step (`$C44A`): roll `$243A` (`(seed * 5 + $3211)` + R), overworld (mode 1) battle below `$18` (24/256), other modes below `$20` with table `$8050[$C449]` (towns: none); zone = bank 7 `$8000[cell type]`, 16 monster ids at `$8068 + 16 zone` (`$63` = none), record bank 7 `$82D8 + 32 id` -> `$C140` (24 B); RAM `$C412` set = monsters of class < 3 don't attack (an item?); `$C3FF` != 0 = no encounters; map-placed battles start at `$0962` (not affected). Battle loop `$02E4` (`$CD80` = 4 while it runs; `$C474` = 2 won). Menu choice `$C468`: `$87` ATTACK (then `$8C-$8F` = the member), `$88` RETREAT, `$89` TALK (needs `$C140` bit 6), `$8A`, `$8B`. Damage dealt = `$1432` ((HL + DE) * (100 - `$C144`) / 100 * (256 + rand & 15) / 256, 8 callers) -> `jp $4878` (enemy HP `$C142`); enemy hits on member n = `$152B / $15EA / $16A1 / $1758` (called by every enemy action) -> `$45FD / $4665 / $46CD / $4735` (HP +`$0A`). RETREAT `$0C96`: away when (rand & `$7F`) >= `$C145` (record byte 5: 0 = always, most 20-90, the tough ones 127), away = `$0F52` (no reward); else message `$28` "THOU ART SURROUNDED!" + the enemy attacks all four (`$0EFE`). No battle forbids it. Hooks: `mw_enc_world` / `mw_enc_other` at the `cp $18` / `cp $20` (`$090D` / `$0928`, the cp redone with the scaled limit), `mw_dmg_dealt` `$145A`, `mw_dmg_recv` `$1570 $162F $16E6 $179D` (HL scaled), `mw_retreat` `$0C96` (A = 0). Messages: pointer table bank 4 `$870C` (text letters A = 1, `$62` new line, `$63` end). Verified: retreat at a poked block value 127: OFF fails (battle goes on, HP 16 -> 15), ON ends the battle at once; walking script 0 / 50 / 100 / 200 %: 0 / 3.3 / 5.6 / 14.7 % battles per step (~120 steps each: small sample); 13 / 13 hits changed HP by exactly the scaled amount (dealt x3, received x2); soaks `rand1` / `rand2` 20000 with all options changed: 0 misses, no `[stack]`; lockstep `rand1` 20000 with defaults: final SAME, the differing checkpoints = stack bytes `$DFDE-$DFF6` only. `MW_LOG=1` prints `[mw] <frame> encounter / damage / retreat`. Not played by the user yet.
-- **DROPPED 2026-11-21 (user): Miracle Warriors battle helpers.** In MW the EXP goes to the member who lands the hit (the four hit routines `$45B9 / $4621 / $4689 / $46F1` each add to that member's own bar) and members are strong / weak against different enemies, so an auto attack that always picks the top entries would level only the first character. Kept below for reference only. Next for MW instead: a map (side panel first).
-- **Miracle Warriors MAP v1 (built 2026-11-22, `Common/MiracleWarriors/mw_map.c`; not played by the user yet).** ROM facts: the game's map window = name table rows 0-9, columns 21-30 (5 x 5 cells of 2 x 2 tiles, entry = 256 + table byte, buffer `$DC00`). Maps = byte arrays in bank 2: **overworld** (`$C440` = 1) `$8000`, 98 x 76 (playable x 2..95, y 2..73), party `$C441`, cell under `$C443`, tile table `$7340`; **towns** (mode 2) 9 maps of 364 bytes = 18 x 20 (inside x 2..17, y 2..17) from `$9D1C`, map `$C44D`, party `$C444`, tiles `$7480`, walls < 3; **dark caverns** (mode 3) 9 floors in the same format right after (`$A9E8 + 364 n`), map `$C44F`, party `$C447`, tiles `$757C`, walls < 2; window: own cell only, 3 x 3 with `$C401`, 5 x 5 with `$C402` (`$6600 / $6699 / $674A`). Overworld cell types: 1-6 = water etc. (blocked on foot), 7 = the start castle (94, 13), 11-19 = the 9 towns (handlers `$3565..$35DF`), 59 = a cavern entrance (needs item `$C5C0` + a menu choice, `$3A87` -> `$3AC6`), 32+ = land; handlers = table `$3C37[type]` (`$3362`); a place's handler runs only when button 2 (`$C485` bit 5) is pressed while standing on it (`$20A8`). Map tiles: bank 3 `$8000` / `$9270` / `$AAAB` -> VRAM `$2000` by `$3F60` (PS-style 4-plane RLE, checked = VRAM), palette = first 16 of `$3E8B` (overworld, towns) / `$3E6B` (caverns). Explored = cells whose name-table entries match the map data (blank 256 allowed in the dark); kept per save slot (5 slots: RAM `$C400-$C8FF` -> battery RAM `$8100 + $500 n`, "OK" `$4B4F` at `$8020 + 2n`; save `$31B9 + $2D n`, reached from menu QUIT -> SAVE -> SAVE n (button 2 = confirm, button 1 = back); load `$6F77 / $6FB2 / ...` -> `$6F8C` from the title CONTINUE -> "SELECT PLEASE" NO. 1-5; New Game `$02AE`), file `<save>.mwmap` ("MWM1", 6 sets of 13928 bits). HUD: MAP tab first (Left / Right = maps seen), OPTIONS: SIDE PANEL (ini `side_panel`), MAP REVEAL (ini `map_reveal`). Town names are only in NPC dialogue (bank 4/5 text, e.g. `$14B0F` "WELCOME TO ORUK", `$14C19` "KNOWN AS GARIA", `$102B7` ferry "TO WHICH TOWN ART THOU TRAVELLING"): not used. **Names (2026-11-22, the user's pictures in `ROMs/Maps`, git-ignored):** each picture matched against the 18 ROM maps by cell colours (towns) / walls (caverns), one clear match each (scratchpad `mw/match.py`): towns 1-9 = Garia, Oruk, Doris, Torif, Kadia, Menos, Minos, Tegea, Eratia; caverns 1-9 = Julus, Rokhod, Sehod, Ohod, Iphis, Silvius, Gelkis F1 / F2 / F3 (the final cavern). **Party box in the panel (same day, user request):** the game's two status bars per member as numbers: EXP bar (name table `$7C0A + $80 n`) = +6 of +8, HP bar (`$7C4A + $80 n`) = +$A of +$C; member in the party = level +1 != 0 (the blocks are zero until a companion joins, `$2632`), dead = +0 == 0 (`$0414` clears it at HP 0); names: hero = RAM `$C464` (4 tiles; 1-26 A-Z, `$46-$4F` digits, `$C460` = only accent marks above), companions = the ROM strings at `$2600` / `$2617` / `$262E` (GUY, MEDI, TREO); level 15 = EXP MAX (no gain, `$45BC`), HP red at <= 1/4 or DEAD. Checked by window shot with poked members; `rand1` 20000 with the panel: 0 misses. Verified: overworld (random walk), town 1 + cavern `$AF98` (window = map data, every cell), save slot 1 through the menu -> CONTINUE NO. 1 brings that slot's set back (56 cells, not the 64 explored later), window shots of panel + MAP tab (explored / whole), soaks `rand1` / `rand2` 20000 with the panel + whole map: 0 misses; lockstep `rand1` 20000 final SAME (the checkpoints that differ = one stack byte, the known drift). Test env `MW_TEST_CALL=<frame>:<hex>` runs a game routine from the overworld step hook (only for routines that need no insn hooks: a mid-function address runs interpreted, where insn hooks are not applied, and logs a dispatch miss), `MW_HUD_OPEN`, `MW_HUD_PAGE`, `MW_HUD_KEYS`, `MW_MAP_LOG`, `MW_MAP_DEBUG`, `MW_MAP_PPM` + `MW_MAP_FRAME`. Test inputs: walking without battles in `rand1` 5820-7770; town 1 = poke `C441=65 C442=08 C443=20` at 6500, Down at 6520, B at 6560; the menu save path = scratchpad `mw/save1.txt`.
-- (old plan) **Miracle Warriors battle helpers (user wish 2026-11-18):** in a battle every attack needs ATTACK -> the character, for every party member, every round. (1) **Hold button 2 = auto-confirm**: while button 2 is held, the highlighted (top) entry of each battle menu is chosen by itself (ATTACK, then the first character), so one held button attacks with everyone. (2) **RB / key V = AUTO ATTACK on, LB / key C = off** like Phantasy Star's battle auto attack (`ps_battle_*` in ps_qol.c: the command stored directly / an open menu answered, overlay "AUTO ATTACK: ON", off when the battle ends). To research in the ROM first: the battle menu code (ATTACK / RUN ... and the character choice; the battle code calls `$1144` / `$1366` per hit), its cursor RAM and the shared menu / input routine (find its return address for battle menus as PS does), how a battle ends (won `$0388`, run, defeat), and whether LB / RB are free in battles (MW has no vehicle buttons; check `hud_extra_buttons` use in mw_qol.c).
+- Overworld (`$C440` = 1) `$8000`, 98 x 76 (playable x 2..95, y 2..73; up / down = -/+98), party `$C441`
+  (16-bit cell index), cell under it `$C443`, tile table `$7340`. Cell types: 1-6 water etc. (blocked on
+  foot), 7 = the start castle (94, 13), 11-19 = the 9 towns (handlers `$3565..$35DF`), 59 = a cavern
+  entrance (needs item `$C5C0` + a menu choice, `$3A87` -> `$3AC6`), 32+ land; handlers = table
+  `$3C37[type]` (`$3362`), run only when button 2 is pressed while standing on it (`$20A8`).
+- Towns (mode 2): 9 maps of 364 bytes = 18 x 20 (inside x 2..17, y 2..17) from `$9D1C`, map `$C44D`, party
+  `$C444`, tiles `$7480`, walls < 3. Caverns (mode 3): 9 floors in the same format right after (`$A9E8 + 364
+  n`), map `$C44F`, party `$C447`, tiles `$757C`, walls < 2.
+- The game's map window = name table rows 0-9, columns 21-30 (5 x 5 cells of 2 x 2 tiles, entry = 256 +
+  table byte, buffer `$DC00`); in caverns: own cell only, 3 x 3 with `$C401`, 5 x 5 with `$C402` (`$6600 /
+  $6699 / $674A`).
+- Map tiles: bank 3 `$8000` / `$9270` / `$AAAB` -> VRAM `$2000` by `$3F60` (PS-style 4-plane RLE); palette =
+  the first 16 of `$3E8B` (overworld, towns) / `$3E6B` (caverns).
+- Names (matched against the user's own map pictures, not in the game's data): towns 1-9 = Garia, Oruk,
+  Doris, Torif, Kadia, Menos, Minos, Tegea, Eratia; caverns 1-9 = Julus, Rokhod, Sehod, Ohod, Iphis,
+  Silvius, Gelkis F1 / F2 / F3. Town names occur only in NPC dialogue (bank 4 / 5 text).
 
-## Save-slot preview (built 2026-11-24, user request: "show the party like Phantasy Star"; not played by the user yet)
-- `mw_map.c` side panel: while a slot choice is open, the panel shows the highlighted slot from battery RAM
-  (`glue_sram_image`; slot n = copy of RAM `$C400-$C8FF` at `$100 + $500 (n - 1)`, used = "OK" `$4B4F` at
-  `$20 + 2 (n - 1)`): "SLOT n" + guilders (x10) / FANGS / C (character points - 32000, signed), the party box
-  (same as live, read from the copy), the map it was saved on with that slot's own explored set (`.mwmap`;
-  a slot saved before the map feature = nothing explored, marker only) + the WORLD overview; empty slot =
-  "SLOT n / EMPTY". User's choices: all of it, and in both menus.
-- ROM facts: main state `$C481` (& `$7F`, table `$00BA`: 0 `$7169`, 1 `$6CEA` title, 2 `$5DED`, 3 `$2D4A`
-  game, 4 `$1AFD`, 5 `$6ED6` CONTINUE). Title: Left / Right moves START / CONTINUE (`$C457`), button 2
-  confirms; CONTINUE sets state 5 (only at `$6D85`). CONTINUE screen "SELECT PLEASE." NO. 1-5: cursor `$C30A`
-  (0 at `$6F02`, Up / Down wrap at `$6F21..$6F35`), button 1 or 2 = load `$6F5C` (empty slot -> state 2).
-  The in-game menus are one generic routine (`$40E5` with the definition pointer in `$C166`; 7 bytes copied
-  to `$C170..`, cursor `$C178`, count `$C179`, loop `$412F`, `$C160-$C17F` zeroed on close at `$4177`):
-  main menu (`$D3F8`) HEAL `$12` / STATUS `$11` / ITEMS `$10` / QUIT `$13` / FEATHER `$1F`; QUIT (`$D3A0`)
-  `$1C` / `$2D`; SAVE slots (`$D3D8`) `$27` NO SAVE, `$28-$2C` SAVE 1-5 (chosen = code | `$80` in `$C468`:
-  `$A8-$AC` -> `$31B9..`). The preview checks all six entries + count 6.
-- Verified (window shots, copy of the user's save in `SMS_SAVE_DIR`): CONTINUE slot 1 = the same numbers /
-  party / position the game and the live panel show after loading it; slot 2 "EMPTY"; SAVE menu: NO SAVE =
-  live panel, SAVE 1 = slot 1, SAVE 2 = empty, then after saving into slot 2 the menu shows slot 2;
-  no `.mwmap` = fog + marker. Soak `rand1` 20000 frames with the panel: 0 misses, no `[stack]`.
-  Script: `450:R` `500:B` (CONTINUE) then Up / Down; in the game `A` opens the menu, 3 x `D` + `B` = QUIT,
-  `B` = SAVE.
+### Saves
+
+5 slots: RAM `$C400-$C8FF` -> battery RAM `$100 + $500 (n - 1)`, used = "OK" `$4B4F` at `$20 + 2 (n - 1)`
+(32 KB `.sav`). Saved from the menu QUIT -> SAVE -> SAVE n (button 2 confirms, button 1 back); loaded from
+the title CONTINUE (`$6F77 / $6FB2 / ...` -> `$6F8C`).
+
+## Options (HUD tabs MAP, OPTIONS, MULTIPLIERS, SOUND)
+
+Settings: `mw_qol.ini` in the game folder or `$MW_QOL_INI`. Every default = the original game.
+
+| Option | ini key | How |
+| --- | --- | --- |
+| WALK SPEED 1X / 2X / 4X | `walk_speed` (1 / 2 / 4) | `mw_step_gate` on the 5-byte gate of the three move handlers (`$2F29`, `$5007`, `$682B`, resume +5): step when `$C44B & 7` / `& 3` = 0, else result 2 **plus `g_z80.sp += 2`** (it stands for the RET) |
+| ENCOUNTERS 0..200 % (steps of 10) | `encounter_percent` | `mw_enc_world` / `mw_enc_other` at the `cp $18` / `cp $20` (`$090D` / `$0928`): the compare redone with the scaled limit |
+| RETREAT ORIGINAL / ALWAYS WORKS | `retreat_always` | `mw_retreat` at `$0C96` (A = 0) |
+| FAST FORWARD | `fast_forward` | engine turbo speed |
+| SIDE PANEL, MAP REVEAL | `side_panel`, `map_reveal` | `mw_map.c` (below) |
+| EXP x0..x100 | `exp_multiplier` | `mw_exp_bar` at the four `call $495D` (`$45CA $4632 $469A $4702`: BC = gain, HL = bar) |
+| GUILDERS, FANGS, CHARACTER POINTS x0..x100 | `guilders_multiplier`, `fangs_multiplier`, `char_points_multiplier` | `mw_guilders` / `mw_fangs` / `mw_points` at `$03A7` / `$03A0` / `$03B3` scale BC (point gains only; losses unchanged), clamped so the 16-bit add cannot wrap past its cap. The `$C14E` item is not multiplied |
+| (victory text) | | `mw_msg_fangs` / `mw_msg_guilders` at `$4DF6` / `$4E12` scale HL the same way (not clamped by the current total, as the original also shows the full reward); `mw_msg_guilders_end` at `$4E19` (resume `$4E21`): with a ten-thousands digit (`$C305` != 0, only with a multiplier) the line is copied without the '.' so it fits |
+| DAMAGE DEALT / RECEIVED x0..x10 | `damage_dealt`, `damage_received` | `mw_dmg_dealt` `$145A`, `mw_dmg_recv` `$1570 $162F $16E6 $179D` (HL scaled) |
+| SOUND CHIP PSG / FM | `fm_sound` | the unit attached before the boot; live: `mw_snd_update` (bank 15 `$89AF`): attach / detach, `$DD00`, `out ($F2)` (the driver writes `$F2` only at boot / after its PCM samples), `call $9294`, the last song into `$DD02` |
+| MUSIC / SOUND EFFECTS 0..100 % | `music_volume`, `sfx_volume` | the effect slots' outputs get the effect gain, all others the music gain (host mixing only) |
+
+## Map and side panel (`mw_map.c`)
+
+- HUD MAP tab first (Left / Right = maps seen); side panel (F2 / pad Back) = the current map, the party box
+  and the WORLD overview. MAP REVEAL = explored / whole map.
+- Explored = cells whose name-table entries match the map data (blank 256 allowed in the dark). Kept per
+  save slot: hooks `mw_map_saved` (the five save routines `$31D3 / $3200 / $322D / $325A / $3287`),
+  `mw_map_loaded` (`$6F8C`), `mw_map_new_game` (`$02AE`); file `<save>.mwmap` ("MWM1", 6 sets of 13928 bits).
+- Party box: per member the EXP bar (+6 of +8) and HP bar (+A of +C) as numbers, name, "EXP MAX" at level 15,
+  HP red at <= 1/4 or DEAD.
+- **Save-slot preview**: while a slot choice is open (CONTINUE's "SELECT PLEASE." or the in-game SAVE menu:
+  all six entries + count 6), the panel shows the highlighted slot from battery RAM: "SLOT n" + guilders
+  (x10) / FANGS / C (character points - 32000, signed), the party box, the map it was saved on with that
+  slot's explored set (none for a slot saved before the map existed: fog + marker) and the WORLD overview;
+  empty = "SLOT n / EMPTY". Not played by the user yet.
+
+## Tests
+
+- Lockstep `rand1` 20000: final SAME; differing checkpoints = stack bytes `$DFDE-$DFF6` (the IRQ-pushed PC).
+- Scripted starts: `rand1` lines < 2770 reach the overworld (name entry done); walking without battles in
+  `rand1` 5820-7770; `rand1` wins one battle at ~21500 (record: character points 5, guilders 10, fangs 1).
+  Town 1 = poke `C441=65 C442=08 C443=20` at 6500, Down at 6520, B at 6560. CONTINUE: `450:R 500:B`, then Up /
+  Down. In the game A opens the menu; 3 x D + B = QUIT, B = SAVE.
+- Every sound in both chips: poke `DD03=81..AF` every 400 frames (`--poke-file`).
+- Test env: `MW_LOG=1` (`[mw] <frame> fangs / encounter / damage / retreat ...`), `MW_SND_LOG=1|2`,
+  `MW_FM_SWITCH=<frame>:<0|1>,...`, `MW_RAM_DUMP=<file>` + `MW_RAM_EVERY=n` (appends the 8 KB of RAM every n
+  frames: diff bytes that change with an event), `MW_TEST_CALL=<frame>:<hex>` (runs a game routine from the
+  overworld step hook; only routines that need no insn hooks), `MW_HUD_OPEN`, `MW_HUD_PAGE`, `MW_HUD_KEYS`,
+  `MW_MAP_LOG`, `MW_MAP_DEBUG`, `MW_MAP_PPM` + `MW_MAP_FRAME`.
+
+## Plans
+
+- **"Miracle Warriors Plus"** (user's goal; not started, discuss each step first): world map + dungeon map
+  and an in-ROM OPTIONS menu, like Golvellius Plus, re-using its tools (`gv_build_patch.py`, wla-dx,
+  `sms_checksum.py`). Steps: (1) expand to 512 KB (banks 16-31, size code + checksum over 512 KB), boots in
+  Emulicious with the BIOS, own game folder; (2) research written up like
+  `Patches/sms/Golvellius/RESEARCH.md` (title / menu flow, an extra MAP menu entry?, free RAM, overworld
+  storage, caverns, the save format); (3) the in-ROM OPTIONS page (multipliers etc.) and map page; (4) the PC
+  build follows the ROM (one set of options per build).
+- Dropped (user): battle helpers (auto attack / hold-to-confirm). EXP goes to the member who lands the hit
+  and members suit different enemies, so an auto attack that always picks the top entries would level only
+  the first character.

@@ -1,58 +1,101 @@
-# Testing and debugging notes
+# Testing and debugging
 
-*Moved here word for word from CLAUDE.md on 2026-11-24 (the dates in the text are when each note was written; later notes can correct earlier ones). CLAUDE.md keeps the rules for every task and lists all notes files.*
+How we check that a recompiled game is right, and the tools for finding out why it is not. Game-specific
+scenarios and test env vars are in each game's notes; engine features in `engine.md`.
 
-## Everyday commands (OLD per-game dir `PhantasyStarSMSRecomp/`, kept for reference)
+## The checks
 
-**To just play:** `PhantasyStarSMSRecomp/play.ps1` (Rev A, PSG) or `PhantasyStarAgesRecomp/play.ps1` (AGES ROM, FM music). Both need `build/` (see build commands below) and the ROM copy in the game dir.
+- **Lockstep = the correctness metric.** `sh Tools/lockstep.sh <slug> <outdir> <frames> <press> [poke]`
+  runs the recompiled build and `--interp` on the same input and compares RAM / VRAM / CRAM hashes every N
+  frames. "final SAME" = correct. An isolated 1-4-checkpoint difference that reconverges = interrupt timing;
+  a long run of differences or a final mismatch = a real bug.
+- **`SMS_FIXED_R=1`** (default in `lockstep.sh`): `LD A,R` returns a hash of its own execution count in both
+  builds (`sms_test_r()`; also hooked in the vendored superzazu `z80.c`). Needed because R counts every
+  instruction incl. the VBlank busy-wait, so recompiled (IRQs at sync points) and `--interp` (cycle exact)
+  get different random numbers and battles diverge without a miscompile.
+- **Soaks**: `Tools/test_input/rand{1,2,3}.txt` (random input, ~3900 directives each), 20000-30000 frames,
+  headless. Pass = 0 dispatch misses, no `[stack]` line, and "stopped after N frames" = the frames asked
+  for (an early stop can leave stale dump files that compare as equal: `verify_game.sh` does not delete old
+  PNGs).
+- **`[stack] call at 0x.... returned with SP below ...`** (`sms_call_unbalanced`, once per site) = a CALL
+  returned with SP below its pre-call value: always a stack-model bug to analyze. "reset routine returned"
+  (the stack unwound too far) prints the last 48 function entries and the stack below SP: read those first.
+- Engine self-tests: `sh tests/run_selftests.sh [<out dir>]` (engine root; default `build_selftest/`): decoder,
+  Z80 ops, front end, PSG, VDP, bus, generator bank, native spans, native hooks, GPU jobs, reference
+  presenter. `SMS_SELFTEST_SKIP_GPU=1` skips only `gpu_jobs` (GitHub has no GPU).
+- After engine changes: self-tests, `sh Tools/sms/regen_all.sh <dir>` + diff against the game folders,
+  lockstep of the affected games.
+- `sh Tools/verify_game.sh <slug>`: build + recompiled vs `--interp` frames at 250 / 1500 / 2900 with
+  `Tools/sms/templates/generic_press.txt`.
+- Static check for new games: `Tools/sms/stack_shapes.py` (see `engine.md` "Call contract").
 
+## Known timing drifts (not bugs)
 
-```powershell
-# Build the recompiler once (from smsggrecomp/recompiler): cmake -S . -B build -G Ninja ... ; cmake --build build
-./run_loop.ps1 [-Frames 3600]   # regenerate C from game.toml -> build runner -> run headless -> print dispatch misses
-./build.ps1 -Framework ..\smsggrecomp -SkipRegenerate -Jobs 4        # just rebuild runner
-build\PhantasyStarSMSRecomp.exe ..\phantasystar.sms --window 3        # play (window title is still hardcoded "Sonic 1 (SMS)")
-# Headless verification vs the pure interpreter (ground truth):
-build\PhantasyStarSMSRecomp.exe ..\phantasystar.sms --frames 1500 [--interp] --dump-frame 1499 --dump-out d.ppm --report r.json
-#   dump file is actually a PNG; .cram/.vram/.ram/.regs siblings are raw -> compare recomp vs --interp.
+- **Golvellius**: from frame ~127 the recompiled build takes the VBlank IRQ at another point (inside the IRQ
+  handler's unrolled `outi` VRAM copy at the frame boundary), so its frame counters `$C007` / `$C83A` run one
+  tick ahead; after 30000 frames ~10 RAM bytes differ (counters, stack, one animation byte), game state
+  equal. The IRQ model checks the deadline before an instruction's cycles are added; fixing it needs a core
+  timing-contract change.
+- **Sonic 1**: RAM drifts (`$C007` off by one), likely a timing input in an idle loop; not analyzed.
+- Miracle Warriors / Sonic: differing checkpoints of ONE stack byte (the IRQ-pushed PC) = timing.
+- PS AGES En: lockstep only with `PS_SOUND_CHIP=fm` (see `phantasy-star.md`).
+- VDP-log compares (`SMS_VDPLOG`) recomp vs `--interp`: ignore frame numbers, pushed-AF flag bytes and the
+  interrupted-PC word.
+
+## Coverage
+
+- `SMS_COVERAGE=<file>` = executed function entries; `python -I Tools/coverage.py <slug> <files...>
+  [--list]`. Coverage files list "bank offset-in-bank", not the slot address.
+- Random soaks reach only ~35 % of PS Rev A's functions; the scripted scenarios (`ps_scenario.py`,
+  `ps_suite.sh`) reach ~75 %. Never-run code is mostly location-specific item / spell branches.
+
+## Diagnostic build
+
+Reference execution, no GPU, PC tracing (in a game folder):
+
+```text
+cmake -S . -B build_diag -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=C:/msys64/mingw64/bin/gcc.exe
+  -DCMAKE_MAKE_PROGRAM=C:/msys64/mingw64/bin/ninja.exe -DCMAKE_PREFIX_PATH=C:/msys64/mingw64
+  -DSMSGG_ROOT=<abs path to smsggrecomp> -DSMSGG_REGENERATE=OFF -DSMSGG_NATIVE_EXECUTION=OFF
+  -DSMSGG_ENABLE_GPU=OFF "-DCMAKE_C_FLAGS=-DSMS_TRACE_PC"
 ```
 
-### Diagnostic build + differential harness (very useful)
-`build_diag/` = reference execution, no GPU, `-DSMS_TRACE_PC`:
-```
-cmake -S . -B build_diag -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=C:/msys64/mingw64/bin/gcc.exe \
-  -DCMAKE_MAKE_PROGRAM=C:/msys64/mingw64/bin/ninja.exe -DCMAKE_PREFIX_PATH=C:/msys64/mingw64 -DSMSGG_ROOT=<abs path to smsggrecomp> \
-  -DSMSGG_REGENERATE=OFF -DSMSGG_NATIVE_EXECUTION=OFF -DSMSGG_ENABLE_GPU=OFF "-DCMAKE_C_FLAGS=-DSMS_TRACE_PC"
-```
-Env vars (run `build_diag\PhantasyStarSMSRecomp.exe ..\phantasystar.sms --frames N`):
-- `SMS_RAM_WATCH=<hexaddr>|ALL` + `SMS_RAM_WATCH_FRAME=n` -> log writes with call chain.
-- `SMS_DIFF_ADDR=<hex,hex,...>` (<=256) + `SMS_DIFF_LO/HI=<frames>` + `SMS_DIFF_MAX=1` -> per-function recomp-vs-interpreter state diff; prints `DIVERGES` with regs/RAM.
-- `SMS_DIFF_TRACE=1` -> also pinpoints first divergent instruction / prints stream tails (I added the tails print in `runner/glue.c`).
-The function list for SMS_DIFF_ADDR: `grep -o -E "func_[0-9A-F]{4}" generated/ps1sms_funcs.h`.
+- `SMS_RAM_WATCH=<hexaddr>|ALL` + `SMS_RAM_WATCH_FRAME=n`: writes with call chain. `SMS_RAM_WATCH=FFFC` is a
+  good bank check (every interrupt epilogue must restore `$80`). `SMS_VRAM_WATCH` / `_FRAME` the same for
+  VRAM.
+- `SMS_DIFF_ADDR=<hex,...>` (<= 256 functions) + `SMS_DIFF_LO / HI=<frames>` + `SMS_DIFF_MAX=1`:
+  per-function recomp-vs-interpreter state diff (`DIVERGES` with registers / RAM); `SMS_DIFF_TRACE=1` finds
+  the first divergent instruction. Reliable for leaf functions, noisy for outer ones (interrupt placement).
+  Function list: `grep -o -E "func_[0-9A-F]{4}" generated/<prefix>_funcs.h`.
+- `-DSMSGG_NATIVE_SPANS=OFF` turns off straight-line span fusion.
 
+## Env vars
 
-## Useful / ruled-out links (checked 2026-11-12)  *(part; the rest of this section is in another notes file)*
+- Runs: `SMS_NO_SAVE=1`, `SMS_SAVE_DIR=<dir>`, `SMS_FIXED_R=1`, `SMS_FM=1`, `SMS_STATS=1`, `SMS_RESET_AT=<frame>,...`
+  (Reset held 10 frames), `SMS_TEST_KEYS="<frame>:<SDL key name>,..."` (injects key presses).
+- State: `SMS_STATE_LOG=<file>` + `SMS_STATE_EVERY=N` + `SMS_STATE_SKIP=lo-hi` (RAM / VRAM / CRAM hash per N
+  frames; works with `--interp`), `SMS_COVERAGE=<file>`.
+- Pictures: `SMS_HUD_SHOT=1` (HUD into `--dump-frame` PNGs), `SMS_WINDOW_SHOT=<ppm>` +
+  `SMS_WINDOW_SHOT_FRAME=n` (presented frames) / `SMS_WINDOW_SHOT_GFRAME=n` (emulated frame) /
+  `SMS_WINDOW_SHOT_SKIP=k` / `SMS_WINDOW_SHOT_EXIT=1` (the composed window incl. panel and hi-res layers;
+  works with `--hidden --speed 40`).
+- Logs: `SMS_VDPLOG=<file>` (every VDP port write with pc, stack words, last 6 function entries; recomp
+  and `--interp`), `SMS_FMLOG=<file>` (FM register writes + pc), `SMS_PSGLOG_IX=<file>` (PSG writes `frame pc
+  ix iy value`, FM to `<file>.fm`: finds a sound driver's channel slots), `SMS_SPRITE_SCAN=N` (frames with a
+  line of >= N sprites), `SMS_IRQ_TRACE` / `SMS_IRQ_LO` / `SMS_IRQ_HI`, `SMS_IC_TRACE`, `SMS_MISSBANK`,
+  `SMS_RING_DUMP_FRAME`.
+- Recompiler: `SMSREC_GAP_LOG=1` (fall-through gaps), `SMSREC_TRUNC_LOG=1` (truncated traces),
+  `SMSREC_DF_LOG=1` (every stack-dataflow claim), `SMSREC_DF_DUMP=<hex start>` (per-instruction states).
 
-- **Workflow gotchas (2026-11-12):** (a) only ONE ninja per build dir: a second start fails with "failed recompaction: Permission denied" (use another `-Build <dir>`); (b) `check.ps1` aborts on the runner's stderr (PowerShell NativeCommandError): for regressions run the exe directly (`SMS_NO_SAVE=1 exe ROM --frames N --press-file ...`); (c) a `( ... ) &` wrapper task reports "completed" immediately, the real job keeps running - wait on a log file/`done` marker with Monitor; (d) the runner now prints, when the reset routine returns (stack unwound too far): last 48 function entries + the stack memory below SP - the first thing to read for "run stops early" bugs; (e) VDP-log compare recomp vs `--interp` (`SMS_VDPLOG`): ignore frame numbers, pushed-AF flag bytes and the interrupted-PC word, they differ by timing only.
-## Correctness testing (2026-11-12 night) - READ THIS
-- **Engine bug found + fixed (all PS builds were affected since the start):** `ld de,cont ; push de ; call LABEL_787B` where `787B` ends `pop hl ; ret` (drops its own return address, RETs into `cont`). Used by GameMode_LoadShip/LoadRoad/`$0A74` (ship, landrover, road map loading) and 2 more sites. Old code returned out of the caller (stack leak, skipped map load; forced LoadShip/LoadRoad diverged from `--interp`, ending in mode 3 on a garbage screen). Fix: `trace_push_call()` in function_finder.c (+ codegen in `emit_call_target`: `if (sp - _csp == 2) goto L_cont`), and `trace_ret_jump`/`trace_computed_call` ignore a push that feeds such a call (the Golvellius ret-jump code had mis-read `$0ABE ret` as a computed jump).
-- **New runtime guard:** generated code calls `sms_call_unbalanced(at)` when a CALL returns with SP *below* its pre-call value -> `[stack] call at 0x.... returned with SP below ...` on stderr (once per site). Any such line = a stack-model bug to investigate.
-- **Runner fixes/additions:** press table was capped at 1024 directives (the `rand*.txt` files have ~3900, so earlier "60000-frame soaks" only had input for ~15000 frames) -> now growable + sorted/cursor; `--poke-file` (FRAME:ADDR=VAL per line); env `SMS_COVERAGE=<file>` (executed function entries, analyse with `python -I Tools/coverage.py <slug> <files...> [--list]`); env `SMS_STATE_LOG=<file>` + `SMS_STATE_EVERY=N` + `SMS_STATE_SKIP=lo-hi` (RAM/VRAM/CRAM hash per N frames, works with `--interp`).
-- **Lockstep test = the "100%" metric:** `sh Tools/lockstep.sh <slug> <outdir> <frames> <press> [poke]` runs recomp and `--interp` on the same input and compares the hashes. PS is frame-locked, so they stay identical; isolated single-checkpoint differences that reconverge are interrupt-timing noise, a long run / final mismatch is a real bug. Rev A: 60000 frames of `rand1.txt` -> final state identical.
-- **R register = legit timing input:** PS `UpdateRNGSeed` returns `ld a,r ; xor l`; R counts every instruction incl. the VBlank busy-wait, so recomp (IRQs at sync points) and `--interp` (cycle exact) get different random numbers -> battles diverge without any miscompile. Test-only env `SMS_FIXED_R=1` (default in `Tools/lockstep.sh`): LD A,R returns a hash of its own execution count, in both builds (`sms_test_r()` in glue.c; hooked in codegen and in the vendored superzazu `z80.c` - the only local change to that file). Golvellius (18x `ld a,r`, reads V-counter `$7E`) and Sonic 1 still drift (from frame ~180 / ~2160, `$C007` off by one): most likely the same kind of timing input in an idle loop, NOT analysed yet.
-- **Results 2026-11-12 night (fixed engine, SMS_FIXED_R):** Rev A 36 map/dungeon scenarios + 7 NPC-script runs (all 182 scripts of table `$4773`) + 4 item runs (all 64 item IDs used from the menu) + 4 magic runs: every run ends state-identical to `--interp`, 0 misses, 0 `[stack]`. Function coverage of Rev A 72% (457/633); never-run = location-specific item/spell branches, battle-menu branches, some sound routines. All 10 PS builds + Miracle Warriors: 20000 frames of `rand1` lockstep-identical. Tracer: only 2 truncated traces in Rev A, both a harmless misread (`push hl` of RAM pointer `$C2A0` before `jp nc`), now suppressed (continuations must be < `$C000`); `SMSREC_TRUNC_LOG=1` prints truncation points.
-- **Scenario tool details:** boot frame 4500 for Rev A/USA/Brazil, **3000 for the 2.5 builds** (same RAM layout; menu has a 6th entry "Options"). `--npc FROM:TO` runs NPC scripts (`$C2DB`, mode `$0C`), `--menu K:FROM:TO[:FRAMES[:CHAR]]` drives player-menu option K (2 = items: item ID in slot 0; 1 = magic of character CHAR; 5 = 2.5 Options menu). Button 1 (A) = cancel, button 2 (B) = confirm; the menu takes input ~190 frames after the press; the item list starts on "NEXT".
-- **Gamepad (runner, untested by a human):** SDL GameController: D-pad/left stick, A/X = button 1, B/Y = button 2, Start, right shoulder or right trigger = x4 turbo. Hot-plug supported.
-- **2.5 retranslation result (step 1 done, 2026-11-12 night):** `ps-ja-en25` and `-literal`: 55 scenarios each (24 maps, 12 dungeons, all 182 NPC scripts, all 64 items, magic of all 4 characters, the 2.5 Options menu, forced ship/road loading) -> all state-identical to `--interp`, 0 misses, 0 `[stack]`; ~70% function coverage. Only deviation: literal `npc1` = sound-driver channel counters ($C000-$C1FF) one tick out of phase after frame ~5100 (a VBlank on the other side of a frame boundary; game state identical; inaudible).
-- **Settings HUD (runner, generic):** `runner/hud.{c,h}`: F1 / gamepad Back opens an overlay drawn into the 256x192 frame (own 5x7 font), emulation pauses meanwhile (`main.c sdl_frame_cb` loop). Games register options via `hud_set_options()` (+ `hud_set_info()` text lines, `hud_set_on_close()`). PS: `Common/PhantasyStar/ps_qol.c` registers EXP x, Meseta x, encounters %, auto-map window, walk speed; party LV/HP/MP + meseta shown (removed 2026-11-14 night: side panel); closing saves `ps_qol.ini` (cwd or `$PS_QOL_INI`). Headless check: env `SMS_HUD_SHOT=1` draws the HUD into `--dump-frame` PNGs. Overworld encounter table: same file offset `$C000` in every PS ROM (signature-checked), now scaled from a saved copy so it can change live.
-- **`[insn_hooks]` (engine, new):** game.toml `addr = [...]`, `func = ["..."]`, `resume = [...]` (opt. `bank`): at that instruction the generated code calls `int func(void)`; nonzero = continue at `resume` (original instructions skipped). The recompiled equivalent of a ROM-patch trampoline; hook C code reads/writes `g_z80` + memory (`#include "sms_runtime.h"`/`"z80_ops.h"`). Not applied in `--interp`/hybrid. **Walk speed x2** (2.5 patch idea, own code): 6 hooks in Rev A / USA / Brazil / AGES En (+ old `PhantasyStarSMSRecomp`/`PhantasyStarAgesRecomp`, which now use `Common/PhantasyStar/*.c`): frames per step $C265 (7/3), pixels per frame (2/4), follower anim `cp $0F`->7, anim timer 7->3, follower deltas +-2. Japan / Japan Rev 1 / AGES Ja / Korea are hooked too: `python -I Tools/ps_find_hooks.py "<ROM>"` (was ps_find_walk_hooks.py; `--update Games/<slug>/game.toml` rewrites the block; hook GROUPS walk / damage, each used only if all its patterns match once) finds the 6 sites by byte pattern (wildcards for jump targets; prints the `[insn_hooks]` block; refuses unless every pattern matches once; the 2.5 retranslation does not match - it has its own walk option). `mkgame.py --qol-hooks` adds the block found in the ROM. Verified: x2 scrolls twice as fast, the 4-member party follows in formation (screenshots), 20000-frame x2 runs clean on all 8 hooked builds, hooks off = lockstep identical.
-- **Battle coverage:** `ps_scenario.py --keys battle` + `PS_QOL_INI` with `encounter_percent = 200` (the QoL ROM-table patch applies to both builds, so lockstep still works): 14 battle scenarios (overworld lv 3/20, 2 dungeons) all identical to `--interp`. Rev A coverage now 75.5% (478/633).
-- **Golvellius drift analysed:** from frame ~127 the recompiled build takes the VBlank IRQ at a slightly different point (it is inside the IRQ handler's unrolled `outi` VRAM copy at the frame boundary, the interpreter is not), so its frame counter `$C007`/`$C83A` runs one tick ahead. After 6000 frames only 5 bytes differ (that counter + one enemy's animation position); player/game state identical. Cosmetic interrupt-phase offset of the sync-point IRQ model (deadline checked before an instruction's cycles are added), not a miscompile. Not fixed (would need a core timing-contract change).
-- **Coverage was the weak spot:** random soaks run only ~35% of the 633 Rev A functions. `Tools/ps_scenario.py` makes press+poke files that boot to Camineet (frame ~4500, mode 9), poke a level-N 4-member party, 24 items, 9999 meseta, then warp (`--map K` via `$C309` + mode 8, `--dungeon IDX:POS` via `$C30D/$C30C` + mode `$A`, `--mode M`) and play seeded random input. Press-file semantics: a directive holds keys until the next one (`F:A` then `F+8:` to release).
+## Gotchas
 
-## Gotchas learned
-
-- The engine keys code by `(bank, addr)`; `[jump_tables] bank` is the bank mapped at that address (slot-2 tables use the slot-2 bank, e.g. 12 for `$82E5`).
-- "entry trail" addresses in `dispatch_misses.log` are function entry ids (e.g. `0008` = `rst_08` VDP-address helper), not necessarily where the bad jump came from.
-- After editing the recompiler: rebuild `smsggrecomp/recompiler/build`, then `run_loop.ps1` (it regenerates). Never edit `generated/*.c`.
-- Python/heredoc edits of C source: `\n` inside C string literals gets mangled; prefer the Edit tool.
+- **One ninja per build folder**: a second start fails with "failed recompaction: Permission denied" (use
+  another `-Build <dir>`).
+- `check.ps1` aborts on the runner's stderr (PowerShell NativeCommandError): for regressions run the exe
+  directly (`SMS_NO_SAVE=1 <exe> <rom> --frames N --press-file ...`).
+- Patched-ROM file names contain `[ ]`: pass them from bash as `cygpath -m` paths (MSYS mangles them).
+- A `( ... ) &` wrapper reports "completed" at once while the job keeps running: wait on a log file or
+  marker.
+- "entry trail" addresses in `dispatch_misses.log` are function entry ids (e.g. `0008` = `rst_08`), not
+  where the bad jump came from.
+- Bash heredocs turn `\\` into `\` and mangle `\n` in C strings: write scripts with the Write tool.

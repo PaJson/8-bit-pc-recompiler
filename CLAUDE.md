@@ -10,7 +10,7 @@ the recompiler or runner.
 ## Docs: read what you need
 
 This file holds what applies to any task; details are in `Docs/notes/`. Those files are long (up to
-35 KB): search them for the feature, address or option name and read those sections, not the whole file.
+20 KB): search them for the feature, address or option name and read those sections, not the whole file.
 
 | File (in `Docs/notes/`) | Read before working on |
 | --- | --- |
@@ -21,11 +21,11 @@ This file holds what applies to any task; details are in `Docs/notes/`. Those fi
 | `golvellius-options.md` | Golvellius PC options and their hooks, password save slots, test routes |
 | `golvellius-maps.md` | Golvellius MAP tab, side panel, dungeon map, area names / cave info |
 | `golvellius-plus.md` | Our Golvellius ROM patch (build, bank rules, hooks, saves, options, map), PC build, slot preview |
-| `miracle-warriors.md` | MW ROM facts, options, map, Plus plan |
-| `engine.md` | Our recompiler / runner changes, idioms, reviews, Sonic regression |
-| `testing.md` | Lockstep, scenarios, coverage, diagnostic build, test env vars |
-| `launcher-and-release.md` | Launcher, art / titles, release zip, GitHub workflow, release flow |
-| `history.md` | Renames, moves, repo / license / going-public decisions, `main` ruleset, old plans |
+| `miracle-warriors.md` | MW ROM / RAM facts, options and hooks, map, side panel, slot preview, Plus plan |
+| `engine.md` | Recompiler (game.toml keys, insn hooks, idioms, misses), runner (CLI, saves, Pause, HUD, art, video, sound), Sonic, upstream changes |
+| `testing.md` | Lockstep, soaks, known drifts, coverage, diagnostic build, debug env vars, gotchas |
+| `launcher-and-release.md` | Launcher, patched ROMs, art / titles, release zip, Sandbox test, workflows, release flow |
+| `history.md` | Names, layout decisions, repos, licenses, public repo + `main` ruleset, new PC / moving the project |
 | `references.md` | Links (tools, disassemblies, audio references) |
 
 **Keeping docs current:** when behavior changes, edit the matching note in place so it describes how
