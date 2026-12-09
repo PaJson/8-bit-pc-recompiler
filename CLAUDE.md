@@ -7,12 +7,36 @@ ROM patch Golvellius Plus), Miracle Warriors; Sonic 1/2/Chaos only as engine reg
 The engine has its own `Recomp/smsggrecomp/CLAUDE.md` + `PRINCIPLES.md`: read them before touching
 the recompiler or runner.
 
+## Docs: read what you need
+
+This file holds what applies to any task; details are in `Docs/notes/`. Those files are long (up to
+80 KB): search them for the feature, address or option name and read those sections, not the whole file.
+
+| File (in `Docs/notes/`) | Read before working on |
+| --- | --- |
+| `phantasy-star.md` | Every PS build, ROM facts, all PS options and their hooks, PSRP |
+| `golvellius.md` | Golvellius ROM facts, options, maps, caves, panel |
+| `golvellius-plus.md` | Our Golvellius ROM patch (steps, options, RAM / bank 1 use), save-slot preview |
+| `miracle-warriors.md` | MW ROM facts, options, map, Plus plan |
+| `engine.md` | Our recompiler / runner changes, idioms, reviews, Sonic regression |
+| `testing.md` | Lockstep, scenarios, coverage, diagnostic build, test env vars |
+| `launcher-and-release.md` | Launcher, art / titles, release zip, GitHub workflow, release flow |
+| `history.md` | Renames, moves, repo / license / going-public decisions, `main` ruleset, old plans |
+| `references.md` | Links (tools, disassemblies, audio references) |
+
+**Keeping docs current:** when behavior changes, edit the matching note in place so it describes how
+things work now; no dated build logs (git, the PRs and `CHANGELOG.md` have those). Add to this file
+only what every task needs.
+
 ## Rules for every task
+
 - **Never commit or push without the user's explicit go-ahead.** Engine first: commit + push in
   `Recomp/smsggrecomp` (branch `sms-pc-recompiler`), then `git add Recomp/smsggrecomp` + commit here.
-- **`main` takes no direct pushes** (ruleset "Protect main branch", a copy of GHAADD's, no bypass): every
-  change here, even a one-line doc fix, goes on a branch + PR; the user merges once Check (`check`, a
-  required status check) has passed. No force push, no deleting `main`. Tags are not covered.
+- **`main` takes no direct pushes** (ruleset, no bypass): every change here, even a one-line doc fix,
+  goes on a branch + PR; the user merges once the required status check `check` has passed. No force
+  push, no deleting `main`. Tags are not covered.
+- Releases (repo is public): follow "Release flow" in `launcher-and-release.md`; tag only on the
+  user's word.
 - Nothing ROM-derived or SEGA artwork in git or in a release: no ROMs, `generated/`, game exes,
   captured `(title)` pictures, `Images/<platform>/`. Only `Images/*.png|ico` (the app's own art).
 - Every game option defaults to the original game; features are our own C hooks (`[insn_hooks]`,
@@ -24,13 +48,15 @@ the recompiler or runner.
 - Discuss big features with the user before building them.
 
 ## Toolchain
+
 MSYS2 `C:\msys64` (mingw64 gcc, cmake, ninja, SDL2), not on the normal PATH: bash
 `export PATH=/c/msys64/mingw64/bin:$PATH`, PowerShell `$env:PATH="C:\msys64\mingw64\bin;$env:PATH"`.
 Python scripts: `python -I`.
 
 ## Layout
+
 | Path | What |
-|---|---|
+| --- | --- |
 | `Games/<platform>/<slug>/` | one folder per ROM (made by `Tools/mkgame.py`): game.toml, CMakeLists, build/check/play.ps1 |
 | `ROMs/<platform>/` (+ `Patches/`, `Patched/`) | the user's ROMs and patch downloads (git-ignored) |
 | `Common/<platform>/<Game>/` | our per-game hook code (PS, Golvellius, MW) |
@@ -41,12 +67,12 @@ Python scripts: `python -I`.
 | `ThirdParty/` | files passed on unchanged (PSRP 2.6.1 zips) |
 | `Images/` | app art at top level (committed); `Images/<platform>/` = user's art (never commit) |
 | `Release/` | output of `Tools/make_release.py` (git-ignored) |
-| `Docs/notes/` | the detailed notes (below) |
 
 Paths from a game folder: ROM `../../../ROMs/sms/<file>`, engine `../../../Recomp/smsggrecomp`.
 
 ## Everyday commands
-```
+
+```sh
 python -I Tools/mkgame.py <slug> "<ROM file>" "<title>" [--platform sms] [--template ...] [--hooks ps|none]
 Games/sms/<slug>/build.ps1        # recompile + build (cmake --build alone does NOT regenerate)
 Games/sms/<slug>/play.ps1         # or Launcher.cmd
@@ -57,54 +83,28 @@ python -I Tools/make_release.py [--zip]                                     # re
 Tools/sandbox_test.ps1 [-Zip <zip>]                                        # test a release zip in Windows Sandbox
 ```
 
-## Testing essentials (details: Docs/notes/testing.md)
+## Testing essentials (details: `testing.md`)
+
 - Lockstep (recomp vs `--interp`, `SMS_FIXED_R=1`) with "final SAME" is the correctness metric;
   isolated one-checkpoint blips = interrupt timing. AGES En: lockstep with `PS_SOUND_CHIP=fm`.
 - `SMS_NO_SAVE=1` for reproducible runs; run the exe directly (check.ps1 aborts on stderr).
-- Any `[stack] call at ...` line or dispatch miss (`dispatch_misses.log`) is a bug to analyse
+- Any `[stack] call at ...` line or dispatch miss (`dispatch_misses.log`) is a bug to analyze
   statically (no hand-added entries from the log alone). Check "stopped after N frames" = requested.
 
 ## Gotchas
+
 - Bash tool: heredocs turn `\\` into `\` (and mangle `\n` in strings): write scripts with the Write tool.
 - MSYS mangles `[ ]` in paths: pass ROM paths as `cygpath -m` from bash.
 - One ninja per build dir at a time. Golvellius builds at -O1 (21 MB generated file).
 - `dispatch_manifest.txt` seeds the recompiler: delete stale/junk seeds when static analysis is fixed.
 - `[jump_tables] bank`: -1 for fixed-slot targets, the slot-2 bank otherwise.
 
-## Notes by area (read the matching file before working there)
-- `Docs/notes/phantasy-star.md`: every PS build, ROM facts, all PS options and their hooks, PSRP.
-- `Docs/notes/golvellius.md`: Golvellius ROM facts, options, maps, caves, panel.
-- `Docs/notes/golvellius-plus.md`: our Golvellius ROM patch (steps, options, RAM / bank 1 use), save-slot preview.
-- `Docs/notes/miracle-warriors.md`: MW ROM facts, options, map, Plus plan.
-- `Docs/notes/engine.md`: our recompiler / runner changes, idioms, reviews, Sonic regression.
-- `Docs/notes/testing.md`: lockstep, scenarios, coverage, diagnostic build, test env vars.
-- `Docs/notes/launcher-and-release.md`: launcher, art / titles, release zip + GitHub workflow.
-- `Docs/notes/history.md`: renames, moves, repo / license / going-public decisions, old plans.
-- `Docs/notes/references.md`: links (tools, disassemblies, audio references).
+## Current state (replace, don't append)
 
-## Current state (2026-11-25; update or delete when done)
-- Latest release **v0.4.0** (2026-11-25, tag on `ff04502`; PR #13 = release PR, feature PR #12): Golvellius
-  Plus options can be changed while playing (Pause -> button 1 SAVE GAME -> OPTIONS entry under slot 5; the
-  Pause SAVE GAME page sits two rows higher). Tested on the PC build, not played by the user yet except a
-  first test of the page (works); Game Over's SAVE GAME not re-tested. v0.3.0 (2026-11-25, tag on `e686f89`;
-  PR #10 = PRs #8 + #9): Golvellius Plus save-slot preview in the side panel; patch fix, the Game Over SAVE
-  GAME page no longer shifted by the scroll. Not played by the user yet: the slot preview, a Game Over save.
-  v0.2.0 = PRs #6 + #7 (launcher Build all, cancel a build, key help per device; Miracle Warriors save-slot
-  preview; not tested yet: a patched game in the Build all queue). v0.1.0-v0.1.4 = PRs #1-#5 (first release, corrected credits,
-  public repo + README.txt wording, "license" spelling, clearer README). The repo `PaJson/8-bit-pc-recompiler`
-  is PUBLIC since 2026-11-24 (history checked first: `Docs/notes/history.md`). Every release: the flow in
-  `Docs/notes/launcher-and-release.md` "Release flow" (release PR -> Check -> user merges -> tag on the
-  user's word). Other changes: branch + PR too (`main` takes no direct pushes, see the rules above).
-- Verified by the user (2026-11-24): the release zip in Windows Sandbox (launcher, Golvellius Plus, PS dark
-  dungeon refused + nothing on the map); by play: PS cave map, launcher text fitting, build progress bar,
-  launcher message cleared on moving, cover changes only after releasing a held direction. Nothing open.
-- Moved 2026-11-25: project is now `D:\Users\PaJson\Development\VSC\Projects\8-bit-PC-Recompiler` (was
-  `VS2026\Projects`; the user works in VS Code). All 28 build folders repaired with `Tools/rename_project.ps1
-  -RepairOnly`, Launcher rebuilt OK; each game recompiles fully on its next build. Claude Code data copied
-  to the new path's folder.
-- Golvellius Plus slot preview details + test route: `Docs/notes/golvellius-plus.md` "Save-slot preview".
-- Ruleset 2026-11-25 (user): `main` protected like GHAADD (`Docs/notes/history.md`, "Ruleset on main").
-- Decided: all profiles (Sonic too) stay in the release; American spelling in project texts.
-- Next (user's plan): new profiles Golden Axe Warrior, Ultima IV, Wonder Boy, Ys (their ROMs are in
+- Latest release v0.4.0.
+- Not yet tested by the user: Golvellius Plus save-slot preview; saving from Game Over (also not
+  re-tested since the in-game OPTIONS entry); a patched game in the launcher's Build all queue.
+- All game profiles (Sonic too) stay in the release.
+- Next (user's plan): new profiles Golden Axe Warrior, Ultima IV, Wonder Boy, Ys (ROMs are in
   `ROMs/sms/`; discuss each before building). Later: MSYS2 MINGW64 -> UCRT64 (setup-msys2 deprecation
   warning; dev PC, workflows, bundled compiler).
