@@ -1,7 +1,7 @@
 /*
  * gv_cave.c - Golvellius dungeon maps (side panel + HUD MAP tab), drawn from the ROM's own dungeon data.
  *
- * Found in the ROM (CLAUDE.md "Golvellius caves / dungeons"):
+ * Found in the ROM (Docs/notes/golvellius-maps.md "Dungeon map"):
  *   entering a dungeon ($1D11): $CAD7 = its id 0..8 (0 = the New Game start area); odd ids = top-down
  *              (mode $C802 = 8), even = side-view (mode 7; also the New Game start area, id 0). Modes 8 / 7
  *              are stored only by $1D96 / $1DD3. (The hero object type $C100 is not usable: it changes

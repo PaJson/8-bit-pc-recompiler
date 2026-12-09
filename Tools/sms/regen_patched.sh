@@ -2,7 +2,7 @@
 # Make the patched Japanese ROMs from the official release zip (ROMs/Patches/...) and regenerate their game
 # folders. Retranslation 2.6.1 (PSRP, SMS Power), English and English literal; base = the original Japan ROM
 # (the BPS patches check its CRC32).
-# Patch-specific facts (found by static analysis of the patched ROMs, see CLAUDE.md "Patched ROMs"):
+# Patch-specific facts (found by static analysis of the patched ROMs, see Docs/notes/phantasy-star.md "PSRP 2.6.1 builds"):
 #   * the retranslation adds an options-menu entry: the menu table at $33B8 has 6 entries (stock: 5).
 #   * its text decompressor does `ld a,(hl) ; inc hl ; push hl ; ld l,a ; ld h,TABLE>>8 ; ld l,(hl) ; inc h ;
 #     jp (hl)`: a 256-byte low-byte table, targets in the next page. 2.6.1 EN: bank 30 $4E00 (page $4F);

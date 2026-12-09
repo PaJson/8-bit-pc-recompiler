@@ -28,22 +28,28 @@
 ;   game asks SAVE THIS GAME? (NO first; such a save continues at L14 like LAST GAME CONTINUE).
 ;   The status screen says "1 SAVE" and "2 MAP" under its frame (letters in tiles the unpause reloads).
 ;   Once a slot is used, the title's cursors start on CONTINUE and on SAVE.
-; Step 6: OPTIONS page (title -> OPTIONS): TEXT FIXES, MAP FIXES, SWORD HIT FIX, CAVE DOWN SPEED,
-;   KEEP GOLD, GOLD DROPS / DAMAGE DEALT / DAMAGE RECEIVED x0-x10, OVERWORLD SPEED 1X-4X (the hero's
-;   1-pixel overworld step runs up to 2 times per frame, with every check of the game); '*' marks the
-;   original game's values.
-; The map: the overworld's Pause screen + button 2 = a 13 x 14 grid of the screens seen in this game
-;   (area colours, a dot = its cave entered, your screen blinks), button 1 on a square = its page (area,
-;   what its cave holds, the advice text; only for caves entered); kept with every save slot. Kept in battery
-;   RAM (not shown as a slot), loaded into RAM at the first frame wait after power-on, so everything,
-;   the intro demo included, uses them; saved when the page is left. Every default = the original game.
+; Step 6: OPTIONS page (title -> OPTIONS, and Pause -> SAVE GAME -> OPTIONS), two pages: TEXT FIXES,
+;   MAP FIXES, SWORD HIT FIX, SWORD REACH, EASY CAVE ENTRY, CAVE DOWN SPEED, OVERWORLD SPEED, KEEP GOLD;
+;   then GOLD DROPS / DAMAGE DEALT / DAMAGE RECEIVED 0X-10X. '*' marks the original game's values. The
+;   options are kept in battery RAM (not shown as a slot), loaded into RAM at the first frame wait after
+;   power-on, so everything, the intro demo included, uses them; saved when the page is left. Every
+;   default = the original game.
 ;   What each does (hooks below): TEXT FIXES = the 5 typos of the English ROM (PASSWARD, 3 x GOLD for
 ;   FIND, DESGINED in the credits), MAP FIXES = the SMS Power bug fix (screen C5's own room, screen H4's
 ;   cave graphic), SWORD HIT FIX = every swing can hit (an enemy's hit cooldown counts down only
 ;   while the sword touches it, so what a swing leaves of it used to swallow the next swing's hit:
-;   now the first contact of each new swing starts with the cooldown at 0), SWORD REACH = the sword's hit area 4 / 8 pixels wider on every side, CAVE DOWN
-;   SPEED = the hero walks down faster in top-down caves, KEEP GOLD = a continue does not halve the
-;   gold, multipliers = gold dropped by enemies, sword damage, damage taken (healing unchanged).
+;   now the first contact of each new swing starts with the cooldown at 0), SWORD REACH = the sword's
+;   hit area 4 / 8 pixels wider on every side, EASY CAVE ENTRY = a cave is entered when the hero is
+;   in line with the entrance on one axis (HALF) or up to 8 px off on both (QUARTER), CAVE DOWN SPEED
+;   = the hero walks down faster in top-down caves (1X / 1.5X / 2X), OVERWORLD SPEED 1X / 1.5X / 2X =
+;   the hero's 1-pixel overworld step runs up to 2 times per frame, with every check of the game,
+;   KEEP GOLD = a continue does not halve the gold, multipliers = gold dropped by enemies, sword
+;   damage, damage taken (healing unchanged).
+; The map: the overworld's Pause screen + button 2 = a 13 x 14 grid of the screens seen in this game
+;   (area colours; once a square's cave was entered a mark in its corner: white = a cave, black =
+;   Winkle, white with a black centre = a dungeon; your screen blinks), button 1 on a square = its
+;   page (area, a half-size picture, what its cave holds, the advice text; only for caves entered);
+;   kept with every save slot.
 ;
 ; Memory: banks 0 and 1 are always in slots 0/1 ($0000-$7FFF; the game never remaps them),
 ; slot 2 ($8000-$BFFF) is switched by the game (register $FFFF) and also shows the battery RAM

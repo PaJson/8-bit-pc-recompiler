@@ -17,7 +17,7 @@
  * only if the inventory still holds the same items as when the HUD opened.
  *
  * Names: the game's own (ROM table ItemNames, found by its first entries; English ROMs) or our
- * names from ps_item_names.txt (game folder, else Common/PhantasyStar/, or $PS_ITEM_NAMES); toggled
+ * names from ps_item_names.txt (game folder, else Common/sms/PhantasyStar/, or $PS_ITEM_NAMES); toggled
  * on the page, ini key item_names. HUD only - the game's menus keep the ROM names.
  */
 #include <stdint.h>

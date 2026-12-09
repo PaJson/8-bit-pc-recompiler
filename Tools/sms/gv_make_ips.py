@@ -2,7 +2,7 @@
 
     python -I Tools/sms/gv_make_ips.py <Golvellius ROM> <out.ips> [--base <patch>] [--rom <out.sms>]
 
-Contents (the same data as the recompiled build's options, Common/Golvellius/gv_qol.c):
+Contents (the same data as the recompiled build's options, Common/sms/Golvellius/gv_qol.c):
   MAP FIXES  - SMS Power's "Golvellius SMS Bugfix" bytes: $15CB9 $8E -> $7E (screen C5 gets its own
                room), $15E16 $94 -> $2B (cave graphic of screen H5)
   TEXT FIXES - the 5 certain typos, same length, found by their original bytes: Winkle's "PASSWARD",
