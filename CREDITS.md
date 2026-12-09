@@ -49,7 +49,7 @@ options; everything is our own implementation.
 
 | Software | Author / license | Used for |
 | --- | --- | --- |
-| MSYS2 MinGW-w64 packages: GCC, binutils, the mingw-w64 runtime and their dependencies (complete packages) | The GNU project, the mingw-w64 project and the other upstream authors, packaged by MSYS2 (<https://www.msys2.org/>); GCC and binutils GPL-3.0, the GCC runtime libraries with the GCC Runtime Library Exception; every package's license in `Engine\Compiler\mingw64\share\licenses\` | The C compiler that builds each game on the player's PC. Versions and where to get their sources: `Engine\Compiler\SOURCES.txt`. |
+| MSYS2 MinGW-w64 packages: GCC, binutils, the mingw-w64 runtime and their dependencies (complete packages) | The GNU project, the mingw-w64 project and the other upstream authors, packaged by MSYS2 (<https://www.msys2.org/>); GCC and binutils GPL-3.0, the GCC runtime libraries with the GCC Runtime Library Exception, the mingw-w64 runtime under its own terms (`crt\COPYING.MinGW-w64-runtime.txt`); every package's license in `Engine\Compiler\mingw64\share\licenses\` | The C compiler that builds each game on the player's PC. Its runtime (the mingw-w64 startup code and `libmingwex`, `libgcc`) is linked into `Launcher.exe`, `SmsRecomp.exe`, `SmsInterp.exe` and every game exe. Versions and where to get their sources: `Engine\Compiler\SOURCES.txt`. |
 | SDL2 (MSYS2's sdl2-compat) and SDL3 | Sam Lantinga and contributors, zlib license | Window, graphics, sound and gamepads of the launcher and the games. |
 | GNU libiconv (`libiconv-2.dll`) | The GNU project, LGPL-2.1-or-later; license and sources as for the compiler packages above | Needed by SDL3. |
 

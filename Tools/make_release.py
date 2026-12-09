@@ -249,6 +249,11 @@ def main():
     for plat, exe in RECOMPILERS.items():
         cp(os.path.join(eng, "recompiler", "build", exe), os.path.join(e, exe))
     run([sys.executable, "-I", os.path.join(ROOT, "Tools", "make_toolchain.py"), os.path.join(e, "Compiler"), "--msys", msys], env)
+    # The runtime linked into every exe we ship (mingw-w64 CRT, libgcc): its license must travel with
+    # the release (CREDITS.md points here).
+    for n in ("crt/COPYING.MinGW-w64-runtime.txt", "crt/COPYING.MinGW-w64.txt", "libgcc", "gcc"):
+        if not os.path.exists(os.path.join(e, "Compiler", "mingw64", "share", "licenses", *n.split("/"))):
+            sys.exit("release: Engine/Compiler/mingw64/share/licenses/%s missing (the runtime's license)" % n)
     with open(os.path.join(kit, "kit_flags.txt")) as f:
         defs = [d for d in f.read().strip().split(";") if d]
     k = os.path.join(e, "sms")
