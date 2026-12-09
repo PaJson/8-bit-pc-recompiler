@@ -1,136 +1,230 @@
-# Engine (recompiler / runner) notes
+# Engine (recompiler and runner)
 
-*Moved here word for word from CLAUDE.md on 2026-11-24 (the dates in the text are when each note was written; later notes can correct earlier ones). CLAUDE.md keeps the rules for every task and lists all notes files.*
+Our fork of mstan's `smsggrecomp` (`Recomp/smsggrecomp`, branch `sms-pc-recompiler` on `PaJson/smsggrecomp`):
+what we changed and how it works now. The engine's own `CLAUDE.md` + `PRINCIPLES.md` are the rules for
+working in it. Test methods and debug env vars: `testing.md`. Git workflow for engine commits: CLAUDE.md.
 
-## Quit prompt, PS RUN AWAY (2026-11-24)  *(part; the rest of this section is in another notes file)*
+## Making a game
 
-- **Rebuilding after a `game.toml` hook change:** `cmake --build` does NOT regenerate (build dirs have `SMSGG_REGENERATE=OFF`);
-  run the game's `build.ps1` or `SmsRecomp.exe <rom> --game game.toml` in the game folder first.
-
-## Multi-ROM workflow (2026-11-12)
-
-One recompiled build per ROM, each in `Games/<slug>/`, made by a generator so it is reproducible:
+```text
+python -I Tools/mkgame.py <slug> "<file in ROMs/<platform>/>" "<window title>" [--platform sms]
+    [--template ps_reva|sonic1|sms_generic] [--hooks ps|none] [--auto-tables] [--qol-hooks] [--unrolled]
+    [--byte-table ADDR:BANK:COUNT:PAGE] [--table-count ADDR=N] [--banked ADDR:BANK]
+Games/sms/<slug>/build.ps1    # recompile ROM -> C (generated/), build the exe (build/)
+Games/sms/<slug>/check.ps1 -Frames 20000 -Press ..\..\..\Tools\test_input\rand1.txt
+Games/sms/<slug>/play.ps1 [-Scale 3] [-Speed 1.0]    # saves in Games/sms/<slug>/saves/ (SMS_SAVE_DIR)
 ```
-python -I Tools/mkgame.py <slug> "<file in ROMs/<platform>/>" "<window title>" [--platform sms] [--template ps_reva|sonic1|sms_generic] [--hooks ps|none]
-        [--auto-tables]                     # PS only: detect [jump_tables] with Tools/ps_find_tables.py
-        [--byte-table ADDR:BANK:COUNT:PAGE] [--table-count ADDR=N] [--banked ADDR:BANK]
-Games/sms/<slug>/build.ps1                  # recompile ROM -> C, build the runner (needs recompiler/build/SmsRecomp.exe)
-Games/sms/<slug>/check.ps1 -Frames 20000 -Press ..\..\..\Tools\test_input\rand1.txt   # headless soak, lists dispatch misses
-Games/sms/<slug>/play.ps1 [-Scale 3] [-Speed 1.0]   # saves go to Games/sms/<slug>/saves/ (env SMS_SAVE_DIR, new)
-sh Tools/verify_game.sh <slug>              # build + compare recompiled vs --interp frames on a scripted input
-```
-`game.toml` `rom = "../../../ROMs/sms/<file>"` (relative to the game folder; `CMakeLists` default `SMSGG_ROOT = ../../../Recomp/smsggrecomp`).
-Every generated build is tied to its ROM's CRC32 (the runner refuses another ROM). Launcher app: see "Launcher" in the QoL / feature ToDo below.
 
-**Path gotcha:** the project path (`D:\Users\PaJson\Development\VSC\Projects\8-bit-PC-Recompiler`) no longer has spaces or `#` (folders moved / renamed 2026-11-22 and 2026-11-23; `VS2026\Projects` moved to `VSC\Projects` on 2026-11-25, build folders repaired with `Tools/rename_project.ps1 -RepairOnly`). Still quote paths in scripts (other machines / clones). Folder depth matters: game folders are 3 levels below the root (`Games/sms/<slug>`).
+- `--auto-tables` = PS only (`Tools/sms/ps_find_tables.py`); `--qol-hooks` adds the PS `[insn_hooks]`
+  block found in the ROM; `--unrolled` registers unrolled block-I/O runs (Golvellius).
+- `game.toml` `rom = "../../../ROMs/sms/<file>"`; `CMakeLists` default `SMSGG_ROOT =
+  ../../../Recomp/smsggrecomp`. `mkgame.py` writes a header from the ROM (name, file, size, banks, CRC32,
+  template). Every build is tied to its ROM's CRC32 (the exe refuses another ROM).
+- **`cmake --build` does NOT regenerate** (build folders have `SMSGG_REGENERATE=OFF`): after a `game.toml`
+  change run `build.ps1` (or `SmsRecomp.exe <rom> --game game.toml` in the game folder).
+- Build folders store absolute paths: `tools/repair_moved_build.ps1 -Build <dir>` (run by every
+  `build.ps1` / `Launcher/build.ps1`) repairs a moved one in place; its first build then recompiles fully.
+- `Tools/sms/regen_all.sh <outdir> [slug...]` regenerates games into a scratch folder (passes ROMs as
+  Windows paths: MSYS does not convert `/d/...` arguments with `[ ]`); compare two recompilers with `diff -r`.
 
-## Status (as of 2026-11-11)
+## Recompiler
 
-> Note 2026-11-24: "uncommitted" below means at that time; all of it was committed and pushed since (engine branch `sms-pc-recompiler` on `PaJson/smsggrecomp`).
+### `game.toml` keys
 
-DONE
-1. Forks cloned, submodule initialised, toolchain installed, recompiler + runner build; first Phantasy Star recompile boots.
-2. `game.toml` has `[jump_tables]` for all computed-jump tables (16; see below).
-3. **Three engine bugs fixed in `smsggrecomp` (uncommitted, in the user's fork working tree):**
-   - `recompiler/src/function_finder.{h,c}`: `BankState.hl_known` + `bank_write_reg()`; `bankstate_step` now understands the mapper idiom `ld hl,$FFFx ; ld (hl),n|a` (PS `CallSndUpdate`: `ld hl,$FFFF ; ld (hl),12 ; jp $8043`). Before this, bank-12 sound code was decoded from the default slot-2 bank (garbage).
-   - `function_finder.c trace_function`: a `jp`/`jp cc` that crosses a 16 KB mapper slot is never treated as intra-function (target bank is decided by mapper writes); left as an external tail jump so discovery registers the right `(bank,addr)`.
-   - `function_finder.c trace_function` + `code_generator.c` (JUMP case + label collection): **`ld rr,cont ; push rr ; jp T`** is now a call to T with explicit continuation (same `_csp` contract as the existing computed-call `jp (hl)` form). PS's sound driver uses this a lot; before, T's `ret` returned from the whole C function and music/sound never started.
-   - (diagnostic only) `runner/glue.c`: SMS_DIFF_TRACE tail printing.
-   Sonic ROMs are not available here, so **these changes are untested against the Sonic pilots** — consider upstreaming/regression-testing before relying on them.
-4. Result: with Rev A, frame 1499 **framebuffer, CRAM, VRAM-regs, banks are byte-identical to the interpreter** (title screen "PHANTASY STAR / START / CONTINUE" renders).
+- `[game]` `output_prefix`, `display_name` (window title `"<name> - recompiled"`), `platform` (`sms` /
+  `gg`), `rom`; `[mapper] kind = "sega"`; `[ram_layout]` (optional per-game RAM addresses).
+- `[hooks]` `on_post_reset`, `on_frame_pre`, `on_frame_post` = C functions of the game's hook code, called
+  from the runner (`g_game_spec`).
+- `[jump_tables]` `addr`, `bank`, `count`, optional `page` (>= 0 = a 256-byte **byte table**: target =
+  `(page << 8) | byte`). `bank` = the bank mapped at the table: **-1 for fixed-slot targets**, the slot-2
+  bank otherwise; a wrong bank makes bogus `func_XXXX_bN` copies.
+- `[functions]` `extra` (entries), `banked = [addr, bank, ...]` (entries in a slot-2 bank), `blacklist`.
+- `[insn_hooks]` `addr`, `func`, `resume`, optional `bank`: at that instruction the generated code calls
+  `int func(void)`. **0** = run the original instructions; **non-zero** = continue at `resume` (original
+  instructions skipped); **2** = return from the current C function at once. **Result 2 does not pop the
+  Z80 return address**: a hook that stands for a RET must do `g_z80.sp += 2` itself (`mw_step_gate`).
+  An `addr` that is no instruction start of a recompiled function is an error (`[cg_emit] ERROR: ... hook
+  NOT applied`). Hooks read / write `g_z80` and memory (`sms_runtime.h`, `z80_ops.h`). Not applied in
+  `--interp` or the hybrid interpreter.
+- Hook code that runs game routines uses `call_by_address(addr)` (push a dummy return address first when
+  the routine is a generated function that pops it) or `call_game`.
 
-IN PROGRESS / KNOWN ISSUES
-- (FIXED 2026-11-11) The 2 sound-driver misses (`0x8473`/`0x8509`) were caused by `trace_computed_call` walking back across an unconditional `jp (hl)` and mis-pairing `jp $8473` (at `$852F`) with the earlier `push hl`. Fix: the backward scan now also stops at any unconditional JUMP (`function_finder.c`). Result: 0 misses, 100% static over 3000 frames; framebuffer/CRAM/VDP regs identical to `--interp` at frames 300/1499/2999 (RAM differs only in stack/timing-dependent bytes because interrupts are taken at sync points, not mid-instruction).
-- (FIXED 2026-11-11, later) **Window title**: `[game] display_name` in game.toml -> `g_game_spec.display_name` -> window title (`runner/main.c`). Done.
-- (FIXED 2026-11-11) **Battery SRAM modelled** in `runner/glue.c`: `$FFFC` bit3 maps 16 KB cart RAM over slot 2, bit2 selects the page; persisted to `<rom>.sav` (flushed on unmap and at exit). Verified headless that the game initialises it (`<rom>.sav` gets the `PHANTASY STAR  BACKUP RAM PROGRAMMED BY` header); an actual SAVE -> restart -> CONTINUE round trip is still untested. `-DSMS_NO_SRAM` disables it (debug).
-- (FIXED 2026-11-11) **Stack-imbalance bug in the sound driver trampolines** (`ld hl,cont ; jp $851C`, where `$851C` starts with `push hl`): new `trace_trampoline_call()` in `function_finder.c` + codegen (`code_generator.c` JUMP case/labels). Symptom was: VInt epilogue restored wrong `$FFFC/$FFFF` (bank regs), so later tile loads read the wrong bank -> garbled story text. Verified: all VInt epilogue `$FFFC` restores = 0x80; intro story text + first-person dungeon view render at frame 3000 with scripted input.
-- (DONE 2026-11-11) **16 jump tables** in game.toml now (all `GetPtrAndJump` ($00E6) tables found by scanning the ROM for `ld hl,TBL ; call/jp $00E6`, counts from `.dw` lists in ps1.asm). Result: **460 functions, 0 dispatch misses, 100% static**, over 11000 frames of scripted input (`--press-file`), and frames 6000/11000 are pixel-identical to `--interp`.
-- New runner option `--press-file <file>` (lines `FRAME:KEYS`); press table size 1024. Generate with python, e.g. A for 6 frames every 90 frames.
-- (DONE 2026-11-11) **Auto-map v1** (`PhantasyStarSMSRecomp/ps_automap.c`): read-only observer. New engine feature **`[hooks]` in game.toml** (`on_post_reset`, `on_frame_pre`, `on_frame_post` = names of C functions defined in the game dir; generated into `g_game_spec`; called from `glue.c frame_completed`). The map is a second SDL window (hidden outside dungeons; closing it just hides it - `host_sdl.c` treats windows tagged `SDL_SetWindowData(w,"aux",..)` specially). Data: `$C202` mode (`$0B` = dungeon), `$C30C` pos (y*16+x), `$C30A&3` dir (0=north -y, 1=east +x, 2=south +y, 3=west -x; corrected 2026-11-13), `$C30D` index, `$CB00` 16x16 cells (`&7`: 0 floor, 1 wall, 2-3 doors, bit3 object). Memory of explored cells is keyed by a hash of the wall layout. Verified headless via `PS_AUTOMAP_ASCII=1` (+ `--poke` to force a dungeon); the SDL window ran without crashing but its appearance is **not yet seen by a human**.
-- `--poke FRAME:ADDR=VAL` (hex, repeatable) writes RAM at a frame boundary - used to jump into a dungeon for testing: `--poke 3200:C202=0A --poke 3200:C30D=04 ...` then `--poke 3500:C202=0B --poke 3500:C30C=11`.
-- Not yet done for the map: persist explored cells to disk, in-window embedding (currently a separate window), cell-type legend (types 4-7 and the `$0C/$0D` stairs are unverified), road/overworld modes.
-- (DONE 2026-11-11) **QoL v1** (`PhantasyStarSMSRecomp/ps_qol.c`, config `ps_qol.ini`, sample `ps_qol.ini.sample`; all defaults = original game): `exp_multiplier`, `meseta_multiplier` (scaled in RAM once right after battle setup stores `$C2D0` / `$C2DD-DF`), `encounter_percent` (overworld rate table patched in the in-memory ROM copy at start-up: bank 3 `$8000`, 3 maps x 64 x (rate,zone); dungeon chance `$C2E3` scaled while mode `$0B`). Hooks used: `on_post_reset`, `on_frame_post` (now wired in `main.c`/`glue.c`); `glue_rom_image()` gives a writable ROM view. Logic verified with `--poke`, not in a real battle yet. Speed: `--speed N` (window mode) and hold **TAB** = x4 turbo (audio is skipped while off realtime). Keys: arrows, Z = button 1, X = button 2, Enter = Start, Esc = quit.
-- (DONE 2026-11-11) 17th jump table `$4773` (182 entries, helper `$4769`: `ld de,TBL-2 ; call $4769`). Random-input soak test: 3 x 60000 frames (`Tools/test_input/rand{1,2,3}.txt`, generated with python `random`) -> **0 dispatch misses**, 100% static, on both Rev A and the AGES ROM. Use `SMS_NO_SAVE=1` for reproducible test runs (otherwise the `.sav` written by one run changes the next).
-- Jump-table `bank` rule: use `-1` for tables whose targets live in the fixed slots 0/1 (banks 0/1 never remap in PS), the bank number only for slot-2 tables (sound driver = 12). A wrong bank creates bogus `func_XXXX_bN` copies.
-- **dispatch_manifest.txt pollution**: the runner appends every dispatch miss to `dispatch_manifest.txt` (profile-guided seeds read by SmsRecomp). Early broken builds put junk in it (bogus functions like `func_48CF_b1`). It was deleted; if functions appear that the static analysis cannot explain, delete the manifests (game dir + `build/`) and regenerate.
-- **Debug tooling added this session**: `SMS_VDPLOG=<file>` (every VDP port write: frame, port, value, pc, stack words, last 6 function entries) works in recomp AND `--interp`; `cmake -DSMSGG_NATIVE_SPANS=OFF`; `SMS_DIFF_*` harness is noisy for outer functions (interrupt placement differs) but reliable for leaf functions; a good bug-finding signal is `SMS_RAM_WATCH=FFFC` (all epilogue restores must be 0x80).
-- Scripted play for tests: `--press FRAME:KEYS` (A=button1, B=button2, S=start, UDLR). `/tmp/P.txt`-style script used: A pressed for 8 frames at 400,600,800,... -> intro story -> game. Image compare recomp vs interp is only meaningful for static scenes (timing differs).
-- Audio is untested by ear (PSG and the new YM2413 FM path); see "FM audio" below.
-- Generated C has comments like `op $3A` for some opcodes — cosmetic only.
+### Idioms the analysis handles (`function_finder.c`, `code_generator.c`)
 
-## Engine changes made in the user's smsggrecomp fork (all UNCOMMITTED)
+- Mapper writes `ld hl,$FFFx ; ld (hl),n|a` (`BankState.hl_known`); a `jp` / `jp cc` that crosses a 16 KB
+  slot is an external tail jump (its target registered as a function, also for `jp cc`).
+- **Pagers** (`detect_pager`): a routine that writes the mapper and returns counts only if its
+  straight-line walk reaches an unconditional `ret`; an instruction that loads A unpredictably (`ld a,(nn)`)
+  makes A unknown until a constant load, and a mapper write of an unknown A cancels the pager.
+- Continuations: `ld rr,cont ; push rr ; jp T` = a call to T with continuation; `ld hl,cont ; jp T` where
+  `T: push hl` (`trace_trampoline_call`); `ld de,cont ; push de ; call F` where F drops its own return
+  (`trace_push_call`: PS LABEL_787B `pop hl ; ret`); a jump to ANOTHER function while this function's own
+  constant continuation is on the stack = a call with that continuation (`trace_tail_jump_cont`, MW sound
+  driver `$8F60`). Continuations must be < `$C000`.
+- Computed jumps: `push hl ; ... ; ret` and `push target ; ... ; ret [cc]` (`trace_ret_jump`, a RET
+  reachable without the push stays a plain return at run time); cross-block `push target ; ... ; ret`
+  through the forward stack-shape dataflow `ret_dataflow` (only on a complete trace; claims only when all
+  paths agree; a RET with a non-constant target only when no path goes through a "callee dropped its
+  return" edge and the pushed register is set in the push's own block).
+- A path-dependent push before `jp (hl)` (Golvellius `$3D50`): the push records SP in `_ccsp_<jp>` and the
+  jump is a computed call only when SP matches (`G_AMB_*`); other path-dependent forms print a WARNING.
+- Backward push / pop scans treat `inc sp ; inc sp` as a pop, give up at `dec sp`, `ld sp,..`, `ex
+  (sp),hl/ix/iy` and any CALL / RST (a call's result is not the pushed value).
+- **Fall-through gaps**: when the next emitted instruction is not the Z80 successor (overlapping decodes
+  from data decoded as code), `fallthrough_gap()` emits an explicit jump; `[cg_emit] N fall-through gaps`,
+  list with `SMSREC_GAP_LOG=1`. All cases seen were in data decoded as code.
+- Discovery uses only the `visible` entries of the trace (an old bug made the function ORDER depend on
+  memory layout).
 
-> Note 2026-11-24: since committed and pushed (engine branch `sms-pc-recompiler`); "UNCOMMITTED" is historical.
+### Call contract and its limit
 
-`recompiler/src/function_finder.{c,h}`: HL-based mapper-write tracking; cross-slot jp = external; push-continuation / trampoline / conditional-jump continuation idioms (`trace_computed_call`, `trace_trampoline_call`, JUMP break fix); `TraceResult.rom/bank`.
-`recompiler/src/code_generator.c`: the matching codegen; `[game] display_name`; `[hooks]`.
-`recompiler/src/game_config.{c,h}`: `display_name`, `[hooks]`.
-`runner/glue.c`: SRAM model, FM ports, hook calls, `SMS_VDPLOG`, interp pc/sp tracing, diag prints. `runner/main.c`: window title, `--press-file`, `--poke`, press table 1024. `runner/host_sdl.c`: aux-window close handling. `runner/audio/*`: emu2413, ym2413, `psg_set_aux_mixer`. `cmake/SmsGame.cmake`: `SMSGG_NATIVE_SPANS` option, new audio sources.
-Added 2026-11-12 (all uncommitted):
-- `function_finder.c detect_pager`: a pager only counts if its straight-line walk reaches an unconditional `ret`. The retranslation's `$0486` (`ld a,29 ; ld ($FFFE),a ; push ix ; call ... ; ld a,1 ; ld ($FFFE),a ; ret`) was taken for a permanent slot-1 switch -> 43 MB of generated C (data in bank 25/29 decoded as code).
-- `function_finder.c` discovery: a `jp cc,T` that crosses a 16 KB slot (emitted as `call_by_address`) now registers T as a function (only unconditional tail jumps were registered before). (The temporary debug env `SMSREC_PAGER_LOOSE` is gone from the code: checked 2026-11-21.)
-- `game_config`/`main_sms.c`: `[jump_tables] page = [...]` (>=0 = byte table, target = `(page<<8)|byte`) and `[functions] banked = [addr, bank, ...]`.
-- `runner/glue.c`: `SMS_SAVE_DIR` (save file = `<dir>/<rom name>.sav`), dispatch-miss log prints the slot banks.
-- `runner/host_sdl.c` + `main.c`: **audio follows the emulation speed** (TAB turbo x4 / `--speed N`): the PSG/FM stream is resampled as `src_rate*speed` (pitched-up fast-forward instead of silence) and the queue is capped at 0.5 s. Needs a human listen.
+The codegen decides "returned normally / dropped its return / unwound" from SP alone. A callee-clean
+routine (pop return ; pop argument ; push return ; ret) would be mishandled. `python -I
+Tools/sms/stack_shapes.py Games/sms/<slug>/generated/*_full.c` lists every pop / `ex (sp)` / `inc sp` of a
+word a function did not push itself; no callee-clean routine in any of our games. **Run it on every new
+game.** A robust variant would compare the word below SP after the call with the return address.
 
-Added 2026-11-12 night (all uncommitted): `function_finder.c` `trace_push_call()` + `push_feeds_call()` (push-cont + call where the callee pops its own return), continuations must be < `$C000`, `SMSREC_TRUNC_LOG`; `code_generator.c` push-call continuation (`== 2) goto L_cont`), `sms_call_unbalanced()` check after every call form, `sms_test_r()` for LD A,R, `[insn_hooks]` emission; `game_config.{c,h}` `[insn_hooks]`; `runner/glue.c` `sms_call_unbalanced`, `sms_test_r` (`SMS_FIXED_R`), coverage (`SMS_COVERAGE`), state log (`SMS_STATE_LOG/EVERY/SKIP`), `SMS_HUD_SHOT`; `runner/main.c` growable sorted press/poke tables + `--poke-file`, HUD pause loop; `runner/host_sdl.c` gamepad + HUD keys; `runner/hud.{c,h}` (new); `runner/include/sms_runtime.h` coverage hook in `sms_enter`; `runner/external/superzazu/z80.c` LD A,R via `sms_test_r` (only local change to the vendored file); `cmake/SmsGame.cmake` adds `hud.c`. Tests in `tests/*selftest.c` were NOT rebuilt - they may need stubs for `sms_call_unbalanced`/`sms_test_r`/`g_cov_on`.
+### Dispatch misses and manifests
 
-Sonic regression (2026-11-12): see "Sonic / other games" below.
+- A miss = a jump target that is not a recompiled function; the hybrid interpreter runs it and the runner
+  logs it in `dispatch_misses.log` (with the slot banks) and appends it to `build/dispatch_manifest.txt`
+  (seeds for the next regeneration). Resolve misses by static analysis, never by adding the logged address
+  alone. **Delete stale / junk seeds** when the analysis is fixed (early broken builds left bogus
+  functions).
+- Method for a miss: search the address as a little-endian word in the ROM; it usually sits in a pointer
+  table; dump the words around it, add `[jump_tables]`. Helpers: `Tools/sms/find_ptr_tables.py` (GetPtr
+  helpers, MW), `Tools/sms/ps_find_tables.py`, `Tools/sms/unrolled_runs.py`, `Tools/sms/z80dis.c`.
+- Calls into banks appended at run time (`glue_add_rom_bank`, PS SOUND CHIP) run in the hybrid interpreter
+  silently (no miss log, no seed).
+- Generated C has comments like `op $3A` for some opcodes: cosmetic.
 
-## Sonic / other games (engine regression)
-**Sonic Chaos Beta 1 / Beta 2 dropped (2026-11-22, user):** game folders `sonicchaos-beta1` / `-beta2` and their `Release/` copies deleted (ROMs were gone; the final Sonic Chaos stays). Older notes below that mention the betas are history.
-Games generated with `sms_generic` (NO game-specific jump tables except Sonic 1's from the template). `sh Tools/verify_game.sh <slug>` = recompiled vs `--interp` frame compare at 250/1500/2900 with `Tools/templates/generic_press.txt` (Start, then Right/button-1 presses).
-- Pristine upstream recompiler (git worktree of HEAD) vs mine, function counts: Sonic 1 143 -> 136 (cause NOT yet analysed: not the pager change; some functions disappear (35E5, 35FD, 3956, 77BE_b3...), 0D98/3200 appear), Sonic 2 299 -> 308, Chaos 333 -> 355, Golvellius 173 -> 179. Baseline-vs-mine *runtime* comparison was not possible (the pristine runner lacks `--dump-frame`/`--press-file`).
-- Result vs `--interp`: **Sonic 1, Sonic Chaos (final, Beta 1, Beta 2), Miracle Warriors: identical frames at 250/1500/2900** (Sonic 1 = Green Hill gameplay). **Sonic 2 (both revs): differs at 250 and 1500, identical at 2900**; 17-21 dispatch misses (no jump tables configured, hybrid fallback covers them; the early diffs are probably the hybrid/IRQ timing, unexplained). Chaos 15-19 misses, Beta 7-8, Miracle Warriors 4.
-- Sonic ROMs are all now "works but not static-clean": each needs the same table-finding work as PS (per-game idioms), plus the stale `_template_sonic/dispatch_manifest.txt` approach is NOT used.
+## Runner
 
-## Recompiler review (2026-11-15, Opus pass over the idiom code)
-- **Fall-through gaps (fixed):** the emitter writes instructions in address order and never checked that the next one is the Z80 successor. A trace with overlapping decodes (a jump target inside an instruction, almost always from data decoded as code) or a trace that stops early ran on into the wrong C code. Example found in the generated code: Golvellius bogus `func_3878` (reached from data in bank 5: `jp m,$3878`), `$38AB ld hl,$3972` ran on into `$38AC ld (hl),d ; add hl,sp` (= the real code's operand bytes), so `call $3992` got a wrong HL (the real copy of that code, inlined elsewhere, was fine). Now `fallthrough_gap()` (code_generator.c) emits `goto L_<succ>` / `call_by_address(succ); return;` there; summary line `[cg_emit] N fall-through gaps`, list with `SMSREC_GAP_LOG=1`. Counts: PS Rev A / USA / Brazil / AGES / Japan / Japan Rev 1 / EN 2.5 0 (generated C byte-identical), Korea 3, Miracle Warriors 1 (bogus `rst_28`, never run), ps-ja-smspower 10, Sonic 2 11, Golvellius 446 (74 addresses in bank-5 data-as-code + 6 others). Every case checked was in data decoded as code / a bogus entry.
-- **Stack scans (hardened):** the backward push/pop scans (`trace_computed_call_push`, `ret_jump_scan`) now give up at `ex (sp),hl/ix/iy` and `ld sp,(nn)` (they ignored them: a wrong continuation would have been possible); the stack dataflow also treats `ld sp,(nn)` as unknown. No generated C changed in any build.
-- **Not changed (design limits, never hit):** (a) the call contract decides "returned normally / dropped its return / unwound" from SP alone: a callee that removes its caller's pushed argument (callee-clean) would be mis-handled. All `push rr ; call F` sites (PS 5-11 per ROM, Golvellius 18, MW 3) have callees that return normally. A robust variant would compare the word below SP after the call (the address the RET used) with the return / continuation address. **Static check (`python -I Tools/stack_shapes.py Games/<slug>/generated/*_full.c`)**: follows every path of every recompiled function and lists each pop / `ex (sp)` / `inc sp` of a word the function did not push itself, grouped by the instructions that follow. PS Rev A / Japan / Korea / AGES En / EN 2.5, Miracle Warriors, Golvellius: 37-59 sites each, all of kinds the call contract handles: drop own return (`pop hl ; ret` = PS LABEL_787B, `pop hl ; jp X`), abort N frames (`pop hl ; pop hl ; ret`, PS battle `pop hl ; pop bc ; jp`), inline data after the call (EN 2.5 bank-29 text decoder `pop hl ; push bc ; ... ld a,(hl)`: continues by a tail jump, the caller then propagates), shared interrupt epilogues, `ex (sp),hl ; ex (sp),hl` delays (MW, Golvellius). **No callee-clean routine** (pop return ; pop argument ; push return ; ret) in any of them. Run it on every NEW game: such a routine would need the robust variant above. Limits: only recompiled (traced) code, depth per instruction from the first path that reaches it. (b) Bogus functions from data decoded as code (Golvellius bank 5, `func_3878`, Korea `func_6900`, MW `rst_28` = mid-instruction vector) only cost code size; what seeds them is not analysed.
-- Checked and fine: bank resolution of direct calls (SMS_CALL_BANKED falls back to the runtime bank), the propagation guards after calls / computed calls / trampolines, the path-dependent push handling (G_AMB), the stack dataflow (claims only when all paths agree).
-- Hook / runtime review (same day): FLY, quick vehicles, damage, EXP, battle auto attack, hovercraft, ITEMS, SOUND CHIP hooks: offsets and flag contracts match the patterns in Tools/ps_find_hooks.py (resume offsets are relative to the hook address). Save-side file loaders (.automap, .gvmap, .password) are bounds-checked. **Safe saves (done 2026-11-15):** engine `runner/safe_file.{c,h}` (`safe_fopen_w` = "<path>.tmp", `safe_fclose` = flush + `_commit` + close, then `MoveFileEx(REPLACE_EXISTING | WRITE_THROUGH)`; any failure removes the .tmp and keeps the old file) for the battery save (`<rom>.sms.sav`, glue_sram_flush: message `[sram] could not ...`, stays dirty so the exit flush tries again), `.automap`, `.gvmap` (stays dirty on failure), `.password`, `ps_qol.ini`, `gv_qol.ini`. Tested: new save, replacing a damaged save, a blocked .tmp and a target that is a directory (old file kept, no .tmp left). `.password` symbols must be 0..31 (5 bits), else the file is ignored (`[gv] ... not a valid password`).
+### Command line (`runner/main.c`)
 
-## Cleanup 2026-11-21 (user's priority list)
-- **Engine self-tests: `sh tests/run_selftests.sh [<out dir>]`** (engine root; default `build_selftest/`, git-ignored): builds and runs all 11 (decoder, Z80 ops, front end, PSG, VDP, bus, generator bank fixture, native spans, native hooks, GPU jobs, reference presenter; `tests/rom_dump.c` is a tool). All pass. Needed: stubs for the newer runtime symbols (`sms_call_unbalanced` aborts, `g_cov_on` / `sms_cov_hit` = coverage off), the PSG reference copy renames `psg_set_channel_gain` / `psg_set_aux_mixer`, and `runner/glue.c` includes `hud.h` / `safe_file.h` always (they were inside `#ifdef SMSGG_HAVE_GAME_LAYOUT`, but glue.c uses them unconditionally: the bus test could not compile). Run it after engine changes.
-- **Recompiler: discovery order depended on the memory layout (fixed).** `ff_discover` passed the full entry count `n` to `is_entry_addr`, but `ff_visible_entries` fills only `visible` slots of that malloc'd array: the rest held stale addresses from other functions' traces / uninitialised memory. A stale match made a tail jump look like an entry, so its target was registered later by another route. Effect seen: PS AGES En `func_801F_b32` (the bank-32 mute entry behind the shim `$02F5`) moved in the generated file depending on the recompiler exe's location and the ROM path string. Only the ORDER changed (same functions, same code); a lost registration would also have been possible. Now `visible` (as trace_function already used). Regenerated all 26 folders: identical except AGES En (order only; rebuilt, lockstep `rand1` 20000 with `PS_SOUND_CHIP=fm`: 0 misses, 0 `[stack]`, final SAME) and Sonic 2 / Sonic Chaos, whose generated C is older than their dispatch manifests (soak runs appended seeds): the old and new recompiler give identical output for them, so not from this fix; left as is.
-- `Tools/regen_all.sh` passes the ROM as a Windows path (`cygpath -m`): MSYS did not convert the `/d/...` argument for file names with `[ ]` (all patched ROMs were silently skipped).
-- **game.toml headers made from the ROM:** `mkgame.py` (`toml_header` / `set_toml_header`) writes "# game.toml - <name> / # ROM: ROMs/<file> / size, banks, CRC32 / template" instead of copying the template's comments (the `sms_generic` template carried Sonic 1's "crc32=0xB519E833 / Primary bring-up target", `ps_reva` "USA/Europe, battery RAM to be confirmed" + a `# crc32 = 0x________` placeholder). All 25 game.toml files refreshed (Golvellius Plus keeps its hand-written header). Comments only: generated C unchanged. `mkgame.py` can now be imported (`if __name__ == "__main__"`).
-- `Games/golvellius/build2` / `build3` were already gone.
+`--window N`, `--speed N`, `--hidden`, `--frames N`, `--interp` (pure interpreter = ground truth), `--press
+FRAME:KEYS`, `--press-file`, `--poke FRAME:ADDR=VAL`, `--poke-file`, `--route`, `--dump-frame N --dump-out
+<png>` (+ `.cram / .vram / .ram / .regs` raw siblings), `--report <json>`, `--audio-wav <file>`, `--mute`,
+`--sprite-limit N` (display only, default unlimited), `--title-shot <png> [--title-frames N]
+[--title-frame F]`, `--internal-scale` (GPU path), `--gg` / `--sms`, plus diagnostics (`--psg-log`,
+`--vdp-trace`, `--cyc-watch`, `--benchmark*`, `--gpu-*`). Press keys: A = button 1, B = button 2, S =
+Start, P = Pause, UDLR; a directive holds keys until the next one.
 
+### Saves
 
-## Useful / ruled-out links (checked 2026-11-12)  *(part; the rest of this section is in another notes file)*
+- Battery RAM: `$FFFC` bit 3 maps 16 KB cart RAM over slot 2, bit 2 selects the page; file `<rom>.sav`
+  (`SMS_SAVE_DIR`, else next to the ROM), flushed on unmap and at exit. `SMS_NO_SAVE=1` = no save file
+  (reproducible test runs); `-DSMS_NO_SRAM` disables the model.
+- **Safe writes** (`runner/safe_file.{c,h}`): `safe_fopen_w` writes `<path>.tmp`, `safe_fclose` flushes,
+  commits and replaces the target with `MoveFileEx(REPLACE_EXISTING | WRITE_THROUGH)`; on failure the old
+  file stays. Used for the battery save (stays dirty: the exit flush tries again), every map / password
+  file and the ini files.
+- Engine helpers for games: `glue_sram_image()`, `glue_sram_poke(off, v)` (marks the save changed),
+  `glue_save_path()`, `glue_rom_path()`, `glue_rom_image()` (writable ROM view), `glue_add_rom_bank()`,
+  `glue_is_gg()`.
 
-- **Sonic 1 (2026-11-12): 0 misses, 100% static over 6000 frames; frames 250/1500/2900 identical to `--interp`** (fresh dumps). Hand-added to `game.toml`: object-function table `$2AF6` (86 ptrs), table `$58E5` (28 ptrs), `[functions] banked = [0x4545, 3]` (bank-3 art-decompressor routine). Miracle Warriors: frames 250/1500/2900 identical to `--interp`. Golvellius: 250/1500 identical, 2900 differs only by a sprite animation frame (both show the same forest scene; interrupt-timing noise).
-- Still open (2026-11-12): Sonic 2 (both revs), Sonic Chaos: not yet table-analysed with the new engine (same method as Sonic 1: miss address -> LE word search -> table), `ps-ja-smspower` (5 misses), `Games/golvellius/build2`/`build3` are leftover build dirs (build3 = O1 test build; the real one is `build/`, safe to delete).
-- **Engine regression after the Golvellius changes:** all 10 PS builds (8 ROMs + EN 2.5 + literal) rebuilt: 0 misses, 100% static, 20000 frames of `rand1.txt`.
+### Input, Pause, HUD keys
 
-### Day-session results (2026-11-13; all UNCOMMITTED on top of `e94c4b3`)  *(part; the rest of this section is in another notes file)*
+- **Pause = NMI** (SMS only): a released -> pressed edge of `SMS_PAD_PAUSE` requests one NMI; recompiled
+  path `take_nmi()` in `sms_sync` (IFF1 -> IFF2, push PC, `call_by_address(0x0066)`); hybrid / `--interp`
+  via superzazu `z80_gen_nmi`. Keys: Enter = Pause (GG: Start); pad Start = HUD in every SMS game; pad Back
+  = Pause in games without a side panel, the side panel toggle where there is one (PS), Pause in Golvellius
+  (`hud_set_back_pause(true)`). The `rand*.txt` scripts have no `P`.
+- Gamepad: SDL GameController, hot-plug; HUD navigation with hold-to-repeat (400 ms, then accelerating;
+  keyboard, D-pad and stick; SDL key repeat ignored). HUD buttons as on the SMS: pad A / Z / Enter / Space
+  confirm, pad B / X / Esc / Backspace back. TAB / pad RT = fast forward (`hud_set_turbo_speed`, default x4),
+  pad LT = x0.5; audio follows the speed (resampled, queue capped at 0.5 s).
+- **Esc asks "QUIT THE GAME?"** (`g_quit_ask`, `hud_draw_quit_prompt`; the emulation pauses): Enter / Space
+  / Z / pad A quit, Esc / X / Backspace / F1 / pad B / Start / Back keep playing. The window's X / Alt+F4
+  close at once. Not in the GPU `--internal-scale` path.
+- F11 / Alt+Enter = fullscreen (desktop, letterboxed; black behind the letterbox).
+- A game closed by the player (no `--frames`, no route, no `SMS_STATS`) prints one line "game closed after
+  N minutes; dispatch misses: n"; test runs print the full statistics. Exit code 0.
+- `SMS_FRONTEND_PID`: the runner hands the focus back to the launcher (`AllowSetForegroundWindow`).
 
-- Same fix for `push target ; ... ; ret [cc]` computed jumps (`trace_ret_jump_push`): a RET reachable without the push becomes a plain return at runtime. 4 such sites in Golvellius (bank 7 `$8341..$8363` loop re-entered from below, bank 5 `$B4B2/$B5DC/$B5DD`); they were miscompiled before. PS/MW unchanged.
-- **Engine: `inc sp ; inc sp` = a pop** in the backward push/pop scanners (`trace_computed_call_push`, `ret_jump_scan`); `dec sp` / `ld sp,..` make the pattern unresolvable. Found via Miracle Warriors: divide routine `$249F` (`push hl ; sbc hl,de ; ccf ; jr c,+ ; ex (sp),hl ; + inc sp ; inc sp ; ... ret`) - its plain RET was emitted as a computed jump -> dispatch misses at the return addresses `$1448/$153E` (frame ~7450 of `rand1`) + an extra C call level. PS generated C unchanged; Golvellius changes only inside dead data-as-code (`func_AD0F_b5`, bank-5 graphics decoded as code: a bogus entry, not called - not investigated).
-- Sonic (regression only, 2000 frames `generic_press`, lockstep): Chaos final + both betas final SAME; Sonic 1 RAM differs by 1 stack byte (frames identical). Sonic 2 (17-21 hybrid misses, never table-analysed) differs; **Sonic 2 Rev 1 recompiled run dies at frame 522 ("reset routine returned") with `SMS_FIXED_R=1` only** - the committed `e94c4b3` engine does exactly the same (verified with a worktree build), and both run 2000 frames with the real R -> pre-existing, RNG-path dependent, probably a hybrid/miss interaction; not investigated (Sonic is not a goal).
+### HUD and side panel (`runner/hud.{c,h}`, `host_sdl.c`)
 
-### Morning 2026-11-14: sharp + smooth overworld map (user feedback: blurry at 4K, map jumps per screen)  *(part; the rest of this section is in another notes file)*
+- Pages: `hud_add_page`, `hud_add_page_ex(..., own_lr)` (Left / Right go to the page; only LB / RB, Q / E
+  switch tabs), `hud_add_option_page`, `hud_set_page_order` (by name; the built-in page is "OPTIONS"),
+  `hud_page_index`, `hud_set_open_page`, `hud_current_page`; option lists longer than the box scroll (cyan
+  triangles mark more). The tab strip scrolls to keep the selected tab centered. `hud_set_on_close`,
+  `hud_set_overlay` (one callback, drawn on a copy of each presented frame), `hud_extra_buttons()` (LB / C,
+  RB / V; cleared while the HUD is open).
+- Side panel: `hud_set_panel`, `hud_set_panel_enabled`, `hud_toggle_panel` (+ `hud_set_on_panel_toggle`),
+  `hud_has_panel`; 16:9 layout = game x3 + a 256 x 576 panel, the window width follows. The panel texture
+  is scaled "sharp bilinear" (nearest to a whole multiple, then linear).
+- **Hi-res layers** (plain SDL path only, `hud_set_hires(true)`): `hud_image(space, x, y, w, h, img, iw, ih,
+  sx, sy, sw, sh, wrap, gen)`, `hud_image_alpha`, `hud_rect` (alpha blended; edges on whole window pixels,
+  never thinner than 1 px), `hud_marker` (one snapped center for rim and fill), `hud_text_scaled`;
+  `HUD_SPACE_GAME` / `HUD_SPACE_PANEL`. Drawn at the window's real resolution after the game / panel, then
+  cleared; `hud_rect`s come after all images. Enlarging = nearest to a whole multiple, then linear;
+  shrinking = software area average; cached per `gen` (12 textures). GPU `--internal-scale` and headless
+  keep the software drawing.
+- Font ASCII 32..126 with descenders; `hud_set_logo` / `hud_draw_logo`.
 
-- **VDP bug fixed (engine, upstream code, all games):** overlapping sprites showed the HIGHEST sprite-table index on top; real hardware shows the LOWEST (also when that sprite pixel is behind a high-priority BG tile). All three renderers fixed (`sms_vdp.c` reference + line jobs, `host_gl.c` shader). PS: the party leader is in the first sprite slots, so walking south the followers' feet covered the leader's head (user report). Not a recompilation bug: recomp and `--interp` share the VDP, so frame compares could not see it. **Second VDP sprite bug (2026-11-15, user report: Golvellius hero's head cut off at the top of a screen):** sprite Y is compared with the line in 8 bits on hardware, so a sprite with Y near 255 continues at line 0 (Genesis Plus GX: Y > 240 = negative); all renderers dropped the part above line 0 (`sms_vdp.c` reference + `prepare_line` line jobs, which the GL path uploads; also the `SMS_SPRITE_SCAN` counter in glue.c). Golvellius uses this on purpose: its hero's upper sprites at the top edge, and a 48-px red/blue meter at the top centre = six 8x16 sprites at Y 252 (unused sprites are parked at Y 192, so 252 is deliberate) that we never showed. Verified by poking the hero to the top (`$C101` = Y, `$C102` = X of the hero object `$C100`). 8-sprites-per-line limit: engine `58d9ae3` `--sprite-limit N` (default unlimited, display only, no overflow flag). Diagnostic `SMS_SPRITE_SCAN=N` (prints frames with a line of >= N sprites; 1 = more than 8). **PS never exceeds 8** (11 scenarios x 12000 frames: towns, overworld, battles, dungeon; battle monsters = 8x8 sprites exactly 8 across); Golvellius / Sonic 1 / Miracle Warriors short runs: none either.
+### Art and title screens
 
+- `runner/art.c` (shared with the launcher): finds the user's own `<title> (front|logo).*` in `Images/` or
+  `Images/<platform>/` (walking up from the ROM folder, or `SMS_IMAGES_DIR`) by a case-insensitive prefix
+  of the display name / ROM file name (longest wins); the HUD header shows the logo. `SMS_NO_ART=1`,
+  `SMS_ART_LOG=1`. stb_image v2.30 vendored (`runner/external/stb/`, PNG + JPEG).
+- `--title-shot`: headless, forces `SMS_NO_SAVE` / `SMS_NO_ART`, picks the longest near-still (< 10 % of
+  pixels changed) non-blank (>= 5 % lit, >= 4 colors) stretch in the first 3600 frames and in it the frame
+  with the most pixels outside the main background color. ~2 s per game.
+- Program icon: `cmake/SmsGame.cmake` embeds `SMSGG_ICON` or `Images/Icon.ico` found in the game folder or
+  up to 4 parents.
 
-### PS check after the Golvellius work (2026-11-17, "step 1": test everything, then polish)  *(part; the rest of this section is in another notes file)*
+### Video
 
-- Engine limitation behind it (not fixed): an interrupt taken while the hybrid interpreter runs code reached through `call_by_address` from a hook can unbalance the stack model. Hooks that run interpreted code from the main program should hold interrupts off the same way.
+- Sprite priority: overlapping sprites show the LOWEST sprite-table index on top (also behind a
+  high-priority BG pixel), as on hardware; fixed in all renderers (`sms_vdp.c` reference + line jobs,
+  `host_gl.c`).
+- Sprite Y is compared in 8 bits: a sprite with Y near 255 continues at line 0 (Golvellius uses this for
+  the hero at the top edge and a meter of sprites at Y 252).
+- `--sprite-limit N` = the 8-per-line limit (display only, no overflow flag). PS never exceeds 8.
 
-### Night 2026-11-17 (user asleep; user reports + PSRP languages)  *(part; the rest of this section is in another notes file)*
+### Sound
 
-- **Every sound of every game, both chips (follow-up, since MW's bug only showed in the new PSG default):** Golvellius sounds `$01-$3A` (`GV_SND_TEST`, 32 per run) in PSG and FM: 0 `[stack]`, 0 misses. Phantasy Star: every command `$81-$94`, `$A0-$D9` poked into `$C004` every 150 frames (`--poke-file`): lockstep vs `--interp` 0 differing checkpoints on Rev A, Japan, Korea, EN 2.6.1 (PSG) and Japan, AGES En, DE 2.6.1 with `PS_SOUND_CHIP=fm`; Rev A with the borrowed FM / Japanese PSG driver and AGES En with PSG WEST (recompiled only): clean.
-- **Sonic 1 miss `$0DD9` (user play, frame 12766):** jump table `$1201` (4 handlers, `ld hl,$1201 ; add hl,de ; ... jp (hl)` at `$0D77`, index (byte - 1) * 2) added to `Games/sonic1/game.toml`; its manifest seed removed (the other seed `$AC96` = a real `call $AC96` from bank 1 into slot-2 bank 2, kept). Not reached by random input (lockstep shows only the known Sonic 1 one-stack-byte drift).
-- **Sonic 1 misses `$70AC..$71B7` (user play 2026-11-25, 9 misses, frames 11326-13566):** jump table `$724B` (9 handlers, same idiom as `$1201`: `ld hl,$724B ; add hl,de ; ... jp (hl)` at `$70A3`, index (byte - 1) * 2) of the object routine `$700C` (from the object table `$2AF6`); its script bytes (bases `$72A1..$72BC`, offset `(ix+$12)` +1 every 16 frames, 0 = jump to the next byte's offset) use commands 1-9 and `$0B` (entry 11 = `$719D` = entry 7); entry 10 = `$0000` is never used, so count 9. Added to `game.toml`, the 9 seeds removed from the manifest (`$AC96` kept). Generated C = the seeded build function for function (only names `_b1` / order). Lockstep `rand1` 20000: 0 misses, 0 `[stack]`, the handlers not reached; RAM differs from frame 60 on (final DIFF) with the same code as before = the known Sonic 1 drift (notes said from ~2160; not analysed).
-- **Exit lines (user: "error codes" when closing with Alt+F4):** they were the runner's end-of-run statistics (`[timing]`, `[exec]`, `[mmio]`). Engine `c0ef235`: a game played in a window and closed (no `--frames`, no route file, no env `SMS_STATS`) prints one line "game closed after N minutes; dispatch misses: n"; test runs (`--frames`) print everything as before. Exit code 0 (checked by closing the window like Alt+F4). All game builds relinked.
+- SN76489 (`runner/audio/sn76489.c`): master -6 dB (`SN_MASTER_DIV` 2: full scale was 4 channels = int16),
+  `psg_set_channel_gain(ch, 0..256)` (folded into the cached mix), `psg_set_aux_mixer` (mixes the FM
+  stream).
+- YM2413 (`runner/audio/ym2413.{c,h}` over vendored emu2413, MIT): ports `$F0-$F3` (`$F2` bit 0 = FM on, bit
+  1 = PSG off, reads back), generated at the OPLL rate (Z80 / 72) and interpolated into the PSG stream (Z80
+  / 16). **No FM unit attached by default** (Western consoles have none): `fm_set_attached(on)` /
+  `fm_attached()`; unplugged = writes ignored, `$F2` reads `$FF`, so every game's detection fails; a change
+  resets the chip. `SMS_FM=1` = attached until a game decides. Each game's SOUND CHIP option attaches it.
+- FM level: `FM_GAIN` 15 / 4 + a soft limiter above 24000 in `fm_mix`; `fm_set_channel_gain(ch 0..13,
+  0..256)` (emu2413 `OPLL_setPanFine`, only when a gain != 256; re-applied after reset). Measured at 100 %
+  (dBFS RMS, PSG / FM): Golvellius title -18.1 / -19.3, PS AGES title -24.5 / -16.0, MW random play -26.8 /
+  -20.4; the ratio differs per game, so one setting cannot match all (MAME bug 5849: real FM only "a bit
+  lower" than the PSG).
+- Hybrid interpreter (`hybrid_interpret`): every open call frame keeps the address its return was stored
+  at; a RET that pops a word above open frames closes them first; a RET below all of them = a
+  push-continuation return. **Engine limit**: an interrupt taken while interpreted code runs from a hook
+  can unbalance the stack model: hooks that run interpreted code from the main program hold interrupts off
+  (`ps_sound.c run_entry`).
 
-## Golvellius patch options + credits (2026-11-15)  *(part; the rest of this section is in another notes file)*
+### superzazu Z80
 
-- **SMS PAUSE button = NMI (engine, 2026-11-15; user: "where is the status screen?"):** the console's Pause button was never emulated. Golvellius's NMI (`$0066`) sets `$C005 = $FF`; `$28EB` (modes 6-9) then shows the **status screen** (POWER, CRYSTAL, GOLD, ITEM) in overworld mode 6, or only freezes + mutes in the side-view areas (mode 7), until the next Pause (`$2945`). PS (modes 5/9) and the Sonic games use Pause too, Miracle Warriors ignores it (`retn`). Engine: `SMS_PAD_PAUSE` (0x80; glue.c `pad1_set`: a released->pressed edge requests one NMI, SMS only), recompiled path `take_nmi()` in `sms_sync` (IFF1 -> IFF2, push PC, `call_by_address(0x0066)`; the compiled RETN restores IFF1), hybrid + `--interp` via superzazu `z80_gen_nmi`. Keys (user's choice): **Enter = Pause** (SMS; GG: Start), **pad Start = HUD** in every SMS game (as before), **pad Back = Pause** in games without a side panel (Golvellius / MW / Sonic; with the HUD open Back closes it), in PS Back stays the side panel (Pause = Enter only). Press files: `P`. PS BUTTONS tab has a PAUSE row. Verified: Golvellius status screen opens / closes (password route); recompiled vs `--interp` with two Pause presses in the start area: same state except the known drift bytes. The `rand*.txt` scripts have no `P`, so all old soak / lockstep baselines are unchanged.
-- **SOUND CHIP PSG / FM, PSG = the default in every game (user decision 2026-11-17: Western consoles have no FM unit; FM = the Japanese Mark III FM Sound Unit / Japanese Master System).** Engine (`runner/audio/ym2413.c`): **no FM unit attached by default**; `fm_set_attached(on)` / `fm_attached()`; unplugged = `$F0-$F2` writes ignored, `$F2` reads `$FF` (every game's detection fails), no FM output; changing it resets the chip. Test env `SMS_FM=1` = attached until a game decides. Games: **Golvellius (+ Plus)** `gv_qol.c` SOUND tab "SOUND CHIP" PSG (ORIGINAL) / FM, ini `fm_sound` (0 / 1): attached in `gv_on_post_reset` before the boot detection (`$00C3` -> `$C004` bit 0 -> `$040F` `call $770D` with A = `$80` / 0 -> `$C646`); live: `[insn_hooks]` `gv_snd_update` at `$6DEF` (driver frame update, from the IRQ `$079B`, bank 2 mapped; observe): attach / detach, `$C004`, `call $770D` (init: `$C646`, `$F2`, chip, channel structures off), the song of structure 0 again via `$77B6` (= `$77A6` without di / ei), registers + IFF restored. **Miracle Warriors** `mw_qol.c` same option / ini key: boot `$3D00` -> `$DD00` (1 = FM); driver bank 15: update `$89AF` (from the IRQ `$013B`), stop all `$9294`, requests `$DD03` -> `$DD02` via the priority table `$8B2C` (songs = `$81-$88`, priority `$80`; `>= $A8` = stop all); live: `[insn_hooks]` `mw_snd_update` (bank 15 `$89AF`): attach / detach, `$DD00`, `out ($F2)` (the driver writes `$F2` only at boot / after its PCM samples), `call $9294`, last song into `$DD02` (processed by the same update). **Phantasy Star** `ps_sound.c`: default PSG WEST on the Western ROMs, the Japanese driver's PSG on Japanese ROMs and AGES En (`ps_sound_default_mode`); a mode chosen before the boot (ini) is in force from the start (unit attached / detached, so the Japanese boot code detects it by itself); modes on the ROM's own driver run the original shims after `chip_regs` (`$C000`, `$F2`, attach), others the hooks as before; "(ORIGINAL)" only on PSG WEST of the Western ROMs. The user's `Games/ps-ages-en/ps_qol.ini` keeps `sound_chip = fm`. Verified (2026-11-17): Golvellius default PSG (the death sound `$35` no longer blocks effects), FM from the ini, live PSG -> FM -> PSG -> FM (songs restarted, 0 misses); MW the same (WAV: PSG ~2400-3300 RMS, FM ~1000-1500); all 10 PS builds default PSG (0 FM writes), FM from the ini on Rev A / AGES En / Japan (~4000 FM writes on the title), live switch on Japan. Test env `GV_FM_SWITCH` / `MW_FM_SWITCH=<frame>:<0|1>,...` (as the HUD), `MW_SND_LOG=2` (requests + playing slots), `MW_LOG=1`; PS: `PS_SOUND_SWITCH` as before. FM output was 15-20 dB quieter than the PSG (Golvellius; `FM_GAIN` was a guess): **levels fixed 2026-11-17 (engine `cb20cb3`, user: PSG 30 % sounded like FM 100 %)**: PSG master -6 dB (`SN_MASTER_DIV` 2 in sn76489.c: its full scale was 4 channels = int16, title peaks near clipping), FM x2.5 (`FM_GAIN` 15/4) + a soft limiter above 24000 in `fm_mix`. Measured at 100 % (dBFS RMS, PSG / FM): Golvellius title -18.1 / -19.3 (was -12.1 / -27.3; above 500 Hz -21.5 / -27.1), PS AGES title -24.5 / -16.0, MW random play -26.8 / -20.4; the PSG / FM ratio differs per game, so one setting cannot match all. Reference: MAME bug 5849 (real hardware: FM only 'a bit lower' than the PSG). WAV level tool: scratchpad `vol/lev.py`.
+`runner/external/superzazu/z80.c` (MIT) is linked into every exe for `--interp` and the hybrid fallback.
+`VENDORED.txt` lists our two local changes: block-I/O flags (`71f869a`, mstan's) and the `LD A,R` test hook
+(`sms_test_r`).
+
+## Sonic (regression only)
+
+Sonic 1, Sonic 2, Sonic 2 Rev 1 and Sonic Chaos are kept to catch engine regressions, not as goals.
+`sh Tools/verify_game.sh <slug>` compares recompiled vs `--interp` frames at 250 / 1500 / 2900 with
+`Tools/sms/templates/generic_press.txt`.
+
+- Sonic 1: 0 misses, 100 % static; hand-added tables `$2AF6` (86, object functions), `$58E5` (28), `$1201`
+  (4), `$724B` (9: the object routine `$700C`'s script commands; entry 10 = `$0000` never used),
+  `[functions] banked = [0x4545, 3]` (art decompressor); manifest seed `$AC96` kept (a real `call $AC96`
+  from bank 1 into slot-2 bank 2). RAM drifts from `--interp` (`$C007` off by one; timing input in an idle
+  loop, not analyzed).
+- Sonic 2 (both revs), Sonic Chaos: never table-analyzed; ~17-75 hybrid misses, fine for regression.
+  Sonic 2 Rev 1 dies at frame 522 with `SMS_FIXED_R=1` only (same on the old engine; not analyzed). Their
+  `generated/` C changes when soak runs append manifest seeds: an old and a new recompiler then still give
+  identical output.
 
 ## Upstream (mstan/smsggrecomp) changes not merged
 
