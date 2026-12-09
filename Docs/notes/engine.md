@@ -131,3 +131,60 @@ Games generated with `sms_generic` (NO game-specific jump tables except Sonic 1'
 
 - **SMS PAUSE button = NMI (engine, 2026-11-15; user: "where is the status screen?"):** the console's Pause button was never emulated. Golvellius's NMI (`$0066`) sets `$C005 = $FF`; `$28EB` (modes 6-9) then shows the **status screen** (POWER, CRYSTAL, GOLD, ITEM) in overworld mode 6, or only freezes + mutes in the side-view areas (mode 7), until the next Pause (`$2945`). PS (modes 5/9) and the Sonic games use Pause too, Miracle Warriors ignores it (`retn`). Engine: `SMS_PAD_PAUSE` (0x80; glue.c `pad1_set`: a released->pressed edge requests one NMI, SMS only), recompiled path `take_nmi()` in `sms_sync` (IFF1 -> IFF2, push PC, `call_by_address(0x0066)`; the compiled RETN restores IFF1), hybrid + `--interp` via superzazu `z80_gen_nmi`. Keys (user's choice): **Enter = Pause** (SMS; GG: Start), **pad Start = HUD** in every SMS game (as before), **pad Back = Pause** in games without a side panel (Golvellius / MW / Sonic; with the HUD open Back closes it), in PS Back stays the side panel (Pause = Enter only). Press files: `P`. PS BUTTONS tab has a PAUSE row. Verified: Golvellius status screen opens / closes (password route); recompiled vs `--interp` with two Pause presses in the start area: same state except the known drift bytes. The `rand*.txt` scripts have no `P`, so all old soak / lockstep baselines are unchanged.
 - **SOUND CHIP PSG / FM, PSG = the default in every game (user decision 2026-11-17: Western consoles have no FM unit; FM = the Japanese Mark III FM Sound Unit / Japanese Master System).** Engine (`runner/audio/ym2413.c`): **no FM unit attached by default**; `fm_set_attached(on)` / `fm_attached()`; unplugged = `$F0-$F2` writes ignored, `$F2` reads `$FF` (every game's detection fails), no FM output; changing it resets the chip. Test env `SMS_FM=1` = attached until a game decides. Games: **Golvellius (+ Plus)** `gv_qol.c` SOUND tab "SOUND CHIP" PSG (ORIGINAL) / FM, ini `fm_sound` (0 / 1): attached in `gv_on_post_reset` before the boot detection (`$00C3` -> `$C004` bit 0 -> `$040F` `call $770D` with A = `$80` / 0 -> `$C646`); live: `[insn_hooks]` `gv_snd_update` at `$6DEF` (driver frame update, from the IRQ `$079B`, bank 2 mapped; observe): attach / detach, `$C004`, `call $770D` (init: `$C646`, `$F2`, chip, channel structures off), the song of structure 0 again via `$77B6` (= `$77A6` without di / ei), registers + IFF restored. **Miracle Warriors** `mw_qol.c` same option / ini key: boot `$3D00` -> `$DD00` (1 = FM); driver bank 15: update `$89AF` (from the IRQ `$013B`), stop all `$9294`, requests `$DD03` -> `$DD02` via the priority table `$8B2C` (songs = `$81-$88`, priority `$80`; `>= $A8` = stop all); live: `[insn_hooks]` `mw_snd_update` (bank 15 `$89AF`): attach / detach, `$DD00`, `out ($F2)` (the driver writes `$F2` only at boot / after its PCM samples), `call $9294`, last song into `$DD02` (processed by the same update). **Phantasy Star** `ps_sound.c`: default PSG WEST on the Western ROMs, the Japanese driver's PSG on Japanese ROMs and AGES En (`ps_sound_default_mode`); a mode chosen before the boot (ini) is in force from the start (unit attached / detached, so the Japanese boot code detects it by itself); modes on the ROM's own driver run the original shims after `chip_regs` (`$C000`, `$F2`, attach), others the hooks as before; "(ORIGINAL)" only on PSG WEST of the Western ROMs. The user's `Games/ps-ages-en/ps_qol.ini` keeps `sound_chip = fm`. Verified (2026-11-17): Golvellius default PSG (the death sound `$35` no longer blocks effects), FM from the ini, live PSG -> FM -> PSG -> FM (songs restarted, 0 misses); MW the same (WAV: PSG ~2400-3300 RMS, FM ~1000-1500); all 10 PS builds default PSG (0 FM writes), FM from the ini on Rev A / AGES En / Japan (~4000 FM writes on the title), live switch on Japan. Test env `GV_FM_SWITCH` / `MW_FM_SWITCH=<frame>:<0|1>,...` (as the HUD), `MW_SND_LOG=2` (requests + playing slots), `MW_LOG=1`; PS: `PS_SOUND_SWITCH` as before. FM output was 15-20 dB quieter than the PSG (Golvellius; `FM_GAIN` was a guess): **levels fixed 2026-11-17 (engine `cb20cb3`, user: PSG 30 % sounded like FM 100 %)**: PSG master -6 dB (`SN_MASTER_DIV` 2 in sn76489.c: its full scale was 4 channels = int16, title peaks near clipping), FM x2.5 (`FM_GAIN` 15/4) + a soft limiter above 24000 in `fm_mix`. Measured at 100 % (dBFS RMS, PSG / FM): Golvellius title -18.1 / -19.3 (was -12.1 / -27.3; above 500 Hz -21.5 / -27.1), PS AGES title -24.5 / -16.0, MW random play -26.8 / -20.4; the PSG / FM ratio differs per game, so one setting cannot match all. Reference: MAME bug 5849 (real hardware: FM only 'a bit lower' than the PSG). WAV level tool: scratchpad `vol/lev.py`.
+
+## Upstream (mstan/smsggrecomp) changes not merged
+
+Reviewed for a later decision; nothing of this is in our fork. Range: our fork point `07e2c28` (the
+PolyForm license commit) to upstream `main` `52c39cd`: 31 commits (19 without merges, PRs #4-#16).
+Re-check: in `Recomp/smsggrecomp`, `git fetch upstream`, then `git log --no-merges $(git merge-base HEAD
+upstream/main)..upstream/main` and `git diff --stat` over the same range.
+
+### What upstream did
+
+- **Shared cores (most of the work).** Large parts of the engine moved into submodules, each a repo of
+  mstan's (absolute URLs to `github.com/mstan/...`, not relative like our `../z80-recomp-core.git`):
+  `z80-recomp-core` (now also the Z80 decoder / frontend: `recompiler/src/z80_decoder.{c,h}` deleted, ~600
+  lines out of `code_generator.c`), `sega-psg-core` (the SN76489: `runner/audio/sn76489.c` -430 lines),
+  `recomp-presentation-core` (SDL2 presentation: `host_sdl.c` partly rewritten), `recomp-audio-core`,
+  `recomp-input-core`, `recomp-persistence-core` (saves), `recomp-diagnostics-core`, `recomp-mod-core`
+  (mods: "guarded original-image overlays", "trusted native mod hooks", `runner/content_mods.cpp`),
+  `recomp-ui` (launcher UI, `runner/launcher.c`). The game build enables C++ (`enable_language(CXX)`).
+  Licenses: all MIT except `sega-psg-core` = PolyForm Noncommercial (like the engine); a merge adds their
+  notices to the release.
+- `e1365ba` headless capture: `--capture-out / --capture-size / --capture-from / --capture-to /
+  --capture-every / --capture-wav`, `--exit-at-frame`, `--input-script` (hidden window, unpaced, no audio
+  device). We have our own equivalents (`SMS_WINDOW_SHOT*`, `--audio-wav`, press files).
+- `3395c3e` restores a counted Z80 fallback and reports execution shares (native vs interpreted).
+- `a76ef1c`, `967b57d` flat-step output fixes (live operands in uploaded code, one function per PC):
+  only for upstream's flat-step mode, which none of our games use.
+- `0c5d971` screenshot captions name the emulated devices; `32347f7` cartridge views
+  (`common/sms_cartridge.h`), native package and coverage paths.
+- `7494632` / `967b57d` build paths mapped out of binaries, SmsRecomp linked without a time stamp, and
+  release notices (tomlc99, launcher images, MinGW CRT).
+
+### Taken over as our own changes
+
+- Path-free, reproducible binaries: our PR #22 (engine `397be52`).
+- MinGW-w64 runtime notice: already shipped (complete MSYS2 packages); our PR #23 credits it and guards it.
+- tomlc99 notice: already ours (PR #19).
+
+### Cost of a merge (trial merge, nothing kept)
+
+- 10 files conflict: `cmake/SmsGame.cmake`, `recompiler/src/code_generator.c`, `recompiler/src/game_config.{c,h}`,
+  `runner/audio/sn76489.c`, `runner/glue.{c,h}`, `runner/host_sdl.{c,h}`, `runner/main.c`. Each conflicts as
+  one block over the whole file (the two sides' line endings differ), so a merge needs renormalizing first.
+- They are exactly our work: our side changed `code_generator.c` +1530 / -1288 lines (push-continuation
+  calls, ambiguous pushes, insn hooks with result 2, ...), `glue.c` +1655 / -1363, `host_sdl.c` +538 (HUD,
+  side panel, hi-res layers, fullscreen), `main.c` +555 / -352, `sn76489.c` (per-channel gain, master
+  level). Our PSG changes would have to move into a fork of `sega-psg-core`.
+- Submodules: either fork up to 8 more repos or point at mstan's; with his absolute URLs our
+  `z80-recomp-core` fork would no longer be used.
+- Then the full engine routine: self-tests, regenerate all games and diff, lockstep every build (PS 17,
+  Golvellius 2, MW, Sonic).
+- Player-visible gain today: none found.
+
+### When to look again
+
+When upstream adds something we want (Game Gear work, accuracy fixes outside flat-step, a mod system
+that could replace our insn hooks), or once its shared cores have settled. Until then, take single
+ideas over as our own changes, as above.
