@@ -13,6 +13,9 @@ project(ReleaseKit LANGUAGES C)
 
 get_filename_component(PROJECT_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../.." ABSOLUTE)
 set(SMSGG_ROOT "${PROJECT_ROOT}/Recomp/smsggrecomp" CACHE PATH "SMS/GG framework")
+# Our hook code (Common/) is outside this folder and the engine: map the project root too, before
+# SmsGame.cmake adds the engine's and the build tree's maps (a later map wins).
+add_compile_options("-ffile-prefix-map=${PROJECT_ROOT}/=./")
 include("${SMSGG_ROOT}/cmake/SmsGame.cmake")
 
 sms_add_runner_library(smsgg_runner)
