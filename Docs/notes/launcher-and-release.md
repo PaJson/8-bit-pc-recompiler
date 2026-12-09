@@ -64,7 +64,9 @@
   **`Tools/make_toolchain.py`** (every file of the pacman dependency closure of `mingw-w64-x86_64-gcc` + `-SDL2`, 21 packages,
   copied to `Engine/Compiler/mingw64/` (MSYS2 gcc finds headers via sysroot `<bin>/../../mingw64`: the folder MUST be named
   mingw64), `SOURCES.txt` = versions + where the sources are (GPL); self test builds + runs an SDL2 probe with PATH = Windows only;
-  read-only flags dropped), and writes `Release/<name> v<version>/`: `Launcher.exe`, `SDL2.dll`, README.txt, LICENSE.txt,
+  read-only flags dropped), and writes `Release/<name> v<version>/`: `Launcher.exe`, `SDL2.dll` (+ `SDL3.dll` if MSYS2 has it:
+  since late 2026 its SDL2 package is sdl2-compat, whose SDL2.dll loads SDL3.dll; without it the program hangs on an
+  error box. Game builds copy both next to the exe), README.txt, LICENSE.txt,
   CREDITS.md, `Images/*.png|ico` (app art only), `ROMs/README.txt` (one folder per console: sms, gg, later nes, gb),
   `ROMs/sms/Patches/{Golvellius Plus, Phantasy Star/Retranslation 2.6.1 (PSRP, SMS Power)}` + `THIRD-PARTY.md`,
   `Games/sms/<slug>/game.toml` (the dev file, `rom` = file name only, + `[release]`: `crc32` (from a `crc32` key or the header

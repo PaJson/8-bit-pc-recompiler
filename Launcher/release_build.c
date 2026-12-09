@@ -18,7 +18,7 @@
  * which the launcher sends to Games\<platform>\<slug>\build_log.txt):
  *   1 recompile: <recompiler> "<rom>" --game game.toml   (cwd = the game folder -> generated\)
  *   2 compile <prefix>_full.c, _dispatch.c, _layout.c at the same time -> build\obj\
- *   3 link -> build\<exe> (+ SDL2.dll copied from the release folder)
+ *   3 link -> build\<exe> (+ SDL2.dll, and SDL3.dll if there, copied from the release folder)
  *   4 done
  * The compiler runs with Engine\Compiler\mingw64\bin first in PATH (its DLLs live there).
  * Exit code 0 = the program exists.
@@ -165,6 +165,10 @@ int release_build(const char *root, const char *gdir, const char *rom)
     snprintf(sdl_src, sizeof sdl_src, "%s\\SDL2.dll", root);
     snprintf(sdl_dst, sizeof sdl_dst, "%s\\SDL2.dll", bdir);
     if (!CopyFileA(sdl_src, sdl_dst, FALSE)) { say("cannot copy %s\n", sdl_src); return 1; }
+    /* a release whose SDL2.dll is sdl2-compat also ships the SDL3.dll it loads */
+    snprintf(sdl_src, sizeof sdl_src, "%s\\SDL3.dll", root);
+    snprintf(sdl_dst, sizeof sdl_dst, "%s\\SDL3.dll", bdir);
+    if (exists(sdl_src) && !CopyFileA(sdl_src, sdl_dst, FALSE)) { say("cannot copy %s\n", sdl_src); return 1; }
     step(gdir, 4, "Build ready");
     say("%s\n", out);
     return 0;
