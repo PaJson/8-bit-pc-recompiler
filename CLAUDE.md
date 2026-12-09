@@ -105,6 +105,10 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
 - Not yet tested by the user: Golvellius Plus save-slot preview; saving from Game Over (also not
   re-tested since the in-game OPTIONS entry); a patched game in the launcher's Build all queue.
 - All game profiles (Sonic too) stay in the release.
+- Next: slim the notes (own PR). `phantasy-star.md` (82 KB), `golvellius.md` (65 KB) and
+  `golvellius-plus.md` (50 KB): split by topic, describe how things work now, drop the dated build
+  history, keep every ROM address, RAM use and gotcha; update the docs table above. GHAADD PR #58
+  and HOARD PR #100 are examples.
 - Next (user's plan): new profiles Golden Axe Warrior, Ultima IV, Wonder Boy, Ys (ROMs are in
   `ROMs/sms/`; discuss each before building). Later: MSYS2 MINGW64 -> UCRT64 (setup-msys2 deprecation
   warning; dev PC, workflows, bundled compiler).
