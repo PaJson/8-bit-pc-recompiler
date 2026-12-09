@@ -12,7 +12,7 @@ It builds, with MSYS2's gcc: the recompiler (Recomp/smsggrecomp/recompiler/build
 (Tools/make_toolchain.py: whole MSYS2 packages) and assembles:
 
     <name> v<version>/
-      Launcher.exe, SDL2.dll        start here
+      Launcher.exe, SDL2.dll        start here (+ the DLLs SDL2 needs: SDL3.dll, libiconv-2.dll)
       README.txt, LICENSE.txt, CREDITS.md, launcher.ini.sample
       Images/                       the app's own art (no game art)
       ROMs/README.txt               where the player's ROMs go: ROMs/<platform>/ (sms = .sms, gg = .gg ...)
@@ -68,6 +68,23 @@ def cmake_build(src, bdir, env, mingw, extra=()):
     else:
         run([os.path.join(mingw, "bin", "cmake.exe"), bdir], env)
     run([os.path.join(mingw, "bin", "cmake.exe"), "--build", bdir], env)
+
+
+def copy_dlls(names, bindir, dst):
+    """copy the DLLs `names` (those that exist in bindir) and every DLL of bindir they import, directly or
+    indirectly; Windows' own DLLs are not in bindir, so they are left out"""
+    todo, done = list(names), set()
+    while todo:
+        name = todo.pop()
+        src = os.path.join(bindir, name)
+        if name.lower() in done or not os.path.isfile(src):
+            continue
+        done.add(name.lower())
+        shutil.copy2(src, os.path.join(dst, name))
+        r = subprocess.run([os.path.join(bindir, "objdump.exe"), "-p", src], capture_output=True, text=True,
+                           errors="replace", check=True)
+        todo.extend(re.findall(r"DLL Name: (\S+)", r.stdout))
+    print("DLLs next to the launcher: %s" % ", ".join(sorted(done)))
 
 
 def bps_crcs(data):
@@ -211,7 +228,8 @@ def main():
         shutil.copy2(src, dst)
 
     cp(os.path.join(ROOT, "Launcher", "build", "Launcher.exe"), os.path.join(rel, "Launcher.exe"))
-    cp(os.path.join(mingw, "bin", "SDL2.dll"), os.path.join(rel, "SDL2.dll"))
+    # MSYS2's SDL2 is now sdl2-compat: its SDL2.dll loads SDL3.dll at run time (not in its import table)
+    copy_dlls(("SDL2.dll", "SDL3.dll"), os.path.join(mingw, "bin"), rel)
     cp(os.path.join(ROOT, "Launcher", "launcher.ini.sample"), os.path.join(rel, "launcher.ini.sample"))
     cp(os.path.join(ROOT, "CREDITS.md"), os.path.join(rel, "CREDITS.md"))
     cp(os.path.join(ROOT, "LICENSE"), os.path.join(rel, "LICENSE.txt"))
@@ -346,7 +364,11 @@ def smoke_test(rel):
     clean = {k: v for k, v in os.environ.items() if k.upper() not in ("PATH", "C_INCLUDE_PATH", "LIBRARY_PATH", "CPATH", "MSYSTEM")}
     clean["PATH"] = os.pathsep.join([os.path.join(sysroot, "System32"), sysroot])
     clean["SMS_NO_SAVE"] = "1"
-    r = subprocess.run([os.path.join(rel, "Launcher.exe"), "--build", gdir, rom], env=clean, capture_output=True, text=True)
+    try:                        # a missing DLL shows a message box nobody on a build server can close
+        r = subprocess.run([os.path.join(rel, "Launcher.exe"), "--build", gdir, rom], env=clean, capture_output=True,
+                           text=True, timeout=300)
+    except subprocess.TimeoutExpired:
+        sys.exit("smoke test: Launcher.exe --build did not finish in 5 minutes (a DLL missing from the release?)")
     log = r.stdout + r.stderr
     exe = os.path.join(gdir, "build", "SmokeTest.exe")
     if r.returncode or not os.path.isfile(exe):
