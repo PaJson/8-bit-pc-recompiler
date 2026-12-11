@@ -4,6 +4,21 @@ One section per release, newest first. The section `## v<version>` becomes the t
 Release for the tag `v<version>` (`.github/workflows/release.yml`); a release branch is checked for it
 (`.github/workflows/check.yml`).
 
+## v0.5.0
+
+A new game: Golden Axe Warrior.
+
+- Golden Axe Warrior (needs your own ROM, "Golden Axe Warrior (USA, Europe, Brazil)"). Every option starts
+  as the original game; press F1 (gamepad Start) to change them.
+- Golden Axe Warrior maps: the whole world and all ten labyrinths, filled in as you explore (or shown whole
+  with MAP REVEAL). Move the cursor to a room and press A to zoom in. Town names are on the map, and each
+  labyrinth you have been in is marked at its entrance, in green once you have its crystal.
+- Golden Axe Warrior side panel (F2, gamepad Back): life, magic, horns, crystals and the map around you.
+  When you load or save, it shows what is in the highlighted file.
+- Golden Axe Warrior options: infinite life, infinite magic, keep your horns when you die, multipliers for
+  horns and for damage dealt and received, music and sound effects volume, fast forward.
+- Sonic The Hedgehog: a few parts of the game that were not recompiled now are.
+
 ## v0.4.0
 
 Golvellius Plus: change the options while you play.
