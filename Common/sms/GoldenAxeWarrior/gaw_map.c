@@ -25,6 +25,11 @@
  * Hero: object $C300, Y = $C311, X = $C313 (pixels in the room).
  * Slot preview: the slot menus (title LOAD DATA, the save NPC) both run $7744 (cursor $C0A0, entries $C0A1 =
  * 3) every frame; [insn_hooks] $7744 notes the frame. The NPC's menu = state $16 with person $C0A7 = 0.
+ * Towns: the nine villages that the dialogue names, by their overworld room (k_towns; the lines are keyed by
+ * the room a house was entered from, $C0BB). The starting village is never named.
+ * Labyrinth entrances: the overworld room scripts' `ld bc,pos ; ld e,lab ; call $6560` (pos = name-table
+ * offset: row pos / 64, column (pos % 64) / 2, in 8 px). A badge with the number is drawn once the labyrinth
+ * has been entered (or with MAP REVEAL): yellow, green when its crystal ($C0CE + n bit 7) is taken.
  * Test env: GAW_MAP_LOG=1, GAW_MAP_PPM=<file> + GAW_MAP_FRAME=n (the world overview), GAW_HUD_KEYS.
  */
 #include <stdint.h>
@@ -65,6 +70,7 @@ static uint8_t  s_vram[3][0x4000], s_meta[3][0x800];
 static uint32_t s_pal[3][16], s_labpal[NLAB + 1][16];
 static uint8_t  s_tpl[NROOM][160];                  /* the ROM layouts */
 static int8_t   s_lab[256];                         /* labyrinth room -> labyrinth 1..10, 0 = none */
+static struct { int room, x, y; } s_ent[NLAB + 1];  /* labyrinth n's entrance: overworld room (-1 = none), pixel */
 
 typedef struct { uint8_t seen[NROOM]; uint8_t has[NROOM]; uint8_t cells[NROOM][160]; } Set;
 static Set      s_set[NSET];
@@ -129,6 +135,21 @@ static void decode_rom(void)
             }
         }
     }
+    for (int l = 0; l <= NLAB; l++) s_ent[l].room = -1;
+    for (int o = 16; o < 256; o++) {
+        int t = rom((size_t)bank_off(2, 0xB762 + 2 * o)) | rom((size_t)bank_off(2, 0xB762 + 2 * o + 1)) << 8;
+        if (!on_world(o) || t < 0x8000 || t == 0xB761) continue;
+        for (int k = 0; k < 40; k++) {
+            int q = bank_off(2, t + k);
+            if (rom((size_t)q) == 0xC9) break;
+            int l = rom((size_t)q + 4);
+            if (rom((size_t)q) == 0x01 && rom((size_t)q + 3) == 0x1E && l >= 1 && l <= NLAB && rom((size_t)q + 5) == 0xCD &&
+                rom((size_t)q + 6) == 0x60 && rom((size_t)q + 7) == 0x65) {
+                int pos = rom((size_t)q + 1) | rom((size_t)q + 2) << 8;
+                s_ent[l].room = o; s_ent[l].x = (pos % 64) / 2 * 8 + 8; s_ent[l].y = pos / 64 * 8 + 8;
+            }
+        }
+    }
     memset(s_lab, 0, sizeof s_lab);
     for (int l = 1; l <= NLAB; l++) {
         int start = rom((size_t)0x6589 + l), st[256], ns = 0;
@@ -174,6 +195,65 @@ static void render_room(int room, const uint8_t *cells, uint32_t *out, int ostri
         }
 }
 
+/* ---- town names and labyrinth entrances ---- */
+static const struct { uint8_t room; const char *name; } k_towns[] = {
+    { 0x22, "NUMIBI" }, { 0x2E, "EREN" }, { 0x4C, "SID" }, { 0x55, "KARI-KARI" }, { 0x57, "DAGORALD" },
+    { 0xC7, "SAYLUN" }, { 0xCE, "HALLS" }, { 0xF0, "RIKSAS" }, { 0xFE, "AIRES" } };
+static const char *town_of(int room)
+{
+    for (size_t i = 0; i < sizeof k_towns / sizeof k_towns[0]; i++) if (room == k_towns[i].room) return k_towns[i].name;
+    return NULL;
+}
+static bool any_seen(const Set *s, int m)
+{
+    for (int r = 256; r < NROOM; r++) if (lab_of(r) == m && s->seen[r]) return true;
+    return false;
+}
+/* the crystals of the game the set belongs to (bit n = labyrinth n): live RAM or the save slot's copy */
+static unsigned crystals(const Set *s)
+{
+    unsigned m = 0;
+    int slot = s >= &s_set[1] && s < &s_set[NSET] ? (int)(s - s_set) : 0;
+    size_t n = 0; const uint8_t *sram = slot ? glue_sram_image(&n) : NULL;
+    if (slot && (!sram || n < 0x400u * (unsigned)(slot + 1))) return 0;
+    if (!slot && s != &s_set[0]) return 0;
+    for (int i = 1; i <= 9; i++)
+        if ((slot ? sram[0x400 * slot + 0xC0CE - 0xC0B0 + i] : sms_read8((uint16_t)(0xC0CE + i))) & 0x80) m |= 1u << i;
+    return m;
+}
+/* bit n = labyrinth n's entrance is shown, bit 16 + n = and its crystal is taken */
+static uint32_t marks_of(const Set *s)
+{
+    uint32_t m = 0; unsigned c = crystals(s);
+    for (int l = 1; l <= NLAB; l++)
+        if (s_ent[l].room >= 0 && (gaw_map_reveal || any_seen(s, l))) m |= 1u << l | ((c >> l & 1u) << (16 + l));
+    return m;
+}
+/* a badge with labyrinth l's number, centred on (cx, cy), text scale k */
+static void badge(uint32_t *pix, int w, int h, int cx, int cy, int l, bool done, int k)
+{
+    char t[4]; snprintf(t, sizeof t, "%d", l);
+    int tw = (int)strlen(t) * 6 * k - k, bw = tw + 4 * k, bh = 11 * k;
+    int x = cx - bw / 2, y = cy - bh / 2;
+    if (x < 0) x = 0; if (x > w - bw) x = w - bw;
+    if (y < 0) y = 0; if (y > h - bh) y = h - bh;
+    hud_fill(pix, w, h, x, y, x + bw, y + bh, 0xFF000000u, false);
+    hud_fill(pix, w, h, x + k / 2 + 1, y + k / 2 + 1, x + bw - k / 2 - 1, y + bh - k / 2 - 1, done ? 0xFF50E070u : YEL, false);
+    hud_text_scaled(pix, w, h, x + 2 * k, y + 2 * k, t, 0xFF000000u, k);
+}
+/* town name and entrance badge on a room picture (256 x 160) */
+static void decorate_room(uint32_t *pix, int room, uint32_t marks)
+{
+    for (int l = 1; l <= NLAB; l++)
+        if (s_ent[l].room == room && (marks >> l & 1)) badge(pix, RW, RH, s_ent[l].x + 10, s_ent[l].y + 22, l, marks >> (16 + l) & 1, 2);
+    const char *n = town_of(room);
+    if (n) {
+        int tw = (int)strlen(n) * 12 - 2, x = (RW - tw) / 2;
+        hud_fill(pix, RW, RH, x - 6, 2, x + tw + 6, 22, 0xFF000000u, false);
+        hud_text_scaled(pix, RW, RH, x, 5, n, WHITE, 2);
+    }
+}
+
 /* ---- room pictures: a small cache (room, layout version) ---- */
 #define NCACHE 48
 typedef struct { int room; uint32_t key; uint32_t use; uint32_t gen; uint32_t pix[RW * RH]; } Pic;
@@ -187,7 +267,12 @@ static uint32_t layout_key(const Set *s, int room)
 }
 static Pic *room_pic(const Set *s, int room)
 {
-    uint32_t key = layout_key(s, room);
+    uint32_t marks = 0;
+    if (room < 256) {                                 /* the marks of this room (entrances are outside) */
+        uint32_t all = marks_of(s);
+        for (int l = 1; l <= NLAB; l++) if (s_ent[l].room == room) marks |= all & (1u << l | 1u << (16 + l));
+    }
+    uint32_t key = layout_key(s, room) ^ marks * 40503u;
     int free_i = -1, old = -1;
     for (int i = 0; i < NCACHE; i++) {
         if (!s_cache[i]) { if (free_i < 0) free_i = i; continue; }
@@ -199,11 +284,12 @@ static Pic *room_pic(const Set *s, int room)
     Pic *p = s_cache[i];
     p->room = room; p->key = key; p->use = ++s_use; p->gen += 7919;
     render_room(room, layout(s, room), p->pix, RW);
+    decorate_room(p->pix, room, marks);
     return p;
 }
 
 /* ---- overviews: 64 x 40 per room (4 x 4 averages); world 15 x 15, labyrinth = its bounding box ---- */
-typedef struct { uint32_t *pix; int m, w, h, x0, y0, cols, rows; uint32_t ver, gen; const Set *set; uint32_t rv[NROOM]; } Ov;
+typedef struct { uint32_t *pix; int m, w, h, x0, y0, cols, rows; uint32_t ver, gen; const Set *set; uint32_t rv[NROOM]; uint32_t marks; } Ov;
 static Ov s_ov[2][NLAB + 1];                        /* [0] = live set, [1] = slot preview; [.][0] = world */
 static uint32_t s_tmp[RW * RH];
 static bool shown(const Set *s, int room) { return gaw_map_reveal || s->seen[room]; }
@@ -233,12 +319,17 @@ static void ov_room(Ov *o, int room, int cx, int cy)
                 uint32_t p = s_tmp[(y * 4 + yy) * RW + x * 4 + xx]; r += p >> 16 & 255; g += p >> 8 & 255; b += p & 255; }
             d[(size_t)y * o->w + x] = 0xFF000000u | (r / 16) << 16 | (g / 16) << 8 | b / 16;
         }
+    if (o->m == 0)
+        for (int l = 1; l <= NLAB; l++)
+            if (s_ent[l].room == room && (o->marks >> l & 1))
+                badge(o->pix, o->w, o->h, cx * OVW + OVW / 2, cy * OVH + OVH / 2, l, o->marks >> (16 + l) & 1, 4);
 }
 /* map m (0 world, 1..10 labyrinth) of set s; which = 0 live / 1 preview */
 static Ov *overview(int which, int m, const Set *s)
 {
     Ov *o = &s_ov[which][m];
-    if (o->pix && o->ver == s_ver && o->set == s) {         /* only the rooms of the live set that changed */
+    uint32_t marks = m == 0 ? marks_of(s) : 0;
+    if (o->pix && o->ver == s_ver && o->set == s && o->marks == marks) {         /* only the rooms of the live set that changed */
         if (s != &s_set[0]) return o;
         bool any = false;
         for (int cy = 0; cy < o->rows; cy++)
@@ -257,7 +348,7 @@ static Ov *overview(int which, int m, const Set *s)
         o->pix = malloc((size_t)o->w * o->h * 4);
         if (!o->pix) return NULL;
     }
-    o->set = s;
+    o->set = s; o->marks = marks;
     for (int cy = 0; cy < o->rows; cy++)
         for (int cx = 0; cx < o->cols; cx++) ov_room(o, (m ? 256 : 0) + (o->y0 + cy) * 16 + o->x0 + cx, cx, cy);
     o->ver = s_ver; o->gen++;
@@ -273,11 +364,6 @@ static int pct(const Set *s, int m)
         t++; n += s->seen[r] != 0;
     }
     return t ? (n * 100 + t - 1) / t : 0;
-}
-static bool any_seen(const Set *s, int m)
-{
-    for (int r = 256; r < NROOM; r++) if (lab_of(r) == m && s->seen[r]) return true;
-    return false;
 }
 
 /* ---- the file: "GWM1", then per set: present byte, 512 seen bytes, count, (room u16 + 160 cells) ... ---- */
@@ -530,7 +616,17 @@ static void map_draw(uint32_t *fb, int w, int h, int x0, int y0, int x1, int y1)
     if (!o) return;
     char t[48], n[40];
     map_name(m, t, sizeof t);
-    if (s_sel) snprintf(n, sizeof n, "< %s >", t); else snprintf(n, sizeof n, "%s", t);
+    if (s_sel) snprintf(n, sizeof n, "< %s >", t);
+    else {                                            /* the world: what is under the cursor */
+        int c = s_cy * 16 + s_cx, ent = 0;
+        uint32_t marks = m == 0 ? marks_of(&s_set[0]) : 0;
+        for (int l = 1; l <= NLAB; l++) if ((marks >> l & 1) && s_ent[l].room == c) ent = l;
+        const char *town = m == 0 && shown(&s_set[0], c) ? town_of(c) : NULL;
+        if (town) snprintf(n, sizeof n, "WORLD: %s", town);
+        else if (ent == NLAB) snprintf(n, sizeof n, "WORLD: CASTLE");
+        else if (ent) snprintf(n, sizeof n, "WORLD: LABYRINTH %d", ent);
+        else snprintf(n, sizeof n, "%s", t);
+    }
     hud_text(fb, w, h, x0 + 4, y0, n, s_sel ? YEL : CYAN);
     snprintf(t, sizeof t, "%d%% EXPLORED", pct(&s_set[0], m));
     hud_text(fb, w, h, x1 - 4 - 6 * (int)strlen(t), y0, t, GREY);
@@ -729,7 +825,9 @@ void gaw_map_panel(uint32_t *b, int w, int h)
     }
     int m = map_of(r);
     char title[24];
-    if (m < 0) snprintf(title, sizeof title, "INSIDE");
+    const char *town = town_of(m == 0 ? r : m < 0 && !slot ? sms_read8(0xC0BB) : -1);
+    if (town) snprintf(title, sizeof title, "%s", town);
+    else if (m < 0) snprintf(title, sizeof title, "INSIDE");
     else if (m == 0) snprintf(title, sizeof title, "WORLD");
     else if (m == NLAB) snprintf(title, sizeof title, "CASTLE");
     else snprintf(title, sizeof title, "LABYRINTH %d", m);
