@@ -38,6 +38,10 @@ scenarios and test env vars are in each game's notes; engine features in `engine
   timing-contract change.
 - **Sonic 1**: RAM drifts (`$C007` off by one), likely a timing input in an idle loop; not analyzed.
 - Miracle Warriors / Sonic: differing checkpoints of ONE stack byte (the IRQ-pushed PC) = timing.
+- Golden Axe Warrior: lockstep with `SMS_STATE_SKIP` `DF00-DFFF` (the stack page). `gaw_suite.sh` scenario
+  `s_1F8` drifts at frame ~7635: a sound-driver counter and the object-loop counter differ at one frame
+  boundary, then the frame counter `$C02F` stays 2 apart (a lag frame in one build); with frame-timed input the
+  runs part later (`golden-axe-warrior.md`).
 - PS AGES En: lockstep only with `PS_SOUND_CHIP=fm` (see `phantasy-star.md`).
 - VDP-log compares (`SMS_VDPLOG`) recomp vs `--interp`: ignore frame numbers, pushed-AF flag bytes and the
   interrupted-PC word.

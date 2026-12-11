@@ -1,0 +1,146 @@
+# Golden Axe Warrior
+
+ROM facts, the PC build's options, the maps / side panel, tests and plans. Code:
+`Common/sms/GoldenAxeWarrior/` (`gaw_qol.c` options + hooks, `gaw_map.c` maps, side panel, slot preview; both
+headers repeat the ROM facts they use). Game folder `Games/sms/golden-axe-warrior`.
+
+## ROM and recompiling
+
+- No-Intro "Golden Axe Warrior (USA, Europe, Brazil) (En)", CRC32 `C7DED988`, 256 KB. No FM sound (the game
+  never writes port `$F2`).
+- 1245 functions, 0 dispatch misses in every test, 100 % static. The ROM dispatches almost everything through
+  helpers, so nearly all code is reached through `[jump_tables]` (103 tables):
+  - `rst $18` / `jp $0018` = `add a,l ; ld l,a ; ... ; jp (hl)` through the word at HL + A: sites `ld hl,TBL ;
+    rst $18` (A already doubled). Main state `$C01D` (even values) table `$00DC`; object types table `$2B63`
+    (type n at `$2B63 + 2n`; registered from `$2B65`, 127 entries).
+  - `rst $08` = the same without the jump (fetch a word).
+  - Enemy types: `ld hl,TBL ; jp $4C60` (`$4C5D` falls into it): bank 2 mapped, jump through TBL + (IX+1) = the
+    enemy's state; 45 tables in bank 2 (`$8522..$AB40`) + `$4D3E` in bank 1 (entries 1-5 registered as
+    `$4D40`; entry 0 = `$984F`, reached through `$9843`). Bound of each table = its first target above it.
+  - Room scripts: bank 2 `$B762 + 2 * room` (512, many shared, `$B761` = `ret`), run through `($C0A4)` at
+    `$5BB3`; they also point into the fixed slots (shared helpers `$5D4C`, `$654D` ...), which needed the
+    recompiler change "slot-2 table, fixed-slot target" (`engine.md`).
+  - Sound driver (bank 6): commands `$811D` and `$86F3` (command - `$E0`, 32).
+  - `[functions] extra`: line-interrupt handlers `$0263 / $0275 / $0280` (through `($C02C)` at `$0262`), the
+    intro text events / frame vector (`$10F1` list, `($DCEC)`), the room-script helper `$6603`'s targets
+    (`$6614 $661C $6624 $6634`, DE from its callers), the 3-byte list `$624C`.
+- Fall-through gaps (5): data in `$0FEx` and bank 6 decoded as code, and `$A375 jr nc,$A378` = a real jump
+  into the middle of `neg` (`ed 44`: its second byte runs as `ld b,h`), both paths emitted.
+- `Tools/sms/stack_shapes.py`: no callee-clean routine (the `pop af` ones are room-script helpers that drop
+  their caller's return).
+
+## RAM and ROM facts
+
+- **Main state** `$C01D`: `$00` title / attract, `$12` name entry + intro text, `$04` New Game (`$2433`),
+  `$06` continue / enter at room `$C0C0` (`$246F`, also after loading), `$0C` playing (`$24F3`), `$10` the
+  inventory screen, `$16` talking to a person (`$7390`, person `$C0A7`: 0 = the save man `$73E5`).
+- **Rooms**: 512 screens of 16 x 10 metatiles of 16 x 16 px (playfield 256 x 160, status bar below). Room =
+  `$C0B9` (16-bit; `$C0BA` = 1 in the labyrinths). Layout: pointer bank 8 + (2n >> 8), word at `$8000 + (2n &
+  $FF)`, RLE `$0C00` (0 = end, n < `$80` = the next byte n times, n >= `$80` = n & `$7F` literals; C = stride)
+  -> RAM `$DC00` (160 bytes, rows of 16). Rooms 0-255 = outside: the overworld = rows 1-15 x columns 0-14
+  (15 x 15 screens, exactly the user's map picture `ROMs/sms/Maps/golden_axe_warrior_map_168.png`); row 0 and
+  column 15 = houses, shops and caves. Rooms 256-511 = the labyrinths (rows 1-15 x columns 0-14 again).
+  `$C0BB` = the outside room a house was entered from (the save stores it as the continue room `$C0C2`).
+- **Area** `$C040` (`$175F`): 0 overworld, 1 inside (room < 16 or column 15), 2 labyrinth. Area set (`$16D0`)
+  = bank `$0F - area`: `$8000` 16 background colours (-> `$DCA0`), `$8010` tiles (4-plane RLE `$032A`, every
+  4th byte, to VRAM 0), then the metatiles (RLE stride 2 -> RAM `$C900`, 8 bytes = name-table words top
+  left, top right, bottom left, bottom right). Labyrinth n colours: bank 5 `$BEB8 + 16 n` (`$BE78`; rooms in
+  the list `$BF68` are all black without a light, `$C0AD`).
+- **Labyrinths**: entered by room scripts calling `$6560` with E = 1..10 (`$C037` = E, start room = `$100 +`
+  byte `$6589 + E`): 1 `$1E4`, 2 `$171`, 3 `$1F8`, 4 `$1F0`, 5 `$186`, 6 `$187`, 7 `$1DB`, 8 `$1EA`, 9 `$1FC`,
+  10 `$18D` (Death Adder's castle, 45 rooms). Entrances (overworld room: labyrinth): `$B9` 1, `$D6` 2, `$62`
+  3, `$10` 4, `$49` 5, `$8B` 6, `$1B` 7, `$29` 8, `$EB` 9, `$89` 10. Exit = room script `$654D`. Indoor rooms
+  through `$6594` (E = the room). Stairs = room scripts `ld e,room ; call $5CFB`. Which rooms belong to which
+  labyrinth is not stored: `gaw_map.c` follows doors (frames: top row 0 col 6 = `$28`, bottom row 9 col 7 =
+  `$80` / `$00`, left col 0 row 3 = `$13`, right col 15 row 3 = `$1D`; both rooms need the frame) and stairs
+  from the start rooms; 4 rooms belong to none. Doors open / close at run time (`$1BCD`, flags `$C100 +
+  room`).
+- **Enemies**: 8 per room from bank 12 `$A34E + 8 * room` into `$C600` (48 bytes each); `$C200 + room` = the
+  killed ones (bits).
+- **Objects** `$C300 + $30 n` (32 slots, update `$26B6`): +0 type, +1 state, +3 flags, +`$11` Y, +`$13` X,
+  +`$18` life, +`$1D` the damage / touch of this frame. The hero = `$C300` (Y `$C311`, X `$C313`).
+- **Hero**: life `$C318` of max `$C0DA` (8 per heart, cap 128; the boss heart `$2A6B` adds 8 and sets the
+  crystal `$C0CE + labyrinth` = `$80`); magic `$C0DB` of `$C0DC` (8 per pot); horns `$C0DD` (1 byte, cap 255);
+  `$C0DE` = another counter (cap 99); `$C0DF` = the selected item (table `$2EDB`). Crystals = `$C0CF-$C0D7`
+  bit 7.
+- **Horns**: pickups are objects in the enemy slots: type 8 = one horn (`$28ED`: `ld a,($C0DD) ; add a,$01
+  ; jr nc ; ld a,$FF`), type 9 = five (`$2959`). Shops `$61D5`, a 30-horn cost `$2F85`, NPC gifts `$6497`.
+  Death (`$2626`, the continue path): 3 * (horns / 4) kept (`$262B..$2635`).
+- **Damage**: an object's hit is put in +`$1D` (with the attacker in +`$1E`); the update `$2768` takes it
+  (`ld c,a` at `$277A`) and subtracts it from +`$18` (`$279B` / `$27CF` / `$27DA`). The hero's life `$C318`
+  goes down only there; every other writer heals (`$160E` load, `$2625` continue, `$298A / $29B6` pickups,
+  `$302F` the heal spell, `$30D6`, `$76D0` a healer).
+- **Magic** `$C0DB` goes down in three stores `ld ($C0DB),a`: a spell `$30CE` (`$30C9`: cost = the table at
+  HL plus (`$C0DF` & 3), `sub l ; ret c` = not enough; e.g. item 7 `$3021` = the heal spell, 3 pots) and two enemy
+  types that drain a pot on touch (`$4FCA` / `$4FEB`). Selected item `$C0DF` -> table `$2EDB`.
+- **Saves**: 3 slots, battery RAM `$0400 + $400 n` (table `$78C2`: `$8400 / $8800 / $8C00`) = RAM `$C0B0-$C2FF`
+  (`$250` bytes: +0 the name (8 bytes, ASCII), stats, the room flags `$C100-$C2FF`); a slot is used when its
+  first byte is not 0; `$8030` = the last slot + 1. Save = the man in houses (`$73E5`: YES / NO, then FILE NO.
+  1-3 / EXIT, copy at `$7424`); load = title LOAD DATA (`$15D7`, copy at `$15F6`). Both slot menus run
+  `$7744` (cursor `$C0A0`, entries `$C0A1` = 3) every frame; button 2 confirms, button 1 cancels.
+- **Sound** (bank 6 driver, update `$8000` from the frame interrupt): 48-byte slots, music `$DE40 / $DE70 /
+  $DEA0 / $DED0`, effects `$DF00 / $DF30 / $DF60`; +0 bit 7 playing, +1 PSG channel (`$80 / $A0 / $C0 /
+  $E0`). Requests `$DE08`.
+
+## Options (HUD tabs MAP, OPTIONS, MULTIPLIERS, SOUND)
+
+Settings: `gaw_qol.ini` in the game folder or `$GAW_QOL_INI`. Every default = the original game.
+
+| Option | ini key | How |
+| --- | --- | --- |
+| INFINITE LIFE | `infinite_life` | `gaw_damage`: the hero's hits = 0; every frame while playing (state `$0C` / `$10` / `$16`, hero object type 2, life > 0) the life is set to the maximum |
+| INFINITE MAGIC | `infinite_magic` | `gaw_magic` at `$30CE` / `$4FCA` / `$4FEB` (resume +3): the store is skipped |
+| KEEP HORNS | `keep_horns` | `gaw_death_horns` at `$262B` (resume `$2638`): the quarter is not taken |
+| FAST FORWARD | `fast_forward` | engine turbo speed |
+| SIDE PANEL, MAP REVEAL | `side_panel`, `map_reveal` | `gaw_map.c` (below) |
+| HORNS x0..x10 | `horns_multiplier` | `gaw_horn1` / `gaw_horn5` at `$28F0` / `$295C` (resume `$28F6` / `$2962`): A + gain x N, cap 255 |
+| DAMAGE DEALT / RECEIVED x0..x10 | `damage_dealt`, `damage_received` | `gaw_damage` at `$277B`: C x N (cap 255); IX = `$C300` = received |
+| MUSIC / SOUND EFFECTS 0..100 % | `music_volume`, `sfx_volume` | the effect slots' channels get the effect gain, all others the music gain |
+
+## Maps and side panel (`gaw_map.c`)
+
+- Everything is drawn from the ROM with our own renderer (the tables above), checked against the game's
+  screens and the user's map picture. A room is explored once the hero was in it (state `$0C`); its live
+  layout (`$DC00`) is kept too (opened doors, secrets) and drawn instead of the ROM's: cells that change more
+  than once in a visit are animation and keep the ROM's value, a layout is kept once it stayed 40 frames.
+- MAP tab (first): a cyan cursor on a room (arrows); A / Z / Enter zooms: the whole map -> 3 x 3 rooms
+  around the cursor -> the cursor's room alone ("NOT EXPLORED" if so) -> the whole map. Up from the top row
+  selects the map name (yellow `< WORLD >`): Left / Right = WORLD and each labyrinth seen (all with MAP
+  REVEAL), Down / confirm = back. The explored %, the hero blinking (in a house: the room it was entered
+  from); the cursor starts on the hero's room each time the HUD opens. MAP REVEAL = explored / whole map.
+- Side panel (F2 / pad Back): logo, LIFE / MAGIC (hearts / pots) / HORNS / CRYSTALS, the 3 x 3 rooms around
+  the hero (only rooms of the same map), then the WORLD or the labyrinth's map with the room framed.
+- Explored rooms + layouts per save slot: hooks `gaw_map_saved` (`$742A`, DE = the slot address),
+  `gaw_map_loaded` (`$15F9`, HL), `gaw_map_new_game` (`$2440`); file `<save>.gawmap` ("GWM1": per set a
+  present byte, 512 explored bytes, then the kept layouts as room + 160 bytes).
+- **Save-slot preview**: while a slot menu is open (`gaw_menu` at `$7744` within the last 2 frames, `$C0A1` = 3,
+  not the play state, the person = the save man), the panel shows the highlighted slot from battery RAM:
+  "SLOT n" + name, its stats, the room it continues in and that slot's explored world; empty = "SLOT n /
+  EMPTY".
+
+## Tests
+
+- Lockstep: rand1-3 30000 frames final SAME (with `SMS_STATE_SKIP DF00-DFFF`: the stack page holds the
+  interrupt-pushed PC). `sh Tools/sms/gaw_suite.sh <dir> [frames]` = 20 scenarios (each labyrinth start room +
+  10 overworld rooms, entered through the continue path, then random input): 19 final SAME; `s_1F8`
+  (labyrinth 3) drifts by interrupt timing at frame ~7635 (a sound-driver counter and the object-loop
+  counter `$C047` differ at one frame boundary, then the frame counter `$C02F` stays 2 apart, game state
+  equal), like Golvellius (`testing.md`).
+- Scripted start: `300:B 500:B 700:B 900:B` = NEW GAME, name "A" = `1100:D 1120:D 1140:D 1160:L 1180:D 1220:B`,
+  intro = button 2 at 1800 / 1950 / 2100; playing from ~2250 in room `$95` (the start graveyard). Jump to a
+  room: pokes `C0C0` / `C0C1` = the room, `C037` = the labyrinth, `C01D=06`. Save man: pokes `C0A7=00`,
+  `C01D=16`, then B (YES), B (file). Title LOAD DATA: `700:D 760:B`, then B.
+- INFINITE MAGIC test: pokes `C0DF=07` (the heal spell) + `C318=08` at 2500, buttons 1 / 2 at 2600-2900: the
+  spell costs 24 magic (kept with the option).
+- Hook tests: horn pickups by poke (type `08` / `09` into `$C600` / `$C630` at the hero's Y / X); damage with
+  random attacking input in room `$A5`; death with `damage_received` 10.
+- Test env: `GAW_LOG=1` (`[gaw] <frame> horns / damage / death`), `GAW_MAP_LOG=1`, `GAW_SET=<frame>:<key>=<v>,...`
+  (keys horns, dealt, received, keep, life, magic, reveal, panel), `GAW_MAP_PPM=<file>` + `GAW_MAP_FRAME=n` (the overview of
+  the hero's map), `GAW_HUD_OPEN=<frame>`, `GAW_HUD_PAGE`, `GAW_HUD_KEYS` (L / R / U / D / A = confirm on the MAP tab). Window shots:
+  `SMS_WINDOW_SHOT` + `SMS_WINDOW_SHOT_GFRAME` (with the HUD open the game pauses: use `SMS_WINDOW_SHOT_FRAME`).
+
+## Plans
+
+- Played by the user (fine, 2026-12-11), before INFINITE LIFE / MAGIC and the MAP zoom were added.
+- Ideas not built: names for the overworld areas / towns,
+  marking labyrinth entrances on the world map (the entrance rooms above), MAP TELEPORT.
