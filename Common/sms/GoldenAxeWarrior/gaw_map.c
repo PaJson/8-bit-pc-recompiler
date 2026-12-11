@@ -462,50 +462,111 @@ static void map_name(int m, char *t, size_t n)
 /* the map a room is on: 0 world, 1..10 labyrinth, -1 inside (house / shop / cave) or none */
 static int map_of(int room) { return on_world(room) ? 0 : room >= 256 && lab_of(room) ? lab_of(room) : -1; }
 
-/* ---- HUD MAP tab ---- */
-static int s_view = -1;
+/* ---- HUD MAP tab ----
+   A cyan cursor on a room (arrows); confirm (A / Z / Enter) zooms: the whole map -> 3 x 3 rooms around the
+   cursor -> the cursor's room alone -> the whole map. Up from the top row selects the map's name, where
+   Left / Right switch maps (WORLD and the labyrinths seen; all with MAP REVEAL) and Down goes back. */
+static int s_view = -1, s_cx, s_cy, s_zoom;         /* map, cursor (room column / row), 0..2 */
+static bool s_sel;                                  /* the map name is selected */
+static bool map_ok(int m) { return m == 0 || gaw_map_reveal || any_seen(&s_set[0], m) || (s_room >= 0 && map_of(s_room) == m); }
+static int hero_on(int m)                           /* the hero's room on map m (in a house: where it was entered), -1 */
+{
+    int r = cur_room();
+    if (map_of(r) < 0 && m == 0) r = sms_read8(0xC0BB);
+    return map_of(r) == m ? r : -1;
+}
+static void cursor_home(void)
+{
+    Ov *o = overview(0, s_view, &s_set[0]);
+    int r = hero_on(s_view);
+    if (r < 0 && s_view) r = 0x100 + rom((size_t)0x6589 + s_view);     /* the labyrinth's start room */
+    if (r >= 0) { s_cx = r & 15; s_cy = (r & 255) >> 4; }
+    else if (o) { s_cx = o->x0 + o->cols / 2; s_cy = o->y0 + o->rows / 2; }
+}
 static void map_key(int key)
 {
-    if (key != HUD_KEY_LEFT && key != HUD_KEY_RIGHT) return;
-    int d = key == HUD_KEY_RIGHT ? 1 : -1;
-    for (int i = 1; i <= NLAB + 1; i++) {
-        int m = ((s_view + d * i) % (NLAB + 1) + NLAB + 1) % (NLAB + 1);
-        if (m == 0 || gaw_map_reveal || any_seen(&s_set[0], m) || (s_room >= 0 && map_of(s_room) == m)) { s_view = m; return; }
+    Ov *o = overview(0, s_view < 0 ? 0 : s_view, &s_set[0]);
+    if (!o) return;
+    if (s_sel) {
+        if (key == HUD_KEY_DOWN || key == HUD_KEY_SELECT) { s_sel = false; return; }
+        if (key != HUD_KEY_LEFT && key != HUD_KEY_RIGHT) return;
+        int d = key == HUD_KEY_RIGHT ? 1 : -1;
+        for (int i = 1; i <= NLAB + 1; i++) {
+            int m = ((s_view + d * i) % (NLAB + 1) + NLAB + 1) % (NLAB + 1);
+            if (map_ok(m)) { s_view = m; cursor_home(); return; }
+        }
+        return;
     }
+    if (key == HUD_KEY_SELECT) { s_zoom = (s_zoom + 1) % 3; return; }
+    if (key == HUD_KEY_UP) { if (s_cy > o->y0) s_cy--; else s_sel = true; }
+    else if (key == HUD_KEY_DOWN && s_cy < o->y0 + o->rows - 1) s_cy++;
+    else if (key == HUD_KEY_LEFT && s_cx > o->x0) s_cx--;
+    else if (key == HUD_KEY_RIGHT && s_cx < o->x0 + o->cols - 1) s_cx++;
 }
-void gaw_map_hud_closed(void) { s_view = -1; map_save(); }
+void gaw_map_hud_closed(void) { s_view = -1; s_zoom = 0; s_sel = false; map_save(); }
+
+/* rooms (cx0, cy0) .. + n - 1 of map m into (x, y, cw x ch each): pictures, fog, black off the map */
+static void draw_rooms(uint32_t *fb, int w, int h, int m, int cx0, int cy0, int n, float x, float y, float cw, float ch)
+{
+    for (int dy = 0; dy < n; dy++)
+        for (int dx = 0; dx < n; dx++) {
+            int cx = cx0 + dx, cy = cy0 + dy, r = (m ? 0x100 : 0) + cy * 16 + cx;
+            float px = x + dx * cw, py = y + dy * ch;
+            if (cx < 0 || cx > 14 || cy < 1 || cy > 15 || map_of(r) != m) continue;   /* black backdrop */
+            if (!shown(&s_set[0], r)) { hud_fill(fb, w, h, (int)px, (int)py, (int)(px + cw), (int)(py + ch), FOG, false); continue; }
+            Pic *p = room_pic(&s_set[0], r);
+            if (p) blit(fb, w, h, HUD_SPACE_GAME, px, py, cw, ch, p->pix, RW, RH, 0, 0, RW, RH, p->gen);
+        }
+}
 static void map_draw(uint32_t *fb, int w, int h, int x0, int y0, int x1, int y1)
 {
     if (!s_rom) { hud_text(fb, w, h, x0 + 4, y0, "NO MAP", GREY); return; }
-    int here = cur_room();
-    if (s_view < 0) { int m = map_of(here); s_view = m >= 0 ? m : 0; }
-    {   static int sent; const char *k = getenv("GAW_HUD_KEYS");      /* test: keys for this page */
-        if (k && !sent) { sent = 1; for (; *k; k++) map_key(*k == 'L' ? HUD_KEY_LEFT : *k == 'R' ? HUD_KEY_RIGHT : -1); } }
+    if (s_view < 0) { int m = map_of(cur_room()); s_view = m >= 0 ? m : 0; cursor_home(); }
+    {   static int sent; const char *k = getenv("GAW_HUD_KEYS");      /* test: keys for this page (L R U D A) */
+        if (k && !sent) { sent = 1; for (; *k; k++) map_key(*k == 'L' ? HUD_KEY_LEFT : *k == 'R' ? HUD_KEY_RIGHT :
+                *k == 'U' ? HUD_KEY_UP : *k == 'D' ? HUD_KEY_DOWN : *k == 'A' ? HUD_KEY_SELECT : -1); } }
     int m = s_view;
     Ov *o = overview(0, m, &s_set[0]);
     if (!o) return;
-    char t[48], n[32];
-    map_name(m, n, sizeof n);
-    hud_text(fb, w, h, x0 + 4, y0, n, CYAN);
+    char t[48], n[40];
+    map_name(m, t, sizeof t);
+    if (s_sel) snprintf(n, sizeof n, "< %s >", t); else snprintf(n, sizeof n, "%s", t);
+    hud_text(fb, w, h, x0 + 4, y0, n, s_sel ? YEL : CYAN);
     snprintf(t, sizeof t, "%d%% EXPLORED", pct(&s_set[0], m));
     hud_text(fb, w, h, x1 - 4 - 6 * (int)strlen(t), y0, t, GREY);
     int ly = y1 - 9;
-    hud_text(fb, w, h, x0 + 4, ly, "LEFT/RIGHT: OTHER MAPS", GREY);
+    hud_text(fb, w, h, x0 + 4, ly, s_sel ? "LEFT/RIGHT MAP  DOWN BACK" :
+             s_zoom < 2 ? "ARROWS ROOM  A/ENTER ZOOM  UP: MAPS" : "ARROWS ROOM  A/ENTER WHOLE MAP", GREY);
     float bx = (float)x0 + 4, by = (float)y0 + 11, bw = (float)(x1 - x0 - 8), bh = (float)(ly - 2 - by);
-    float s = bw / o->w < bh / o->h ? bw / o->w : bh / o->h, pw = o->w * s, ph = o->h * s;
-    float ox = bx + (bw - pw) / 2, oy = by + (bh - ph) / 2;
-    hud_fill(fb, w, h, (int)ox - 1, (int)oy - 1, (int)(ox + pw) + 1, (int)(oy + ph) + 1, 0xFF000000u, false);
-    blit(fb, w, h, HUD_SPACE_GAME, ox, oy, pw, ph, o->pix, o->w, o->h, 0, 0, o->w, o->h, o->gen);
-    int r = here;
-    if (map_of(r) < 0 && m == 0) r = sms_read8(0xC0BB);        /* inside: the room it was entered from */
+    int hr = hero_on(m), cur = (m ? 0x100 : 0) + s_cy * 16 + s_cx;
     static unsigned blink; blink++;
-    if (map_of(r) == m && (blink / 18) % 2 == 0) {
-        int rr = r & 255; float cw = OVW * s, chh = OVH * s;
-        float cx = ox + ((rr & 15) - o->x0) * cw, cy = oy + ((rr >> 4) - o->y0) * chh;
-        bool exact = r == here;
-        float hx = exact ? sms_read8(0xC313) / (float)RW : 0.5f, hy = exact ? sms_read8(0xC311) / (float)RH : 0.5f;
-        if (hx > 1) hx = 1; if (hy > 1) hy = 1;
-        marker(fb, w, h, HUD_SPACE_GAME, cx + hx * cw, cy + hy * chh, cw * 0.08f < 1.5f ? 1.5f : cw * 0.08f);
+    float hx = hr == cur_room() ? sms_read8(0xC313) / (float)RW : 0.5f, hy = hr == cur_room() ? sms_read8(0xC311) / (float)RH : 0.5f;
+    if (hx > 1) hx = 1; if (hy > 1) hy = 1;
+    if (s_zoom == 0) {                                /* the whole map */
+        float s = bw / o->w < bh / o->h ? bw / o->w : bh / o->h, pw = o->w * s, ph = o->h * s;
+        float ox = bx + (bw - pw) / 2, oy = by + (bh - ph) / 2, cw = OVW * s, chh = OVH * s;
+        hud_fill(fb, w, h, (int)ox - 1, (int)oy - 1, (int)(ox + pw) + 1, (int)(oy + ph) + 1, 0xFF000000u, false);
+        blit(fb, w, h, HUD_SPACE_GAME, ox, oy, pw, ph, o->pix, o->w, o->h, 0, 0, o->w, o->h, o->gen);
+        if (!s_sel) frame_rect(fb, w, h, HUD_SPACE_GAME, ox + (s_cx - o->x0) * cw, oy + (s_cy - o->y0) * chh, cw, chh, 1.f, CYAN);
+        if (hr >= 0 && (blink / 18) % 2 == 0)
+            marker(fb, w, h, HUD_SPACE_GAME, ox + ((hr & 15) - o->x0 + hx) * cw, oy + (((hr & 255) >> 4) - o->y0 + hy) * chh,
+                   cw * 0.08f < 1.5f ? 1.5f : cw * 0.08f);
+        return;
+    }
+    int nr = s_zoom == 1 ? 3 : 1, c0 = s_cx - (nr - 1) / 2, r0 = s_cy - (nr - 1) / 2;
+    float s = bw / (nr * RW) < bh / (nr * RH) ? bw / (nr * RW) : bh / (nr * RH);
+    float cw = RW * s, chh = RH * s, ox = bx + (bw - nr * cw) / 2, oy = by + (bh - nr * chh) / 2;
+    hud_fill(fb, w, h, (int)ox - 1, (int)oy - 1, (int)(ox + nr * cw) + 1, (int)(oy + nr * chh) + 1, 0xFF000000u, false);
+    draw_rooms(fb, w, h, m, c0, r0, nr, ox, oy, cw, chh);
+    if (nr > 1 && !s_sel) frame_rect(fb, w, h, HUD_SPACE_GAME, ox + cw, oy + chh, cw, chh, 1.f, CYAN);
+    if (nr == 1 && !shown(&s_set[0], cur) && map_of(cur) == m) {
+        const char *q = "NOT EXPLORED";
+        hud_text(fb, w, h, (int)(ox + cw / 2) - 3 * (int)strlen(q), (int)(oy + chh / 2) - 4, q, GREY);
+    }
+    if (hr >= 0 && (blink / 18) % 2 == 0) {
+        int hc = (hr & 15) - c0, hrw = ((hr & 255) >> 4) - r0;
+        if (hc >= 0 && hc < nr && hrw >= 0 && hrw < nr)
+            marker(fb, w, h, HUD_SPACE_GAME, ox + (hc + hx) * cw, oy + (hrw + hy) * chh, nr == 1 ? 3.f : 2.f);
     }
 }
 

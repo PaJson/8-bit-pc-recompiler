@@ -67,7 +67,12 @@ headers repeat the ROM facts they use). Game folder `Games/sms/golden-axe-warrio
   ; jr nc ; ld a,$FF`), type 9 = five (`$2959`). Shops `$61D5`, a 30-horn cost `$2F85`, NPC gifts `$6497`.
   Death (`$2626`, the continue path): 3 * (horns / 4) kept (`$262B..$2635`).
 - **Damage**: an object's hit is put in +`$1D` (with the attacker in +`$1E`); the update `$2768` takes it
-  (`ld c,a` at `$277A`) and subtracts it from +`$18` (`$279B` / `$27CF` / `$27DA`).
+  (`ld c,a` at `$277A`) and subtracts it from +`$18` (`$279B` / `$27CF` / `$27DA`). The hero's life `$C318`
+  goes down only there; every other writer heals (`$160E` load, `$2625` continue, `$298A / $29B6` pickups,
+  `$302F` the heal spell, `$30D6`, `$76D0` a healer).
+- **Magic** `$C0DB` goes down in three stores `ld ($C0DB),a`: a spell `$30CE` (`$30C9`: cost = the table at
+  HL plus (`$C0DF` & 3), `sub l ; ret c` = not enough; e.g. item 7 `$3021` = the heal spell, 3 pots) and two enemy
+  types that drain a pot on touch (`$4FCA` / `$4FEB`). Selected item `$C0DF` -> table `$2EDB`.
 - **Saves**: 3 slots, battery RAM `$0400 + $400 n` (table `$78C2`: `$8400 / $8800 / $8C00`) = RAM `$C0B0-$C2FF`
   (`$250` bytes: +0 the name (8 bytes, ASCII), stats, the room flags `$C100-$C2FF`); a slot is used when its
   first byte is not 0; `$8030` = the last slot + 1. Save = the man in houses (`$73E5`: YES / NO, then FILE NO.
@@ -83,6 +88,8 @@ Settings: `gaw_qol.ini` in the game folder or `$GAW_QOL_INI`. Every default = th
 
 | Option | ini key | How |
 | --- | --- | --- |
+| INFINITE LIFE | `infinite_life` | `gaw_damage`: the hero's hits = 0; every frame while playing (state `$0C` / `$10` / `$16`, hero object type 2, life > 0) the life is set to the maximum |
+| INFINITE MAGIC | `infinite_magic` | `gaw_magic` at `$30CE` / `$4FCA` / `$4FEB` (resume +3): the store is skipped |
 | KEEP HORNS | `keep_horns` | `gaw_death_horns` at `$262B` (resume `$2638`): the quarter is not taken |
 | FAST FORWARD | `fast_forward` | engine turbo speed |
 | SIDE PANEL, MAP REVEAL | `side_panel`, `map_reveal` | `gaw_map.c` (below) |
@@ -96,8 +103,11 @@ Settings: `gaw_qol.ini` in the game folder or `$GAW_QOL_INI`. Every default = th
   screens and the user's map picture. A room is explored once the hero was in it (state `$0C`); its live
   layout (`$DC00`) is kept too (opened doors, secrets) and drawn instead of the ROM's: cells that change more
   than once in a visit are animation and keep the ROM's value, a layout is kept once it stayed 40 frames.
-- MAP tab (first): WORLD and each labyrinth seen (Left / Right), with the explored %, the hero blinking (in a
-  house: the room it was entered from). MAP REVEAL = explored / whole map.
+- MAP tab (first): a cyan cursor on a room (arrows); A / Z / Enter zooms: the whole map -> 3 x 3 rooms
+  around the cursor -> the cursor's room alone ("NOT EXPLORED" if so) -> the whole map. Up from the top row
+  selects the map name (yellow `< WORLD >`): Left / Right = WORLD and each labyrinth seen (all with MAP
+  REVEAL), Down / confirm = back. The explored %, the hero blinking (in a house: the room it was entered
+  from); the cursor starts on the hero's room each time the HUD opens. MAP REVEAL = explored / whole map.
 - Side panel (F2 / pad Back): logo, LIFE / MAGIC (hearts / pots) / HORNS / CRYSTALS, the 3 x 3 rooms around
   the hero (only rooms of the same map), then the WORLD or the labyrinth's map with the room framed.
 - Explored rooms + layouts per save slot: hooks `gaw_map_saved` (`$742A`, DE = the slot address),
@@ -120,15 +130,17 @@ Settings: `gaw_qol.ini` in the game folder or `$GAW_QOL_INI`. Every default = th
   intro = button 2 at 1800 / 1950 / 2100; playing from ~2250 in room `$95` (the start graveyard). Jump to a
   room: pokes `C0C0` / `C0C1` = the room, `C037` = the labyrinth, `C01D=06`. Save man: pokes `C0A7=00`,
   `C01D=16`, then B (YES), B (file). Title LOAD DATA: `700:D 760:B`, then B.
+- INFINITE MAGIC test: pokes `C0DF=07` (the heal spell) + `C318=08` at 2500, buttons 1 / 2 at 2600-2900: the
+  spell costs 24 magic (kept with the option).
 - Hook tests: horn pickups by poke (type `08` / `09` into `$C600` / `$C630` at the hero's Y / X); damage with
   random attacking input in room `$A5`; death with `damage_received` 10.
 - Test env: `GAW_LOG=1` (`[gaw] <frame> horns / damage / death`), `GAW_MAP_LOG=1`, `GAW_SET=<frame>:<key>=<v>,...`
-  (keys horns, dealt, received, keep, reveal, panel), `GAW_MAP_PPM=<file>` + `GAW_MAP_FRAME=n` (the overview of
-  the hero's map), `GAW_HUD_OPEN=<frame>`, `GAW_HUD_PAGE`, `GAW_HUD_KEYS` (L / R on the MAP tab). Window shots:
+  (keys horns, dealt, received, keep, life, magic, reveal, panel), `GAW_MAP_PPM=<file>` + `GAW_MAP_FRAME=n` (the overview of
+  the hero's map), `GAW_HUD_OPEN=<frame>`, `GAW_HUD_PAGE`, `GAW_HUD_KEYS` (L / R / U / D / A = confirm on the MAP tab). Window shots:
   `SMS_WINDOW_SHOT` + `SMS_WINDOW_SHOT_GFRAME` (with the HUD open the game pauses: use `SMS_WINDOW_SHOT_FRAME`).
 
 ## Plans
 
-- Not played by the user yet (all of it).
-- Ideas not built: a zoomed MAP tab with a cursor (like Golvellius), names for the overworld areas / towns,
+- Played by the user (fine, 2026-12-11), before INFINITE LIFE / MAGIC and the MAP zoom were added.
+- Ideas not built: names for the overworld areas / towns,
   marking labyrinth entrances on the world map (the entrance rooms above), MAP TELEPORT.

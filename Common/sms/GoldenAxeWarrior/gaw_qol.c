@@ -2,8 +2,9 @@
  * gaw_qol.c - Golden Axe Warrior options (HUD: F1 / gamepad Start; gaw_qol.ini in the game folder or
  * $GAW_QOL_INI). Every option defaults to the original game.
  *
- *  OPTIONS tab: KEEP HORNS (death costs a quarter of the horns: off = original), FAST FORWARD (speed
- *               while TAB / pad RT is held), SIDE PANEL, MAP REVEAL (gaw_map.c).
+ *  OPTIONS tab: INFINITE LIFE (hits cost nothing, the hearts are kept full), INFINITE MAGIC (spells and the
+ *               magic-draining enemies cost nothing), KEEP HORNS (death costs a quarter of the horns: off =
+ *               original), FAST FORWARD (speed while TAB / pad RT is held), SIDE PANEL, MAP REVEAL (gaw_map.c).
  *  MULTIPLIERS: HORNS (the horns enemies drop) x0..x10, DAMAGE DEALT / DAMAGE RECEIVED x0..x10
  *               (x0 received = no damage).
  *  SOUND tab  : MUSIC / SOUND EFFECTS volume (host mixing only). The game has no FM sound (it never
@@ -20,6 +21,10 @@
  *    damage in +$1D; the object update ($2768) takes it (`ld c,a` at $277A) and subtracts it from the
  *    life +$18 (three paths: $279B / $27CF / $27DA). Player life = $C318 of max $C0DA (8 per heart).
  *    Hook at $277B: C scaled; the object is the player when IX = $C300.
+ *  - Magic = $C0DB of $C0DC (8 per pot). It goes down in three places, each a store `ld ($C0DB),a`:
+ *    a spell ($30C9: the cost from the table at HL + ($C0DF & 3); `sub l ; ret c` = not enough, the store
+ *    at $30CE) and two enemy types that drain a pot on touch ($4FC2 / $4FE3, stores $4FCA / $4FEB).
+ *    Life ($C318) goes down only in the damage code above; everything else that writes it heals.
  *  - Sound driver (bank 6, update $8000 from the frame interrupt): 48-byte channel slots, music
  *    $DE40 / $DE70 / $DEA0 / $DED0, effects $DF00 / $DF30 / $DF60; +0 bit 7 = playing, +1 = the PSG
  *    channel ($80 / $A0 / $C0 / $E0). Every frame the channels a playing effect slot uses get the effect
@@ -43,6 +48,7 @@ static int s_ff_i = 3, s_bgm_i = 100, s_sfx_i = 100;
 #define N_MULT 11                                     /* multipliers x0 .. x10 (= index) */
 static int s_horn_i = 1, s_dealt_i = 1, s_recv_i = 1;
 static int s_keep_i;                                  /* KEEP HORNS: 0 original, 1 on */
+static int s_life_i, s_magic_i;                       /* INFINITE LIFE / MAGIC: 0 original, 1 on */
 static int s_panel_i;                                 /* SIDE PANEL: 0 off (default), 1 on */
 static uint64_t s_frame;
 extern int gaw_map_reveal;                            /* MAP REVEAL (gaw_map.c): 0 explored, 1 whole map */
@@ -70,6 +76,8 @@ static void load_config(void)
         else if (!strcmp(key, "side_panel")) s_panel_i = v != 0;
         else if (!strcmp(key, "map_reveal")) gaw_map_reveal = v != 0;
         else if (!strcmp(key, "keep_horns")) s_keep_i = v != 0;
+        else if (!strcmp(key, "infinite_life")) s_life_i = v != 0;
+        else if (!strcmp(key, "infinite_magic")) s_magic_i = v != 0;
         else if (!strcmp(key, "horns_multiplier")) s_horn_i = clampi(v, 0, 10, 1);
         else if (!strcmp(key, "damage_dealt"))     s_dealt_i = clampi(v, 0, 10, 1);
         else if (!strcmp(key, "damage_received"))  s_recv_i = clampi(v, 0, 10, 1);
@@ -86,6 +94,8 @@ static void save_config(void)
     fprintf(f, "; Golden Axe Warrior options (also in game: F1 / gamepad Start).\n");
     fprintf(f, "music_volume     = %-5d ; music volume in percent (0..100)\n", s_bgm_i);
     fprintf(f, "sfx_volume       = %-5d ; sound effects volume in percent (0..100)\n", s_sfx_i);
+    fprintf(f, "infinite_life    = %-5d ; 0 = original, 1 = hits cost no life and the hearts stay full\n", s_life_i);
+    fprintf(f, "infinite_magic   = %-5d ; 0 = original, 1 = spells and magic-draining enemies cost no magic\n", s_magic_i);
     fprintf(f, "keep_horns       = %-5d ; 0 = original (dying costs a quarter of the horns), 1 = keep all horns\n", s_keep_i);
     fprintf(f, "horns_multiplier = %-5d ; horns dropped by enemies x N (0..10, 1 = original; the game caps horns at 255)\n", s_horn_i);
     fprintf(f, "damage_dealt     = %-5d ; damage the hero deals x N (0..10, 1 = original)\n", s_dealt_i);
@@ -124,6 +134,8 @@ static const char *const k_onoff[] = { "OFF", "ON" };
 static const char *const k_keep[] = { "OFF (ORIGINAL)", "ON" };
 static const char *const k_reveal[] = { "EXPLORED PART", "WHOLE MAP" };
 static const HudOption k_opts[] = {
+    { "INFINITE LIFE",  k_keep, 2, &s_life_i, NULL },
+    { "INFINITE MAGIC", k_keep, 2, &s_magic_i, NULL },
     { "KEEP HORNS",   k_keep, 2, &s_keep_i, NULL },
     { "FAST FORWARD", k_ff_names, 4, &s_ff_i, on_ff },
     { "SIDE PANEL",   k_onoff, 2, &s_panel_i, on_panel },
@@ -165,7 +177,7 @@ int gaw_death_horns(void)
 int gaw_damage(void)
 {
     bool hero = g_z80.ix == 0xC300;
-    int m = hero ? s_recv_i : s_dealt_i;
+    int m = hero ? (s_life_i ? 0 : s_recv_i) : s_dealt_i;
     if (m == 1) return 0;
     unsigned v = g_z80.c * (unsigned)m;
     if (v > 255) v = 255;
@@ -173,6 +185,21 @@ int gaw_damage(void)
                         hero ? "received" : "dealt", g_z80.c, m, v, sms_read8((uint16_t)(g_z80.ix + 0x18)));
     g_z80.c = (uint8_t)v;
     return 0;
+}
+
+/* [insn_hooks] $30CE / $4FCA / $4FEB (`ld ($C0DB),a` = magic after a spell / a drain; resume after it):
+   INFINITE MAGIC skips the store */
+int gaw_magic(void)
+{
+    if (glog()) fprintf(stderr, "[gaw] %llu magic %u -> %u%s\n", (unsigned long long)s_frame, sms_read8(0xC0DB), g_z80.a, s_magic_i ? " (kept)" : "");
+    return s_magic_i ? 1 : 0;
+}
+/* INFINITE LIFE: while playing and the hero is alive (object type 2), the hearts are kept full */
+static void life_frame(void)
+{
+    if (!s_life_i) return;
+    uint8_t st = sms_read8(0xC01D), life = sms_read8(0xC318), max = sms_read8(0xC0DA);
+    if ((st == 0x0C || st == 0x10 || st == 0x16) && sms_read8(0xC300) == 2 && life && life < max) sms_write8(0xC318, max);
 }
 
 void gaw_on_post_reset(void)
@@ -215,10 +242,12 @@ void gaw_on_frame_post(uint64_t frame)
             if (*q == ':' && sscanf(q + 1, "%31[a-z_]=%d", key, &v) == 2 && at == frame) {
                 if (!strcmp(key, "horns")) s_horn_i = v; else if (!strcmp(key, "dealt")) s_dealt_i = v;
                 else if (!strcmp(key, "received")) s_recv_i = v; else if (!strcmp(key, "keep")) s_keep_i = v;
+                else if (!strcmp(key, "life")) s_life_i = v; else if (!strcmp(key, "magic")) s_magic_i = v;
                 else if (!strcmp(key, "reveal")) { gaw_map_reveal = v; gaw_map_reveal_changed(); }
                 else if (!strcmp(key, "panel")) { s_panel_i = v; on_panel(); }
             }
             q = strchr(q, ','); if (q) q++;
         } }
+    life_frame();
     sound_frame();
 }
