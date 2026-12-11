@@ -108,6 +108,17 @@ Settings: `gaw_qol.ini` in the game folder or `$GAW_QOL_INI`. Every default = th
   selects the map name (yellow `< WORLD >`): Left / Right = WORLD and each labyrinth seen (all with MAP
   REVEAL), Down / confirm = back. The explored %, the hero blinking (in a house: the room it was entered
   from); the cursor starts on the hero's room each time the HUD opens. MAP REVEAL = explored / whole map.
+- **Town names** (`k_towns`, by overworld room): `$22` Numibi, `$2E` Eren, `$4C` Sid, `$55` Kari-Kari, `$57`
+  Dagorald, `$C7` Saylun, `$CE` Halls, `$F0` Riksas, `$FE` Aires. From the dialogue (bank 3, plain ASCII):
+  house room scripts pick a line by `$C0BB`, the outside room (lists of room + text pointer, `$667E`). Each town
+  names itself, except Saylun (a line there speaks of the many who used to live in Saylun, and the map shows
+  it destroyed). The starting village `$94` is never named. Shown on explored rooms: on the zoomed room
+  pictures, in the MAP tab header at the cursor ("WORLD: KARI-KARI") and as the side panel's room title.
+- **Labyrinth entrances**: from the overworld room scripts (`ld bc,pos ; ld e,n ; call $6560`; pos = `row * 64 + column * 2`,
+  row and column in 8 px, the foot of the doorway). A numbered badge on the world map and the room pictures once
+  the labyrinth has been entered (all with MAP REVEAL): yellow, green when its crystal is taken (a save
+  slot's preview uses that slot's crystals). The header says "WORLD: LABYRINTH n" at the cursor. The badges
+  and names are drawn into the map pictures (`hud_text` would lie under the hi-res images).
 - Side panel (F2 / pad Back): logo, LIFE / MAGIC (hearts / pots) / HORNS / CRYSTALS, the 3 x 3 rooms around
   the hero (only rooms of the same map), then the WORLD or the labyrinth's map with the room framed.
 - Explored rooms + layouts per save slot: hooks `gaw_map_saved` (`$742A`, DE = the slot address),
@@ -142,5 +153,5 @@ Settings: `gaw_qol.ini` in the game folder or `$GAW_QOL_INI`. Every default = th
 ## Plans
 
 - Played by the user (fine, 2026-12-11), before INFINITE LIFE / MAGIC and the MAP zoom were added.
-- Ideas not built: names for the overworld areas / towns,
-  marking labyrinth entrances on the world map (the entrance rooms above), MAP TELEPORT.
+- Ideas not built: continent names (Firewood, Nendoria, Altorulia: their borders are not in the data), MAP
+  TELEPORT.

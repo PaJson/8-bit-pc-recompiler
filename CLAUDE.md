@@ -111,9 +111,9 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
 - Latest release v0.4.0.
 - Not yet tested by the user: Golvellius Plus save-slot preview; saving from Game Over (also not
   re-tested since the in-game OPTIONS entry); a patched game in the launcher's Build all queue.
-- Golden Axe Warrior: new profile (branch `game/golden-axe-warrior`); the user played it (fine); not yet
-  tested by the user: INFINITE LIFE / MAGIC, the MAP tab zoom. Ideas not built: area names, entrances
-  marked on the world map.
+- Golden Axe Warrior (not in a release yet): the user played it (fine); not yet tested by the user:
+  INFINITE LIFE / MAGIC, the MAP tab zoom, town names and labyrinth entrance badges.
+- Next (user's plan): release v0.5.0 with it.
 - All game profiles (Sonic too) stay in the release.
 - Next (user's plan): new profiles Ultima IV, Wonder Boy, Ys (ROMs are in `ROMs/sms/`; discuss each
   before building). Later: MSYS2 MINGW64 -> UCRT64 (setup-msys2 deprecation
