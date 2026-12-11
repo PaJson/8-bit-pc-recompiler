@@ -3,7 +3,8 @@
 Native PC builds of 8-bit Sega games (Master System; Game Gear later) by static recompilation of the
 Z80 ROM to C (engine `Recomp/smsggrecomp`, fork of mstan/smsggrecomp), plus optional QoL features in
 C/SDL2. Main games: Phantasy Star (base = Rev A; 16 more builds incl. PSRP 2.6.1), Golvellius (+ our
-ROM patch Golvellius Plus), Miracle Warriors; Sonic 1/2/Chaos only as engine regression tests.
+ROM patch Golvellius Plus), Miracle Warriors, Golden Axe Warrior; Sonic 1/2/Chaos only as engine
+regression tests.
 The engine has its own `Recomp/smsggrecomp/CLAUDE.md` + `PRINCIPLES.md`: read them before touching
 the recompiler or runner.
 
@@ -22,6 +23,7 @@ This file holds what applies to any task; details are in `Docs/notes/`. Those fi
 | `golvellius-maps.md` | Golvellius MAP tab, side panel, dungeon map, area names / cave info |
 | `golvellius-plus.md` | Our Golvellius ROM patch (build, bank rules, hooks, saves, options, map), PC build, slot preview |
 | `miracle-warriors.md` | MW ROM / RAM facts, options and hooks, map, side panel, slot preview, Plus plan |
+| `golden-axe-warrior.md` | GAW ROM / RAM facts (dispatch helpers, rooms, labyrinths), options, maps, slot preview, tests |
 | `engine.md` | Recompiler (game.toml keys, insn hooks, idioms, misses), runner (CLI, saves, Pause, HUD, art, video, sound), Sonic, upstream changes |
 | `testing.md` | Lockstep, soaks, known drifts, coverage, diagnostic build, debug env vars, gotchas |
 | `launcher-and-release.md` | Launcher, patched ROMs, art / titles, release zip, Sandbox test, workflows, release flow |
@@ -63,7 +65,7 @@ Python scripts: `python -I`.
 | --- | --- |
 | `Games/<platform>/<slug>/` | one folder per ROM (made by `Tools/mkgame.py`): game.toml, CMakeLists, build/check/play.ps1 |
 | `ROMs/<platform>/` (+ `Patches/`, `Patched/`) | the user's ROMs and patch downloads (git-ignored) |
-| `Common/<platform>/<Game>/` | our per-game hook code (PS, Golvellius, MW) |
+| `Common/<platform>/<Game>/` | our per-game hook code (PS, Golvellius, MW, GAW) |
 | `Patches/<platform>/<Game>/` | our own ROM patches (Golvellius Plus; built files in `dist/`) |
 | `Recomp/smsggrecomp/` | engine submodule (recompiler + runner); `External/wla-dx` assembler submodule |
 | `Launcher/` | the launcher (`launcher.c`, `release_build.c`) |
@@ -82,6 +84,7 @@ Games/sms/<slug>/build.ps1        # recompile + build (cmake --build alone does 
 Games/sms/<slug>/play.ps1         # or Launcher.cmd
 sh Tools/lockstep.sh <slug> <outdir> <frames> Tools/test_input/rand1.txt   # recomp vs --interp
 sh Tools/sms/ps_suite.sh lockstep|qol <outdir> [slug] [ini]                # 56 PS scenarios
+sh Tools/sms/gaw_suite.sh <outdir> [frames]                                # 20 GAW scenarios
 sh Tools/verify_game.sh <slug>
 python -I Tools/make_release.py [--zip]                                     # release zip (no ROMs needed)
 Tools/sandbox_test.ps1 [-Zip <zip>]                                        # test a release zip in Windows Sandbox
@@ -108,7 +111,9 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
 - Latest release v0.4.0.
 - Not yet tested by the user: Golvellius Plus save-slot preview; saving from Game Over (also not
   re-tested since the in-game OPTIONS entry); a patched game in the launcher's Build all queue.
+- Golden Axe Warrior: new profile (branch `game/golden-axe-warrior`); the user played it (fine). Ideas not
+  built: area names, entrances marked on the world map.
 - All game profiles (Sonic too) stay in the release.
-- Next (user's plan): new profiles Golden Axe Warrior, Ultima IV, Wonder Boy, Ys (ROMs are in
-  `ROMs/sms/`; discuss each before building). Later: MSYS2 MINGW64 -> UCRT64 (setup-msys2 deprecation
+- Next (user's plan): new profiles Ultima IV, Wonder Boy, Ys (ROMs are in `ROMs/sms/`; discuss each
+  before building). Later: MSYS2 MINGW64 -> UCRT64 (setup-msys2 deprecation
   warning; dev PC, workflows, bundled compiler).

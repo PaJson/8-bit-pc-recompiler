@@ -1,0 +1,224 @@
+/*
+ * gaw_qol.c - Golden Axe Warrior options (HUD: F1 / gamepad Start; gaw_qol.ini in the game folder or
+ * $GAW_QOL_INI). Every option defaults to the original game.
+ *
+ *  OPTIONS tab: KEEP HORNS (death costs a quarter of the horns: off = original), FAST FORWARD (speed
+ *               while TAB / pad RT is held), SIDE PANEL, MAP REVEAL (gaw_map.c).
+ *  MULTIPLIERS: HORNS (the horns enemies drop) x0..x10, DAMAGE DEALT / DAMAGE RECEIVED x0..x10
+ *               (x0 received = no damage).
+ *  SOUND tab  : MUSIC / SOUND EFFECTS volume (host mixing only). The game has no FM sound (it never
+ *               writes port $F2), so there is no SOUND CHIP option.
+ *
+ * ROM facts (found in the ROM, details in Docs/notes/golden-axe-warrior.md):
+ *  - Horns = $C0DD (one byte, the game caps it at 255). Enemy drops are objects: type 7 = one horn
+ *    ($28ED: `ld a,($C0DD) ; add a,$01 ; jr nc ; ld a,$FF ; ld ($C0DD),a`), type 8 = five horns
+ *    ($2959, `add a,$05`). Shops ($61D5), the 30-horn cost ($2F85) and NPC gifts ($6497) are not
+ *    multiplied.
+ *  - Death: the continue path ($2626) keeps 3 * (horns / 4) ($262B..$2635: `rrca ; rrca ; and $3F ;
+ *    ld b,a ; add a,a ; add a,b`).
+ *  - Damage: every object with life (player $C300, enemies $C600 ...; 48 bytes each) gets its hit's
+ *    damage in +$1D; the object update ($2768) takes it (`ld c,a` at $277A) and subtracts it from the
+ *    life +$18 (three paths: $279B / $27CF / $27DA). Player life = $C318 of max $C0DA (8 per heart).
+ *    Hook at $277B: C scaled; the object is the player when IX = $C300.
+ *  - Sound driver (bank 6, update $8000 from the frame interrupt): 48-byte channel slots, music
+ *    $DE40 / $DE70 / $DEA0 / $DED0, effects $DF00 / $DF30 / $DF60; +0 bit 7 = playing, +1 = the PSG
+ *    channel ($80 / $A0 / $C0 / $E0). Every frame the channels a playing effect slot uses get the effect
+ *    volume, all others the music volume.
+ */
+#include <stdint.h>
+#include <stdbool.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <math.h>
+#include "hud.h"
+#include "sms_runtime.h"
+#include "z80_ops.h"
+#include "safe_file.h"
+#include "audio/sn76489.h"
+
+static const double k_ff_vals[] = { 0.5, 1, 2, 4 };
+static const char *const k_ff_names[] = { "X0.5 (SLOW)", "X1", "X2", "X4 (DEFAULT)" };
+static int s_ff_i = 3, s_bgm_i = 100, s_sfx_i = 100;
+#define N_MULT 11                                     /* multipliers x0 .. x10 (= index) */
+static int s_horn_i = 1, s_dealt_i = 1, s_recv_i = 1;
+static int s_keep_i;                                  /* KEEP HORNS: 0 original, 1 on */
+static int s_panel_i;                                 /* SIDE PANEL: 0 off (default), 1 on */
+static uint64_t s_frame;
+extern int gaw_map_reveal;                            /* MAP REVEAL (gaw_map.c): 0 explored, 1 whole map */
+extern void gaw_map_init(void), gaw_map_frame(uint64_t frame), gaw_map_hud_closed(void), gaw_map_reveal_changed(void);
+extern void gaw_map_panel(uint32_t *b, int w, int h);
+static char s_mult_buf[N_MULT][16];
+static const char *k_mult[N_MULT];
+static char s_pct_buf[101][6];
+static const char *k_pct[101];
+
+static bool glog(void) { static int on = -1; if (on < 0) on = getenv("GAW_LOG") != NULL; return on; }
+
+static const char *s_ini = "gaw_qol.ini";
+static int clampi(double v, int lo, int hi, int def) { return v < lo ? def : v > hi ? hi : (int)(v + 0.5); }
+static void load_config(void)
+{
+    const char *e = getenv("GAW_QOL_INI"); if (e) s_ini = e;
+    FILE *f = fopen(s_ini, "r"); if (!f) return;
+    char line[256];
+    while (fgets(line, sizeof line, f)) {
+        char key[64]; double v;
+        if (line[0] == ';' || line[0] == '#' || sscanf(line, " %63[a-z_0-9] = %lf", key, &v) != 2) continue;
+        if (!strcmp(key, "music_volume")) s_bgm_i = clampi(v, 0, 100, 0);
+        else if (!strcmp(key, "sfx_volume")) s_sfx_i = clampi(v, 0, 100, 0);
+        else if (!strcmp(key, "side_panel")) s_panel_i = v != 0;
+        else if (!strcmp(key, "map_reveal")) gaw_map_reveal = v != 0;
+        else if (!strcmp(key, "keep_horns")) s_keep_i = v != 0;
+        else if (!strcmp(key, "horns_multiplier")) s_horn_i = clampi(v, 0, 10, 1);
+        else if (!strcmp(key, "damage_dealt"))     s_dealt_i = clampi(v, 0, 10, 1);
+        else if (!strcmp(key, "damage_received"))  s_recv_i = clampi(v, 0, 10, 1);
+        else if (!strcmp(key, "fast_forward") && v > 0) {
+            s_ff_i = 0; for (int i = 1; i < 4; i++) if (fabs(k_ff_vals[i] - v) < fabs(k_ff_vals[s_ff_i] - v)) s_ff_i = i;
+        }
+    }
+    fclose(f);
+}
+static void save_config(void)
+{
+    if (getenv("SMS_NO_SAVE")) return;
+    FILE *f = safe_fopen_w(s_ini, "w"); if (!f) return;   /* "<ini>.tmp", swapped in when complete */
+    fprintf(f, "; Golden Axe Warrior options (also in game: F1 / gamepad Start).\n");
+    fprintf(f, "music_volume     = %-5d ; music volume in percent (0..100)\n", s_bgm_i);
+    fprintf(f, "sfx_volume       = %-5d ; sound effects volume in percent (0..100)\n", s_sfx_i);
+    fprintf(f, "keep_horns       = %-5d ; 0 = original (dying costs a quarter of the horns), 1 = keep all horns\n", s_keep_i);
+    fprintf(f, "horns_multiplier = %-5d ; horns dropped by enemies x N (0..10, 1 = original; the game caps horns at 255)\n", s_horn_i);
+    fprintf(f, "damage_dealt     = %-5d ; damage the hero deals x N (0..10, 1 = original)\n", s_dealt_i);
+    fprintf(f, "damage_received  = %-5d ; damage the hero receives x N (0..10, 1 = original, 0 = none)\n", s_recv_i);
+    fprintf(f, "side_panel       = %d     ; widescreen window with a side panel: the rooms around the hero + the world map (F2 / pad Back)\n", s_panel_i);
+    fprintf(f, "map_reveal       = %d     ; maps (MAP tab, side panel): 0 = the explored part, 1 = the whole map\n", gaw_map_reveal);
+    fprintf(f, "fast_forward     = %-5g ; speed while TAB / pad RT is held: 0.5, 1, 2 or 4 (pad LT = x0.5)\n", k_ff_vals[s_ff_i]);
+    safe_fclose(f, s_ini);
+}
+
+static unsigned vol_gain(int pct) { double g = pct / 100.0; return (unsigned)(g * g * 256.0 + 0.5); }  /* loudness-like curve */
+static void sound_frame(void)
+{
+    static const uint16_t slots[3] = { 0xDF00, 0xDF30, 0xDF60 };
+    bool sfx[4] = { false };
+    for (int k = 0; k < 3; k++) {
+        if (!(sms_read8(slots[k]) & 0x80)) continue;
+        uint8_t c = sms_read8((uint16_t)(slots[k] + 1));
+        if (c & 0x80) sfx[(c >> 5) & 3] = true;
+    }
+    unsigned gb = vol_gain(s_bgm_i), gs = vol_gain(s_sfx_i);
+    for (unsigned i = 0; i < 4; i++) psg_set_channel_gain(i, sfx[i] ? gs : gb);
+}
+static void on_volume_changed(void) { sound_frame(); }
+static void on_ff(void) { hud_set_turbo_speed(k_ff_vals[s_ff_i]); }
+static void on_close(void) { save_config(); gaw_map_hud_closed(); }
+static void on_panel(void) { hud_set_panel_enabled(s_panel_i != 0); }
+static void on_panel_toggled(bool on) { s_panel_i = on; save_config(); }   /* F2 / pad Back */
+static int open_page(void)
+{
+    const char *t = getenv("GAW_HUD_PAGE");               /* test: the tab the HUD opens on */
+    return hud_page_index(t ? t : "MAP");
+}
+
+static const char *const k_onoff[] = { "OFF", "ON" };
+static const char *const k_keep[] = { "OFF (ORIGINAL)", "ON" };
+static const char *const k_reveal[] = { "EXPLORED PART", "WHOLE MAP" };
+static const HudOption k_opts[] = {
+    { "KEEP HORNS",   k_keep, 2, &s_keep_i, NULL },
+    { "FAST FORWARD", k_ff_names, 4, &s_ff_i, on_ff },
+    { "SIDE PANEL",   k_onoff, 2, &s_panel_i, on_panel },
+    { "MAP REVEAL",   k_reveal, 2, &gaw_map_reveal, gaw_map_reveal_changed },
+};
+static const HudOption k_mult_opts[] = {
+    { "HORNS",           k_mult, N_MULT, &s_horn_i,  NULL },
+    { "DAMAGE DEALT",    k_mult, N_MULT, &s_dealt_i, NULL },
+    { "DAMAGE RECEIVED", k_mult, N_MULT, &s_recv_i,  NULL },
+};
+static HudOption k_sound_opts[] = {
+    { "MUSIC",         k_pct, 101, &s_bgm_i, on_volume_changed },
+    { "SOUND EFFECTS", k_pct, 101, &s_sfx_i, on_volume_changed },
+};
+
+/* [insn_hooks] $28F0 (`add a,$01`, resume $28F6 = `ld ($C0DD),a`) and $295C (`add a,$05`, resume $2962):
+   A = the horns before the pickup; the gain scaled, capped at 255 as the game does */
+static int horns(unsigned gain)
+{
+    if (s_horn_i == 1) return 0;                             /* the original add */
+    unsigned v = g_z80.a + gain * (unsigned)s_horn_i;
+    if (v > 255) v = 255;
+    if (glog()) fprintf(stderr, "[gaw] %llu horns %u + %u x%d -> %u\n", (unsigned long long)s_frame, g_z80.a, gain, s_horn_i, v);
+    g_z80.a = (uint8_t)v;
+    return 1;
+}
+int gaw_horn1(void) { return horns(1); }
+int gaw_horn5(void) { return horns(5); }
+
+/* [insn_hooks] $262B (`ld a,($C0DD)` of the continue path, resume $2638 = after `ld ($C0DD),a`):
+   KEEP HORNS skips the loss of a quarter */
+int gaw_death_horns(void)
+{
+    if (glog()) fprintf(stderr, "[gaw] %llu death: horns %u%s\n", (unsigned long long)s_frame, sms_read8(0xC0DD), s_keep_i ? " kept" : "");
+    return s_keep_i ? 1 : 0;
+}
+
+/* [insn_hooks] $277B (`bit 6,(ix+3)` after `ld c,a`): C = the damage the object IX takes now */
+int gaw_damage(void)
+{
+    bool hero = g_z80.ix == 0xC300;
+    int m = hero ? s_recv_i : s_dealt_i;
+    if (m == 1) return 0;
+    unsigned v = g_z80.c * (unsigned)m;
+    if (v > 255) v = 255;
+    if (glog()) fprintf(stderr, "[gaw] %llu damage %s %u x%d -> %u (life %u)\n", (unsigned long long)s_frame,
+                        hero ? "received" : "dealt", g_z80.c, m, v, sms_read8((uint16_t)(g_z80.ix + 0x18)));
+    g_z80.c = (uint8_t)v;
+    return 0;
+}
+
+void gaw_on_post_reset(void)
+{
+    load_config();
+    hud_set_turbo_speed(k_ff_vals[s_ff_i]);
+    hud_set_title("GOLDEN AXE WARRIOR - OPTIONS");
+    hud_set_options(k_opts, (int)(sizeof k_opts / sizeof k_opts[0]));
+    hud_set_on_close(on_close);
+    {   static bool pages;
+        if (!pages) { pages = true;
+            for (int i = 0; i <= 100; i++) { snprintf(s_pct_buf[i], sizeof s_pct_buf[i], "%d%%", i); k_pct[i] = s_pct_buf[i]; }
+            for (int i = 0; i < N_MULT; i++) {
+                snprintf(s_mult_buf[i], sizeof s_mult_buf[i], i == 0 ? "X0 (NONE)" : i == 1 ? "X1 (ORIGINAL)" : "X%d", i);
+                k_mult[i] = s_mult_buf[i]; }
+            hud_add_option_page("MULTIPLIERS", k_mult_opts, (int)(sizeof k_mult_opts / sizeof k_mult_opts[0]));
+            hud_add_option_page("SOUND", k_sound_opts, (int)(sizeof k_sound_opts / sizeof k_sound_opts[0])); } }
+    gaw_map_init();                                   /* MAP tab (once) */
+    {   static const char *const order[] = { "MAP", "OPTIONS", "MULTIPLIERS", "SOUND" };
+        hud_set_page_order(order, 4); }
+    hud_set_open_page(open_page);
+    hud_set_panel(gaw_map_panel);                     /* rooms around the hero + world map (gaw_map.c) */
+    hud_set_panel_enabled(s_panel_i != 0);
+    hud_set_on_panel_toggle(on_panel_toggled);
+}
+void gaw_on_frame_post(uint64_t frame)
+{
+    s_frame = frame;
+    gaw_map_frame(frame);
+    {   /* test: GAW_HUD_OPEN=<frame> opens the HUD (window tests: SMS_WINDOW_SHOT + _EXIT; GAW_HUD_PAGE = the tab,
+           GAW_HUD_KEYS = keys for the MAP tab) */
+        static long ho = -2;
+        if (ho == -2) { const char *e = getenv("GAW_HUD_OPEN"); ho = e ? atol(e) : -1; }
+        if (ho >= 0 && frame == (uint64_t)ho && !hud_is_open()) hud_key(HUD_KEY_TOGGLE);
+    }
+    {   /* test: GAW_SET=<frame>:<key>=<value>,... changes an option at that frame (as the HUD would) */
+        const char *e = getenv("GAW_SET");
+        for (const char *q = e; q && *q; ) {
+            unsigned long at = strtoul(q, (char **)&q, 10); char key[32] = ""; int v = 0;
+            if (*q == ':' && sscanf(q + 1, "%31[a-z_]=%d", key, &v) == 2 && at == frame) {
+                if (!strcmp(key, "horns")) s_horn_i = v; else if (!strcmp(key, "dealt")) s_dealt_i = v;
+                else if (!strcmp(key, "received")) s_recv_i = v; else if (!strcmp(key, "keep")) s_keep_i = v;
+                else if (!strcmp(key, "reveal")) { gaw_map_reveal = v; gaw_map_reveal_changed(); }
+                else if (!strcmp(key, "panel")) { s_panel_i = v; on_panel(); }
+            }
+            q = strchr(q, ','); if (q) q++;
+        } }
+    sound_frame();
+}

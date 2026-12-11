@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.20)
+project(GoldenAxeWarriorRecomp LANGUAGES C)
+set(SMSGG_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../../../Recomp/smsggrecomp" CACHE PATH "SMS/GG framework")
+include("${SMSGG_ROOT}/cmake/SmsGame.cmake")
+sms_add_game(GoldenAxeWarriorRecomp)
+target_sources(GoldenAxeWarriorRecomp PRIVATE ../../../Common/sms/GoldenAxeWarrior/gaw_qol.c ../../../Common/sms/GoldenAxeWarrior/gaw_map.c)

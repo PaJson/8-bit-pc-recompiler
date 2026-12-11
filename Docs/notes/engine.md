@@ -37,7 +37,10 @@ Games/sms/<slug>/play.ps1 [-Scale 3] [-Speed 1.0]    # saves in Games/sms/<slug>
   from the runner (`g_game_spec`).
 - `[jump_tables]` `addr`, `bank`, `count`, optional `page` (>= 0 = a 256-byte **byte table**: target =
   `(page << 8) | byte`). `bank` = the bank mapped at the table: **-1 for fixed-slot targets**, the slot-2
-  bank otherwise; a wrong bank makes bogus `func_XXXX_bN` copies.
+  bank otherwise; a wrong bank makes bogus `func_XXXX_bN` copies. A table in slot 2 may point into slots
+  0 / 1 too: those targets are registered as fixed (`main_sms.c`; Golden Axe Warrior's room scripts). At most
+  256 tables and 128 `[insn_hooks]` (`GC_MAX_JT` / `GC_MAX_IH`): more is a load error (it was a silent cut at
+  64).
 - `[functions]` `extra` (entries), `banked = [addr, bank, ...]` (entries in a slot-2 bank), `blacklist`.
 - `[insn_hooks]` `addr`, `func`, `resume`, optional `bank`: at that instruction the generated code calls
   `int func(void)`. **0** = run the original instructions; **non-zero** = continue at `resume` (original
