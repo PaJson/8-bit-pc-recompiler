@@ -108,12 +108,14 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
 
 ## Current state (replace, don't append)
 
-- Latest release v0.6.2 (PS Retranslation: per-bank hooks); v0.6.1 (Golvellius Plus load hang fixed, crash report in `run.log`). v0.6.0 (new overlay menu + pad mapping, unlimited money, SCREEN BORDER, GAW SWORD WIDTH /
-  KNOCKBACK / MAP TELEPORT / CRYSTAL RETURN). The user played it: everything works.
+- Latest release v0.6.2 (PS Retranslation: per-bank hooks). On `main`, unreleased: single .exe export, MAX LEVEL 99
+  and higher money maximums (PS, MW). Not yet tried by the user in play: all of those.
+- Next (decided): the in-ROM OPTIONS menu for PS Rev A, all stages (`Patches/sms/PhantasyStar/RESEARCH.md`),
+  settings per save slot.
 - Not specifically tried by the user: MW unlimited money in a shop (nor in tests); Golvellius Plus save-slot
   preview; saving from Game Over (also not re-tested since the in-game OPTIONS entry); a patched game in the
   launcher's Build all queue; GAW CRYSTAL RETURN after a real boss fight (tested with a spawned heart).
 - All game profiles (Sonic too) stay in the release.
-- Next (user's plan): new profiles Ultima IV, Wonder Boy, Ys (ROMs are in `ROMs/sms/`; discuss each
+- After that (user's plan): new profiles Ultima IV, Wonder Boy, Ys (ROMs are in `ROMs/sms/`; discuss each
   before building). Later: MSYS2 MINGW64 -> UCRT64 (setup-msys2 deprecation
   warning; dev PC, workflows, bundled compiler).
