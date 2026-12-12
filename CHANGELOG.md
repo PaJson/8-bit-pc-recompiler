@@ -4,6 +4,12 @@ One section per release, newest first. The section `## v<version>` becomes the t
 Release for the tag `v<version>` (`.github/workflows/release.yml`); a release branch is checked for it
 (`.github/workflows/check.yml`).
 
+## Unreleased
+
+- Export: press E (pad Start) on a game in the launcher to get a folder with the game as a single program,
+  beside your ROM, saves and options. It runs without the launcher and can be moved anywhere.
+- Game programs no longer need `SDL2.dll` beside them.
+
 ## v0.6.2
 
 A fix for the Phantasy Star Retranslation builds.

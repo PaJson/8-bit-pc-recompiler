@@ -36,7 +36,8 @@ recognised by its release_info.txt; another folder of that name is never deleted
 import os, re, shutil, stat, subprocess, sys, tomllib, zipfile, zlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-LINK_LIBS = "-lSDL2 -lgdi32 -luser32 -lkernel32 -lshell32 -lole32 -ladvapi32"
+# -static: SDL is inside the game exe (no SDL2.dll beside it; Export makes it stand alone); -liconv: sdl2-compat
+LINK_LIBS = "-static -lSDL2 -liconv -lm -lgdi32 -luser32 -lkernel32 -lshell32 -lwinmm -limm32 -lole32 -loleaut32 -lversion -luuid -ladvapi32 -lsetupapi -ldinput8"
 RECOMPILERS = {"sms": "SmsRecomp.exe"}          # platform -> recompiler (Engine/<exe>)
 
 
@@ -139,6 +140,12 @@ The games run in their own window. In a game: F1 (pad L1) opens the menu (option
 F2 (pad R1) the side panel, pad Select the map, Enter (pad Start) is the console's Pause button, Tab (pad
 R2) = fast forward, F11 = fullscreen, Esc asks before quitting.
 
+A game on its own (Export)
+  Choose a game and press E (pad Start): the folder Export\\<ROM name>\\ gets the game's program, your ROM,
+  and copies of your saves and options. Start the .exe there; it needs nothing else, and the folder can be
+  moved anywhere. It holds your ROM: it is for your own use, do not pass it on. Saves made there stay there
+  (exporting again replaces the program and the ROM, never saves or options already in the folder).
+
 Patched games (translations, Golvellius Plus)
   They need the original ROM and the patch file in ROMs\\sms\\Patches\\. Included:
   - Golvellius Plus, our own patch (needs the original "Golvellius - Valley of Doom" ROM).
@@ -159,7 +166,7 @@ Pictures
   launcher.ini) lists the launcher settings.
 
 Keys in the launcher: Up / Down select, Enter / pad A play, R / pad Y rebuild, A / pad X build all,
-Esc / pad B back (during a build: cancel it), F11 fullscreen.
+E / pad Start export, Esc / pad B back (during a build: cancel it), F11 fullscreen.
 
 Not affiliated with or endorsed by Sega. All game names are trademarks of their owners and are used
 only to say which game a profile is for. Use ROMs you own.
