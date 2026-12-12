@@ -10,7 +10,7 @@ comments in `ps_qol.ini.sample`. RAM / ROM facts are in `phantasy-star.md`, maps
 
 - Pages (`hud_set_page_order`): MAP, FLY, ITEMS, GAMEPLAY, MULTIPLIERS, DISPLAY, SOUND, then the engine's
   CONTROLS. The menu always opens with MAP highlighted. DISPLAY = SIDE PANEL, MAP SIDE WINDOW, FAST FORWARD,
-  TEXT SIZE, MAP REVEAL, MAP SECRETS.
+  MAP REVEAL, MAP SECRETS.
 - Keys and pad: `engine.md`. F2 / pad R1 toggle the side panel (`hud_toggle_panel()`, PS saves
   `side_panel` in the ini).
 - FAST FORWARD (DISPLAY, ini `fast_forward` = 0.5 / 1 / 2 / 4, default 4): speed while TAB / pad R2 is

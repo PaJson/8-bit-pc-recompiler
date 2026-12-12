@@ -489,8 +489,8 @@ static void map_draw(uint32_t *fb, int w, int h, int x0, int y0, int x1, int y1)
         snprintf(t, sizeof t, "TELEPORT TO %s?  A = YES", cn);
         hud_text(fb, w, h, x0 + 4, ly, t, YEL);
     }
-    else if (s_zoom) hud_text(fb, w, h, x0 + 4, ly, gv_tp_allowed(s_cur) ? "ARROWS NEXT  A TELEPORT  B MAP"
-                                                                     : "ARROWS NEXT SCREEN   B MAP", GREY);
+    else if (s_zoom) hud_text(fb, w, h, x0 + 4, ly, gv_tp_allowed(s_cur) ? "ARROWS NEXT  A TELEPORT"
+                                                                     : "ARROWS NEXT SCREEN", GREY);
     else {
         int x = x0 + 4;
         snprintf(t, sizeof t, "CURSOR %s", cn); hud_text(fb, w, h, x, ly, t, CYAN); x += 6 * ((int)strlen(t) + 2);
