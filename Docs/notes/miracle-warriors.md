@@ -119,6 +119,7 @@ Settings: `mw_qol.ini` in the game folder or `$MW_QOL_INI`. Every default = the 
 | GUILDERS, FANGS, CHARACTER POINTS x0..x100 | `guilders_multiplier`, `fangs_multiplier`, `char_points_multiplier` | `mw_guilders` / `mw_fangs` / `mw_points` at `$03A7` / `$03A0` / `$03B3` scale BC (point gains only; losses unchanged), clamped so the 16-bit add cannot wrap past its cap. The `$C14E` item is not multiplied |
 | (victory text) | | `mw_msg_fangs` / `mw_msg_guilders` at `$4DF6` / `$4E12` scale HL the same way (not clamped by the current total, as the original also shows the full reward); `mw_msg_guilders_end` at `$4E19` (resume `$4E21`): with a ten-thousands digit (`$C305` != 0, only with a multiplier) the line is copied without the '.' so it fits |
 | MAX LEVEL 15 / 99 (MULTIPLIERS) | `max_level` | below |
+| MAX GUILDERS 600000 / 1048570 (MULTIPLIERS) | `max_guilders` | below |
 | DAMAGE DEALT / RECEIVED x0..x10 | `damage_dealt`, `damage_received` | `mw_dmg_dealt` `$145A`, `mw_dmg_recv` `$1570 $162F $16E6 $179D` (HL scaled) |
 | SOUND CHIP PSG / FM | `fm_sound` | the unit attached before the boot; live: `mw_snd_update` (bank 15 `$89AF`): attach / detach, `$DD00`, `out ($F2)` (the driver writes `$F2` only at boot / after its PCM samples), `call $9294`, the last song into `$DD02` |
 | MUSIC / SOUND EFFECTS 0..100 % | `music_volume`, `sfx_volume` | the effect slots' outputs get the effect gain, all others the music gain (host mixing only) |
@@ -139,7 +140,16 @@ Settings: `mw_qol.ini` in the game folder or `$MW_QOL_INI`. Every default = the 
 - A level above 15 keeps its stats with the option off; in an emulator the bars of such a save overflow.
 - Test: `rand1` with `--poke` of `$C501` / `$C506` / `$C508` at 20000 and `$C14C` = `$0C` at 29000 (the first
   hit is at ~29460, and the area's monsters give a high level nothing); `MW_LOG=1` prints the level-up.
-- Money is unchanged: the game already holds 600,000 guilders (60000, shown x10) and 60000 fangs.
+
+### MAX GUILDERS 1048570
+
+- The purse `$C430` counts tens (cap 60000); the panel adds the final 0, so 1,048,570 is the nearest value
+  to 1,048,575. Fangs (cap 60000) are unchanged.
+- The rest goes into a reserve at `$C4FA/$C4FB` (tens): no instruction addresses those bytes, they are in the
+  saved block, and New Game (`$02AE`) clears them.
+- Hooks: `mw_gld_add` `$4A44`, `mw_gld_show` `$4A5E` (6th digit in the blank tile `$C49A`), and the reserve
+  fills the purse in `mw_price_guilders` / `mw_pay_guilders`. The slot preview adds the reserve.
+- With the option off a reserve is still counted, shown and spent; it does not grow.
 
 ## Map and side panel (`mw_map.c`)
 

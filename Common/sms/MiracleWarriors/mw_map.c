@@ -271,8 +271,10 @@ int mw_map_loaded(void)
     return 0;
 }
 /* [insn_hooks] $02AE (New Game: `ld hl,$0558`, the start position) */
+extern void mw_money_new_game(void);             /* mw_qol.c: the guilders reserve */
 int mw_map_new_game(void)
 {
+    mw_money_new_game();
     memset(s_set[0], 0, CELLS); s_dirty = true; redraw_all();
     if (mlog()) fprintf(stderr, "[mw_map] new game: map emptied\n");
     mw_map_save();
@@ -576,7 +578,7 @@ static void slot_header(uint32_t *b, int w, int h, int y, int slot, const uint8_
     hud_text_scaled(b, w, h, 16, y + 9, t, CYAN, 2);
     int x = 16, ly = y + 37;
     hud_text(b, w, h, x, ly, "$", GREY);
-    snprintf(t, sizeof t, "%d", rd16(blk, 0xC430) * 10); hud_text(b, w, h, x + 12, ly, t, WHITE);
+    snprintf(t, sizeof t, "%d", (rd16(blk, 0xC430) + rd16(blk, 0xC4FA)) * 10); hud_text(b, w, h, x + 12, ly, t, WHITE);
     x += 12 + 6 * (int)strlen(t) + 12;
     hud_text(b, w, h, x, ly, "FANGS", GREY);
     snprintf(t, sizeof t, "%d", rd16(blk, 0xC434)); hud_text(b, w, h, x + 36, ly, t, WHITE);
