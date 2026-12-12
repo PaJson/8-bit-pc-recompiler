@@ -88,6 +88,7 @@ static int s_dealt_i = 1, s_recv_i = 1;
 #define N_ENC 21                                      /* ENCOUNTERS 0 % .. 200 % in steps of 10 (index * 10) */
 static int s_enc_i = 10;
 static int s_retreat_i;                               /* RETREAT: 0 original, 1 always works */
+static int s_freegld_i, s_freefang_i;                 /* UNLIMITED GUILDERS / FANGS: 0 original, 1 on */
 static uint64_t s_frame;                              /* the emulated frame (mw_on_frame_post) */
 static char s_enc_buf[N_ENC][20];
 static const char *k_enc[N_ENC];
@@ -113,6 +114,8 @@ static void load_config(void)
         else if (!strcmp(key, "fm_sound")) s_fm_i = v != 0;
         else if (!strcmp(key, "side_panel")) s_panel_i = v != 0;
         else if (!strcmp(key, "map_reveal")) mw_map_reveal = v != 0;
+        else if (!strcmp(key, "unlimited_guilders")) s_freegld_i = v != 0;
+        else if (!strcmp(key, "unlimited_fangs"))    s_freefang_i = v != 0;
         else if (!strcmp(key, "walk_speed")) s_walk_i = v >= 3 ? 2 : v >= 1.5 ? 1 : 0;
         else if (!strcmp(key, "exp_multiplier"))      s_exp_i  = v < 0 ? 1 : v > 100 ? 100 : (int)(v + 0.5);
         else if (!strcmp(key, "guilders_multiplier")) s_gld_i  = v < 0 ? 1 : v > 100 ? 100 : (int)(v + 0.5);
@@ -138,6 +141,8 @@ static void save_config(void)
     fprintf(f, "music_volume   = %-5d ; music volume in percent (0..100)\n", s_bgm_i);
     fprintf(f, "sfx_volume     = %-5d ; sound effects volume in percent (0..100)\n", s_sfx_i);
     fprintf(f, "walk_speed     = %-5d ; walking speed on the map / in towns: 1 (original), 2 or 4\n", 1 << s_walk_i);
+    fprintf(f, "unlimited_guilders  = %-5d ; 1 = paying takes no guilders (what you have stays)\n", s_freegld_i);
+    fprintf(f, "unlimited_fangs     = %-5d ; 1 = paying or exchanging takes no fangs (what you have stays)\n", s_freefang_i);
     fprintf(f, "exp_multiplier      = %-5d ; EXP per hit (the level bar) x N (0..100, 1 = original)\n", s_exp_i);
     fprintf(f, "guilders_multiplier = %-5d ; battle guilders reward x N (0..100, 1 = original)\n", s_gld_i);
     fprintf(f, "fangs_multiplier    = %-5d ; battle fangs reward x N (0..100, 1 = original)\n", s_fang_i);
@@ -194,6 +199,8 @@ static const HudOption k_opts[] = {          /* GAMEPLAY */
     { "WALK SPEED",   k_walk, 3, &s_walk_i, NULL, "Faster walking." },
     { "ENCOUNTERS",   k_enc, N_ENC, &s_enc_i, NULL, "How often battles start." },
     { "RETREAT",      k_retreat, 2, &s_retreat_i, NULL, "Whether retreating always works." },
+    { "UNLIMITED GUILDERS", k_onoff, 2, &s_freegld_i, NULL, "Paying takes no guilders; yours stay." },
+    { "UNLIMITED FANGS",    k_onoff, 2, &s_freefang_i, NULL, "Paying takes no fangs; yours stay." },
 };
 static const HudOption k_display_opts[] = {
     { "SIDE PANEL",   k_onoff, 2, &s_panel_i, on_panel, "Map around the party and the world map. Also R1." },
@@ -225,6 +232,23 @@ static void scale_bc(int mult, uint16_t stat, const char *what)
 }
 int mw_fangs(void)    { if (s_fang_i != 1) scale_bc(s_fang_i, 0xC434, "fangs");    return 0; }
 int mw_guilders(void) { if (s_gld_i != 1)  scale_bc(s_gld_i,  0xC430, "guilders"); return 0; }
+/* UNLIMITED GUILDERS / FANGS. Prices are checked by `ld hl,($C430) ; or a ; sbc hl,de` ($20BE, fangs
+ * $20CC) and taken by `ld hl,(stat) ; call $4969 ; ld (stat),hl` ($4A4F, fangs $4A8F; $4969 = HL - BC,
+ * not below 0). The fang exchange $59D0 pays 5 guilders a fang and then zeroes $C434 ($59E6).
+ * [insn_hooks] $20C2 / $20D0 (the sbc): no borrow = can pay; $4A52 / $4A92 (the `call $4969`): skipped,
+ * so the old amount is stored again; $59E6: the exchange keeps the fangs. */
+static int can_pay(int on) { if (on) g_z80.f &= (uint8_t)~1; return on; }
+static int keep(int on, const char *what)
+{
+    if (on && getenv("MW_LOG")) fprintf(stderr, "[mw] %llu %s kept (price %u)\n", (unsigned long long)s_frame, what,
+                                        (unsigned)(g_z80.b << 8 | g_z80.c));
+    return on;
+}
+int mw_price_guilders(void) { return can_pay(s_freegld_i); }
+int mw_price_fangs(void)    { return can_pay(s_freefang_i); }
+int mw_pay_guilders(void)   { return keep(s_freegld_i, "guilders"); }
+int mw_pay_fangs(void)      { return keep(s_freefang_i, "fangs"); }
+int mw_exchange_fangs(void) { return keep(s_freefang_i, "exchanged fangs"); }
 /* [insn_hooks] $4DF6 / $4E12: the victory text ("THY FOE HAD n FANGS, n GUILDERS", $4DC0) prints the
  * enemy record with `call $4E78` (5 digits): HL = the reward, scaled like the adds (before the caps,
  * as the original text shows the full reward too) */

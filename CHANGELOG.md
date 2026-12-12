@@ -18,6 +18,11 @@ A new in-game menu and new gamepad buttons, in every game.
 - On the maps: L2 / R2 zoom, X / Y switch map, B goes back. Miracle Warriors' map can now be zoomed.
 - Golden Axe Warrior: SWORD WIDTH (GAMEPLAY page) makes the sword's swing 4 or 8 pixels wider on each side,
   so an enemy half a square off your line can be hit.
+- Money that stays (GAMEPLAY page, off by default): UNLIMITED MESETA in Phantasy Star, UNLIMITED HORNS in
+  Golden Axe Warrior, UNLIMITED GUILDERS and UNLIMITED FANGS in Miracle Warriors. You can pay for anything,
+  and the amount you have does not change.
+- SCREEN BORDER (DISPLAY page, every game): a thin black frame around the picture, so text on the bottom line
+  no longer sits on the edge of the screen. SMALL by default; OFF gives the old picture.
 
 ## v0.5.0
 

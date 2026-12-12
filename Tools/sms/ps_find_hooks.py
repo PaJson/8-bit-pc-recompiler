@@ -108,6 +108,12 @@ GROUPS = [
         ("ps_battle_round_open", "af 32 67 c2 32 d4 c2 cd .. .. cd .. ..", 7, 6),
         ("ps_battle_round_close", "af 32 67 c2 cd .. .. cd .. .. cd .. .. 21 a0 c2 06 0c", 4, 6),
     ]),
+    # UNLIMITED MESETA (ps_qol.c ps_pay): every purchase / fee is `ld hl,(Current_money) ; or a ;
+    # sbc hl,de` (shops, healers, tolls, passport ...; 8 sites in every build) -> hook each sbc.
+    # "all8 " = the pattern must be found exactly 8 times, all of them hooked.
+    ("money", [
+        ("ps_pay", "all8 2a e0 c4 b7 ed 52", 4, 2),
+    ]),
     # The 2.5 retranslation reads the buttons through its own `call $3F09 ; nop ; nop ; jp z,loop`
     # (mask by game mode): same hook on that call (it only reads Ctrl_1_pressed).
     ("battle (2.5)", [
@@ -157,13 +163,18 @@ def hooks_for(rom, log=print):
     for gname, sites in GROUPS:
         g = []
         for name, pat, off, res in sites:
-            follow = None
+            follow, want = None, 1
+            if pat.startswith("all"):
+                want, pat = int(pat[3:pat.index(" ")]), pat[pat.index(" ") + 1:]
             if pat.startswith("call@"):
                 follow, pat = int(pat[5:pat.index(" ")]), pat[pat.index(" ") + 1:]
             hits = find(rom, pat)
-            if len(hits) != 1:
+            if len(hits) != want:
                 log("# %s: pattern for %s found %d times - group not used for this ROM" % (gname, name, len(hits)))
                 g = None; break
+            if want > 1:
+                g += [(h + off, name, h + off + res) for h in hits]
+                continue
             at = hits[0] + off
             if follow is not None:
                 at = rom[hits[0] + follow] | (rom[hits[0] + follow + 1] << 8)

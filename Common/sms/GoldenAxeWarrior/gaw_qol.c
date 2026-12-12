@@ -53,6 +53,7 @@ static int s_ff_i = 3, s_bgm_i = 100, s_sfx_i = 100;
 static int s_horn_i = 1, s_dealt_i = 1, s_recv_i = 1;
 static int s_keep_i;                                  /* KEEP HORNS: 0 original, 1 on */
 static int s_life_i, s_magic_i;                       /* INFINITE LIFE / MAGIC: 0 original, 1 on */
+static int s_freepay_i;                               /* UNLIMITED HORNS: 0 original, 1 on */
 static int s_panel_i;                                 /* SIDE PANEL: 0 off (default), 1 on */
 static int s_width_i;                                 /* SWORD WIDTH: k_width_px index, 0 = original */
 static const int k_width_px[] = { 0, 4, 8 };          /* added on each side of the swing */
@@ -85,6 +86,7 @@ static void load_config(void)
         else if (!strcmp(key, "keep_horns")) s_keep_i = v != 0;
         else if (!strcmp(key, "infinite_life")) s_life_i = v != 0;
         else if (!strcmp(key, "infinite_magic")) s_magic_i = v != 0;
+        else if (!strcmp(key, "unlimited_horns")) s_freepay_i = v != 0;
         else if (!strcmp(key, "horns_multiplier")) s_horn_i = clampi(v, 0, 10, 1);
         else if (!strcmp(key, "damage_dealt"))     s_dealt_i = clampi(v, 0, 10, 1);
         else if (!strcmp(key, "damage_received"))  s_recv_i = clampi(v, 0, 10, 1);
@@ -103,6 +105,7 @@ static void save_config(void)
     fprintf(f, "sfx_volume       = %-5d ; sound effects volume in percent (0..100)\n", s_sfx_i);
     fprintf(f, "infinite_life    = %-5d ; 0 = original, 1 = hits cost no life and the hearts stay full\n", s_life_i);
     fprintf(f, "infinite_magic   = %-5d ; 0 = original, 1 = spells and magic-draining enemies cost no magic\n", s_magic_i);
+    fprintf(f, "unlimited_horns  = %-5d ; 0 = original, 1 = nothing takes your horns (shops, fees, dying)\n", s_freepay_i);
     fprintf(f, "keep_horns       = %-5d ; 0 = original (dying costs a quarter of the horns), 1 = keep all horns\n", s_keep_i);
     fprintf(f, "horns_multiplier = %-5d ; horns dropped by enemies x N (0..10, 1 = original; the game caps horns at 255)\n", s_horn_i);
     fprintf(f, "damage_dealt     = %-5d ; damage the hero deals x N (0..10, 1 = original)\n", s_dealt_i);
@@ -145,6 +148,7 @@ static const char *const k_width[] = { "OFF (ORIGINAL)", "+4 PIXELS", "+8 PIXELS
 static const HudOption k_opts[] = {          /* GAMEPLAY */
     { "INFINITE LIFE",  k_keep, 2, &s_life_i, NULL, "Life never runs out." },
     { "INFINITE MAGIC", k_keep, 2, &s_magic_i, NULL, "Magic never runs out." },
+    { "UNLIMITED HORNS", k_keep, 2, &s_freepay_i, NULL, "Buying costs nothing; your horns stay." },
     { "KEEP HORNS",   k_keep, 2, &s_keep_i, NULL, "Keep your horns when you continue." },
     { "SWORD WIDTH",  k_width, 3, &s_width_i, NULL, "Hit enemies a bit to the side of your swing." },
 };
@@ -182,8 +186,25 @@ int gaw_horn5(void) { return horns(5); }
 int gaw_death_horns(void)
 {
     if (glog()) fprintf(stderr, "[gaw] %llu death: horns %u%s\n", (unsigned long long)s_frame, sms_read8(0xC0DD), s_keep_i ? " kept" : "");
-    return s_keep_i ? 1 : 0;
+    return s_keep_i || s_freepay_i ? 1 : 0;
 }
+
+/* UNLIMITED HORNS. Price checks are `ld a,($C0DD)` then `sub price` ($61D9, $74AE) or `cp price`
+   ($6879, $7A7B, $7AA6): [insn_hooks] on those, A = 255 so the check passes (the original compare
+   follows). Horns are taken by the stores hooked below, which are skipped: $61EB (`dec (hl)`, the shops'
+   count-down), $2F8D (a 30-horn loss), $6514 and $686A (the counting loops of the signed costs; $686A
+   also counts gains, C = 1), $A3FA in bank 2 (one horn drained on a timer). */
+int gaw_price(void)
+{
+    if (s_freepay_i) g_z80.a = 0xFF;
+    return 0;
+}
+int gaw_pay(void)
+{
+    if (s_freepay_i && glog()) fprintf(stderr, "[gaw] %llu horns %u kept\n", (unsigned long long)s_frame, sms_read8(0xC0DD));
+    return s_freepay_i;
+}
+int gaw_pay_step(void) { return g_z80.c == 0xFF ? gaw_pay() : 0; }
 
 /* [insn_hooks] $277B (`bit 6,(ix+3)` after `ld c,a`): C = the damage the object IX takes now */
 int gaw_damage(void)
@@ -271,6 +292,7 @@ void gaw_on_frame_post(uint64_t frame)
             if (*q == ':' && sscanf(q + 1, "%31[a-z_]=%d", key, &v) == 2 && at == frame) {
                 if (!strcmp(key, "horns")) s_horn_i = v; else if (!strcmp(key, "dealt")) s_dealt_i = v;
                 else if (!strcmp(key, "received")) s_recv_i = v; else if (!strcmp(key, "keep")) s_keep_i = v;
+                else if (!strcmp(key, "free")) s_freepay_i = v;
                 else if (!strcmp(key, "life")) s_life_i = v; else if (!strcmp(key, "magic")) s_magic_i = v;
                 else if (!strcmp(key, "width")) s_width_i = v;
                 else if (!strcmp(key, "reveal")) { gaw_map_reveal = v; gaw_map_reveal_changed(); }

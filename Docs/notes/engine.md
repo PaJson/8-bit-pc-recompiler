@@ -174,6 +174,12 @@ Start, P = Pause, UDLR; a directive holds keys until the next one.
   shrinking = software area average; cached per `gen` (16 textures). GPU `--internal-scale` and headless
   keep the software drawing.
 - Font ASCII 32..126 with descenders; `hud_set_logo` / `hud_draw_logo`.
+- **SCREEN BORDER** (the engine's own option): a black frame around the whole window picture, side panel
+  included, so text on the game's last line is not on the screen's edge. OFF / SMALL (default) / MEDIUM /
+  LARGE = 0 / 2 / 4 / 8 game pixels (x3 in the side-panel layout). The engine appends the row to each game's
+  DISPLAY page (a game without one, e.g. Sonic, gets the page) and saves it as `screen_border` in
+  `display.ini` beside the game (not written with `SMS_NO_SAVE`). Test env `SMS_BORDER=<px>`. SDL path only
+  (not GPU `--internal-scale`).
 
 ### Art and title screens
 
