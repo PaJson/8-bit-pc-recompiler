@@ -39,8 +39,8 @@ the rules, decisions and pitfalls.
   (15 s timeout); the runner hands the focus back through `SMS_FRONTEND_PID`.
 - Not built -> built first. Developer tree: `build.ps1`; release: `Launcher.exe --build "<game dir>"
   "<rom>"` (hidden child, `build_log.txt`; steps [1/4] SmsRecomp, [2/4] gcc `-O<opt>` on the three
-  generated files in parallel, [3/4] link with `-lhooks_<Family> -lsmsgg_runner` + libs + `app_icon.o`,
-  copy every DLL of the release folder next to the exe; each step also in `build_step.txt`). Progress bar:
+  generated files in parallel, [3/4] link with `-lhooks_<Family> -lsmsgg_runner` + libs + `app_icon.o`;
+  SDL is linked in, no DLL goes next to the exe; each step also in `build_step.txt`). Progress bar:
   release step 2 estimated from `<prefix>_full.c` size at ~12 s / MB (PS 4.5 MB ~55 s at O2, Golvellius 21
   MB ~240 s at O1), stops at 97 %; developer builds show ninja's `[n/m]`.
 - Every build runs in a **job object** (`JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`, created suspended, assigned
@@ -51,9 +51,16 @@ the rules, decisions and pitfalls.
   NOT BUILT or PATCH entry; failures do not stop it; the first failed game is selected at the end. Esc / pad
   B during Build all: first press = stop after this game, second = cancel it too. Not tested yet: a PATCH game
   in the queue, the release `--build` path in a queue.
+- **Export** (key E / pad Start; `Launcher.exe --export <slug>` for tests): `Export/<ROM name>/` (git-ignored)
+  gets `<ROM name>.exe` (a copy switched to the Windows GUI subsystem, so a double-click opens no console),
+  `<ROM name>.sms`, the game's `saves/<rom file>.*` and `*.ini`, `ps_item_names.txt`, the title logo as
+  `Images/<ROM name> (logo).*` and, for Phantasy Star, a ROM with the other sound driver in `sound/`. The exe
+  and ROM are overwritten on a new export; every other file already there is kept (the player's progress).
+  An exe that is not built, or still imports `SDL2.dll`, is built first. The runner does the rest (engine
+  note "Command line"). A renamed exe + ROM still start, but the saves keep the old ROM's name.
 - Keys (help shows only the device used last, `g_pad_ui`): PRESS START screen (Enter / click / pad Start;
   Esc quits; `splash = 0` skips it); list: Enter / pad A / double click play, R / pad Y rebuild, A / pad X
-  build all, Esc / pad B / Back = back to PRESS START, Left / Right / LB / RB = one page; during a build Esc
+  build all, E / pad Start export, Esc / pad B / Back = back to PRESS START, Left / Right / LB / RB = one page; during a build Esc
   / pad B cancel (quit = the window's close button). F11 / Alt+Enter fullscreen.
 - A message clears when the selection changes unless a build / game runs, or the build itself moved the
   selection to its game (`g_msg_sel`). The cover / logo follow the selection only after it rested 120 ms
@@ -91,6 +98,9 @@ the rules, decisions and pitfalls.
 `python -I Tools/make_release.py [<out>] [--zip] [--msys C:/msys64] [--with-images]` builds with MSYS2's gcc
 (path-free, reproducible binaries) and writes `Release/<name> v<version>/` (~1 min):
 
+- **SDL in game exes is static** (`SMSGG_STATIC_SDL`, `build.txt` `libs` = `-static -lSDL2 -liconv ...`):
+  checked with real SDL2 2.32.10 and with sdl2-compat 2.32.74 (its `libSDL2.a` contains SDL3 and needs
+  `-liconv`). The DLLs below are the launcher's.
 - Top: `Launcher.exe`, `SDL2.dll` + the DLLs it needs (`copy_dlls` follows the import tables: MSYS2's SDL2
   is sdl2-compat, whose SDL2.dll loads SDL3.dll, which needs libiconv-2.dll; one missing = the program hangs
   on an error box), `README.txt`, `LICENSE.txt`, `CREDITS.md`, `launcher.ini.sample`, `Images/*.png|ico`

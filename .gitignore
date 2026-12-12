@@ -73,5 +73,8 @@ cega/
 # Tools/make_release.py output: the stand-alone running environment (game exes are derived from the ROMs)
 Release/
 
+# the launcher's Export folder (game exes + ROMs)
+Export/
+
 # Claude Code: personal settings and helper agents (not part of the project)
 .claude/

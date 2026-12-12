@@ -20,7 +20,8 @@ import os, re, shutil, stat, subprocess, sys, tempfile
 
 ROOTS = ["mingw-w64-x86_64-gcc", "mingw-w64-x86_64-SDL2"]
 # what a game exe links besides the kit libraries (Launcher.exe --build reads Engine/<plat>/build.txt)
-LINK_LIBS = ["-lSDL2", "-lgdi32", "-luser32", "-lkernel32", "-lshell32", "-lole32", "-ladvapi32"]
+LINK_LIBS = ["-static", "-lSDL2", "-liconv", "-lm", "-lgdi32", "-luser32", "-lkernel32", "-lshell32", "-lwinmm", "-limm32",
+             "-lole32", "-loleaut32", "-lversion", "-luuid", "-ladvapi32", "-lsetupapi", "-ldinput8"]
 
 
 def rm_tree(p):

@@ -113,6 +113,11 @@ FRAME:KEYS`, `--press-file`, `--poke FRAME:ADDR=VAL`, `--poke-file`, `--route`, 
 `--vdp-trace`, `--cyc-watch`, `--benchmark*`, `--gpu-*`). Press keys: A = button 1, B = button 2, S =
 Start, P = Pause, UDLR; a directive holds keys until the next one.
 
+A game exe started **without a ROM** plays `<exe name>.sms` / `.gg` beside it (`sibling_rom`): that folder
+becomes the working directory (saves, maps, `.ini` files), a window opens, and without a console (GUI
+subsystem) stderr / stdout go to `<exe name>.log`. SDL is linked statically into game exes on Windows
+(`cmake/SmsGame.cmake` `SMSGG_STATIC_SDL`), so such a folder needs no DLL.
+
 ### Saves
 
 - Battery RAM: `$FFFC` bit 3 maps 16 KB cart RAM over slot 2, bit 2 selects the page; file `<rom>.sav`
