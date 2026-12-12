@@ -108,7 +108,7 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
 
 ## Current state (replace, don't append)
 
-- Latest release v0.6.1 (Golvellius Plus load hang fixed, crash report in `run.log`). v0.6.0 (new overlay menu + pad mapping, unlimited money, SCREEN BORDER, GAW SWORD WIDTH /
+- Latest release v0.6.2 (PS Retranslation: per-bank hooks); v0.6.1 (Golvellius Plus load hang fixed, crash report in `run.log`). v0.6.0 (new overlay menu + pad mapping, unlimited money, SCREEN BORDER, GAW SWORD WIDTH /
   KNOCKBACK / MAP TELEPORT / CRYSTAL RETURN). The user played it: everything works.
 - Not specifically tried by the user: MW unlimited money in a shop (nor in tests); Golvellius Plus save-slot
   preview; saving from Game Over (also not re-tested since the in-game OPTIONS entry); a patched game in the
