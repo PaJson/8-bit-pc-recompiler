@@ -30,6 +30,10 @@
  * Labyrinth entrances: the overworld room scripts' `ld bc,pos ; ld e,lab ; call $6560` (pos = name-table
  * offset: row pos / 64, column (pos % 64) / 2, in 8 px). A badge with the number is drawn once the labyrinth
  * has been entered (or with MAP REVEAL): yellow, green when its crystal ($C0CE + n bit 7) is taken.
+ * Teleport (gaw_qol.c): with the hero playing on the overworld, confirm in the single-room zoom on a
+ * visited town or an entrance with a badge (and visited) asks, confirm again goes. The arrival spot
+ * (gaw_map_tp_spot) is a 16 x 16 px place free of solid tiles (name-table bits $A0, as the game's own push
+ * checks) that connects to the room's edge: nearest the middle, or below the doorway at an entrance.
  * Test env: GAW_MAP_LOG=1, GAW_MAP_PPM=<file> + GAW_MAP_FRAME=n (the world overview), GAW_HUD_KEYS.
  */
 #include <stdint.h>
@@ -548,11 +552,81 @@ static void map_name(int m, char *t, size_t n)
 /* the map a room is on: 0 world, 1..10 labyrinth, -1 inside (house / shop / cave) or none */
 static int map_of(int room) { return on_world(room) ? 0 : room >= 256 && lab_of(room) ? lab_of(room) : -1; }
 
+/* ---- teleport ---- */
+extern bool gaw_tp_enabled(void);
+extern void gaw_tp_request(int room);
+#define START_VILLAGE 0x94                           /* never named by the game */
+static int entrance_of(int room)                     /* the labyrinth with a badge here, 0 = none */
+{
+    uint32_t marks = marks_of(&s_set[0]);
+    for (int l = 1; l <= NLAB; l++) if (s_ent[l].room == room && (marks >> l & 1)) return l;
+    return 0;
+}
+static bool tp_name(int room, char *t, size_t n)     /* false = not a destination */
+{
+    if (!on_world(room) || !s_set[0].seen[room]) return false;
+    const char *town = town_of(room);
+    int l = entrance_of(room);
+    if (town) snprintf(t, n, "%s", town);
+    else if (room == START_VILLAGE) snprintf(t, n, "THE FIRST VILLAGE");
+    else if (l == NLAB) snprintf(t, n, "THE CASTLE");
+    else if (l) snprintf(t, n, "LABYRINTH %d", l);
+    else return false;
+    return true;
+}
+static bool tp_allowed(int room)
+{
+    char t[24];
+    return gaw_tp_enabled() && sms_read8(0xC01D) == 0x0C && on_world(cur_room()) && tp_name(room, t, sizeof t);
+}
+static bool solid_at(const uint8_t *cells, int tx, int ty)   /* tile (8 px) of the playfield */
+{
+    const uint8_t *mt = s_meta[0] + cells[(ty / 2) * 16 + tx / 2] * 8;
+    return (mt[((ty & 1) * 2 + (tx & 1)) * 2 + 1] & 0xA0) != 0;
+}
+/* the arrival spot in an overworld room: hero X / Y (his 16 x 16 px = x-8 .. x+7, y-16 .. y-1) */
+bool gaw_map_tp_spot(int room, int *x, int *y)
+{
+    if (!s_rom || !on_world(room)) return false;
+    const uint8_t *c = layout(&s_set[0], room);
+    #define SW 31                                    /* x = 8 (i + 1) */
+    #define SH 19                                    /* y = 8 (j + 2) */
+    uint8_t st[SH][SW]; int q[SH * SW], nq = 0;      /* 0 solid, 1 free, 2 free and connected to an edge */
+    for (int j = 0; j < SH; j++)
+        for (int i = 0; i < SW; i++) {
+            st[j][i] = !(solid_at(c, i, j) || solid_at(c, i + 1, j) || solid_at(c, i, j + 1) || solid_at(c, i + 1, j + 1));
+            if (st[j][i] && (!i || !j || i == SW - 1 || j == SH - 1)) { st[j][i] = 2; q[nq++] = j * SW + i; }
+        }
+    for (int k = 0; k < nq; k++) {
+        static const int d[4][2] = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } };
+        for (int n = 0; n < 4; n++) {
+            int i = q[k] % SW + d[n][0], j = q[k] / SW + d[n][1];
+            if (i >= 0 && j >= 0 && i < SW && j < SH && st[j][i] == 1) { st[j][i] = 2; q[nq++] = j * SW + i; }
+        }
+    }
+    int ent = 0;
+    for (int l = 1; l <= NLAB; l++) if (s_ent[l].room == room) ent = l;
+    int wx = ent ? s_ent[ent].x : RW / 2, wy = ent ? s_ent[ent].y + 24 : RH / 2 + 8;
+    int best = 1 << 30;
+    for (int need = 2; need >= 1 && best == 1 << 30; need--)                 /* closed in by a secret: any free spot */
+        for (int j = 0; j < SH; j++)
+            for (int i = 0; i < SW; i++) {
+                int px = 8 * (i + 1), py = 8 * (j + 2);
+                if (st[j][i] < need || px < 16 || px > RW - 16 || py < 32 || py > RH - 16) continue;   /* not on the edge: no scroll */
+                if (ent && py < s_ent[ent].y + 16) continue;                 /* below the doorway */
+                int dd = (px - wx) * (px - wx) + (py - wy) * (py - wy);
+                if (dd < best) { best = dd; *x = px; *y = py; }
+            }
+    return best < 1 << 30;
+}
+
 /* ---- HUD MAP page ----
    A cyan cursor on a room (arrows); confirm (A) zooms: the whole map -> 3 x 3 rooms around the
    cursor -> the cursor's room alone -> the whole map (R2 / L2 zoom in / out, Back = out). X / Y
-   switch maps (WORLD and the labyrinths seen; all with MAP REVEAL). */
+   switch maps (WORLD and the labyrinths seen; all with MAP REVEAL). With MAP TELEPORT, confirm in the
+   last zoom on a destination asks to teleport instead (confirm = go; back or an arrow = no). */
 static int s_view = -1, s_cx, s_cy, s_zoom;         /* map, cursor (room column / row), 0..2 */
+static bool s_tp_ask;
 static bool map_ok(int m) { return m == 0 || gaw_map_reveal || any_seen(&s_set[0], m) || (s_room >= 0 && map_of(s_room) == m); }
 static int hero_on(int m)                           /* the hero's room on map m (in a house: where it was entered), -1 */
 {
@@ -572,6 +646,13 @@ static void map_key(int key)
 {
     Ov *o = overview(0, s_view < 0 ? 0 : s_view, &s_set[0]);
     if (!o) return;
+    if (s_tp_ask) {
+        s_tp_ask = false;
+        int r = s_cy * 16 + s_cx;
+        if (key == HUD_KEY_SELECT && tp_allowed(r)) { gaw_tp_request(r); hud_key(HUD_KEY_CLOSE); }
+        return;
+    }
+    if (key == HUD_KEY_SELECT && s_zoom == 2 && s_view == 0 && tp_allowed(s_cy * 16 + s_cx)) { s_tp_ask = true; return; }
     if (key == HUD_KEY_PREV || key == HUD_KEY_NEXT) {
         int d = key == HUD_KEY_NEXT ? 1 : -1;
         for (int i = 1; i <= NLAB + 1; i++) {
@@ -588,8 +669,8 @@ static void map_key(int key)
     else if (key == HUD_KEY_LEFT && s_cx > o->x0) s_cx--;
     else if (key == HUD_KEY_RIGHT && s_cx < o->x0 + o->cols - 1) s_cx++;
 }
-static int map_back(void) { if (!s_zoom) return 0; s_zoom--; return 1; }
-void gaw_map_hud_closed(void) { s_view = -1; s_zoom = 0; map_save(); }
+static int map_back(void) { if (s_tp_ask) { s_tp_ask = false; return 1; } if (!s_zoom) return 0; s_zoom--; return 1; }
+void gaw_map_hud_closed(void) { s_view = -1; s_zoom = 0; s_tp_ask = false; map_save(); }
 
 /* rooms (cx0, cy0) .. + n - 1 of map m into (x, y, cw x ch each): pictures, fog, black off the map */
 static void draw_rooms(uint32_t *fb, int w, int h, int m, int cx0, int cy0, int n, float x, float y, float cw, float ch)
@@ -631,8 +712,14 @@ static void map_draw(uint32_t *fb, int w, int h, int x0, int y0, int x1, int y1)
     snprintf(t, sizeof t, "%d%% EXPLORED", pct(&s_set[0], m));
     hud_text(fb, w, h, x1 - 4 - 6 * (int)strlen(t), y0, t, GREY);
     int ly = y1 - 9;
-    if (!hud_preview())
-        hud_text(fb, w, h, x0 + 4, ly, s_zoom < 2 ? "ARROWS ROOM  A ZOOM  X/Y MAP" : "ARROWS ROOM  A WHOLE MAP  X/Y MAP", GREY);
+    if (s_tp_ask) {
+        char dn[24] = "", a[56];
+        tp_name(s_cy * 16 + s_cx, dn, sizeof dn);
+        snprintf(a, sizeof a, "TELEPORT TO %s?  A = YES", dn);
+        hud_text(fb, w, h, x0 + 4, ly, a, YEL);
+    } else if (!hud_preview())
+        hud_text(fb, w, h, x0 + 4, ly, s_zoom < 2 ? "ARROWS ROOM  A ZOOM  X/Y MAP" :
+                 m == 0 && tp_allowed(s_cy * 16 + s_cx) ? "ARROWS ROOM  A TELEPORT  X/Y MAP" : "ARROWS ROOM  A WHOLE MAP  X/Y MAP", GREY);
     float bx = (float)x0 + 4, by = (float)y0 + 11, bw = (float)(x1 - x0 - 8), bh = (float)(ly - 2 - by);
     int hr = hero_on(m), cur = (m ? 0x100 : 0) + s_cy * 16 + s_cx;
     static unsigned blink; blink++;
