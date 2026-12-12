@@ -1416,11 +1416,13 @@ static bool make_patched_rom(Game *g)
     snprintf(dir, sizeof dir, "%s\\ROMs\\%s", g_root, g->platform[0] ? g->platform : "sms"); CreateDirectoryA(dir, NULL);
     { size_t dl = strlen(dir); snprintf(dir + dl, sizeof dir - dl, "\\Patched"); } CreateDirectoryA(dir, NULL);
     snprintf(path, sizeof path, "%s\\%s", dir, g->rom_name); snprintf(tmp, sizeof tmp, "%s.tmp", path);
+    bool replaces = is_file(path);       /* an older patched ROM (a new release's patch): the program built from it is stale */
     FILE *f = fopen(tmp, "wb");
     bool ok = f && fwrite(out, 1, on, f) == on;
     if (f) ok = fclose(f) == 0 && ok;
     free(out);
     if (!ok || !MoveFileExA(tmp, path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) { DeleteFileA(tmp); set_error("Cannot write the patched ROM (ROMs\\<platform>\\Patched)."); return false; }
+    if (replaces && g->exe[0]) DeleteFileA(g->exe);   /* so it counts as not built: Play / Build all build it again */
     char slug[64]; snprintf(slug, sizeof slug, "%s", g->slug);
     scan_games();
     for (int i = 0; i < g_ngames; i++) if (!strcmp(g_games[i].slug, slug)) g_sel = i;
