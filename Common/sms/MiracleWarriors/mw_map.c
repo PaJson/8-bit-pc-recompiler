@@ -429,7 +429,7 @@ static void map_draw(uint32_t *fb, int w, int h, int x0, int y0, int x1, int y1)
     hud_text(fb, w, h, x1 - 4 - 6 * (int)strlen(t), y0, t, GREY);
     int ly = y1 - 9;
     if (!hud_preview())
-        hud_text(fb, w, h, x0 + 4, ly, s_zoom ? "ARROWS MOVE  B WHOLE MAP" : "A ZOOM   X/Y: OTHER MAPS", GREY);
+        hud_text(fb, w, h, x0 + 4, ly, s_zoom ? "ARROWS MOVE" : "A ZOOM   X/Y: OTHER MAPS", GREY);
     float ox, oy, bx = (float)x0 + 4, by = (float)y0 + 11, bw = (float)(x1 - x0 - 8), bh = (float)(ly - 2 - by);
     float s = fit(a, bx, by, bw, bh, &ox, &oy);
     int sx = 0, sy = 0, sw = iw(a) * CS, sh = ih(a) * CS;

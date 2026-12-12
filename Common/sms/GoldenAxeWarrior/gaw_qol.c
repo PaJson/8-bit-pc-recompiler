@@ -4,7 +4,7 @@
  *
  *  GAMEPLAY page: INFINITE LIFE (hits cost nothing, the hearts are kept full), INFINITE MAGIC (spells and the
  *               magic-draining enemies cost nothing), KEEP HORNS (death costs a quarter of the horns: off =
- *               original), FAST FORWARD (speed while TAB / pad R2 is held), SIDE PANEL, MAP REVEAL (gaw_map.c).
+ *               original), SWORD WIDTH (the sword's swing is wider to both sides), FAST FORWARD (speed while TAB / pad R2 is held), SIDE PANEL, MAP REVEAL (gaw_map.c).
  *  MULTIPLIERS: HORNS (the horns enemies drop) x0..x10, DAMAGE DEALT / DAMAGE RECEIVED x0..x10
  *               (x0 received = no damage).
  *  SOUND tab  : MUSIC / SOUND EFFECTS volume (host mixing only). The game has no FM sound (it never
@@ -25,6 +25,10 @@
  *    a spell ($30C9: the cost from the table at HL + ($C0DF & 3); `sub l ; ret c` = not enough, the store
  *    at $30CE) and two enemy types that drain a pot on touch ($4FC2 / $4FE3, stores $4FCA / $4FEB).
  *    Life ($C318) goes down only in the damage code above; everything else that writes it heals.
+ *  - Sword: the swing is a second box of the hero object ($C300 +$1C, set by the animation frame): 10 up,
+ *    11 down, 12 left, 13 right (bank 2 $8100 + 4n: x offset, width, y offset, height), the same for every
+ *    sword. The hit test $2346 (IX = the one hit, IY = the attacker) adds the box to IY's position at
+ *    $23B1 (left) / $23B9 (+ width) / $23C1 (top) / $23CA (+ height); the swing is 8 px long ways across.
  *  - Sound driver (bank 6, update $8000 from the frame interrupt): 48-byte channel slots, music
  *    $DE40 / $DE70 / $DEA0 / $DED0, effects $DF00 / $DF30 / $DF60; +0 bit 7 = playing, +1 = the PSG
  *    channel ($80 / $A0 / $C0 / $E0). Every frame the channels a playing effect slot uses get the effect
@@ -50,6 +54,8 @@ static int s_horn_i = 1, s_dealt_i = 1, s_recv_i = 1;
 static int s_keep_i;                                  /* KEEP HORNS: 0 original, 1 on */
 static int s_life_i, s_magic_i;                       /* INFINITE LIFE / MAGIC: 0 original, 1 on */
 static int s_panel_i;                                 /* SIDE PANEL: 0 off (default), 1 on */
+static int s_width_i;                                 /* SWORD WIDTH: k_width_px index, 0 = original */
+static const int k_width_px[] = { 0, 4, 8 };          /* added on each side of the swing */
 static uint64_t s_frame;
 extern int gaw_map_reveal;                            /* MAP REVEAL (gaw_map.c): 0 explored, 1 whole map */
 extern void gaw_map_init(void), gaw_map_frame(uint64_t frame), gaw_map_hud_closed(void), gaw_map_reveal_changed(void);
@@ -74,7 +80,7 @@ static void load_config(void)
         if (!strcmp(key, "music_volume")) s_bgm_i = clampi(v, 0, 100, 0);
         else if (!strcmp(key, "sfx_volume")) s_sfx_i = clampi(v, 0, 100, 0);
         else if (!strcmp(key, "side_panel")) s_panel_i = v != 0;
-        else if (!strcmp(key, "text_size")) g_hud_text_large = v != 0;
+        else if (!strcmp(key, "sword_width")) s_width_i = v >= 8 ? 2 : v >= 4 ? 1 : 0;
         else if (!strcmp(key, "map_reveal")) gaw_map_reveal = v != 0;
         else if (!strcmp(key, "keep_horns")) s_keep_i = v != 0;
         else if (!strcmp(key, "infinite_life")) s_life_i = v != 0;
@@ -101,7 +107,7 @@ static void save_config(void)
     fprintf(f, "horns_multiplier = %-5d ; horns dropped by enemies x N (0..10, 1 = original; the game caps horns at 255)\n", s_horn_i);
     fprintf(f, "damage_dealt     = %-5d ; damage the hero deals x N (0..10, 1 = original)\n", s_dealt_i);
     fprintf(f, "damage_received  = %-5d ; damage the hero receives x N (0..10, 1 = original, 0 = none)\n", s_recv_i);
-    fprintf(f, "text_size        = %d     ; overlay menu text: 0 = fine, 1 = large\n", g_hud_text_large);
+    fprintf(f, "sword_width      = %-5d ; pixels added on each side of the sword's swing (0 = original, 4 or 8)\n", k_width_px[s_width_i]);
     fprintf(f, "side_panel       = %d     ; widescreen window with a side panel: the rooms around the hero + the world map (F2 / pad R1)\n", s_panel_i);
     fprintf(f, "map_reveal       = %d     ; maps (MAP tab, side panel): 0 = the explored part, 1 = the whole map\n", gaw_map_reveal);
     fprintf(f, "fast_forward     = %-5g ; speed while TAB / pad R2 is held: 0.5, 1, 2 or 4 (pad L2 = x0.5)\n", k_ff_vals[s_ff_i]);
@@ -135,15 +141,16 @@ static int open_page(void)
 static const char *const k_onoff[] = { "OFF", "ON" };
 static const char *const k_keep[] = { "OFF (ORIGINAL)", "ON" };
 static const char *const k_reveal[] = { "EXPLORED PART", "WHOLE MAP" };
+static const char *const k_width[] = { "OFF (ORIGINAL)", "+4 PIXELS", "+8 PIXELS" };
 static const HudOption k_opts[] = {          /* GAMEPLAY */
     { "INFINITE LIFE",  k_keep, 2, &s_life_i, NULL, "Life never runs out." },
     { "INFINITE MAGIC", k_keep, 2, &s_magic_i, NULL, "Magic never runs out." },
     { "KEEP HORNS",   k_keep, 2, &s_keep_i, NULL, "Keep your horns when you continue." },
+    { "SWORD WIDTH",  k_width, 3, &s_width_i, NULL, "Hit enemies a bit to the side of your swing." },
 };
 static const HudOption k_display_opts[] = {
     { "SIDE PANEL",     k_onoff, 2, &s_panel_i, on_panel, "Rooms around you and the world map. Also R1." },
     { "FAST FORWARD",   k_ff_names, 4, &s_ff_i, on_ff, "Speed while R2 (Tab) is held." },
-    HUD_TEXT_SIZE_OPTION,
     { "MAP REVEAL",   k_reveal, 2, &gaw_map_reveal, gaw_map_reveal_changed, "The explored part or the whole map." },
 };
 static const HudOption k_mult_opts[] = {
@@ -199,6 +206,22 @@ int gaw_magic(void)
     if (glog()) fprintf(stderr, "[gaw] %llu magic %u -> %u%s\n", (unsigned long long)s_frame, sms_read8(0xC0DB), g_z80.a, s_magic_i ? " (kept)" : "");
     return s_magic_i ? 1 : 0;
 }
+/* [insn_hooks] in the hit test $2346: A = one edge of the attack box of the object IY, about to be added up.
+   SWORD WIDTH moves the two edges along the swing apart (left / right swings: top and bottom; up / down
+   swings: left and right). The length of the swing stays. */
+static int sword_edge(bool x_axis, int sign)
+{
+    if (!s_width_i || g_z80.iy != 0xC300) return 0;
+    uint8_t box = sms_read8(0xC31C);
+    if (box < 10 || box > 13 || (box < 12) != x_axis) return 0;    /* 10 / 11 = up / down, 12 / 13 = left / right */
+    g_z80.a = (uint8_t)(g_z80.a + sign * k_width_px[s_width_i]);
+    return 0;                                                      /* the original add follows */
+}
+int gaw_sword_left(void)   { return sword_edge(true, -1); }
+int gaw_sword_right(void)  { return sword_edge(true, 2); }         /* left edge + width: both shifts back + N */
+int gaw_sword_top(void)    { return sword_edge(false, -1); }
+int gaw_sword_bottom(void) { return sword_edge(false, 2); }
+
 /* INFINITE LIFE: while playing and the hero is alive (object type 2), the hearts are kept full */
 static void life_frame(void)
 {
@@ -249,6 +272,7 @@ void gaw_on_frame_post(uint64_t frame)
                 if (!strcmp(key, "horns")) s_horn_i = v; else if (!strcmp(key, "dealt")) s_dealt_i = v;
                 else if (!strcmp(key, "received")) s_recv_i = v; else if (!strcmp(key, "keep")) s_keep_i = v;
                 else if (!strcmp(key, "life")) s_life_i = v; else if (!strcmp(key, "magic")) s_magic_i = v;
+                else if (!strcmp(key, "width")) s_width_i = v;
                 else if (!strcmp(key, "reveal")) { gaw_map_reveal = v; gaw_map_reveal_changed(); }
                 else if (!strcmp(key, "panel")) { s_panel_i = v; on_panel(); }
             }

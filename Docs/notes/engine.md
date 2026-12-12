@@ -153,16 +153,15 @@ Start, P = Pause, UDLR; a directive holds keys until the next one.
 
 - Layout: a vertical list (RESUME, the pages, QUIT GAME) and the highlighted page in a box to its right.
   A page draws beside the list as a preview (`hud_preview()`: leave out key hints), confirm / Right goes
-  inside; a **map page** takes the whole screen inside. With TEXT SIZE large the box is too narrow for drawn
+  inside; a **map page** takes the whole screen inside. Without hi-res layers the box is too narrow for drawn
   pages: they show "A OPEN" and take the whole screen (CONTROLS draws itself at any width).
-- Own canvas: the game viewport x 1.5 (384 x 288, TEXT SIZE fine) or x 1 (large), dimmed game behind, shown
+- Own canvas: the game viewport x 1.5 (384 x 288), solid boxes with the dimmed game around them, shown
   as a hi-res layer; layers a page queues in canvas units are mapped onto the viewport (`s_xf`). Headless /
   GPU path: drawn straight into the frame.
 - Pages: `hud_set_options` (GAMEPLAY), `hud_add_option_page`, `hud_add_page`, `hud_add_map_page(name, draw,
   key, back)`, `hud_set_page_back`, `hud_set_page_order` (by name), `hud_page_index`, `hud_set_open_page`;
-  up to 12. The engine adds CONTROLS (and DISPLAY if a game has none). Options have a help line; lists longer
-  than the box scroll (cyan triangles). `HUD_TEXT_SIZE_OPTION` + `g_hud_text_large` (each game keeps
-  `text_size` in its ini), `hud_set_shortcuts` (the "IN THE GAME" rows of CONTROLS), `hud_set_on_close`,
+  up to 12. The engine adds CONTROLS. Options have a help line; lists longer
+  than the box scroll (cyan triangles). `hud_set_shortcuts` (the "IN THE GAME" rows of CONTROLS), `hud_set_on_close`,
   `hud_set_overlay` (one callback, drawn on a copy of each presented frame).
 - Side panel: `hud_set_panel`, `hud_set_panel_enabled`, `hud_toggle_panel` (+ `hud_set_on_panel_toggle`),
   `hud_has_panel`; 16:9 layout = game x3 + a 256 x 576 panel, the window width follows. The panel texture

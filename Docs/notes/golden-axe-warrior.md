@@ -70,6 +70,16 @@ headers repeat the ROM facts they use). Game folder `Games/sms/golden-axe-warrio
   (`ld c,a` at `$277A`) and subtracts it from +`$18` (`$279B` / `$27CF` / `$27DA`). The hero's life `$C318`
   goes down only there; every other writer heals (`$160E` load, `$2625` continue, `$298A / $29B6` pickups,
   `$302F` the heal spell, `$30D6`, `$76D0` a healer).
+- **Hit test** `$2346` (per object, every other frame): IX = the one that may be hit, IY = each attacker of a
+  list by IX's slot (table `$2404` -> `$2424`: enemies, slots 16-31, against slots 0-8; the hero against slots
+  9-31). Boxes: 4 bytes (x offset, width, y offset, height) at bank 2 `$8100 + 4 * id`; IX's id = +`$1B`
+  (hurt box), IY's = +`$1C` (attack box), both written per animation frame (`$0A15`).
+- **Sword**: not an object, the hero's +`$1C` during a swing (frame 5): 10 up `x -2 w 8, y -28 h 16`, 11 down
+  `x -7 w 8, y -4 h 16`, 12 left `x -20 w 20, y -10 h 8`, 13 right `x -1 w 20, y -10 h 8`. The hero's body
+  is `x -3 w 5, y -15 h 13`, so an enemy 9-12 px above a left / right swing touches the hero but is missed.
+  Hero animation sets: bank 12 `$80A0 + 8 * c` (`$369F`; c = 0, or `$C0E1` + 1 with item `$C0DF` = 1, + 4
+  when `$C041` = 2). The sword uses the same boxes whatever `c` is; item 1 upgraded (sets 2 / 3 / 6 / 7) has
+  its own sweeping swing (boxes 14-25, not widened).
 - **Magic** `$C0DB` goes down in three stores `ld ($C0DB),a`: a spell `$30CE` (`$30C9`: cost = the table at
   HL plus (`$C0DF` & 3), `sub l ; ret c` = not enough; e.g. item 7 `$3021` = the heal spell, 3 pots) and two enemy
   types that drain a pot on touch (`$4FCA` / `$4FEB`). Selected item `$C0DF` -> table `$2EDB`.
@@ -91,8 +101,9 @@ Settings: `gaw_qol.ini` in the game folder or `$GAW_QOL_INI`. Every default = th
 | INFINITE LIFE | `infinite_life` | `gaw_damage`: the hero's hits = 0; every frame while playing (state `$0C` / `$10` / `$16`, hero object type 2, life > 0) the life is set to the maximum |
 | INFINITE MAGIC | `infinite_magic` | `gaw_magic` at `$30CE` / `$4FCA` / `$4FEB` (resume +3): the store is skipped |
 | KEEP HORNS | `keep_horns` | `gaw_death_horns` at `$262B` (resume `$2638`): the quarter is not taken |
+| SWORD WIDTH (off / +4 / +8 px) | `sword_width` (0 / 4 / 8) | `gaw_sword_left` / `_right` / `_top` / `_bottom` at `$23B1` / `$23B9` / `$23C1` / `$23CA`: for the hero's boxes 10-13 the two edges across the swing move apart (the length stays) |
 | FAST FORWARD | `fast_forward` | engine turbo speed |
-| SIDE PANEL, MAP REVEAL, TEXT SIZE (DISPLAY) | `side_panel`, `map_reveal`, `text_size` | `gaw_map.c` (below) |
+| SIDE PANEL, MAP REVEAL (DISPLAY) | `side_panel`, `map_reveal` | `gaw_map.c` (below) |
 | HORNS x0..x10 | `horns_multiplier` | `gaw_horn1` / `gaw_horn5` at `$28F0` / `$295C` (resume `$28F6` / `$2962`): A + gain x N, cap 255 |
 | DAMAGE DEALT / RECEIVED x0..x10 | `damage_dealt`, `damage_received` | `gaw_damage` at `$277B`: C x N (cap 255); IX = `$C300` = received |
 | MUSIC / SOUND EFFECTS 0..100 % | `music_volume`, `sfx_volume` | the effect slots' channels get the effect gain, all others the music gain |
@@ -141,12 +152,15 @@ Settings: `gaw_qol.ini` in the game folder or `$GAW_QOL_INI`. Every default = th
   intro = button 2 at 1800 / 1950 / 2100; playing from ~2250 in room `$95` (the start graveyard). Jump to a
   room: pokes `C0C0` / `C0C1` = the room, `C037` = the labyrinth, `C01D=06`. Save man: pokes `C0A7=00`,
   `C01D=16`, then B (YES), B (file). Title LOAD DATA: `700:D 760:B`, then B.
+- SWORD WIDTH test: in room `$A5` pin the hero (`C311=70`, `C313=88`) and one enemy (`C611` / `C613`) every
+  frame around one swing, clear slots 17-31, and read "damage dealt" (`GAW_LOG`, `GAW_SET=1:dealt=2`). The
+  hit band across the swing is 21 px originally, 29 with +4, 37 with +8, in all four directions.
 - INFINITE MAGIC test: pokes `C0DF=07` (the heal spell) + `C318=08` at 2500, buttons 1 / 2 at 2600-2900: the
   spell costs 24 magic (kept with the option).
 - Hook tests: horn pickups by poke (type `08` / `09` into `$C600` / `$C630` at the hero's Y / X); damage with
   random attacking input in room `$A5`; death with `damage_received` 10.
 - Test env: `GAW_LOG=1` (`[gaw] <frame> horns / damage / death`), `GAW_MAP_LOG=1`, `GAW_SET=<frame>:<key>=<v>,...`
-  (keys horns, dealt, received, keep, life, magic, reveal, panel), `GAW_MAP_PPM=<file>` + `GAW_MAP_FRAME=n` (the overview of
+  (keys horns, dealt, received, keep, width = 0..2, life, magic, reveal, panel), `GAW_MAP_PPM=<file>` + `GAW_MAP_FRAME=n` (the overview of
   the hero's map), `GAW_HUD_OPEN=<frame>`, `GAW_HUD_PAGE`, `GAW_HUD_KEYS` (L / R / U / D / A = confirm / X / Y on the MAP page). Window shots:
   `SMS_WINDOW_SHOT` + `SMS_WINDOW_SHOT_GFRAME` (with the menu open the game pauses: use `SMS_WINDOW_SHOT_FRAME`).
 

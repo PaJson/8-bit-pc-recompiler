@@ -11,12 +11,13 @@ A new in-game menu and new gamepad buttons, in every game.
 - The options overlay is now a menu: a list on the left and the highlighted page beside it, with a short
   description of each option, a QUIT GAME entry and a CONTROLS page that lists every button. Maps fill the
   whole screen once you open them.
-- TEXT SIZE (DISPLAY page): fine or large.
 - Gamepad buttons changed: L1 = menu (was Start), R1 = side panel (was Back), Start = the console's Pause
   button, Select = straight to the map, R2 = fast forward, L2 = half speed.
 - X and Y are the game shortcuts (were LB and RB): Phantasy Star's vehicles and auto attack, Golvellius'
   save slots. In the other games they are a second pair of buttons 1 and 2.
 - On the maps: L2 / R2 zoom, X / Y switch map, B goes back. Miracle Warriors' map can now be zoomed.
+- Golden Axe Warrior: SWORD WIDTH (GAMEPLAY page) makes the sword's swing 4 or 8 pixels wider on each side,
+  so an enemy half a square off your line can be hit.
 
 ## v0.5.0
 

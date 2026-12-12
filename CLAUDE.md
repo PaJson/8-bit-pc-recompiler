@@ -110,9 +110,8 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
 
 - Latest release v0.5.0.
 - New overlay menu + pad mapping (engine `hud.c` / `host_sdl.c`, the four games' hooks): play-tested by the
-  user, not yet released (`CHANGELOG.md` "Unreleased"). Open: bright game windows show faintly through the
-  menu; Golvellius' zoomed map hints both "B MAP" and "B BACK"; at TEXT SIZE Large, MAP / FLY / ITEMS preview
-  only "A OPEN".
+  user, not yet released (`CHANGELOG.md` "Unreleased"). Since then: menu boxes solid, TEXT SIZE removed.
+- Golden Axe Warrior SWORD WIDTH (unreleased): tested with pinned enemies, not yet played by the user.
 - Not yet tested by the user: Golvellius Plus save-slot preview; saving from Game Over (also not
   re-tested since the in-game OPTIONS entry); a patched game in the launcher's Build all queue.
 - Golden Axe Warrior (new in v0.5.0): the user played it (fine); not yet tested by the user:

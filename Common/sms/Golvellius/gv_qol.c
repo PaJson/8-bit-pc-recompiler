@@ -184,7 +184,6 @@ static void load_config(void)
         else if (!strcmp(key, "gold_multiplier")) s_gold_i = v < 0 ? 0 : v > 10 ? 10 : (int)v;
         else if (!strcmp(key, "dina_2600")) s_dina_i = v != 0;
         else if (!strcmp(key, "side_panel")) s_panel_i = v != 0;
-        else if (!strcmp(key, "text_size")) g_hud_text_large = v != 0;
         else if (!strcmp(key, "dungeon_map_whole")) gv_cave_reveal = v != 0;
         else if (!strcmp(key, "cave_info_all")) gv_cave_info_all = v != 0;
         else if (!strcmp(key, "teleport")) s_tp_i = v < 0 ? 0 : v > 2 ? 2 : (int)v;
@@ -218,7 +217,6 @@ static void save_config(void)
     if (!s_plus) fprintf(f, "damage_received = %-4d ; damage you take x0..x10 (1 = original; healing is not changed)\n", s_recv_i);
     if (!s_plus) fprintf(f, "gold_multiplier = %-4d ; gold dropped by enemies x0..x10 (1 = original; GOLD MAX still caps it)\n", s_gold_i);
     fprintf(f, "side_panel     = %d     ; widescreen window with a side panel: the surrounding screens, gold, power (F2 / pad R1)\n", s_panel_i);
-    fprintf(f, "text_size      = %d     ; overlay menu text: 0 = fine, 1 = large\n", g_hud_text_large);
     fprintf(f, "dungeon_map_whole = %d  ; dungeon map (side panel / MAP tab): 0 = the parts you have seen, 1 = the whole dungeon\n", gv_cave_reveal);
     fprintf(f, "dina_2600      = %d    ; 1 = Dina pays 2600 gold instead of 150 (amount from Alianger's hack)\n", s_dina_i);
     fprintf(f, "teleport       = %d     ; MAP tab teleport: 0 off, 1 to visited screens, 2 to visited password caves\n", s_tp_i);
@@ -275,7 +273,6 @@ static HudOption k_opts[] = {          /* not const: TEXT FIXES gets k_notfound 
 static const HudOption k_display_opts[] = {
     { "SIDE PANEL",     k_onoff,    2, &s_panel_i,  on_panel, "Surroundings, gold and power. Also R1." },
     { "FAST FORWARD",   k_ff_names, 4, &s_ff_i,     on_ff, "Speed while R2 (Tab) is held." },
-    HUD_TEXT_SIZE_OPTION,
     { "DUNGEON MAP",    k_dmap,     2, &gv_cave_reveal, NULL, "The parts you have seen or the whole dungeon." },
     { "CAVE INFO",      k_cinfo,    2, &gv_cave_info_all, NULL, "Caves you have entered, or everything (spoiler)." },
 };

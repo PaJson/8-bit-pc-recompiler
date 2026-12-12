@@ -24,12 +24,12 @@ on_frame_post = "gaw_on_frame_post"   # gaw_qol.c: maps (gaw_map.c), music / sou
 # kept: KEEP HORNS); $277B = an object's damage (C) before its life is cut (DAMAGE DEALT / RECEIVED: IX = $C300 = the
 # hero); $742A / $15F9 / $2440 = save / load / New Game (explored rooms per slot, gaw_map.c); $7744 = the slot menus'
 # cursor routine (save-slot preview); $30CE / $4FCA / $4FEB = magic stored after a spell / an enemy's drain
-# (INFINITE MAGIC)
+# (INFINITE MAGIC); $23B1 / $23B9 / $23C1 / $23CA = the attack box's edges in the hit test (SWORD WIDTH)
 [insn_hooks]
-addr   = [0x28F0, 0x295C, 0x262B, 0x277B, 0x742A, 0x15F9, 0x2440, 0x7744, 0x30CE, 0x4FCA, 0x4FEB]
-func   = ["gaw_horn1", "gaw_horn5", "gaw_death_horns", "gaw_damage", "gaw_map_saved", "gaw_map_loaded", "gaw_map_new_game", "gaw_menu", "gaw_magic", "gaw_magic", "gaw_magic"]
-resume = [0x28F6, 0x2962, 0x2638, 0x277B, 0x742A, 0x15F9, 0x2440, 0x7744, 0x30D1, 0x4FCD, 0x4FEE]
-bank   = [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
+addr   = [0x28F0, 0x295C, 0x262B, 0x277B, 0x742A, 0x15F9, 0x2440, 0x7744, 0x30CE, 0x4FCA, 0x4FEB, 0x23B1, 0x23B9, 0x23C1, 0x23CA]
+func   = ["gaw_horn1", "gaw_horn5", "gaw_death_horns", "gaw_damage", "gaw_map_saved", "gaw_map_loaded", "gaw_map_new_game", "gaw_menu", "gaw_magic", "gaw_magic", "gaw_magic", "gaw_sword_left", "gaw_sword_right", "gaw_sword_top", "gaw_sword_bottom"]
+resume = [0x28F6, 0x2962, 0x2638, 0x277B, 0x742A, 0x15F9, 0x2440, 0x7744, 0x30D1, 0x4FCD, 0x4FEE, 0x23B1, 0x23B9, 0x23C1, 0x23CA]
+bank   = [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
 
 [mapper]
 kind = "sega"   # frame regs $FFFC-$FFFF; reset banks 0/1/2; first 1KB fixed

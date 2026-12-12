@@ -7,7 +7,7 @@ when the HUD closes. RAM / ROM facts used here are in `golvellius.md`.
 ## HUD
 
 - Menu pages: MAP, GAMEPLAY, MULTIPLIERS, DISPLAY, SOUND, then CONTROLS. DISPLAY = SIDE PANEL, FAST
-  FORWARD, TEXT SIZE, DUNGEON MAP, CAVE INFO.
+  FORWARD, DUNGEON MAP, CAVE INFO.
 - Keys and pad: `engine.md`. Pad Start = the console's Pause; X / Y (C / V) = save slot; F2 / pad R1 = side
   panel.
 - The Golvellius Plus build: the patch's own options (fixes, speeds, KEEP GOLD, multipliers) are set only

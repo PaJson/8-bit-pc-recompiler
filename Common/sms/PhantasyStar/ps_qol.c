@@ -179,7 +179,6 @@ static void load_config(void)
         else if (!strcmp(key, "map_reveal")) s_reveal_i = v != 0;
         else if (!strcmp(key, "map_secrets")) s_secrets_i = v != 0;
         else if (!strcmp(key, "side_panel")) s_panel_i = v != 0;
-        else if (!strcmp(key, "text_size")) g_hud_text_large = v != 0;
         else if (!strcmp(key, "hovercraft_land")) s_hover_i = v != 0;
         else if (!strcmp(key, "diagonal_walking")) s_diag_i = v != 0;
         else if (!strcmp(key, "fly_list_all")) s_flyall_i = v != 0;
@@ -220,7 +219,6 @@ static void save_config(void)
     fprintf(f, "map_secrets        = %d      ; dungeon map: 1 = mark secret walls, pits, chests, events; 0 = only where you have stood\n", s_secrets_i);
     fprintf(f, "item_names         = %d      ; HUD ITEMS page: 0 = the game's item names, 1 = ps_item_names.txt\n", g_ps_item_custom_names);
     fprintf(f, "side_panel         = %d      ; widescreen window with a side panel: party, meseta, map (like SEGA AGES)\n", s_panel_i);
-    fprintf(f, "text_size          = %d      ; overlay menu text: 0 = fine, 1 = large\n", g_hud_text_large);
     fprintf(f, "hovercraft_land    = %d      ; 1 = the hovercraft also drives on land like the Land Rover (board it anywhere)\n", s_hover_i);
     fprintf(f, "diagonal_walking   = %d      ; 1 = two directions held walk a staircase of whole cells (original: up / down first)\n", s_diag_i);
     fprintf(f, "fly_list_all       = %d      ; FLY page: 0 = towns and dungeons visited in this save, 1 = every place (also script-only ones)\n", s_flyall_i);
@@ -818,7 +816,6 @@ static const HudOption k_display_opts[] = {
     { "SIDE PANEL",        k_onoff,      2,      &s_panel_i, on_panel_changed, "Party, meseta and map beside the game. Also R1." },
     { "MAP SIDE WINDOW",   k_onoff,      2,      &s_map_i, on_map_changed, "A second window with the map." },
     { "FAST FORWARD",      k_ff_names,   N_FF,   &s_ff_i, on_ff_changed, "Speed while R2 (Tab) is held." },
-    HUD_TEXT_SIZE_OPTION,
     { "MAP REVEAL",        k_reveal_names, 2,    &s_reveal_i, on_view_changed, "Dungeon maps: explored cells or the whole floor." },
     { "MAP SECRETS",       k_secrets_names, 2,   &s_secrets_i, on_view_changed, "Mark secret walls, pits, chests and events." },
 };
