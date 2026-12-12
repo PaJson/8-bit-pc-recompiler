@@ -191,9 +191,10 @@ changes (the Switch EXP options are the emulator's):
 - Unused pictures: LABEL_3DA6 (Interaction_Type 1..`$1F`: {bank, palette, tiles, map bank, map
   (LABEL_6B62 interleaved RLE into `$D000`)}) decode fine.
 
-### "PS Plus" in-ROM patch (parked)
+### "Phantasy Star Plus" in-ROM patch
 
-User's decisions so far: base Rev A; dungeon maps first, then planets; open with Pause and / or a MAP
+Being built: the OPTIONS menu first (`Patches/sms/PhantasyStar/`: README = build and stage state,
+RESEARCH = menu design and what the map needs), the map later. User's decisions for the map so far: base Rev A; dungeon maps first, then planets; open with Pause and / or a MAP
 entry in the player menu (PSRP grew that menu to 6 entries via `$33B8`; what Pause does today is not
 checked); explored-only if battery RAM allows. Research first, written up like
 `Patches/sms/Golvellius/RESEARCH.md`.

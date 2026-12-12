@@ -1,8 +1,13 @@
-# Phantasy Star in-ROM OPTIONS menu - research and mockup (2026-12-12)
+# Phantasy Star in-ROM OPTIONS menu - research and mockup
 
-An options page inside the game itself, so it also works in an emulator or on a console. **Nothing is built:**
-this is the basis for your decision. Base: Rev A (USA / Europe). Found with `Tools/sms/z80dis.c`, the
-`[jump_tables]` of `ps-reva` and RAM / video memory dumps.
+An options page inside the game itself, so it also works in an emulator or on a console. Decided: all
+four stages below, settings per save slot, Rev A only; an in-game map later (see "Preparing for the
+map"). Build state: [README.md](README.md). Base: Rev A (USA / Europe). Found with `Tools/sms/z80dis.c`,
+the `[jump_tables]` of `ps-reva` and RAM / video memory dumps.
+
+Exact addresses of every label: assemble a copy of `Disasm/sms/ps1disasm-master` outside the project
+with our WLA-DX (`wla-z80`, then `wlalink -s`); it is bit-identical to Rev A. WLA-DX 10.8 needs the
+`DungeonID_*:` labels of `banks/bank15.asm` renamed (they collide with definitions).
 
 ## Answer in short
 
@@ -106,9 +111,24 @@ the ROM offers (one place per option).
 
 Each stage is playable and testable on its own.
 
-## Decisions for you
+## Preparing for the map
 
-1. Build it at all, given that the PC build already has these options?
-2. Which of the options above, and is one page enough (10 rows fit)?
-3. Settings per save slot, or one for all slots?
-4. Rev A only, or also the Japanese ROM (a second set of addresses, so roughly the testing doubled)?
+Not built and not designed in detail. What the earlier stages must leave room for:
+
+| Need | State |
+| --- | --- |
+| Code and picture space | 1 MB: banks 32-63, plenty |
+| Hook stubs in banks 0 / 1 | stage 1 frees 471 bytes; the menu stages use about half |
+| A way in | a `MAP` entry in the player menu (7 entries: the window grows to 15 rows, so stage 2 should size the background save for that), or Pause |
+| Explored areas, per save slot | **the tight part**, below |
+
+Battery RAM: the save slots are 1 KB each at `$8400-$97FF` of the first 16 KB page, so an 8 KB chip has
+about 2 KB left at `$9800-$9FFF` (and under 500 bytes below the slots). One bit per cell of the 61
+dungeon floors is 61 x 32 = 1952 bytes **per slot**. So a map needs one of:
+
+- the second battery-RAM page (`$FFFC` bit 2): 16 KB more, room for everything, but it needs a 32 KB chip
+  (emulators, flash carts and our PC build have it; the original cartridge had 8 KB);
+- a much coarser record (for example visited 2 x 2 blocks: 488 bytes per slot, still tight for 5 slots);
+- no record: the map shows the whole floor.
+
+The planet maps need a few hundred bytes more if explored areas are recorded there too.
