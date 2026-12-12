@@ -32,7 +32,22 @@ GROUPS = [
     #   ld hl,(CurrentBattle_EXPReward) ; add hl,de ; jr nc,+ ; ld hl,$FFFF ; + ld (iy+exp),l ;
     #   ld (iy+exp+1),h ; ret c  -> hook the add (saturate without carry), resume at the store.
     ("exp", [
-        ("ps_exp_add", "2a d0 c2 19 30 03 21 ff ff fd 75 .. fd 74 .. d8", 3, 6),
+        ("ps_exp_add", "2a d0 c2 19 30 03 21 ff ff fd 75 .. fd 74 .. d8 fd 7e .. fe 1e c8 7c dd 96 05 d8 20 .. 7d dd 96 04 d8 3e ba", 3, 31),
+    ]),
+    # MAX LEVEL 99 / MAX MESETA (ps_level.c): UpdateCharStats at `ld a,(ix+0)` (2 = return), the church's
+    # "EXP to the next level" at `ld a,(level)` (resume = `ld ($C2C5),hl`), LABEL_297A `add hl,de`
+    # (money received), and the status window's number printers (observe only; Korea's differ).
+    ("level", [
+        ("ps_level_stats", "dd 7e 00 fd 77 06 fd 6e .. 26 00 11 .. .. 19 7e dd 86 01", 0, 3),
+        ("ps_level_church", "fd 7e 05 fe 1e 38 .. 21 .. .. c3 .. .. 21 ff ff 36 .. 6f 26 00 29 29 29 19 e5 dd e1 fd 5e 03 fd 56 04 dd 6e 04 dd 66 05 b7 ed 52 22 c5 c2", 0, 43),
+    ]),
+    ("wallet", [
+        ("ps_money_gain", "eb 2a e0 c4 19 30 03 21 ff ff 22 e0 c4", 4, 6),
+    ]),
+    ("big numbers", [
+        ("ps_money_show", "2a e0 c4 01 10 c0 11 10 27", 0, 3),
+        ("ps_num_exp", "cf 06 .. 7e d3 be 23 10 fa e1 01 10 c0 11 10 27", 9, 1),
+        ("ps_num_done", "all3 d1 21 40 00 19 eb fb 3e 0a cd .. .. c9", 7, 2),
     ]),
     # SOUND CHIP (ps_sound.c): the three sound shims in bank 0, `ld hl,$FFFF ; ld (hl),BANK ; jp ENTRY`
     #   x3 (update, init, mute) -> hook each `ld hl,$FFFF` (0 = original shim, 2 = return; resume unused)

@@ -24,7 +24,7 @@ sms_add_game(%(proj)s)
 
 CMAKE_PS = r'''
 # Phantasy Star QoL hooks (auto-map, EXP/Meseta/encounter options) shared by all PS builds.
-target_sources(%(proj)s PRIVATE ../../../Common/%(plat)s/PhantasyStar/ps_automap.c ../../../Common/%(plat)s/PhantasyStar/ps_qol.c ../../../Common/%(plat)s/PhantasyStar/ps_worldmap.c ../../../Common/%(plat)s/PhantasyStar/ps_panel.c ../../../Common/%(plat)s/PhantasyStar/ps_items.c ../../../Common/%(plat)s/PhantasyStar/ps_fly.c ../../../Common/%(plat)s/PhantasyStar/ps_sound.c ../../../Common/%(plat)s/PhantasyStar/ps_fixes.c)
+target_sources(%(proj)s PRIVATE ../../../Common/%(plat)s/PhantasyStar/ps_automap.c ../../../Common/%(plat)s/PhantasyStar/ps_qol.c ../../../Common/%(plat)s/PhantasyStar/ps_worldmap.c ../../../Common/%(plat)s/PhantasyStar/ps_panel.c ../../../Common/%(plat)s/PhantasyStar/ps_items.c ../../../Common/%(plat)s/PhantasyStar/ps_fly.c ../../../Common/%(plat)s/PhantasyStar/ps_sound.c ../../../Common/%(plat)s/PhantasyStar/ps_fixes.c ../../../Common/%(plat)s/PhantasyStar/ps_level.c)
 '''
 
 BUILD = r'''# Regenerate C from the ROM, build the runner. Usage: ./build.ps1 [-Jobs 4]
