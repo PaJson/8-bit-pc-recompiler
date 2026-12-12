@@ -6,7 +6,7 @@
  *               RETREAT ORIGINAL / ALWAYS WORKS; FAST FORWARD = speed while TAB / pad R2 is held
  *               (engine hud_set_turbo_speed; LT = x0.5).
  *  MULTIPLIERS: EXP (the level bar, per hit) / GUILDERS / FANGS / CHARACTER POINTS x0..x100 (x1 = original);
- *               DAMAGE DEALT / DAMAGE RECEIVED x0..x10.
+ *               DAMAGE DEALT / DAMAGE RECEIVED x0..x10; MAX LEVEL 15 (original) / 99 (below).
  *
  * Battles (found 2026-11-22 from the ROM): after every step ($C44A set) the encounter check $08F4 rolls
  * $243A (0..255): overworld (mode 1) a battle below $18 (24/256), other modes below $20 with the monster
@@ -49,6 +49,18 @@
  * level per hit at most; the rest can level again on the next hit). EXP hooks at the four
  * `call $495D` ($45CA $4632 $469A $4702): BC = the gain, HL = the bar.
  *
+ * MAX LEVEL 99 (2026-12-12): the game stops at 15 only because its five level tables have 16 rows
+ * ($268B attack add, $26A5 max HP, $26BF defense %, $26D9 EXP limit = 128 * level, $4769 gain by
+ * level and enemy class). The four `cp $0F` before the EXP add ($45BC $4624 $468C $46F4) compare with
+ * the chosen maximum; after a level-up past 15 ($499D $49D1 $4A05 $4A39, behind the table lookups) our
+ * values replace what the lookups read beyond the tables: from the level-15 row linearly to attack add
+ * 255 (32), defense 75 % (50) and HP 999 (128) at level 99; the EXP limit stays 1920 (level 15's) and
+ * the gains are those of level 10 (class 10+ monsters give 10, weak ones nothing). The stats live in
+ * the save, so a higher level keeps them with the option off (no further gains then).
+ * The game's status bars are pixels (1 per HP, 1 per 16 EXP) from column 5 to the money box = 128 px,
+ * full at level 15: the EXP bar still fits (same limit); a max HP above 128 is drawn as a full bar and
+ * the HP as its share of it ($491E max HP bar, $48C1 HP bar).
+ *
  * WALK SPEED (found 2026-11-18): the frame interrupt counts $C44B 0..15 ($00E7); the three move handlers
  * (map modes $C440 via table $2C28: 1 = $2E24 -> $2F29, 2 = $4F14 -> $5007, 3 = $65D3 -> $682B) start
  * with `ld a,($C44B) ; or a ; ret nz`, i.e. one step (one map cell) every 16 frames. Hook mw_step_gate
@@ -89,6 +101,7 @@ static int s_dealt_i = 1, s_recv_i = 1;
 static int s_enc_i = 10;
 static int s_retreat_i;                               /* RETREAT: 0 original, 1 always works */
 static int s_freegld_i, s_freefang_i;                 /* UNLIMITED GUILDERS / FANGS: 0 original, 1 on */
+static int s_lv99_i;                                  /* MAX LEVEL: 0 15 (original), 1 99 */
 static uint64_t s_frame;                              /* the emulated frame (mw_on_frame_post) */
 static char s_enc_buf[N_ENC][20];
 static const char *k_enc[N_ENC];
@@ -102,6 +115,8 @@ static char s_pct_buf[101][6];
 static const char *k_pct[101];
 
 static const char *s_ini = "mw_qol.ini";
+int mw_max_level(void) { return s_lv99_i ? 99 : 15; }
+
 static void load_config(void)
 {
     const char *e = getenv("MW_QOL_INI"); if (e) s_ini = e;
@@ -116,6 +131,7 @@ static void load_config(void)
         else if (!strcmp(key, "map_reveal")) mw_map_reveal = v != 0;
         else if (!strcmp(key, "unlimited_guilders")) s_freegld_i = v != 0;
         else if (!strcmp(key, "unlimited_fangs"))    s_freefang_i = v != 0;
+        else if (!strcmp(key, "max_level")) s_lv99_i = v > 15;
         else if (!strcmp(key, "walk_speed")) s_walk_i = v >= 3 ? 2 : v >= 1.5 ? 1 : 0;
         else if (!strcmp(key, "exp_multiplier"))      s_exp_i  = v < 0 ? 1 : v > 100 ? 100 : (int)(v + 0.5);
         else if (!strcmp(key, "guilders_multiplier")) s_gld_i  = v < 0 ? 1 : v > 100 ? 100 : (int)(v + 0.5);
@@ -143,6 +159,7 @@ static void save_config(void)
     fprintf(f, "walk_speed     = %-5d ; walking speed on the map / in towns: 1 (original), 2 or 4\n", 1 << s_walk_i);
     fprintf(f, "unlimited_guilders  = %-5d ; 1 = paying takes no guilders (what you have stays)\n", s_freegld_i);
     fprintf(f, "unlimited_fangs     = %-5d ; 1 = paying or exchanging takes no fangs (what you have stays)\n", s_freefang_i);
+    fprintf(f, "max_level           = %-5d ; highest level: 15 (original) or 99 (stats keep growing up to 99)\n", mw_max_level());
     fprintf(f, "exp_multiplier      = %-5d ; EXP per hit (the level bar) x N (0..100, 1 = original)\n", s_exp_i);
     fprintf(f, "guilders_multiplier = %-5d ; battle guilders reward x N (0..100, 1 = original)\n", s_gld_i);
     fprintf(f, "fangs_multiplier    = %-5d ; battle fangs reward x N (0..100, 1 = original)\n", s_fang_i);
@@ -195,6 +212,7 @@ static const char *const k_walk[] = { "1X (ORIGINAL)", "2X", "4X" };
 static const char *const k_onoff[] = { "OFF", "ON" };
 static const char *const k_reveal[] = { "EXPLORED PART", "WHOLE MAP" };
 static const char *const k_retreat[] = { "ORIGINAL", "ALWAYS WORKS" };
+static const char *const k_maxlv[] = { "15 (ORIGINAL)", "99" };
 static const HudOption k_opts[] = {          /* GAMEPLAY */
     { "WALK SPEED",   k_walk, 3, &s_walk_i, NULL, "Faster walking." },
     { "ENCOUNTERS",   k_enc, N_ENC, &s_enc_i, NULL, "How often battles start." },
@@ -214,6 +232,7 @@ static const HudOption k_mult_opts[] = {
     { "CHARACTER POINTS", k_mult, N_MULT, &s_pts_i, NULL, "Character points gained (losses unchanged)." },
     { "DAMAGE DEALT",     k_mult, N_DMG, &s_dealt_i, NULL, "Damage your party does." },
     { "DAMAGE RECEIVED",  k_mult, N_DMG, &s_recv_i, NULL, "Damage your party takes." },
+    { "MAX LEVEL",        k_maxlv, 2,    &s_lv99_i, NULL, "Level 99 instead of 15." },
 };
 static const char *k_chip[] = { "PSG (ORIGINAL)", "FM" };
 static HudOption k_sound_opts[] = {
@@ -305,6 +324,61 @@ int mw_step_gate(void)
         return 2;
     }
     return 1;                                                /* step (A is not used after the gate) */
+}
+
+/* [insn_hooks] $45BC / $4624 / $468C / $46F4: `cp $0F` (A = the member's level; `jr nc` = no EXP; resume +2) */
+int mw_level_cp(void)
+{
+    if (!s_lv99_i) return 0;                             /* the original cp */
+    z80_cp8(&g_z80, g_z80.a, 99);
+    return 1;
+}
+
+/* [insn_hooks] $4759: the gain lookup $4769[level * 16 + enemy class] (A = level; observe). The table ends
+ * at level 15, whose row only holds what is left to earn there (nothing) and its higher rows next to
+ * nothing: from 15 on the gains of level 10 */
+int mw_level_gain(void)
+{
+    if (g_z80.a >= 15) g_z80.a = 10;
+    return 0;
+}
+
+/* [insn_hooks] $499D / $49D1 / $4A05 / $4A39: the level-up routines of members 1-4, after their table
+ * lookups and before the HP bar is redrawn (observe). Levels above 15 read past the tables: replaced. */
+int mw_level_stats(void)
+{
+    for (int m = 0; m < 4; m++) {
+        uint16_t p = (uint16_t)(0xC500 + 0x40 * m);
+        int lv = sms_read8((uint16_t)(p + 1));
+        if (lv <= 15) continue;
+        int t = (lv > 99 ? 99 : lv) - 15, atk = 32 + (255 - 32) * t / 84, def = 50 + 25 * t / 84, hp = 128 + (999 - 128) * t / 84;
+        sms_write16((uint16_t)(p + 2), (uint16_t)atk);       /* read as a word ($1134) */
+        sms_write8((uint16_t)(p + 4), (uint8_t)def);         /* percent off enemy hits ($152F) */
+        sms_write16((uint16_t)(p + 8), 1920);                /* EXP to the next level */
+        sms_write16((uint16_t)(p + 0x0C), (uint16_t)hp);
+        if (getenv("MW_LOG")) fprintf(stderr, "[mw] %llu member %d level %d: attack %d, defense %d%%, max HP %d\n",
+                                      (unsigned long long)s_frame, m + 1, lv, atk, def, hp);
+    }
+    return 0;
+}
+
+/* [insn_hooks] $491E (HL = max HP) / $48C1 (HL = HP): the HP bar in pixels, DE = its name table address
+ * ($7C4A + $80 * member). Observe: scaled into the 128 px the panel has when max HP is larger. */
+int mw_bar_max(void)
+{
+    if ((unsigned)(g_z80.h << 8 | g_z80.l) > 128) { g_z80.h = 0; g_z80.l = 128; }
+    return 0;
+}
+int mw_bar_hp(void)
+{
+    unsigned m = ((unsigned)(g_z80.d << 8 | g_z80.e) - 0x7C4A) / 0x80;
+    if (m > 3) return 0;
+    unsigned max = sms_read16((uint16_t)(0xC50C + 0x40 * m)), hp = (unsigned)(g_z80.h << 8 | g_z80.l);
+    if (max <= 128) return 0;                            /* the original bar */
+    unsigned px = hp >= max ? 128 : hp * 128 / max;
+    if (hp && !px) px = 1;
+    g_z80.h = 0; g_z80.l = (uint8_t)px;
+    return 0;
 }
 
 /* [insn_hooks] $45CA / $4632 / $469A / $4702: BC = the bar gain of this hit, HL = the bar (observe: 0) */

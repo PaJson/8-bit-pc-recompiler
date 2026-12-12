@@ -467,6 +467,7 @@ static char name_char(uint8_t c)
     switch (c) { case 0x1C: return '.'; case 0x1D: return ','; case 0x3E: return '!'; case 0x3F: return '?'; case 0x41: return '-'; }
     return '*';
 }
+extern int mw_max_level(void);                   /* mw_qol.c: 15 or 99 */
 /* the 4 members: name, LV, HP x/y, EXP x/y (the game's two bars as numbers), from RAM or a save
    slot's copy of it (blk); returns the box height */
 static int party_box(uint32_t *b, int w, int h, int y, const uint8_t *blk)
@@ -499,7 +500,7 @@ static int party_box(uint32_t *b, int w, int h, int y, const uint8_t *blk)
         hud_text(b, w, h, x + 15, ly, t, !alive || hp * 4 <= mhp ? RED : WHITE);
         x += 6 * 11;
         hud_text(b, w, h, x, ly, "EXP", GREY);
-        if (lv >= 15) snprintf(t, sizeof t, "MAX"); else snprintf(t, sizeof t, "%d/%d", ex, lim);
+        if (lv >= mw_max_level()) snprintf(t, sizeof t, "MAX"); else snprintf(t, sizeof t, "%d/%d", ex, lim);
         hud_text(b, w, h, x + 21, ly, t, WHITE);
         ly += 12;
     }

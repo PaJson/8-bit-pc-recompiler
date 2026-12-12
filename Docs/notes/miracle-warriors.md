@@ -118,9 +118,28 @@ Settings: `mw_qol.ini` in the game folder or `$MW_QOL_INI`. Every default = the 
 | EXP x0..x100 | `exp_multiplier` | `mw_exp_bar` at the four `call $495D` (`$45CA $4632 $469A $4702`: BC = gain, HL = bar) |
 | GUILDERS, FANGS, CHARACTER POINTS x0..x100 | `guilders_multiplier`, `fangs_multiplier`, `char_points_multiplier` | `mw_guilders` / `mw_fangs` / `mw_points` at `$03A7` / `$03A0` / `$03B3` scale BC (point gains only; losses unchanged), clamped so the 16-bit add cannot wrap past its cap. The `$C14E` item is not multiplied |
 | (victory text) | | `mw_msg_fangs` / `mw_msg_guilders` at `$4DF6` / `$4E12` scale HL the same way (not clamped by the current total, as the original also shows the full reward); `mw_msg_guilders_end` at `$4E19` (resume `$4E21`): with a ten-thousands digit (`$C305` != 0, only with a multiplier) the line is copied without the '.' so it fits |
+| MAX LEVEL 15 / 99 (MULTIPLIERS) | `max_level` | below |
 | DAMAGE DEALT / RECEIVED x0..x10 | `damage_dealt`, `damage_received` | `mw_dmg_dealt` `$145A`, `mw_dmg_recv` `$1570 $162F $16E6 $179D` (HL scaled) |
 | SOUND CHIP PSG / FM | `fm_sound` | the unit attached before the boot; live: `mw_snd_update` (bank 15 `$89AF`): attach / detach, `$DD00`, `out ($F2)` (the driver writes `$F2` only at boot / after its PCM samples), `call $9294`, the last song into `$DD02` |
 | MUSIC / SOUND EFFECTS 0..100 % | `music_volume`, `sfx_volume` | the effect slots' outputs get the effect gain, all others the music gain (host mixing only) |
+
+### MAX LEVEL 99
+
+- The cap of 15 is only the size of the level tables (16 rows): `$268B` attack add (word `+2`), `$26BF`
+  defense % (`+4`, taken off enemy hits), `$26D9` EXP limit (128 x level), `$26A5` max HP (16 + 8 per level),
+  `$4769` gain by level and enemy class. EXP is a per-level bar, so there is no EXP total to widen.
+- Hooks: `mw_level_cp` at the four `cp $0F` (`$45BC $4624 $468C $46F4`), `mw_level_gain` at `$4759` (from 15
+  on the gains of level 10: monster class 10+ gives 10, class 0-2 nothing), `mw_level_stats` after a level-up
+  (`$499D $49D1 $4A05 $4A39`), `mw_bar_max` / `mw_bar_hp` at `$491E` / `$48C1`.
+- Above 15 (linear from the level-15 values to level 99): attack add 32 -> 255, defense 50 -> 75 %, max HP
+  128 -> 999; EXP limit stays 1920.
+- The in-game bars are pixels (HP 1 px each, EXP 1 px per 16) from column 5 to the money box = 128 px: the
+  EXP bar still fits; a max HP above 128 draws as a full bar with HP as its share. The level itself is shown
+  only in the side panel.
+- A level above 15 keeps its stats with the option off; in an emulator the bars of such a save overflow.
+- Test: `rand1` with `--poke` of `$C501` / `$C506` / `$C508` at 20000 and `$C14C` = `$0C` at 29000 (the first
+  hit is at ~29460, and the area's monsters give a high level nothing); `MW_LOG=1` prints the level-up.
+- Money is unchanged: the game already holds 600,000 guilders (60000, shown x10) and 60000 fangs.
 
 ## Map and side panel (`mw_map.c`)
 
@@ -130,7 +149,7 @@ Settings: `mw_qol.ini` in the game folder or `$MW_QOL_INI`. Every default = the 
 - Explored = cells whose name-table entries match the map data (blank 256 allowed in the dark). Kept per
   save slot: hooks `mw_map_saved` (the five save routines `$31D3 / $3200 / $322D / $325A / $3287`),
   `mw_map_loaded` (`$6F8C`), `mw_map_new_game` (`$02AE`); file `<save>.mwmap` ("MWM1", 6 sets of 13928 bits).
-- Party box: per member the EXP bar (+6 of +8) and HP bar (+A of +C) as numbers, name, "EXP MAX" at level 15,
+- Party box: per member the EXP bar (+6 of +8) and HP bar (+A of +C) as numbers, name, "EXP MAX" at the top level (15 / 99),
   HP red at <= 1/4 or DEAD.
 - **Save-slot preview**: while a slot choice is open (CONTINUE's "SELECT PLEASE." or the in-game SAVE menu:
   all six entries + count 6), the panel shows the highlighted slot from battery RAM: "SLOT n" + guilders
@@ -140,7 +159,8 @@ Settings: `mw_qol.ini` in the game folder or `$MW_QOL_INI`. Every default = the 
 
 ## Tests
 
-- Lockstep `rand1` 20000: final SAME; differing checkpoints = stack bytes `$DFDE-$DFF6` (the IRQ-pushed PC).
+- Lockstep: skip the stack bytes too (`sh Tools/lockstep.sh miracle-warriors <dir> 30000
+  Tools/test_input/rand1.txt - 60 DFC0-DFFF`; they hold the IRQ-pushed PC): `rand1-3` final SAME.
 - Scripted starts: `rand1` lines < 2770 reach the overworld (name entry done); walking without battles in
   `rand1` 5820-7770; `rand1` wins one battle at ~21500 (record: character points 5, guilders 10, fangs 1).
   Town 1 = poke `C441=65 C442=08 C443=20` at 6500, Down at 6520, B at 6560. CONTINUE: `450:R 500:B`, then Up /
