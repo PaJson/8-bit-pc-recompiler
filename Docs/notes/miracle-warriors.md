@@ -113,6 +113,7 @@ Settings: `mw_qol.ini` in the game folder or `$MW_QOL_INI`. Every default = the 
 | ENCOUNTERS 0..200 % (steps of 10) | `encounter_percent` | `mw_enc_world` / `mw_enc_other` at the `cp $18` / `cp $20` (`$090D` / `$0928`): the compare redone with the scaled limit |
 | RETREAT ORIGINAL / ALWAYS WORKS | `retreat_always` | `mw_retreat` at `$0C96` (A = 0) |
 | FAST FORWARD | `fast_forward` | engine turbo speed |
+| UNLIMITED GUILDERS / FANGS (GAMEPLAY) | `unlimited_guilders`, `unlimited_fangs` | price checks `ld hl,(stat) ; or a ; sbc hl,de`: `mw_price_*` at `$20C2` / `$20D0` (carry clear). Payments `call $4969` in `$4A4F` / `$4A8F`: `mw_pay_*` at `$4A52` / `$4A92` skip it. `mw_exchange_fangs` at `$59E6`: the fang dealer pays guilders and keeps the fangs. Not yet tried in a shop (no scripted route into one) |
 | SIDE PANEL, MAP REVEAL (DISPLAY) | `side_panel`, `map_reveal` | `mw_map.c` (below) |
 | EXP x0..x100 | `exp_multiplier` | `mw_exp_bar` at the four `call $495D` (`$45CA $4632 $469A $4702`: BC = gain, HL = bar) |
 | GUILDERS, FANGS, CHARACTER POINTS x0..x100 | `guilders_multiplier`, `fangs_multiplier`, `char_points_multiplier` | `mw_guilders` / `mw_fangs` / `mw_points` at `$03A7` / `$03A0` / `$03B3` scale BC (point gains only; losses unchanged), clamped so the 16-bit add cannot wrap past its cap. The `$C14E` item is not multiplied |

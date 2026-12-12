@@ -26,6 +26,11 @@ comments in `ps_qol.ini.sample`. RAM / ROM facts are in `phantasy-star.md`, maps
   65535 and no carry: every character gets the full reward and its level check runs. x1 = original code.
 - **MESETA** x0..x100 (ini `meseta_multiplier`): reward `$C2DD` (16-bit). `$C2DF` is the chest ITEM, not
   part of the money. The money add clamps at 65535 itself (`LABEL_297A`).
+- **UNLIMITED MESETA** (GAMEPLAY, ini `unlimited_meseta`): every purchase and fee is `ld hl,($C4E0) ; or a ;
+  sbc hl,de` (8 sites in all 17 builds: shops, healers, tolls, passport ...). Hook `ps_pay` (group "money",
+  an `all8` pattern in `ps_find_hooks.py`) at each `sbc`: no subtraction, carry clear, so the check passes
+  and the old amount is stored again. Test env `PS_PAY_LOG=1`; test with `ps_scenario.py --npc` runs and a
+  poke of `$C4E0` to 0 (fees 280 / 400 / 1000 are paid in `--npc 104:130` / `130:156`).
 - **DAMAGE DEALT / RECEIVED** x0, x0.25 .. x10 (ini `damage_dealt`, `damage_received`): HP is lowered in
   exactly two places, both `add a,(ix+1)` with A = 256 - damage, ix = the target: LABEL_125E (Rev A `$1268`;
   party attacks LABEL_121D + party attack magic, e.g. `$1EC6`) and LABEL_15C2 (enemy attacks LABEL_1579 /

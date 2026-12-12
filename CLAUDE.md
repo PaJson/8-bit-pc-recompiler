@@ -111,6 +111,8 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
 - Latest release v0.5.0.
 - New overlay menu + pad mapping (engine `hud.c` / `host_sdl.c`, the four games' hooks): play-tested by the
   user, not yet released (`CHANGELOG.md` "Unreleased"). Since then: menu boxes solid, TEXT SIZE removed.
+- Unlimited money (PS / GAW / MW) and SCREEN BORDER (unreleased, not yet played by the user): PS and GAW paid
+  in tests with nothing in the purse; MW's option has not been tried in a shop.
 - Golden Axe Warrior SWORD WIDTH (unreleased): tested with pinned enemies, not yet played by the user.
 - Not yet tested by the user: Golvellius Plus save-slot preview; saving from Game Over (also not
   re-tested since the in-game OPTIONS entry); a patched game in the launcher's Build all queue.

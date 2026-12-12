@@ -100,6 +100,7 @@ Settings: `gaw_qol.ini` in the game folder or `$GAW_QOL_INI`. Every default = th
 | --- | --- | --- |
 | INFINITE LIFE | `infinite_life` | `gaw_damage`: the hero's hits = 0; every frame while playing (state `$0C` / `$10` / `$16`, hero object type 2, life > 0) the life is set to the maximum |
 | INFINITE MAGIC | `infinite_magic` | `gaw_magic` at `$30CE` / `$4FCA` / `$4FEB` (resume +3): the store is skipped |
+| UNLIMITED HORNS | `unlimited_horns` | price checks: `gaw_price` (A = 255 before `sub` / `cp`) at `$61D9`, `$74AE`, `$6879`, `$7A7B`, `$7AA6`. Horns taken: `gaw_pay` skips the store at `$61EB`, `$2F8D`, `$6514`, bank 2 `$A3FA`; `gaw_pay_step` at `$686A` (only when C = `$FF`: the same loop adds). Also keeps the horns on death. Test: warp to shop rooms `$5F` (gamble, 10) / `$7F` (inn, 70) with 0 horns |
 | KEEP HORNS | `keep_horns` | `gaw_death_horns` at `$262B` (resume `$2638`): the quarter is not taken |
 | SWORD WIDTH (off / +4 / +8 px) | `sword_width` (0 / 4 / 8) | `gaw_sword_left` / `_right` / `_top` / `_bottom` at `$23B1` / `$23B9` / `$23C1` / `$23CA`: for the hero's boxes 10-13 the two edges across the swing move apart (the length stays) |
 | FAST FORWARD | `fast_forward` | engine turbo speed |
