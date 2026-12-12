@@ -2,9 +2,9 @@
 
 ROM, recompiling and the game's RAM / ROM facts. The PC features have their own files:
 
-- `golvellius-options.md`: HUD tabs and every option of the PC build (fixes, speeds, multipliers, password
+- `golvellius-options.md`: menu pages and every option of the PC build (fixes, speeds, multipliers, password
   save slots, sound)
-- `golvellius-maps.md`: MAP tab, side panel, dungeon map, area names and cave info
+- `golvellius-maps.md`: MAP page, side panel, dungeon map, area names and cave info
 - `golvellius-plus.md`: our ROM patch Golvellius Plus
 
 Code: `Common/sms/Golvellius/` (`gv_qol.c` options + hooks, `gv_map.c`, `gv_panel.c`, `gv_cave.c`,
@@ -199,7 +199,7 @@ Code: `Common/sms/Golvellius/` (`gv_qol.c` options + hooks, `gv_map.c`, `gv_pane
   INVINCIBILITY are not provable from the code yet; EAST -> SOUTH is wrong (the I11 speaker is inside the
   swamp's north part, area 4).
 - Dungeon markers: the per-row low bits of the dungeon layouts (enemy waves?); browsing visited dungeons
-  from the MAP tab outside a dungeon; free turning / a diagonal sword.
+  from the MAP page outside a dungeon; free turning / a diagonal sword.
 - Ichigobankai / LemFliggity's SRAM hack is recommended for playing on other emulators; it is Z80 code and
   cannot run in our build. (It stores the same password data + screen + hero position in cart RAM page 0,
   `$8000`, one save written at Winkle; removes the Game Over password; `$3129` = enemies per screen.)

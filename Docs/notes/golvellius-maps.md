@@ -1,11 +1,11 @@
 # Golvellius: maps, side panel, area names
 
-The MAP tab (`gv_map.c`), side panel (`gv_panel.c`), dungeon map (`gv_cave.c`) and area names / cave
+The MAP page (`gv_map.c`), side panel (`gv_panel.c`), dungeon map (`gv_cave.c`) and area names / cave
 info (`gv_info.c`) in `Common/sms/Golvellius/`. Each file's header comment has the full detail; this note
 keeps the rules and the pitfalls. ROM facts (screens, rooms, assets, full load, caves) are in
 `golvellius.md`.
 
-## MAP tab: screens visited (`gv_map.c`)
+## MAP page: screens visited (`gv_map.c`)
 
 - 13 x 14 = 182 screens. Screen 182 (`$B6`) is the side-view New Game start area, not on the map.
 - Capture: once the overworld picture has been still for 30 frames on a screen (no scroll `$C814`,
@@ -20,10 +20,10 @@ keeps the rules and the pitfalls. ROM facts (screens, rooms, assets, full load, 
   password screen (reg 0 `$06`) is up.
 - File `<save>.gvmap`: "GVM3" + 182 visited flags + 182 full-size flags + per visited screen a 60 x 48
   overview cell (ARGB) and, if full, the PackBits-packed picture. GVM1 / GVM2 (62 x 44 cells with sprites)
-  still load. Written when the HUD closes and at exit, not with `SMS_NO_SAVE`.
-- Page: own Left / Right (LB / RB, Q / E switch tabs); arrows move a cyan cursor, your screen blinks
-  yellow; confirm = the screen big (arrows step to neighbors), again = back (or the teleport question with
-  MAP TELEPORT on). The cursor starts on your screen each time the HUD opens. Header = "`<area>`
+  still load. Written when the menu closes and at exit, not with `SMS_NO_SAVE`.
+- A map page (full screen inside; pad Select opens it); R2 / L2 zoom in / out, back = zoom out; arrows move a cyan cursor, your screen blinks
+  yellow; confirm = the screen big (arrows step to neighbors), confirm again = the overview (or the teleport
+  question with MAP TELEPORT on). The cursor starts on your screen each time the menu opens. Header = "`<area>`
   (`<screen>`)" + the cave line; the zoom shows a person's advice text under the picture.
 - Hidden cave entrances (under a bush / rock / sand, revealed by `$1E3B`) close again on every visit, so a
   capture shows a cave only if it was open then. A KNOWN cave (CAVE INFO rules) is drawn from the ROM on
@@ -84,12 +84,12 @@ screens (720 x 576 picture, hi-res layer) with the hero blinking, GOLD / MAX / P
 - On entering `$0A` every step from the ring's oldest to the end is marked explored (the boss room's last
   rows are partly never on screen).
 - Panel: top-down = a 1:1 window around the hero + the whole dungeon as a strip; side-view = the whole
-  dungeon in stacked strips (the game's view framed). HUD MAP tab inside a dungeon: wrapped segments.
+  dungeon in stacked strips (the game's view framed). The MAP page inside a dungeon: wrapped segments.
 - Option DUNGEON MAP = explored part / whole. Explored steps + a VRAM `$2000-$3FFF` snapshot per dungeon
-  in `<save>.gvcave` ("GVC2" = GVC1 + 182 entered-cave flags), saved when the HUD closes and at exit.
+  in `<save>.gvcave` ("GVC2" = GVC1 + 182 entered-cave flags), saved when the menu closes and at exit.
 - Names "Despa's Cave", "Fosbus' Cave" (`gv_cave_title`; the game's boss list bank 7 `$933C`: DESPA ROLICK
   BACHULAR FOSBUS WARLIC CRAWKY HAIDEE; 8 = GOLVELLIUS, 0 = START AREA): "DUNGEON 1: Despa's Cave" on the
-  MAP tab, "DUNGEON: Despa's Cave" as the entrance's cave line. User's style: names in title case, labels
+  MAP page, "DUNGEON: Despa's Cave" as the entrance's cave line. User's style: names in title case, labels
   in capitals.
 
 ## Area names and cave info (`gv_info.c`)
@@ -98,7 +98,7 @@ screens (720 x 576 picture, hi-res layer) with the hero blinking, GOLD / MAX / P
   12-14, the start), id 1 rows 4-11 Rolick's Desert (J-M, incl. J10), 3 Bachular's Graveyard, 4 + 5 Fosbus'
   Swamp, 6 Warlic's Lake (incl. G10 / G11), 7 Crawky's Forest, 8 Haidee's Forest. Matched against
   shrines.rpgclassics.com's area maps (fan names there; ours = the game's boss name + 's, user's choice).
-- Panel header = area name + "L13  CRYSTAL 1: 1000 GOLD  BOUGHT"; MAP tab header + cave line; the zoom
+- Panel header = area name + "L13  CRYSTAL 1: 1000 GOLD  BOUGHT"; MAP page header + cave line; the zoom
   shows advice texts (up to the first command).
 - Option CAVE INFO: ENTERED CAVES (default: area names only for visited screens, cave lines and advice only
   for caves the hero has been inside, else "?") / ALL CAVES (SPOILER). Entered = the screen while in a cave

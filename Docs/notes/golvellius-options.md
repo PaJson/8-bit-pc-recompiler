@@ -6,17 +6,17 @@ when the HUD closes. RAM / ROM facts used here are in `golvellius.md`.
 
 ## HUD
 
-- Tabs: MAP, OPTIONS, MULTIPLIERS, SOUND; the HUD opens on MAP.
-- F1 or pad Start opens the HUD; pad Back stays the console's Pause (`hud_set_back_pause(true)`); F2
-  toggles the side panel. HUD buttons as on the SMS: pad A / Z / Enter / Space confirm, pad B / X / Esc /
-  Backspace back / close.
+- Menu pages: MAP, GAMEPLAY, MULTIPLIERS, DISPLAY, SOUND, then CONTROLS. DISPLAY = SIDE PANEL, FAST
+  FORWARD, TEXT SIZE, DUNGEON MAP, CAVE INFO.
+- Keys and pad: `engine.md`. Pad Start = the console's Pause; X / Y (C / V) = save slot; F2 / pad R1 = side
+  panel.
 - The Golvellius Plus build: the patch's own options (fixes, speeds, KEEP GOLD, multipliers) are set only
-  on the ROM's OPTIONS page; its HUD OPTIONS tab has FAST FORWARD, SIDE PANEL, DUNGEON MAP, CAVE INFO,
-  DINA'S PAYOUT, MAP TELEPORT, no MULTIPLIERS tab, and PASSWORD SAVE SLOTS is hidden and off. `plus_rom()`
+  on the ROM's OPTIONS page; its menu has DINA'S PAYOUT and MAP TELEPORT on GAMEPLAY,
+  the usual DISPLAY page, no MULTIPLIERS page, and PASSWORD SAVE SLOTS is hidden and off. `plus_rom()`
   detects the patch by its ID block (bank 16 `$8000` "GOLVELLIUS PLUS\0", format 1, level >= 7). See
   `golvellius-plus.md`.
 
-## OPTIONS tab
+## GAMEPLAY and DISPLAY options
 
 Same names, values and order as the Golvellius Plus OPTIONS page where both have an option.
 
@@ -79,8 +79,8 @@ Same names, values and order as the Golvellius Plus OPTIONS page where both have
 - **KEEP GOLD**: `gv_keep_gold` at `$1334` / `$136D` (`ld a,$79`) skips the halving and resumes at `$1377`.
 - **DINA'S PAYOUT**: `gv_dina` at bank 7 `$914C` (`ld bc,$0015`, gold in BCD tens) loads `$0260` instead.
   Capped at the gold max like any gold.
-- **MAP TELEPORT**: on the MAP tab, zoom a screen (confirm), confirm again asks "TELEPORT TO xx?", confirm
-  = go (the HUD closes), an arrow = no. Visited screens, or only visited password caves (magenta corner on
+- **MAP TELEPORT**: on the MAP page, zoom a screen (confirm), confirm again asks "TELEPORT TO xx?", confirm
+  = go (the menu closes), an arrow or back = no. Visited screens, or only visited password caves (magenta corner on
   the map and the panel's world map). `gv_frame_top` at `$0435` (main loop head; only on a still
   overworld: mode 6, VDP reg 0 bit 5, no scroll): `$C802 = 6`, `$C80D` = target, **`$C84C` from the
   target's layout id**, then `call $0D1A ; call $1978` (as `$042F`). The whole load (display off ... fade-in)
@@ -91,7 +91,7 @@ Same names, values and order as the Golvellius Plus OPTIONS page where both have
   files at run time (CAVE WALL TWEAKS, FREE CRYSTALS, NEW HINTS, the IPS reader `gv_patch.c`, the text
   re-packer `gv_text.c`).
 
-## MULTIPLIERS tab
+## MULTIPLIERS page
 
 0X..10X each (ini `gold_multiplier`, `damage_dealt`, `damage_received`), in the Plus page's order:
 
@@ -102,7 +102,7 @@ Same names, values and order as the Golvellius Plus OPTIONS page where both have
 - **DAMAGE RECEIVED** `gv_dmg_recv` at `$37D8` (`ld a,(hl)` of table `$3697`): negatives scaled (magnitude
   max 127), healing untouched.
 
-## SOUND tab
+## SOUND page
 
 - **SOUND CHIP** PSG (original for Western consoles) / FM (ini `fm_sound`): the runner reports the FM
   unit only in FM mode; switched live by `gv_snd_update` at `$6DEF` (the driver's frame update). Why PSG is
@@ -128,9 +128,9 @@ which has its own slots).
   `<save>.slot<n>.password / .gvmap / .gvcave / .info` ("screen n / time t"); `<save>.slot` = last and
   active slot. Nothing is written with `SMS_NO_SAVE` (the runner then has no save path).
 - Where the password is made: Winkle's cave (mode `$11`, content `$C168` = 3) and Game Over. In Winkle's
-  cave a line between picture and text shows the target slot; LB / RB (C / V) change it; leaving the cave
+  cave a line between picture and text shows the target slot; X / Y (C / V) change it; leaving the cave
   (or quitting there: atexit) copies the autosave into it (0 = nothing copied).
-- Password screen: pre-filled from the slot used last (else any with a password); LB / RB step through
+- Password screen: pre-filled from the slot used last (else any with a password); X / Y step through
   slots (buffer `$C170` rewritten, redrawn with `$87A7`). The game start from the password screen is seen as
   the input loop stopping for 2 frames and `$C80D = $B4` (mode is 6 already on the title); if the buffer
   equals the slot's password, the slot's files replace the autosave (old ones -> `<save>.bak.*`) and maps
@@ -143,7 +143,7 @@ which has its own slots).
 - `GV_LOG=1` (`[gv] hit / touched / gold drop / overworld song / teleport`), `GV_TP_TEST=<frame>:<screen>`,
   `GV_MUSIC_TEST=<frame>:<0..5>`, `GV_SND_LOG=1|2` (2 = every change of a channel structure),
   `GV_SND_TEST=<frame>:<sound hex>,...` (at the next swing / main-loop pass), `GV_SLOT_LOG=1`,
-  `GV_SLOT_KEYS=<frame>:<1 LB|2 RB>,...`, `GV_TEST_GENPW=<frame>` (runs `$83D6` with interrupts off),
+  `GV_SLOT_KEYS=<frame>:<1 X|2 Y>,...`, `GV_TEST_GENPW=<frame>` (runs `$83D6` with interrupts off),
   `GV_PASSWORD=<64 hex>`, `GV_SPR_LOG=1` (overworld frames without a sprite near the hero),
   `GV_RAM_USE=<file>` (OR of RAM every frame, merged at exit), `GV_RAM_TRACE=<from>-<to>:<hex addr>+<len>,...`.
 - HUD: `GV_HUD_OPEN=<frame>`, `GV_HUD_PAGE=<tab>`, `GV_HUD_KEYS`, `GV_HUD_OPTKEYS=<U D ...>`.

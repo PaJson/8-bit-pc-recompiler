@@ -3,7 +3,7 @@
  *
  * Everything is OFF by default (the game then runs bit-identically to the ROM). Options come from
  * "ps_qol.ini" in the working directory (or the file named by $PS_QOL_INI) and can be changed
- * while playing in the settings HUD (F1 / gamepad Back; runner/hud.c). Closing the HUD writes the
+ * while playing in the overlay menu (F1 / gamepad L1; runner/hud.c). Closing the HUD writes the
  * file back.
  *
  *     exp_multiplier     = 1       ; battle EXP reward x N (0..100, 0 = none)
@@ -71,6 +71,7 @@ extern void     ps_fly_hud_key(int key);
 extern void     ps_fly_hud_draw(uint32_t *fb, int w, int h, int x0, int y0, int x1, int y1);
 extern void     ps_items_hud_draw(uint32_t *fb, int w, int h, int x0, int y0, int x1, int y1);
 extern void     ps_items_hud_key(int key);
+extern int      ps_items_hud_back(void);
 extern void     ps_items_hud_opened(void);
 extern int      g_ps_item_custom_names;
 
@@ -132,7 +133,7 @@ extern int         ps_sound_default_mode(void);
 extern int         ps_sound_mode(void);
 extern void        ps_sound_select(int m);
 static int s_chip_pref = -1;                   /* mode from the ini, -1 = the default (PSG) */
-static const double k_ff_vals[] = { 0.5, 1, 2, 4 };   /* fast-forward speed while TAB / pad RT is held */
+static const double k_ff_vals[] = { 0.5, 1, 2, 4 };   /* fast-forward speed while TAB / pad R2 is held */
 static const char *const k_ff_names[] = { "X0.5 (SLOW)", "X1", "X2", "X4 (DEFAULT)" };
 #define N_FF 4
 static int s_ff_i = 3;
@@ -178,6 +179,7 @@ static void load_config(void)
         else if (!strcmp(key, "map_reveal")) s_reveal_i = v != 0;
         else if (!strcmp(key, "map_secrets")) s_secrets_i = v != 0;
         else if (!strcmp(key, "side_panel")) s_panel_i = v != 0;
+        else if (!strcmp(key, "text_size")) g_hud_text_large = v != 0;
         else if (!strcmp(key, "hovercraft_land")) s_hover_i = v != 0;
         else if (!strcmp(key, "diagonal_walking")) s_diag_i = v != 0;
         else if (!strcmp(key, "fly_list_all")) s_flyall_i = v != 0;
@@ -205,7 +207,7 @@ static void save_config(void)
 {
     FILE *f = safe_fopen_w(s_ini_path, "w");      /* "<ini>.tmp", swapped in when complete */
     if (!f) { fprintf(stderr, "[ps_qol] cannot write %s\n", s_ini_path); return; }
-    fprintf(f, "; Phantasy Star QoL options (also editable in game: F1 / gamepad Back). Original game = 1.0 / 100.\n");
+    fprintf(f, "; Phantasy Star QoL options (also editable in game: F1 / gamepad L1). Original game = 1.0 / 100.\n");
     fprintf(f, "exp_multiplier     = %-6u ; battle EXP reward multiplier (0..100, 0 = none)\n", exp_mult());
     fprintf(f, "meseta_multiplier  = %-6u ; battle Meseta reward multiplier (0..100, 0 = none)\n", mes_mult());
     fprintf(f, "damage_dealt       = %-6g ; damage the party deals: 1 = original (0, 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 5, 10)\n", k_dmg_vals[s_dealt_i] / 100.0);
@@ -218,6 +220,7 @@ static void save_config(void)
     fprintf(f, "map_secrets        = %d      ; dungeon map: 1 = mark secret walls, pits, chests, events; 0 = only where you have stood\n", s_secrets_i);
     fprintf(f, "item_names         = %d      ; HUD ITEMS page: 0 = the game's item names, 1 = ps_item_names.txt\n", g_ps_item_custom_names);
     fprintf(f, "side_panel         = %d      ; widescreen window with a side panel: party, meseta, map (like SEGA AGES)\n", s_panel_i);
+    fprintf(f, "text_size          = %d      ; overlay menu text: 0 = fine, 1 = large\n", g_hud_text_large);
     fprintf(f, "hovercraft_land    = %d      ; 1 = the hovercraft also drives on land like the Land Rover (board it anywhere)\n", s_hover_i);
     fprintf(f, "diagonal_walking   = %d      ; 1 = two directions held walk a staircase of whole cells (original: up / down first)\n", s_diag_i);
     fprintf(f, "fly_list_all       = %d      ; FLY page: 0 = towns and dungeons visited in this save, 1 = every place (also script-only ones)\n", s_flyall_i);
@@ -227,7 +230,7 @@ static void save_config(void)
     {   int m = ps_sound_mode() >= 0 ? ps_sound_mode() : s_chip_pref;
         if (m >= 0) fprintf(f, "sound_chip         = %-6s ; fm, psg or psg_western (a sound bank from another PS ROM in the ROM folder is used when needed)\n", ps_sound_mode_key(m)); }
     fprintf(f, "sfx_volume         = %-6d ; sound effects volume in percent (0..100)\n", s_sfx_i);
-    fprintf(f, "fast_forward       = %-6g ; speed while TAB / pad RT is held (LT = x0.5): 0.5, 1, 2 or 4 (default 4)\n", k_ff_vals[s_ff_i]);
+    fprintf(f, "fast_forward       = %-6g ; speed while TAB / pad R2 is held (L2 = x0.5): 0.5, 1, 2 or 4 (default 4)\n", k_ff_vals[s_ff_i]);
     if (!safe_fclose(f, s_ini_path)) fprintf(stderr, "[ps_qol] cannot write %s (old file kept)\n", s_ini_path);
 }
 
@@ -490,7 +493,7 @@ int ps_hover_board(void)
     return how ? 1 : 0;                        /* 1: board (ld a,$08 ; ld ($C30E),a ...) */
 }
 
-/* ---- quick vehicles: LB / key C = Land Rover (Ice Digger on Dezoris), RB / key V = hovercraft ----
+/* ---- quick vehicles: X / key C = Land Rover (Ice Digger on Dezoris), Y / key V = hovercraft ----
  * The game's own rules, without the menu and the landscape screen. Using a vehicle item
  * (ItemUse_LandRover / _Hovercraft / _IceDigger, PlayerMenu_Item):
  *   - getting in: only on a planet ($C308 < 4; Ice Digger: $C308 = 2) and with the item in the
@@ -510,7 +513,7 @@ int ps_hover_board(void)
 #define RAM_INV   0xC4C0
 #define RAM_INV_N 0xC4E2
 static uint16_t s_exit_fn;                     /* LABEL_7732 */
-static int s_veh_pending, s_veh_age;           /* 1 = LB action, 2 = RB action */
+static int s_veh_pending, s_veh_age;           /* 1 = X action, 2 = Y action */
 static void vehicle_init(void)
 {
     long x = find_rom("3a d7 c2 e6 03 4f 87 81 87 4f 06 08");
@@ -542,19 +545,19 @@ int ps_exp_add(void)
     return 1;                                  /* -> ld (iy+exp),l */
 }
 
-/* ---- battle auto attack: RB / key V = on, LB / key C = off (only during a battle) ----
+/* ---- battle auto attack: Y / key V = on, X / key C = off (only during a battle) ----
  * LABEL_100F runs a battle; each round it walks the party (LABEL_1074, $C267 = character) and for
  * every living member without a command opens the command menu (LABEL_108A: draws the enemy-name,
  * command and character windows, CheckOptionSelect at cursor $7882, BattleMenu_OptionTbl).
  * BattleMenu_Attack takes no target: LABEL_1BB9 stores {c=1, b=0, a=0} at $C2AC + 4*$C267, then
  * $C267++. With auto attack on, the ps_battle_cmd hook (at the first window call) does exactly that
  * and resumes at LABEL_10B7 (next character): no menu is drawn. If a battle command menu is already
- * open when RB is pressed, ps_battle_select (CheckOptionSelect's button read) answers it with ATTACK:
+ * open when Y is pressed, ps_battle_select (CheckOptionSelect's button read) answers it with ATTACK:
  * cursor $C26B = 0 and Ctrl_1_pressed = button 2; that menu is recognised by the return address of
  * its `call CheckOptionSelect` on the stack (the map's player menu uses the same cursor / count).
  * "In battle" = from LABEL_100F (ps_battle_begin) to the next walking step (ps_items_walk_mark):
- * there LB / RB switch auto attack instead of the vehicles. Auto attack is off at every battle start.
- * Test env PS_VEH_PRESS (1 = LB, 2 = RB), PS_BATTLE_LOG=1. */
+ * there X / Y switch auto attack instead of the vehicles. Auto attack is off at every battle start.
+ * Test env PS_VEH_PRESS (1 = X, 2 = Y), PS_BATTLE_LOG=1. */
 static bool s_in_battle, s_auto, s_battle_won;   /* won: all enemies down, victory texts follow */
 static uint16_t s_cmd_ret;                     /* return address of the battle menu's CheckOptionSelect */
 /* Round windows (user report 2026-11-21: with auto attack the command window still flashed up between
@@ -665,7 +668,7 @@ static void vehicle_frame(uint64_t frame)
             p = strchr(p, ','); if (p) p++;
         } }
     uint8_t rise = (uint8_t)(m & ~last); last = m;
-    if (s_in_battle) {                         /* battle: LB / RB = auto attack off / on */
+    if (s_in_battle) {                         /* battle: X / Y = auto attack off / on */
         if (s_battle_won) rise = 0;            /* victory texts: nothing to switch any more */
         if (rise & HUD_EXTRA_2) s_auto = true;
         if (rise & HUD_EXTRA_1) s_auto = false;
@@ -725,42 +728,8 @@ static void on_panel_changed(void) { hud_set_panel_enabled(s_panel_i != 0); }
 static void on_view_changed(void) { ps_automap_set_view(s_reveal_i, s_secrets_i); }
 static void on_ff_changed(void) { hud_set_turbo_speed(k_ff_vals[s_ff_i]); }
 static void on_fix_changed(void) { ps_fixes_set(s_fix_i != 0); }
-static void on_panel_toggled(bool on) { s_panel_i = on; save_config(); }   /* pad Back / F2 */
+static void on_panel_toggled(bool on) { s_panel_i = on; save_config(); }   /* pad R1 / F2 */
 
-/* ---- BUTTONS page: every pad button / key and what it does (incl. our additions) ---- */
-static void buttons_draw(uint32_t *fb, int w, int h, int x0, int y0, int x1, int y1)
-{
-    const uint32_t CYAN = 0xFF60D0FF, WHITE = 0xFFFFFFFF, GREY = 0xFFA0A0B0, YEL = 0xFFFFE040;
-    char ff[16];
-    snprintf(ff, sizeof ff, "FAST X%g", k_ff_vals[s_ff_i]);
-    bool st = hud_start_opens();
-    const char *rows[][3] = {
-        { NULL,          "PAD",         "KEYBOARD" },
-        { "MOVE",        "D-PAD/STICK", "ARROWS" },
-        { "BUTTON 1",    "A, X",        "Z" },
-        { "BUTTON 2",    "B, Y",        "X" },
-        { "HUD",         st ? "START" : "BACK", "F1" },
-        { "SIDE PANEL",  st ? "BACK" : "-",     "F2" },
-        { ff,            "RT (HOLD)",   "TAB (HOLD)" },
-        { "SLOW X0.5",   "LT (HOLD)",   "-" },
-        { "ROVER/DIGR",  "LB",          "C" },
-        { "HOVERCRAFT",  "RB",          "V" },
-        { "AUTO ATTACK", "RB, LB OFF",  "V, C OFF" },   /* in battle */
-        { "FULLSCREEN",  "-",           "F11, ALT+ENTER" },
-        { "PAUSE (SMS)", st ? "-" : "START", "ENTER" },          /* the console's Pause button (NMI) */
-        { "QUIT",        "-",           "ESC" },
-        { "HUD TABS",    "LB, RB",      "Q, E" },
-        { "HUD CONFIRM", "A",           "ENTER/SPACE/Z" },
-        { "HUD CLOSE",   st ? "B, START" : "B, BACK", "ESC, X, F1" },
-    };
-    int n = (int)(sizeof rows / sizeof rows[0]), y = y0, cp = x0 + 4 + 6 * 12, ck = cp + 6 * 12;   /* 11 + 11 + 14 chars */
-    for (int i = 0; i < n && y + 7 <= y1; i++, y += 8) {
-        if (!rows[i][0]) { hud_text(fb, w, h, cp, y, rows[i][1], CYAN); hud_text(fb, w, h, ck, y, rows[i][2], CYAN); continue; }
-        hud_text(fb, w, h, x0 + 4, y, rows[i][0], i == 6 || i == 7 ? YEL : WHITE);
-        hud_text(fb, w, h, cp, y, rows[i][1], strcmp(rows[i][1], "-") ? WHITE : GREY);
-        hud_text(fb, w, h, ck, y, rows[i][2], strcmp(rows[i][2], "-") ? WHITE : GREY);
-    }
-}
 static const char *const k_reveal_names[]  = { "EXPLORED", "WHOLE FLOOR" };
 static const char *const k_secrets_names[] = { "HIDDEN", "SHOWN" };
 
@@ -824,31 +793,39 @@ static void build_sound_opts(void)
     for (int i = 0; i < s_chip_n; i++) if (s_chip_modes[i] == want) s_chip_i = i;
     if (s_chip_n) ps_sound_select(s_chip_modes[s_chip_i]);
     k_sound_nopts = 0;
-    k_sound_opts[k_sound_nopts++] = (HudOption){ "MUSIC",         k_pct_names, 101, &s_bgm_i, on_volume_changed };
-    k_sound_opts[k_sound_nopts++] = (HudOption){ "SOUND EFFECTS", k_pct_names, 101, &s_sfx_i, on_volume_changed };
+    k_sound_opts[k_sound_nopts++] = (HudOption){ "MUSIC",         k_pct_names, 101, &s_bgm_i, on_volume_changed, "Volume of the music." };
+    k_sound_opts[k_sound_nopts++] = (HudOption){ "SOUND EFFECTS", k_pct_names, 101, &s_sfx_i, on_volume_changed, "Volume of the sound effects." };
     if (s_chip_n >= 2)
-        k_sound_opts[k_sound_nopts++] = (HudOption){ "SOUND CHIP", s_chip_names, s_chip_n, &s_chip_i, on_chip_changed };
+        k_sound_opts[k_sound_nopts++] = (HudOption){ "SOUND CHIP", s_chip_names, s_chip_n, &s_chip_i, on_chip_changed, "Which sound chip plays." };
 }
 static const HudOption k_mult_opts[] = {
-    { "EXP",               k_mult_names, N_MULT, &s_exp_i, NULL },
-    { "MESETA",            k_mult_names, N_MULT, &s_mes_i, NULL },
-    { "DAMAGE DEALT",      k_dmg_names,  N_DMG,  &s_dealt_i, NULL },
-    { "DAMAGE RECEIVED",   k_dmg_names,  N_DMG,  &s_recv_i, NULL },
+    { "EXP",               k_mult_names, N_MULT, &s_exp_i, NULL, "Battle experience. X1 is the original game." },
+    { "MESETA",            k_mult_names, N_MULT, &s_mes_i, NULL, "Battle meseta. X1 is the original game." },
+    { "DAMAGE DEALT",      k_dmg_names,  N_DMG,  &s_dealt_i, NULL, "Damage the party does." },
+    { "DAMAGE RECEIVED",   k_dmg_names,  N_DMG,  &s_recv_i, NULL, "Damage the party takes." },
 };
-static const HudOption k_opts[] = {
-    { "ENCOUNTERS",        k_enc_names,  N_ENC,  &s_enc_i, on_enc_changed },
-    { "RUN AWAY",          k_run_names,  2,      &s_run_i, NULL },
-    { "MAP SIDE WINDOW",   k_onoff,      2,      &s_map_i, on_map_changed },
-    { "WALK SPEED",        k_walk_names, 3,      &s_walk_i, NULL },
-    { "FAST FORWARD",      k_ff_names,   N_FF,   &s_ff_i, on_ff_changed },
-    { "SIDE PANEL",        k_onoff,      2,      &s_panel_i, on_panel_changed },
-    { "MAP REVEAL",        k_reveal_names, 2,    &s_reveal_i, on_view_changed },
-    { "MAP SECRETS",       k_secrets_names, 2,   &s_secrets_i, on_view_changed },
-    { "HOVERCRAFT ON LAND", k_onoff,     2,      &s_hover_i, NULL },
-    { "DIAGONAL WALKING",   k_onoff,     2,      &s_diag_i,  NULL },
-    { "FLY LIST",          k_flylist_names, 2,   &s_flyall_i, NULL },
-    { "FLY COST",          k_flycost_names, 2,   &s_flyfree_i, NULL },
-    { "ORIGINAL BUG FIXES", k_onoff,     2,      &s_fix_i,   on_fix_changed },
+static const HudOption k_opts[] = {          /* GAMEPLAY */
+    { "ENCOUNTERS",        k_enc_names,  N_ENC,  &s_enc_i, on_enc_changed, "How often random battles start." },
+    { "RUN AWAY",          k_run_names,  2,      &s_run_i, NULL, "ALWAYS: RUN works, except against the five bosses." },
+    { "WALK SPEED",        k_walk_names, 3,      &s_walk_i, NULL, "Faster walking on the maps (vehicles: X2 at most)." },
+    { "HOVERCRAFT ON LAND", k_onoff,     2,      &s_hover_i, NULL, "The Hovercraft also drives on land." },
+    { "DIAGONAL WALKING",   k_onoff,     2,      &s_diag_i,  NULL, "Hold two directions to walk a staircase of cells." },
+    { "FLY LIST",          k_flylist_names, 2,   &s_flyall_i, NULL, "Places on the FLY page: visited ones or all." },
+    { "FLY COST",          k_flycost_names, 2,   &s_flyfree_i, NULL, "Free: no MP, also from inside a dungeon." },
+    { "ORIGINAL BUG FIXES", k_onoff,     2,      &s_fix_i,   on_fix_changed, "Fixes text box, soft lock and level 30 bugs." },
+};
+static const HudOption k_display_opts[] = {
+    { "SIDE PANEL",        k_onoff,      2,      &s_panel_i, on_panel_changed, "Party, meseta and map beside the game. Also R1." },
+    { "MAP SIDE WINDOW",   k_onoff,      2,      &s_map_i, on_map_changed, "A second window with the map." },
+    { "FAST FORWARD",      k_ff_names,   N_FF,   &s_ff_i, on_ff_changed, "Speed while R2 (Tab) is held." },
+    HUD_TEXT_SIZE_OPTION,
+    { "MAP REVEAL",        k_reveal_names, 2,    &s_reveal_i, on_view_changed, "Dungeon maps: explored cells or the whole floor." },
+    { "MAP SECRETS",       k_secrets_names, 2,   &s_secrets_i, on_view_changed, "Mark secret walls, pits, chests and events." },
+};
+static const HudShortcut k_shortcuts[] = {
+    { "X",     "ROVER / DIGGER",     "C" },
+    { "Y",     "HOVERCRAFT",         "V" },
+    { "Y / X", "AUTO ATTACK", "V / C" },
 };
 
 /* ---- MAP page ----
@@ -898,9 +875,10 @@ static void map_page_key(int key)
 {
     Place pl[96]; int n = places(pl, 96), i = 0;
     while (i < n && !(pl[i].kind == s_sel.kind && pl[i].id == s_sel.id)) i++;
-    if (key == HUD_KEY_LEFT || key == HUD_KEY_RIGHT) {
+    bool next = key == HUD_KEY_RIGHT || key == HUD_KEY_NEXT;
+    if (next || key == HUD_KEY_LEFT || key == HUD_KEY_PREV) {        /* the previous / next place */
         if (!n) return;
-        i = i >= n ? 0 : (i + (key == HUD_KEY_RIGHT ? 1 : n - 1)) % n;
+        i = i >= n ? 0 : (i + (next ? 1 : n - 1)) % n;
         select_place(pl[i]);
         return;
     }
@@ -908,7 +886,7 @@ static void map_page_key(int key)
         ps_worldmap_hud_key(key);
         return;
     }
-    if (s_sel.kind == PL_DUNGEON) {                      /* floor up (higher number) / down */
+    if (s_sel.kind == PL_DUNGEON && (key == HUD_KEY_UP || key == HUD_KEY_DOWN)) {   /* floor up (higher number) / down */
         int f[64], m = ps_automap_group(s_sel.id, f, 64), k = 0;
         while (k < m && f[k] != s_sel_floor) k++;
         if (k >= m) return;
@@ -968,12 +946,14 @@ void ps_on_post_reset(void)
     s_map_ctx = 0;
     if (!pages_added) {
         hud_add_option_page("MULTIPLIERS", k_mult_opts, (int)(sizeof k_mult_opts / sizeof k_mult_opts[0]));
-        hud_add_page_ex("ITEMS", ps_items_hud_draw, ps_items_hud_key, true);
-        hud_add_page_ex("MAP", map_page_draw, map_page_key, true);
-        hud_add_page_ex("FLY", ps_fly_hud_draw, ps_fly_hud_key, true);
+        hud_add_page("ITEMS", ps_items_hud_draw, ps_items_hud_key);
+        hud_set_page_back("ITEMS", ps_items_hud_back);
+        hud_add_map_page("MAP", map_page_draw, map_page_key, NULL);
+        hud_add_page("FLY", ps_fly_hud_draw, ps_fly_hud_key);
+        hud_add_option_page("DISPLAY", k_display_opts, (int)(sizeof k_display_opts / sizeof k_display_opts[0]));
         hud_add_option_page("SOUND", k_sound_opts, k_sound_nopts);
-        hud_add_page("BUTTONS", buttons_draw, NULL);
-        static const char *const order[] = { "MAP", "FLY", "ITEMS", "OPTIONS", "MULTIPLIERS", "SOUND", "BUTTONS" };
+        hud_set_shortcuts(k_shortcuts, (int)(sizeof k_shortcuts / sizeof k_shortcuts[0]));
+        static const char *const order[] = { "MAP", "FLY", "ITEMS", "GAMEPLAY", "MULTIPLIERS", "DISPLAY", "SOUND" };
         hud_set_page_order(order, (int)(sizeof order / sizeof order[0]));
         pages_added = true;
     }

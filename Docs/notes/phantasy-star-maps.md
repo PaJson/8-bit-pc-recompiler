@@ -1,6 +1,6 @@
 # Phantasy Star: maps and side panel
 
-Dungeon map (`ps_automap.c`), overworld / town map (`ps_worldmap.c`), the HUD MAP tab (`map_page_*` in
+Dungeon map (`ps_automap.c`), overworld / town map (`ps_worldmap.c`), the menu's MAP page (`map_page_*` in
 `ps_qol.c`) and the side panel (`ps_panel.c`), all in `Common/sms/PhantasyStar/`. RAM / ROM facts shared
 with other features are in `phantasy-star.md`.
 
@@ -61,7 +61,7 @@ the scripted entries (every `ld (Dungeon_position),hl` in ps1.asm), stairs (same
 - Place names per part: `ps_fly.c areas_init()` splits every floor the same way, names each part from the
   dungeon entrance landing in it and spreads names through stairs / pits; `ps_fly_area_name(floor, cell)`
   = the floor-name variant ("Laconian Shield Cave B5F") or the dungeon's name. Used by the panel title and
-  the MAP tab (on the party's floor; browsing other floors lists every name of that layout).
+  the MAP page (on the party's floor; browsing other floors lists every name of that layout).
 
 ## Dungeon map (`ps_automap.c`)
 
@@ -80,7 +80,7 @@ the scripted entries (every `ld (Dungeon_position),hl` in ps1.asm), stairs (same
   the stairs ahead of the last cell (not when that cell is a pit); when leaving the dungeon the exit ahead.
 - Hidden-at-start chests are drawn only after the map saw them available (cell flag AVAIL, persisted),
   else plain floor (as SEGA AGES).
-- Options (OPTIONS tab): MAP REVEAL = explored / whole floor (ini `map_reveal`), MAP SECRETS = shown / only
+- Options (DISPLAY page): MAP REVEAL = explored / whole floor (ini `map_reveal`), MAP SECRETS = shown / only
   where you stood (ini `map_secrets`, default shown).
 - Drawn into a 780 x 780 picture (48-px cells, `map_image`) shown through the engine's hi-res `hud_image`
   (sharp at any window size), for the HUD page, the panel and the save-slot preview (one buffer each);
@@ -135,7 +135,7 @@ the scripted entries (every `ld (Dungeon_position),hl` in ps1.asm), stairs (same
   (LoadMap keeps it black > 16 frames, the fade-in steps CRAM until ~76 frames after LoadMap); it causes a
   re-render only if a tile of that map uses it (no planet does).
 - Tile set 4 is ONE group: Palma Spaceport, Camineet and Parolit joined by corridor screens. Town names
-  by tile set + screen rectangle (`k_towns`, matched against the pscave town maps); the MAP tab lists
+  by tile set + screen rectangle (`k_towns`, matched against the pscave town maps); the MAP page lists
   PLACES (0-3 planets, 4 + i = `k_towns[i]`), not map numbers.
 - **Road / tube walks** (modes `$0E` load / `$0F` walk): route `$C2E9` -> LABEL_F0C (held input, step
   count, LABEL_787B map / position), a scripted walk on the Palma map with the normal camera; button 1 / 2
@@ -150,19 +150,19 @@ the scripted entries (every `ld (Dungeon_position),hl` in ps1.asm), stairs (same
 - The planet pictures fans have ripped (160 x 136 ovals) are half planets: the game shows the upper half
   when taking off and the lower half when arriving; no whole-planet picture exists. Not used.
 
-## HUD MAP tab
+## MAP page
 
-- First tab; the HUD always opens there (on the current place).
-- Left / Right = places visited: planets, towns, dungeons (= explored floors linked by plain stairs:
-  cell 2 on floor f or cell 3 on f + 1; floors shared by several dungeons stay one group). Up / Down:
-  planet = area <-> whole planet (full size + a faint 8 x 8 screen grid), dungeon = floor, town = nothing.
-  Only LB / RB or Q / E switch tabs here (`hud_add_page_ex(..., own_lr)`).
+- A map page (`hud_add_map_page`): preview beside the menu list, full screen inside; pad Select opens it.
+- Left / Right or X / Y = places visited: planets, towns, dungeons (= explored floors linked by plain
+  stairs: cell 2 on floor f or cell 3 on f + 1; floors shared by several dungeons stay one group). Planet:
+  R2 = area, L2 = whole planet (full size + a faint 8 x 8 screen grid), confirm = the other one. Dungeon:
+  Up / Down = floor.
 - Blinking party marker: engine `hud_marker(space, cx, cy, r, rim, fill, rim_col)` snaps one center and
   both sizes to whole window pixels (two separately rounded rects gave an uneven rim).
 
 ## Side panel (`ps_panel.c`)
 
-- OPTIONS tab SIDE PANEL (ini `side_panel`, default off); pad Back / F2 toggles it at run time. 16:9
+- DISPLAY page SIDE PANEL (ini `side_panel`, default off); pad R1 / F2 toggle it at run time. 16:9
   window = game x3 + a 256 x 576 panel (engine `hud_set_panel`). Before a game is loaded (mode <= 3, or
   Alis level 0) it shows only the title.
 - Party boxes (party = slots 0..`$C4F0`, status bit 0 alive): portrait, name, LV, HP / MP + bars; Meseta
@@ -191,8 +191,8 @@ title flows not tested.
 ## Test env vars
 
 - `PS_AUTOMAP_ASCII=1`: ASCII dump of the floor (same symbols + visited cells).
-- `PS_HUD_PAGE=n` (open on tab n), `PS_HUD_OPEN=<frame>`, `PS_HUD_KEYS` (U D L R `[` `]`, S confirm, C
-  close; sent after `PS_HUD_OPEN`), `PS_MAP_VIEW=1` (planet view).
+- `PS_HUD_PAGE=n` (highlight page n), `PS_HUD_OPEN=<frame>`, `PS_HUD_KEYS` (U D L R, `[` `]` previous / next, `-` `+` zoom,
+  S confirm, B back, C close; sent after `PS_HUD_OPEN`), `PS_MAP_VIEW=1` (planet view).
 - `PS_WORLDMAP_PPM=<file>` (full render), `PS_WORLDMAP_DEBUG=1` (render times, every change of mode /
   `$C308` / `$C2E9`), `PS_WORLDMAP_SELFTEST=1` (render every frame in soaks), `PS_WORLDMAP_DUMPALL=<dir>`
   (every town tile set + its screen groups).

@@ -196,7 +196,7 @@ The option logic is the same as the C versions in `golvellius-options.md`; ROM-s
 ## PC build (`Games/sms/golvellius-plus`)
 
 - `game.toml` keeps only the hooks the ROM does not do itself (password slots hooks, Dina, overworld music,
-  teleport / frame top, New Game, sound chip); the ROM's options are set on its own page only (HUD:
+  teleport / frame top, New Game, sound chip); the ROM's options are set on its own page only (menu:
   `golvellius-options.md`).
 - **Maps follow the ROM's slots** (`gv_slots.c`): files `<save>.save<n>.gvmap / .gvcave` (n = 0 AUTO, 1-5).
   A slot record that changes and is valid = saved -> the current maps are copied there; one that becomes

@@ -8,17 +8,17 @@
  *
  *  Winkle's cave (cave room mode $C802 = $11, content $C168 = 3): once he has told the password (his
  *  text's $FA command runs the generator, bank 7 $8336 -> $83D6 -> $852B; gv_pw_made), a line at the
- *  top shows the slot it goes to; LB / RB (keys C / V) pick another one. Leaving the cave copies the
+ *  top shows the slot it goes to; X / Y (keys C / V) pick another one. Leaving the cave copies the
  *  autosave (password + maps) into that slot. Default = the slot this game was loaded from (0 after
  *  a New Game: then nothing is copied unless a slot is picked).
  *  Password screen (title -> CONTINUE -> PASSWORD CONTINUE): pre-filled with the slot used last;
- *  LB / RB step through the slots that have a password (the line at the bottom names it). When the
+ *  X / Y step through the slots that have a password (the line at the bottom names it). When the
  *  game accepts it (mode 6 starts) and the entered password is that slot's, the slot's maps become the
  *  autosave (the old autosave files are kept as <save>.bak.*). A typed password keeps the maps.
  *  New Game (the game's new-game routine $12C8, also LAST GAME CONTINUE after a fresh start): the
  *  autosave starts empty (old files kept as <save>.bak.*). LAST GAME CONTINUE with a game in RAM
  *  ($131B: $C817 != 0 -> screen L14) keeps everything.
- * Nothing is written with SMS_NO_SAVE. Test env: GV_SLOT_LOG=1, GV_SLOT_KEYS=<frame>:<1|2>,... (1 = LB, 2 = RB).
+ * Nothing is written with SMS_NO_SAVE. Test env: GV_SLOT_LOG=1, GV_SLOT_KEYS=<frame>:<1|2>,... (1 = X, 2 = Y).
  *
  * Golvellius Plus (our ROM patch) has its own save slots in battery RAM: AUTO (Winkle) + 1-5 (Pause /
  * Game Over -> SAVE GAME), loaded from title -> CONTINUE -> SAVE. Those replace the slots above (the
@@ -331,7 +331,7 @@ void gv_slots_frame(uint64_t frame)
         if (slog()) fprintf(stderr, "[slot] Winkle: slot %d\n", s_sel);
     }
 
-    /* password screen: LB / RB = the previous / next slot with a password */
+    /* password screen: X / Y = the previous / next slot with a password */
     bool pw_active = s_pw_loop_seen; s_pw_loop_seen = false;
     if (pw_active && on && (rise & 3) && s_sel >= 0) {
         int d = (rise & HUD_EXTRA_2) ? 1 : NSLOT - 1;
@@ -391,12 +391,12 @@ void gv_slots_overlay(uint32_t *fb, int w, int h)
     char d[48], t[96];
     if (s_cave_made && in_winkle()) {
         describe(s_sel, d, sizeof d);
-        if (s_sel == 0) snprintf(t, sizeof t, "SAVE: AUTOSAVE ONLY  LB/RB = SLOT");
-        else snprintf(t, sizeof t, "SAVE TO SLOT %d: %s  LB/RB", s_sel, d);
+        if (s_sel == 0) snprintf(t, sizeof t, "SAVE: AUTOSAVE ONLY  X/Y = SLOT");
+        else snprintf(t, sizeof t, "SAVE TO SLOT %d: %s  X/Y", s_sel, d);
         line(fb, w, h, 98, t);                               /* between the picture and the text */
     } else if (s_pw_screen && s_pw_loop_ran && s_sel >= 0) {
         describe(s_sel, d, sizeof d);
-        snprintf(t, sizeof t, "SLOT %d: %s  LB/RB", s_sel, d);
+        snprintf(t, sizeof t, "SLOT %d: %s  X/Y", s_sel, d);
         line(fb, w, h, 179, t);                              /* below the password */
     }
 }

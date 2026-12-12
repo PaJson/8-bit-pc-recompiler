@@ -1,9 +1,9 @@
 /*
- * mw_qol.c - Miracle Warriors options (HUD: F1 / gamepad Start; mw_qol.ini in the game folder or
+ * mw_qol.c - Miracle Warriors options (menu: F1 / gamepad L1; mw_qol.ini in the game folder or
  * $MW_QOL_INI). Every option defaults to the original game.
  *
- *  OPTIONS tab: WALK SPEED 1X (original) / 2X / 4X; ENCOUNTERS 0..200 % (random battles per step);
- *               RETREAT ORIGINAL / ALWAYS WORKS; FAST FORWARD = speed while TAB / pad RT is held
+ *  GAMEPLAY page: WALK SPEED 1X (original) / 2X / 4X; ENCOUNTERS 0..200 % (random battles per step);
+ *               RETREAT ORIGINAL / ALWAYS WORKS; FAST FORWARD = speed while TAB / pad R2 is held
  *               (engine hud_set_turbo_speed; LT = x0.5).
  *  MULTIPLIERS: EXP (the level bar, per hit) / GUILDERS / FANGS / CHARACTER POINTS x0..x100 (x1 = original);
  *               DAMAGE DEALT / DAMAGE RECEIVED x0..x10.
@@ -19,7 +19,7 @@
  * else message $28 "THOU ART SURROUNDED!" and the enemy attacks all four ($0EFE). Away = $0F52
  * (battle over, $C474 = 0: no reward). No battle forbids it.
  *  MAP tab / SIDE PANEL: mw_map.c (maps drawn from the ROM, explored cells kept per save slot);
- *               options SIDE PANEL (F2 / pad Back) and MAP REVEAL (explored / whole map).
+ *               options SIDE PANEL (F2 / pad R1) and MAP REVEAL (explored / whole map).
  *  SOUND tab  : MUSIC / SOUND EFFECTS volume (host mixing only, the game's sound data is untouched),
  *               SOUND CHIP PSG (original: Western consoles have no FM unit) / FM (Japanese FM unit).
  *
@@ -112,6 +112,7 @@ static void load_config(void)
         if (!strcmp(key, "music_volume")) s_bgm_i = v < 0 ? 0 : v > 100 ? 100 : (int)(v + 0.5);
         else if (!strcmp(key, "fm_sound")) s_fm_i = v != 0;
         else if (!strcmp(key, "side_panel")) s_panel_i = v != 0;
+        else if (!strcmp(key, "text_size")) g_hud_text_large = v != 0;
         else if (!strcmp(key, "map_reveal")) mw_map_reveal = v != 0;
         else if (!strcmp(key, "walk_speed")) s_walk_i = v >= 3 ? 2 : v >= 1.5 ? 1 : 0;
         else if (!strcmp(key, "exp_multiplier"))      s_exp_i  = v < 0 ? 1 : v > 100 ? 100 : (int)(v + 0.5);
@@ -133,7 +134,7 @@ static void save_config(void)
 {
     if (getenv("SMS_NO_SAVE")) return;
     FILE *f = safe_fopen_w(s_ini, "w"); if (!f) return;   /* "<ini>.tmp", swapped in when complete */
-    fprintf(f, "; Miracle Warriors options (also in game: F1 / gamepad Start).\n");
+    fprintf(f, "; Miracle Warriors options (also in game: F1 / gamepad L1).\n");
     fprintf(f, "fm_sound       = %d     ; sound chip: 0 = PSG (original: Western consoles have no FM unit), 1 = FM (Japanese FM Sound Unit)\n", s_fm_i);
     fprintf(f, "music_volume   = %-5d ; music volume in percent (0..100)\n", s_bgm_i);
     fprintf(f, "sfx_volume     = %-5d ; sound effects volume in percent (0..100)\n", s_sfx_i);
@@ -146,9 +147,10 @@ static void save_config(void)
     fprintf(f, "damage_received     = %-5d ; damage the party receives x N (0..10, 1 = original, 0 = none)\n", s_recv_i);
     fprintf(f, "encounter_percent   = %-5d ; random battle chance per step: 100 = original, 50 = half, 0 = none (0..200)\n", s_enc_i * 10);
     fprintf(f, "retreat_always      = %-5d ; RETREAT in battles: 0 = original (a chance per monster), 1 = always works\n", s_retreat_i);
-    fprintf(f, "side_panel     = %d     ; widescreen window with a side panel: the map around the party + the world map (F2 / pad Back)\n", s_panel_i);
+    fprintf(f, "text_size      = %d     ; overlay menu text: 0 = fine, 1 = large\n", g_hud_text_large);
+    fprintf(f, "side_panel     = %d     ; widescreen window with a side panel: the map around the party + the world map (F2 / pad R1)\n", s_panel_i);
     fprintf(f, "map_reveal     = %d     ; maps (MAP tab, side panel): 0 = the explored part, 1 = the whole map\n", mw_map_reveal);
-    fprintf(f, "fast_forward   = %-5g ; speed while TAB / pad RT is held: 0.5, 1, 2 or 4 (pad LT = x0.5)\n", k_ff_vals[s_ff_i]);
+    fprintf(f, "fast_forward   = %-5g ; speed while TAB / pad R2 is held: 0.5, 1, 2 or 4 (pad L2 = x0.5)\n", k_ff_vals[s_ff_i]);
     safe_fclose(f, s_ini);
 }
 
@@ -179,7 +181,7 @@ static void on_volume_changed(void) { sound_frame(); }
 static void on_ff(void) { hud_set_turbo_speed(k_ff_vals[s_ff_i]); }
 static void on_close(void) { save_config(); mw_map_hud_closed(); }
 static void on_panel(void) { hud_set_panel_enabled(s_panel_i != 0); }
-static void on_panel_toggled(bool on) { s_panel_i = on; save_config(); }   /* F2 / pad Back */
+static void on_panel_toggled(bool on) { s_panel_i = on; save_config(); }   /* F2 / pad R1 */
 static int open_page(void)
 {
     const char *t = getenv("MW_HUD_PAGE");                /* test: the tab the HUD opens on */
@@ -190,27 +192,30 @@ static const char *const k_walk[] = { "1X (ORIGINAL)", "2X", "4X" };
 static const char *const k_onoff[] = { "OFF", "ON" };
 static const char *const k_reveal[] = { "EXPLORED PART", "WHOLE MAP" };
 static const char *const k_retreat[] = { "ORIGINAL", "ALWAYS WORKS" };
-static const HudOption k_opts[] = {
-    { "WALK SPEED",   k_walk, 3, &s_walk_i, NULL },
-    { "ENCOUNTERS",   k_enc, N_ENC, &s_enc_i, NULL },
-    { "RETREAT",      k_retreat, 2, &s_retreat_i, NULL },
-    { "FAST FORWARD", k_ff_names, 4, &s_ff_i, on_ff },
-    { "SIDE PANEL",   k_onoff, 2, &s_panel_i, on_panel },
-    { "MAP REVEAL",   k_reveal, 2, &mw_map_reveal, mw_map_reveal_changed },
+static const HudOption k_opts[] = {          /* GAMEPLAY */
+    { "WALK SPEED",   k_walk, 3, &s_walk_i, NULL, "Faster walking." },
+    { "ENCOUNTERS",   k_enc, N_ENC, &s_enc_i, NULL, "How often battles start." },
+    { "RETREAT",      k_retreat, 2, &s_retreat_i, NULL, "Whether retreating always works." },
+};
+static const HudOption k_display_opts[] = {
+    { "SIDE PANEL",   k_onoff, 2, &s_panel_i, on_panel, "Map around the party and the world map. Also R1." },
+    { "FAST FORWARD", k_ff_names, 4, &s_ff_i, on_ff, "Speed while R2 (Tab) is held." },
+    HUD_TEXT_SIZE_OPTION,
+    { "MAP REVEAL",   k_reveal, 2, &mw_map_reveal, mw_map_reveal_changed, "The explored part or the whole map." },
 };
 static const HudOption k_mult_opts[] = {
-    { "EXP",      k_mult, N_MULT, &s_exp_i,  NULL },
-    { "GUILDERS", k_mult, N_MULT, &s_gld_i,  NULL },
-    { "FANGS",    k_mult, N_MULT, &s_fang_i, NULL },
-    { "CHARACTER POINTS", k_mult, N_MULT, &s_pts_i, NULL },
-    { "DAMAGE DEALT",     k_mult, N_DMG, &s_dealt_i, NULL },
-    { "DAMAGE RECEIVED",  k_mult, N_DMG, &s_recv_i, NULL },
+    { "EXP",      k_mult, N_MULT, &s_exp_i,  NULL, "Battle experience. X1 is the original game." },
+    { "GUILDERS", k_mult, N_MULT, &s_gld_i,  NULL, "Battle guilders. X1 is the original game." },
+    { "FANGS",    k_mult, N_MULT, &s_fang_i, NULL, "Fangs from battles. X1 is the original game." },
+    { "CHARACTER POINTS", k_mult, N_MULT, &s_pts_i, NULL, "Character points gained (losses unchanged)." },
+    { "DAMAGE DEALT",     k_mult, N_DMG, &s_dealt_i, NULL, "Damage your party does." },
+    { "DAMAGE RECEIVED",  k_mult, N_DMG, &s_recv_i, NULL, "Damage your party takes." },
 };
 static const char *k_chip[] = { "PSG (ORIGINAL)", "FM" };
 static HudOption k_sound_opts[] = {
-    { "SOUND CHIP",    k_chip, 2,   &s_fm_i,  NULL },               /* switched in mw_snd_update */
-    { "MUSIC",         k_pct, 101, &s_bgm_i, on_volume_changed },
-    { "SOUND EFFECTS", k_pct, 101, &s_sfx_i, on_volume_changed },
+    { "SOUND CHIP",    k_chip, 2,   &s_fm_i,  NULL, "PSG is the original, FM the Japanese sound unit." },               /* switched in mw_snd_update */
+    { "MUSIC",         k_pct, 101, &s_bgm_i, on_volume_changed, "Volume of the music." },
+    { "SOUND EFFECTS", k_pct, 101, &s_sfx_i, on_volume_changed, "Volume of the sound effects." },
 };
 
 /* [insn_hooks] $03A0 / $03A7 / $03B3: BC = the reward, right before the game's own add (observe: 0) */
@@ -383,10 +388,11 @@ void mw_on_post_reset(void)
                 snprintf(s_mult_buf[i], sizeof s_mult_buf[i], i == 0 ? "X0 (NONE)" : i == 1 ? "X1 (ORIGINAL)" : "X%d", i);
                 k_mult[i] = s_mult_buf[i]; }
             hud_add_option_page("MULTIPLIERS", k_mult_opts, (int)(sizeof k_mult_opts / sizeof k_mult_opts[0]));
+            hud_add_option_page("DISPLAY", k_display_opts, (int)(sizeof k_display_opts / sizeof k_display_opts[0]));
             hud_add_option_page("SOUND", k_sound_opts, (int)(sizeof k_sound_opts / sizeof k_sound_opts[0])); } }
     mw_map_init();                                    /* MAP tab (once) */
-    {   static const char *const order[] = { "MAP", "OPTIONS", "MULTIPLIERS", "SOUND" };
-        hud_set_page_order(order, 4); }
+    {   static const char *const order[] = { "MAP", "GAMEPLAY", "MULTIPLIERS", "DISPLAY", "SOUND" };
+        hud_set_page_order(order, 5); }
     hud_set_open_page(open_page);
     hud_set_panel(mw_map_panel);                      /* map around the party + world map (mw_map.c) */
     hud_set_panel_enabled(s_panel_i != 0);

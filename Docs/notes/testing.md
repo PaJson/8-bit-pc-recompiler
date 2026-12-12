@@ -76,7 +76,11 @@ cmake -S . -B build_diag -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=
 ## Env vars
 
 - Runs: `SMS_NO_SAVE=1`, `SMS_SAVE_DIR=<dir>`, `SMS_FIXED_R=1`, `SMS_FM=1`, `SMS_STATS=1`, `SMS_RESET_AT=<frame>,...`
-  (Reset held 10 frames), `SMS_TEST_KEYS="<frame>:<SDL key name>,..."` (injects key presses).
+  (Reset held 10 frames), `SMS_TEST_KEYS="<frame>:<SDL key name>,..."` (injects key presses;
+  also `pad:<button>` and `axis:<trigger>`, e.g. `pad:leftshoulder,pad:back,axis:lefttrigger`; keys with the
+  same frame are sent one after another, also while the menu has the emulation paused). Window shots of a
+  menu page: `"<f>:F1,<f>:Down,<f>:Return"` + `SMS_WINDOW_SHOT_GFRAME=<f>` + `SMS_WINDOW_SHOT_SKIP` larger
+  than 3 x the number of keys.
 - State: `SMS_STATE_LOG=<file>` + `SMS_STATE_EVERY=N` + `SMS_STATE_SKIP=lo-hi` (RAM / VRAM / CRAM hash per N
   frames; works with `--interp`), `SMS_COVERAGE=<file>`.
 - Pictures: `SMS_HUD_SHOT=1` (HUD into `--dump-frame` PNGs), `SMS_WINDOW_SHOT=<ppm>` +

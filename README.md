@@ -6,7 +6,7 @@ Native Windows builds of Master System games, made by **static recompilation** o
 to C with the [smsggrecomp](https://github.com/PaJson/smsggrecomp) engine (a fork of
 mstan/smsggrecomp, included as a git submodule), plus optional quality-of-life features written
 in C: maps, side panel, speed and reward options, FM / PSG sound, an in-game options overlay
-(F1 / pad Start) and a game launcher.
+(F1 / pad L1) and a game launcher.
 
 Games: Phantasy Star (Rev A and 6 other official versions, plus the PSRP 2.6.1 retranslations),
 Golvellius (+ our own *Golvellius Plus* ROM patch), Miracle Warriors, Golden Axe Warrior, and Sonic 1 / 2 / Chaos
@@ -53,8 +53,9 @@ screen taken from your ROM, and the first time you play a game it builds it on y
   present, builds a game the first time you play it (a few minutes), then starts it. A (pad X) builds
   every game that is not built yet, one after the other. Esc (pad B) cancels a build.
 - Or per game: `Games/<platform>/<slug>/build.ps1`, then `Games/<platform>/<slug>/play.ps1`.
-- Keys: arrows, Z / X = buttons 1 / 2, Enter = Pause, F1 = options overlay, F11 = fullscreen,
-  Tab = fast forward. Gamepads work too (Start = options overlay).
+- Keys: arrows, Z / X = buttons 1 / 2, Enter = Pause, F1 = menu, F2 = side panel, Tab = fast forward,
+  F11 = fullscreen. Gamepads work too: L1 = menu, R1 = side panel, Select = map, Start = Pause,
+  R2 = fast forward, L2 = half speed. The menu's CONTROLS page lists everything.
 - Saves go to `Games/<platform>/<slug>/saves/`.
 
 ## Patched games (optional)

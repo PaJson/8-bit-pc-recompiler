@@ -4,8 +4,8 @@
  * Purely an observer: it reads the game's RAM (and the object table in ROM) once per frame through
  * the on_frame_post hook and never writes to the game, so gameplay is bit-identical to the ROM.
  *
- *  - The map is a page of the settings HUD (F1 / pad Back; opens on the MAP page inside a dungeon,
- *    pages switch with Left/Right on the tab row, Q/E, PgUp/PgDn or pad LB/RB). Outside a dungeon
+ *  - The map is a page of the overlay menu (F1 / pad L1, pad Select = straight to it;
+ *    Left/Right or X/Y = the places visited). Outside a dungeon
  *    the page shows the last dungeon visited. An optional side window shows the same map.
  *  - View options (HUD / ps_qol.ini): REVEAL = explored cells only | the whole floor; SECRETS =
  *    shown (secret walls, pits, chests and events are marked wherever the map is drawn, like the

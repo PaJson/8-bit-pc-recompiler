@@ -126,33 +126,44 @@ Start, P = Pause, UDLR; a directive holds keys until the next one.
   `glue_save_path()`, `glue_rom_path()`, `glue_rom_image()` (writable ROM view), `glue_add_rom_bank()`,
   `glue_is_gg()`.
 
-### Input, Pause, HUD keys
+### Input, Pause, menu keys
 
 - **Pause = NMI** (SMS only): a released -> pressed edge of `SMS_PAD_PAUSE` requests one NMI; recompiled
   path `take_nmi()` in `sms_sync` (IFF1 -> IFF2, push PC, `call_by_address(0x0066)`); hybrid / `--interp`
-  via superzazu `z80_gen_nmi`. Keys: Enter = Pause (GG: Start); pad Start = HUD in every SMS game; pad Back
-  = Pause in games without a side panel, the side panel toggle where there is one (PS), Pause in Golvellius
-  (`hud_set_back_pause(true)`). The `rand*.txt` scripts have no `P`.
-- Gamepad: SDL GameController, hot-plug; HUD navigation with hold-to-repeat (400 ms, then accelerating;
-  keyboard, D-pad and stick; SDL key repeat ignored). HUD buttons as on the SMS: pad A / Z / Enter / Space
-  confirm, pad B / X / Esc / Backspace back. TAB / pad RT = fast forward (`hud_set_turbo_speed`, default x4),
-  pad LT = x0.5; audio follows the speed (resampled, queue capped at 0.5 s).
+  via superzazu `z80_gen_nmi`. The `rand*.txt` scripts have no `P`.
+- **Gamepad mapping** (every game): D-pad / left stick; A / B = buttons 1 / 2; L1 = overlay menu; R1 = side
+  panel; Start = the console's Pause (GG: Start); Select = the menu's map; R2 held = fast forward
+  (`hud_set_turbo_speed`, default x4), L2 held = x0.5 (audio follows the speed: resampled, queue capped at
+  0.5 s); X / Y = the game's extra buttons (`hud_extra_buttons()`; in a game without `hud_set_shortcuts`
+  they double as buttons 1 / 2). Keyboard: arrows, Z / X, F1 menu, F2 panel, Enter = Pause, Tab, C / V =
+  extra buttons.
+- **In the menu**: D-pad / arrows; A / Z / Enter / Space confirm; B / X / Esc / Backspace back (closes from
+  the list); Start / L1 / F1 close; X / Y (Q / E) previous / next, L2 / R2 (- / =) zoom. Hold-to-repeat
+  (400 ms, then accelerating; keyboard, D-pad and stick; SDL key repeat ignored). Speed is 1x while open.
 - **Esc asks "QUIT THE GAME?"** (`g_quit_ask`, `hud_draw_quit_prompt`; the emulation pauses): Enter / Space
-  / Z / pad A quit, Esc / X / Backspace / F1 / pad B / Start / Back keep playing. The window's X / Alt+F4
+  / Z / pad A quit, Esc / X / Backspace / F1 / pad B / Start / Back / L1 keep playing (the menu's QUIT GAME
+  asks the same question). The window's X / Alt+F4
   close at once. Not in the GPU `--internal-scale` path.
 - F11 / Alt+Enter = fullscreen (desktop, letterboxed; black behind the letterbox).
 - A game closed by the player (no `--frames`, no route, no `SMS_STATS`) prints one line "game closed after
   N minutes; dispatch misses: n"; test runs print the full statistics. Exit code 0.
 - `SMS_FRONTEND_PID`: the runner hands the focus back to the launcher (`AllowSetForegroundWindow`).
 
-### HUD and side panel (`runner/hud.{c,h}`, `host_sdl.c`)
+### Overlay menu and side panel (`runner/hud.{c,h}`, `host_sdl.c`)
 
-- Pages: `hud_add_page`, `hud_add_page_ex(..., own_lr)` (Left / Right go to the page; only LB / RB, Q / E
-  switch tabs), `hud_add_option_page`, `hud_set_page_order` (by name; the built-in page is "OPTIONS"),
-  `hud_page_index`, `hud_set_open_page`, `hud_current_page`; option lists longer than the box scroll (cyan
-  triangles mark more). The tab strip scrolls to keep the selected tab centered. `hud_set_on_close`,
-  `hud_set_overlay` (one callback, drawn on a copy of each presented frame), `hud_extra_buttons()` (LB / C,
-  RB / V; cleared while the HUD is open).
+- Layout: a vertical list (RESUME, the pages, QUIT GAME) and the highlighted page in a box to its right.
+  A page draws beside the list as a preview (`hud_preview()`: leave out key hints), confirm / Right goes
+  inside; a **map page** takes the whole screen inside. With TEXT SIZE large the box is too narrow for drawn
+  pages: they show "A OPEN" and take the whole screen (CONTROLS draws itself at any width).
+- Own canvas: the game viewport x 1.5 (384 x 288, TEXT SIZE fine) or x 1 (large), dimmed game behind, shown
+  as a hi-res layer; layers a page queues in canvas units are mapped onto the viewport (`s_xf`). Headless /
+  GPU path: drawn straight into the frame.
+- Pages: `hud_set_options` (GAMEPLAY), `hud_add_option_page`, `hud_add_page`, `hud_add_map_page(name, draw,
+  key, back)`, `hud_set_page_back`, `hud_set_page_order` (by name), `hud_page_index`, `hud_set_open_page`;
+  up to 12. The engine adds CONTROLS (and DISPLAY if a game has none). Options have a help line; lists longer
+  than the box scroll (cyan triangles). `HUD_TEXT_SIZE_OPTION` + `g_hud_text_large` (each game keeps
+  `text_size` in its ini), `hud_set_shortcuts` (the "IN THE GAME" rows of CONTROLS), `hud_set_on_close`,
+  `hud_set_overlay` (one callback, drawn on a copy of each presented frame).
 - Side panel: `hud_set_panel`, `hud_set_panel_enabled`, `hud_toggle_panel` (+ `hud_set_on_panel_toggle`),
   `hud_has_panel`; 16:9 layout = game x3 + a 256 x 576 panel, the window width follows. The panel texture
   is scaled "sharp bilinear" (nearest to a whole multiple, then linear).
@@ -161,7 +172,7 @@ Start, P = Pause, UDLR; a directive holds keys until the next one.
   never thinner than 1 px), `hud_marker` (one snapped center for rim and fill), `hud_text_scaled`;
   `HUD_SPACE_GAME` / `HUD_SPACE_PANEL`. Drawn at the window's real resolution after the game / panel, then
   cleared; `hud_rect`s come after all images. Enlarging = nearest to a whole multiple, then linear;
-  shrinking = software area average; cached per `gen` (12 textures). GPU `--internal-scale` and headless
+  shrinking = software area average; cached per `gen` (16 textures). GPU `--internal-scale` and headless
   keep the software drawing.
 - Font ASCII 32..126 with descenders; `hud_set_logo` / `hud_draw_logo`.
 

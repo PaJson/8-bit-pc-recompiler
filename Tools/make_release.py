@@ -135,8 +135,9 @@ No games are included.
    built yet in one go, press A (pad X); Esc (pad B) stops it after the current game, a second press
    cancels that one too. Esc (pad B) during a single build cancels it.
 
-The games run in their own window. In a game: F1 (pad Start) opens the options / map overlay, Esc asks
-before quitting, Tab = fast forward, F11 = fullscreen.
+The games run in their own window. In a game: F1 (pad L1) opens the menu (options, maps, controls),
+F2 (pad R1) the side panel, pad Select the map, Enter (pad Start) is the console's Pause button, Tab (pad
+R2) = fast forward, F11 = fullscreen, Esc asks before quitting.
 
 Patched games (translations, Golvellius Plus)
   They need the original ROM and the patch file in ROMs\\sms\\Patches\\. Included:

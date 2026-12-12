@@ -228,6 +228,14 @@ void ps_items_hud_key(int key)
     s_cur = to;
 }
 
+/* Back: an item being moved is dropped where it is first */
+int ps_items_hud_back(void)
+{
+    if (s_held < 0) return 0;
+    s_held = -1;
+    return 1;
+}
+
 void ps_items_hud_draw(uint32_t *fb, int w, int h, int x0, int y0, int x1, int y1)
 {
     const uint32_t GREY = 0xFFA0A0B0, CYAN = 0xFF60D0FF, YEL = 0xFFFFE040, DIM = 0xFF606878, WHITE = 0xFFFFFFFF;

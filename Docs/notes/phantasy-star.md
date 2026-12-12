@@ -2,8 +2,8 @@
 
 Builds, ROM facts shared by every feature, testing and plans. The features have their own files:
 
-- `phantasy-star-maps.md`: dungeon map, overworld / town map, HUD MAP tab, side panel, save-slot preview
-- `phantasy-star-options.md`: HUD tabs and every option (multipliers, walking, vehicles, battle, FLY,
+- `phantasy-star-maps.md`: dungeon map, overworld / town map, menu MAP page, side panel, save-slot preview
+- `phantasy-star-options.md`: menu pages and every option (multipliers, walking, vehicles, battle, FLY,
   ITEMS, bug fixes, sound)
 
 Addresses are Rev A (ps1disasm labels) unless a build is named; other builds find the same code by byte
@@ -166,7 +166,7 @@ changes (the Switch EXP options are the emulator's):
   forward, L / R turn, A opens a door.
 - Boarding a vehicle by poke is not faithful: use the item (`--menu 2:0x21:0x22:480 --start 4800`, first
   step off the town tile).
-- RB / V outside battles is the quick hovercraft: a random soak with RB presses on a map sits in the
+- Y / V outside battles is the quick hovercraft: a random soak with Y presses on a map sits in the
   hovercraft (no encounters).
 - Road walk: poke `C2E9=01` + `C202=0E` on a map. Ship flight: `C2E9=81` + `C202=04`.
 - `Tools/sms/z80dis.c`: `z80dis <rom> <hexaddr> [count] [bank]` on the recompiler's decoder.

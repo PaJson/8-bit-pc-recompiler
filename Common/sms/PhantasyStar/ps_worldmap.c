@@ -628,7 +628,12 @@ void ps_worldmap_screen(int *sx, int *sy)
 }
 
 /* HUD page view: 0 = the surroundings of the party, 1 = the whole planet / town; Up/Down switch */
-void ps_worldmap_hud_key(int key) { if (key == HUD_KEY_UP || key == HUD_KEY_DOWN) g_view ^= 1; }
+void ps_worldmap_hud_key(int key)      /* zoom out = the whole planet, zoom in = the area, confirm = the other one */
+{
+    if (key == HUD_KEY_ZOOM_OUT) g_view = 1;
+    else if (key == HUD_KEY_ZOOM_IN) g_view = 0;
+    else if (key == HUD_KEY_SELECT) g_view ^= 1;
+}
 
 /* tileset of a map number (LABEL_DC1; 0..3 planets, 4..23 towns), -1 if unknown */
 #define N_MAPS 24                                   /* LABEL_DC1 has 24 entries (LABEL_DD9 follows) */
@@ -715,7 +720,7 @@ static void hud_draw_impl(uint32_t *fb, int w, int h, int x0, int y0, int x1, in
         {
             const char *all = planet ? "PLANET" : "TOWN";
             hud_text(fb, w, h, tx, ty, whole ? all : "AREA", YEL); ty += 9;
-            hud_text(fb, w, h, tx, ty, "UP/DOWN", GREY); ty += 9;
+            hud_text(fb, w, h, tx, ty, "L2/R2", GREY); ty += 9;
             char b2[16]; snprintf(b2, sizeof b2, "= %s", whole ? "AREA" : all);
             hud_text(fb, w, h, tx, ty, b2, GREY); ty += 14;
         }

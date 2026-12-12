@@ -1,7 +1,7 @@
 /*
  * gv_qol.c - Golvellius (USA, Europe, Brazil), CRC32 A51376FE: quality-of-life options and fixes.
  * Every option defaults to the original game; settings in gv_qol.ini (working directory = the game
- * folder, or $GV_QOL_INI), changed in the HUD (F1 / pad Start), saved when the HUD closes.
+ * folder, or $GV_QOL_INI), changed in the menu (F1 / pad L1), saved when it closes.
  *
  *  MAP FIXES (SMS Power "Golvellius SMS Bugfix" v1.1, our own runtime version): two bytes of the
  *    7-byte room table in bank 5, read from the ROM at every screen change, so they are patched
@@ -34,13 +34,13 @@
  *    follow ($C813 = 1, mode $11, +$1D = $FF, +$1E = 0).
  *  KEEP GOLD: a continue halves the gold (asset $79, bank 7 $8014) at $1334 (LAST GAME CONTINUE) and
  *    $136D (PASSWORD CONTINUE); the hooks skip it (-> $1377).
- *  FAST FORWARD: speed while TAB / pad RT is held (engine hud_set_turbo_speed; LT = x0.5).
+ *  FAST FORWARD: speed while TAB / pad R2 is held (engine hud_set_turbo_speed; L2 = x0.5).
  *  MULTIPLIERS tab (x0..x10): DAMAGE DEALT ($33EE), DAMAGE RECEIVED ($37D8, healing unchanged),
  *    GOLD DROPS ($35EA, 6-digit BCD add, the game's GOLD MAX cap still applies).
  *  DINA'S PAYOUT 150 / 2600 (bank 7 $914C), MAP TELEPORT off / visited screens / visited password
  *    caves (MAP tab, zoomed screen, B twice; done at the main loop head $0435 the way $042F loads a
  *    screen), SOUND tab OVERWORLD MUSIC (auto or a theme unlocked by sword + shield, $19FE; switched
- *    live at $0435), SIDE PANEL (gv_panel.c: surroundings, gold, power, world map; F2; pad Back stays
+ *    live at $0435), SIDE PANEL (gv_panel.c: surroundings, gold, power, world map; F2 / pad R1; pad Start =
  *    the console's Pause).
  *  TEXT FIXES (own, user decision 2026-11-16): the 5 certain typos of the English ROM, each the same
  *    length, found by their original bytes (no file needed): Winkle's "PASSWARD" (text $03), three
@@ -60,7 +60,7 @@
  *    the multipliers itself (title -> OPTIONS), so the HUD leaves them out (no MULTIPLIERS tab; user
  *    2026-11-17: no duplicate settings) and our versions (ROM-image patches, hooks, ini keys) are off. Its
  *    save slots replace PASSWORD SAVE SLOTS; gv_slots.c makes the maps follow them.
- *    Test env GV_HUD_PAGE=<tab> (the tab the HUD opens on), GV_HUD_OPEN=<frame> + GV_HUD_OPTKEYS=<U D ...>.
+ *    Test env GV_HUD_PAGE=<tab> (the tab the HUD opens on), GV_HUD_OPEN=<frame> + GV_HUD_OPTKEYS=<U D L R S B>.
  */
 #include <stdint.h>
 #include <stdbool.h>
@@ -184,6 +184,7 @@ static void load_config(void)
         else if (!strcmp(key, "gold_multiplier")) s_gold_i = v < 0 ? 0 : v > 10 ? 10 : (int)v;
         else if (!strcmp(key, "dina_2600")) s_dina_i = v != 0;
         else if (!strcmp(key, "side_panel")) s_panel_i = v != 0;
+        else if (!strcmp(key, "text_size")) g_hud_text_large = v != 0;
         else if (!strcmp(key, "dungeon_map_whole")) gv_cave_reveal = v != 0;
         else if (!strcmp(key, "cave_info_all")) gv_cave_info_all = v != 0;
         else if (!strcmp(key, "teleport")) s_tp_i = v < 0 ? 0 : v > 2 ? 2 : (int)v;
@@ -205,18 +206,19 @@ static void load_config(void)
 static void save_config(void)
 {
     FILE *f = safe_fopen_w(s_ini, "w"); if (!f) return;   /* "<ini>.tmp", swapped in when complete */
-    fprintf(f, "; Golvellius options (also in game: F1 / gamepad Start). 0 = original game.\n");
+    fprintf(f, "; Golvellius options (also in game: F1 / gamepad L1). 0 = original game.\n");
     if (s_plus) fprintf(f, "; Golvellius Plus: TEXT FIXES, MAP FIXES, SWORD HIT FIX, SWORD REACH, CAVE DOWN SPEED, OVERWORLD SPEED,\n"
                        ";   EASY CAVE ENTRY, KEEP GOLD and the multipliers are the ROM's own options (title -> OPTIONS), kept in the battery save\n");
     if (!s_plus) fprintf(f, "map_fixes      = %d     ; 1 = screen C5 gets its own room, screen H5 the right cave graphic (SMS Power bug fix)\n", s_mapfix_i);
     if (!s_plus) fprintf(f, "sword_hit_fix  = %d     ; 1 = every sword swing can hit (original: every other swing only stuns)\n", s_hitfix_i);
-    if (!s_plus) fprintf(f, "remember_password = %d  ; 1 = passwords are saved with their maps: slot 0 = autosave, 1-5 = LB/RB in Winkle's cave and on the password screen\n", s_pw_i);
+    if (!s_plus) fprintf(f, "remember_password = %d  ; 1 = passwords are saved with their maps: slot 0 = autosave, 1-5 = pad X / Y in Winkle's cave and on the password screen\n", s_pw_i);
     if (!s_plus) fprintf(f, "text_fixes     = %d     ; 1 = the 5 typos fixed: PASSWARD, 3 x GOLD for FIND, DESGINED (credits)\n", s_tfix_i);
     fprintf(f, "cave_info_all  = %d     ; MAP tab / panel: 0 = area names of visited screens, caves you have been inside, 1 = everything (spoiler)\n", gv_cave_info_all);
     if (!s_plus) fprintf(f, "damage_dealt   = %-5d ; sword damage to enemies x0..x10 (1 = original)\n", s_dealt_i);
     if (!s_plus) fprintf(f, "damage_received = %-4d ; damage you take x0..x10 (1 = original; healing is not changed)\n", s_recv_i);
     if (!s_plus) fprintf(f, "gold_multiplier = %-4d ; gold dropped by enemies x0..x10 (1 = original; GOLD MAX still caps it)\n", s_gold_i);
-    fprintf(f, "side_panel     = %d     ; widescreen window with a side panel: the surrounding screens, gold, power (F2)\n", s_panel_i);
+    fprintf(f, "side_panel     = %d     ; widescreen window with a side panel: the surrounding screens, gold, power (F2 / pad R1)\n", s_panel_i);
+    fprintf(f, "text_size      = %d     ; overlay menu text: 0 = fine, 1 = large\n", g_hud_text_large);
     fprintf(f, "dungeon_map_whole = %d  ; dungeon map (side panel / MAP tab): 0 = the parts you have seen, 1 = the whole dungeon\n", gv_cave_reveal);
     fprintf(f, "dina_2600      = %d    ; 1 = Dina pays 2600 gold instead of 150 (amount from Alianger's hack)\n", s_dina_i);
     fprintf(f, "teleport       = %d     ; MAP tab teleport: 0 off, 1 to visited screens, 2 to visited password caves\n", s_tp_i);
@@ -229,7 +231,7 @@ static void save_config(void)
     fprintf(f, "fm_sound       = %d     ; sound chip: 0 = PSG (original: Western consoles have no FM unit), 1 = FM (Japanese FM Sound Unit)\n", s_fm_i);
     fprintf(f, "music_volume   = %-5d ; music volume in percent (0..100)\n", s_bgm_i);
     fprintf(f, "sfx_volume     = %-5d ; sound effects volume in percent (0..100)\n", s_sfx_i);
-    fprintf(f, "fast_forward   = %-5g ; speed while TAB / pad RT is held: 0.5, 1, 2 or 4 (pad LT = x0.5)\n", k_ff_vals[s_ff_i]);
+    fprintf(f, "fast_forward   = %-5g ; speed while TAB / pad R2 is held: 0.5, 1, 2 or 4 (pad L2 = x0.5)\n", k_ff_vals[s_ff_i]);
     safe_fclose(f, s_ini);
 }
 
@@ -258,35 +260,35 @@ static int open_page(void)
 static void on_ff(void) { hud_set_turbo_speed(k_ff_vals[s_ff_i]); }
 /* the game options first, in the order of the Golvellius Plus OPTIONS page, then the PC-only ones */
 static HudOption k_opts[] = {          /* not const: TEXT FIXES gets k_notfound on another ROM */
-    { "TEXT FIXES",     k_onoff,    2, &s_tfix_i,   on_typo },
-    { "MAP FIXES",      k_onoff,    2, &s_mapfix_i, on_map_fix },
-    { "SWORD HIT FIX",  k_onoff,    2, &s_hitfix_i, NULL },
-    { "SWORD REACH",    k_reach,    3, &s_reach_i,  NULL },
-    { "CAVE DOWN SPEED", k_speed,   3, &s_down_i,   NULL },
-    { "OVERWORLD SPEED", k_speed,   3, &s_walk_i,   NULL },
-    { "EASY CAVE ENTRY", k_easy,    3, &s_easy_i,   NULL },
-    { "KEEP GOLD",      k_onoff,    2, &s_keep_i,   NULL },
-    { "FAST FORWARD",   k_ff_names, 4, &s_ff_i,     on_ff },
-    { "SIDE PANEL",     k_onoff,    2, &s_panel_i,  on_panel },
-    { "DUNGEON MAP",    k_dmap,     2, &gv_cave_reveal, NULL },
-    { "CAVE INFO",      k_cinfo,    2, &gv_cave_info_all, NULL },
-    { "PASSWORD SAVE SLOTS", k_onoff, 2, &s_pw_i,   NULL },
-    { "DINA'S PAYOUT",  k_dina,     2, &s_dina_i,   NULL },
-    { "MAP TELEPORT",   k_tp,       3, &s_tp_i,     NULL },
+    { "TEXT FIXES",     k_onoff,    2, &s_tfix_i,   on_typo, "Fixes five typos in the game's texts." },
+    { "MAP FIXES",      k_onoff,    2, &s_mapfix_i, on_map_fix, "Own room for screen C5, right cave picture on H5." },
+    { "SWORD HIT FIX",  k_onoff,    2, &s_hitfix_i, NULL, "Every swing can hit (original: every other stuns)." },
+    { "SWORD REACH",    k_reach,    3, &s_reach_i,  NULL, "A wider area for the sword's hits." },
+    { "CAVE DOWN SPEED", k_speed,   3, &s_down_i,   NULL, "Moving down in the top-down caves." },
+    { "OVERWORLD SPEED", k_speed,   3, &s_walk_i,   NULL, "Walking speed on the overworld." },
+    { "EASY CAVE ENTRY", k_easy,    3, &s_easy_i,   NULL, "Enter a cave without lining up exactly." },
+    { "KEEP GOLD",      k_onoff,    2, &s_keep_i,   NULL, "A continue keeps all the gold (original: half)." },
+    { "PASSWORD SAVE SLOTS", k_onoff, 2, &s_pw_i,   NULL, "Passwords saved with their maps. X / Y: slot." },
+    { "DINA'S PAYOUT",  k_dina,     2, &s_dina_i,   NULL, "What Dina pays." },
+    { "MAP TELEPORT",   k_tp,       3, &s_tp_i,     NULL, "Teleport from the map: zoom a screen, then A." },
 };
+static const HudOption k_display_opts[] = {
+    { "SIDE PANEL",     k_onoff,    2, &s_panel_i,  on_panel, "Surroundings, gold and power. Also R1." },
+    { "FAST FORWARD",   k_ff_names, 4, &s_ff_i,     on_ff, "Speed while R2 (Tab) is held." },
+    HUD_TEXT_SIZE_OPTION,
+    { "DUNGEON MAP",    k_dmap,     2, &gv_cave_reveal, NULL, "The parts you have seen or the whole dungeon." },
+    { "CAVE INFO",      k_cinfo,    2, &gv_cave_info_all, NULL, "Caves you have entered, or everything (spoiler)." },
+};
+static const HudShortcut k_shortcuts[] = { { "X / Y", "SAVE SLOT", "C / V" } };
 static const HudOption k_mult_opts[] = {
-    { "GOLD DROPS",      k_mult, 11, &s_gold_i,  NULL },
-    { "DAMAGE DEALT",    k_mult, 11, &s_dealt_i, NULL },
-    { "DAMAGE RECEIVED", k_mult, 11, &s_recv_i,  NULL },
+    { "GOLD DROPS",      k_mult, 11, &s_gold_i,  NULL, "Gold dropped by enemies. X1 is the original." },
+    { "DAMAGE DEALT",    k_mult, 11, &s_dealt_i, NULL, "Sword damage to enemies." },
+    { "DAMAGE RECEIVED", k_mult, 11, &s_recv_i,  NULL, "Damage you take." },
 };
 /* Golvellius Plus: only what the ROM cannot do (the rest is on its title -> OPTIONS page) */
 static HudOption k_opts_plus[] = {
-    { "FAST FORWARD",   k_ff_names, 4, &s_ff_i,     on_ff },
-    { "SIDE PANEL",     k_onoff,    2, &s_panel_i,  on_panel },
-    { "DUNGEON MAP",    k_dmap,     2, &gv_cave_reveal, NULL },
-    { "CAVE INFO",      k_cinfo,    2, &gv_cave_info_all, NULL },
-    { "DINA'S PAYOUT",  k_dina,     2, &s_dina_i,   NULL },
-    { "MAP TELEPORT",   k_tp,       3, &s_tp_i,     NULL },
+    { "DINA'S PAYOUT",  k_dina,     2, &s_dina_i,   NULL, "What Dina pays." },
+    { "MAP TELEPORT",   k_tp,       3, &s_tp_i,     NULL, "Teleport from the map: zoom a screen, then A." },
 };
 static bool s_music_dirty;
 static void on_music(void) { s_music_dirty = true; }
@@ -340,10 +342,10 @@ static void sound_frame(void)
 static void on_volume_changed(void) { sound_frame(); }
 static const char *k_chip[] = { "PSG (ORIGINAL)", "FM" };
 static HudOption k_sound_opts[] = {
-    { "SOUND CHIP",      k_chip, 2,   &s_fm_i,    NULL },          /* switched in gv_snd_update */
-    { "OVERWORLD MUSIC", k_music, 6, &s_music_i, on_music },
-    { "MUSIC",           k_pct, 101, &s_bgm_i,   on_volume_changed },
-    { "SOUND EFFECTS",   k_pct, 101, &s_sfx_i,   on_volume_changed },
+    { "SOUND CHIP",      k_chip, 2,   &s_fm_i,    NULL, "PSG is the original, FM the Japanese sound unit." },          /* switched in gv_snd_update */
+    { "OVERWORLD MUSIC", k_music, 6, &s_music_i, on_music, "The game's choice, or an unlocked theme." },
+    { "MUSIC",           k_pct, 101, &s_bgm_i,   on_volume_changed, "Volume of the music." },
+    { "SOUND EFFECTS",   k_pct, 101, &s_sfx_i,   on_volume_changed, "Volume of the sound effects." },
 };
 
 /* ==== MULTIPLIERS, DINA, OVERWORLD MUSIC, MAP TELEPORT ([insn_hooks]; all return 0 = original) ==== */
@@ -900,14 +902,18 @@ void gv_on_frame_post(uint64_t frame)
     {   static long mf = -2; static int mv;              /* test: GV_MUSIC_TEST=<frame>:<option 0..5> */
         if (mf == -2) { const char *e = getenv("GV_MUSIC_TEST"); mf = -1; if (e) sscanf(e, "%ld:%d", &mf, &mv); }
         if (mf >= 0 && frame == (uint64_t)mf) { s_music_i = mv; s_music_dirty = true; } }
-    {   /* test: GV_HUD_OPEN=<frame> opens the HUD (window tests: SMS_WINDOW_SHOT + _EXIT); GV_HUD_OPTKEYS=<U D ...>
-           = keys sent right after (option pages) */
+    {   /* test: GV_HUD_OPEN=<frame> opens the HUD (window tests: SMS_WINDOW_SHOT + _EXIT); GV_HUD_OPTKEYS=<U D L R S B>
+           = keys sent right after */
         static long ho = -2;
         if (ho == -2) { const char *e = getenv("GV_HUD_OPEN"); ho = e ? atol(e) : -1; }
         if (ho >= 0 && frame == (uint64_t)ho && !hud_is_open()) {
             hud_key(HUD_KEY_TOGGLE);
             for (const char *k = getenv("GV_HUD_OPTKEYS"); k && *k; k++)
-                if (*k == 'U' || *k == 'D') hud_key(*k == 'U' ? HUD_KEY_UP : HUD_KEY_DOWN);
+                switch (*k) {                          /* S = confirm, B = back */
+                case 'U': hud_key(HUD_KEY_UP); break;     case 'D': hud_key(HUD_KEY_DOWN); break;
+                case 'L': hud_key(HUD_KEY_LEFT); break;   case 'R': hud_key(HUD_KEY_RIGHT); break;
+                case 'S': hud_key(HUD_KEY_SELECT); break; case 'B': hud_key(HUD_KEY_BACK); break;
+                }
         }
     }
     static long at = -2;
@@ -964,14 +970,15 @@ void gv_on_post_reset(void)
         if (!pages) { pages = true;
             if (!s_plus) hud_add_option_page("MULTIPLIERS", k_mult_opts, (int)(sizeof k_mult_opts / sizeof k_mult_opts[0]));
             for (int i = 0; i <= 100; i++) { snprintf(s_pct_buf[i], sizeof s_pct_buf[i], "%d%%", i); k_pct[i] = s_pct_buf[i]; }
+            hud_add_option_page("DISPLAY", k_display_opts, (int)(sizeof k_display_opts / sizeof k_display_opts[0]));
+            if (!s_plus) hud_set_shortcuts(k_shortcuts, 1);
             hud_add_option_page("SOUND", k_sound_opts, (int)(sizeof k_sound_opts / sizeof k_sound_opts[0])); } }
-    {   static const char *const order[] = { "MAP", "OPTIONS", "MULTIPLIERS", "SOUND" };
-        hud_set_page_order(order, 4); }
+    {   static const char *const order[] = { "MAP", "GAMEPLAY", "MULTIPLIERS", "DISPLAY", "SOUND" };
+        hud_set_page_order(order, 5); }
     find_pw_caves();
     music_names();
     hud_set_open_page(open_page);
     hud_set_panel(gv_panel_draw);                     /* surroundings, gold, power (gv_panel.c) */
     hud_set_panel_enabled(s_panel_i != 0);
     hud_set_on_panel_toggle(on_panel_toggled);
-    hud_set_back_pause(true);                         /* pad Back stays the console's Pause (user) */
 }

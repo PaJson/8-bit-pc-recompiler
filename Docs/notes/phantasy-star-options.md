@@ -6,21 +6,19 @@ folder the game runs from (`Games/sms/<slug>/`, or `$PS_QOL_INI`), written when 
 comments in `ps_qol.ini.sample`. RAM / ROM facts are in `phantasy-star.md`, maps in
 `phantasy-star-maps.md`.
 
-## HUD
+## Menu
 
-- Tabs (`hud_set_page_order`): MAP, FLY, ITEMS, OPTIONS, MULTIPLIERS, SOUND, BUTTONS. The HUD always opens
-  on MAP.
-- F1 or pad Start opens the HUD (Start is free because the SMS Pause button is not emulated and PS
-  registers a side panel); pad Back / F2 toggle the side panel (`hud_toggle_panel()`, PS saves
+- Pages (`hud_set_page_order`): MAP, FLY, ITEMS, GAMEPLAY, MULTIPLIERS, DISPLAY, SOUND, then the engine's
+  CONTROLS. The menu always opens with MAP highlighted. DISPLAY = SIDE PANEL, MAP SIDE WINDOW, FAST FORWARD,
+  TEXT SIZE, MAP REVEAL, MAP SECRETS.
+- Keys and pad: `engine.md`. F2 / pad R1 toggle the side panel (`hud_toggle_panel()`, PS saves
   `side_panel` in the ini).
-- BUTTONS tab (`buttons_draw` in `ps_qol.c`): pad + keyboard table incl. speeds (the current FAST FORWARD
-  value), vehicles, fullscreen and HUD keys.
-- FAST FORWARD (OPTIONS, ini `fast_forward` = 0.5 / 1 / 2 / 4, default 4): speed while TAB / pad RT is
-  held (engine `hud_set_turbo_speed`); pad LT = always x0.5.
-- Pad LB / key C and RB / key V: quick vehicles on maps, auto attack in battles (below; engine
-  `hud_extra_buttons()`, cleared while the HUD is open).
+- FAST FORWARD (DISPLAY, ini `fast_forward` = 0.5 / 1 / 2 / 4, default 4): speed while TAB / pad R2 is
+  held (engine `hud_set_turbo_speed`); pad L2 = always x0.5.
+- Pad X / key C and Y / key V: quick vehicles on maps, auto attack in battles (below; engine
+  `hud_extra_buttons()`, cleared while the menu is open).
 
-## MULTIPLIERS tab
+## MULTIPLIERS page
 
 - **EXP** x0..x100 (ini `exp_multiplier`): the reward `$C2D0` is scaled at battle setup (clamped to 16
   bits). `CalculateExp` returns on 16-bit overflow BEFORE the level check (`ret c`), so hook `ps_exp_add`
@@ -34,7 +32,7 @@ comments in `ps_qol.ini.sample`. RAM / ROM facts are in `phantasy-star.md`, maps
   15B2 + enemy magic LABEL_1443 / 1505). Hook `ps_damage` (group "damage") does the add with the scaled
   damage (same flags; 0 = HP unchanged, carry set) and resumes at the `jr c`.
 
-## OPTIONS tab
+## GAMEPLAY page
 
 - **ENCOUNTERS** none / 25 .. 200 % (ini `encounter_percent`): the overworld rate table (ROM file `$C000`
   = bank 3 `$8000`, 3 maps x 64 areas x (rate, zone); same offset in every PS ROM, a 16-byte signature is
@@ -66,8 +64,8 @@ comments in `ps_qol.ini.sample`. RAM / ROM facts are in `phantasy-star.md`, maps
   a,(Interaction_Type)`): the game's water search LABEL_76C1 by `call_by_address` (push a dummy return
   address first: generated functions pop it), else the Land Rover's search LABEL_7656 (shifts the party up
   to one cell); both fail -> original "will do no good here".
-- **Quick vehicles** (no option; LB / C = Land Rover, or the Ice Digger on Dezoris if owned; in a land
-  vehicle = get out; RB / V = hovercraft / get out): `ps_vehicle_go`, called first in the `ps_fly_go` hook
+- **Quick vehicles** (no option; X / C = Land Rover, or the Ice Digger on Dezoris if owned; in a land
+  vehicle = get out; Y / V = hovercraft / get out): `ps_vehicle_go`, called first in the `ps_fly_go` hook
   (standing still on a map). The game's own rules of `ItemUse_LandRover` / `_Hovercraft` / `_IceDigger` and the
   get-out branch of PlayerMenu_Item (planet only, item owned, LABEL_7656 / LABEL_76C1 (+7656 with
   HOVERCRAFT ON LAND) / exit LABEL_7732, found by `3a d7 c2 e6 03 4f 87 81 87 4f 06 08`; `$C2D7 = $C810`
@@ -75,13 +73,13 @@ comments in `ps_qol.ini.sample`. RAM / ROM facts are in `phantasy-star.md`, maps
   fade, no text box). Using another vehicle's item while driving = the game's direct switch. **Never zero
   `$C300 / $C304`** (LoadInteraction does, but they are the VDP scroll shadows: the picture jumps during
   the fade); LoadMap sets them itself.
-- **FLY LIST** = VISITED / ALL (ini `fly_list_all`), **FLY COST** = SPELL / FREE (ini `fly_free`): see FLY tab.
+- **FLY LIST** = VISITED / ALL (ini `fly_list_all`), **FLY COST** = SPELL / FREE (ini `fly_free`): see FLY page.
 - **ORIGINAL BUG FIXES** (ini `bug_fixes`): see below.
 - SIDE PANEL, MAP REVEAL, MAP SECRETS, MAP SIDE WINDOW: `phantasy-star-maps.md`.
 
 ## Battle auto attack
 
-In a battle RB / V = auto attack on, LB / C = off; overlay "AUTO ATTACK: ON" top left (engine
+In a battle Y / V = auto attack on, X / C = off; overlay "AUTO ATTACK: ON" top left (engine
 `hud_set_overlay()`). Hooks, groups "battle" / "battle (2.5)":
 
 - `ps_battle_begin` at LABEL_100F (observe: in battle, auto off).
@@ -99,10 +97,10 @@ In a battle RB / V = auto attack on, LB / C = off; overlay "AUTO ATTACK: ON" top
   67 c2 cd .. .. cd .. .. cd .. .. 21 a0 c2 06 0c`) skips the matching restore (restoring buffers not
   saved this round would draw stale tiles).
 - Off when all 8 enemy HP bytes (`$C441 + 16 n`, the battle loop's own victory test) are 0, before the
-  victory texts; RB / LB do nothing until the next battle. Running away / defeat: off at the next walking
+  victory texts; X / Y do nothing until the next battle. Running away / defeat: off at the next walking
   step (`ps_items_walk_mark` calls `ps_battle_walking`). Victory messages still wait for a button.
 
-## FLY tab (`ps_fly.c`)
+## FLY page (`ps_fly.c`)
 
 - The game's Fly = Alis's 2nd map spell (known if `$C40F` >= 2), MP cost `MPCostData[$12]` = 8; LABEL_2140
   refuses if `Interaction_Type` = 0, else `$C2D8 = 8` -> menu exit LABEL_1C15: Game_mode 8, `$C30E` = 0,
@@ -125,7 +123,7 @@ In a battle RB / V = auto attack on, LB / C = off; overlay "AUTO ATTACK: ON" top
   `$E6`), Roadpass Jail (`$15` / `$9C`), Credits Dungeon (`$3C` / `$F7`). Not checked: the names of the
   Dezoris paths 2 / 5 (guessed from the layout parts).
 
-## ITEMS tab (`ps_items.c`)
+## ITEMS page (`ps_items.c`)
 
 - Sort (by item id or name) and move (confirm = pick up / put down) the 24 inventory slots; only the order
   changes, so saves stay compatible; equipped items are not in the inventory.
@@ -181,7 +179,7 @@ One option, four parts (all hooks only observe):
   Japan-based patches, and AGES En bank 32; entries `$8052 / $8000 / $801F`; FM or PSG by RAM `$C000`,
   which the Japanese boot code sets from its FM detection via port `$F2` at `$03A4`). Brazil's bank 12 is
   its own WEST variant (native only).
-- **SOUND CHIP** (SOUND tab, ini `sound_chip = fm | psg | psg_western`; absent = the ROM's own: Western
+- **SOUND CHIP** (SOUND page, ini `sound_chip = fm | psg | psg_western`; absent = the ROM's own: Western
   ROMs PSG WEST, Japanese / AGES FM): FM (JP, `$C000` = 1, port `$F2` = 1), PSG (JP, `$C000` = 0, `$F2` =
   0), PSG WEST (WEST, `$F2` = 0). A mode is offered if its bank is in the ROM or in another .sms in the ROM's
   folder (or one level of subfolders, e.g. `ROMs/sms/Patched`); the ROM's own is marked ORIGINAL; the row
@@ -213,7 +211,7 @@ One option, four parts (all hooks only observe):
 
 - `PS_DAMAGE_LOG=1` (`[dmg]` per hook call, `[hp]` per HP change), `PS_RUN_LOG=1` (the verdict one frame
   later: `$C267` = 5 got away), `PS_FIX_LOG=1`, `PS_HOVER_LOG=1`, `PS_VEH_LOG=1`, `PS_VEH_PRESS=frame:n,...`
-  (1 = LB, 2 = RB), `PS_BATTLE_LOG=1`, `PS_ITEMS_LOG=1`, `PS_FLY_DEBUG=1` (FLY table, flights, the route
+  (1 = X, 2 = Y), `PS_BATTLE_LOG=1`, `PS_ITEMS_LOG=1`, `PS_FLY_DEBUG=1` (FLY table, flights, the route
   record during a ship flight).
 - `PS_SND_LOG=1`, `PS_SND_DEBUG=1`, `PS_SOUND_CHIP=fm|psg|psg_western`, `PS_SOUND_SWITCH=<vblank n>:<mode>`.
 - Engine: `SMS_FMLOG=<file>` (every FM register write + pc), `SMS_PSGLOG_IX=<file>` (PSG writes `frame pc

@@ -343,7 +343,7 @@ void ps_panel_frame(uint64_t frame)
             if (strcmp(cur, last)) { fprintf(stderr, "[hit] %llu %s\n", (unsigned long long)frame, cur); memcpy(last, cur, sizeof last); }
         }
     }
-    {   /* test: PS_PANEL_TOGGLE=<n> flips the panel at frame n (as pad Back / F2 do) */
+    {   /* test: PS_PANEL_TOGGLE=<n> flips the panel at frame n (as pad R1 / F2 do) */
         static long tog = -2;
         if (tog == -2) { const char *t = getenv("PS_PANEL_TOGGLE"); tog = t ? atol(t) : -1; }
         if (tog >= 0 && frame == (uint64_t)tog) hud_toggle_panel();
@@ -352,14 +352,16 @@ void ps_panel_frame(uint64_t frame)
         if (hop == -2) { const char *t = getenv("PS_HUD_OPEN"); hop = t ? atol(t) : -1; }
         if (hop >= 0 && frame == (uint64_t)hop && !hud_is_open()) {
             hud_key(HUD_KEY_TOGGLE);
-            /* PS_HUD_KEYS: keys sent right after opening: U D L R = directions, [ ] = page prev / next,
+            /* PS_HUD_KEYS: keys sent right after opening: U D L R = directions, [ ] = previous / next map, - + = zoom, B = back,
                S = confirm, C = close */
             const char *k = getenv("PS_HUD_KEYS");
             for (; k && *k; k++)
                 switch (*k) {
                 case 'U': hud_key(HUD_KEY_UP); break;     case 'D': hud_key(HUD_KEY_DOWN); break;
                 case 'L': hud_key(HUD_KEY_LEFT); break;   case 'R': hud_key(HUD_KEY_RIGHT); break;
-                case '[': hud_key(HUD_KEY_PAGE_PREV); break; case ']': hud_key(HUD_KEY_PAGE_NEXT); break;
+                case '[': hud_key(HUD_KEY_PREV); break;   case ']': hud_key(HUD_KEY_NEXT); break;
+                case '-': hud_key(HUD_KEY_ZOOM_OUT); break; case '+': hud_key(HUD_KEY_ZOOM_IN); break;
+                case 'B': hud_key(HUD_KEY_BACK); break;
                 case 'S': hud_key(HUD_KEY_SELECT); break; case 'C': hud_key(HUD_KEY_CLOSE); break;
                 }
         }
