@@ -11,6 +11,7 @@ damage_received    = 1      ; damage the party takes: same steps, 1 = original, 
 
 ; GAMEPLAY and DISPLAY pages
 encounter_percent  = 100    ; random encounter chance: 100 = original, 50 = half, 0 = none (up to 200)
+unlimited_meseta   = 0      ; 1 = shops, healers and other fees take no meseta (what you have stays)
 walk_speed         = 1      ; 1 = original, 2 or 4 = faster walking on maps (vehicles: x2 max); all builds except the 2.5 retranslations
 fast_forward       = 4      ; speed while TAB / gamepad R2 is held: 0.5 (slow motion), 1, 2 or 4 (gamepad L2 is always x0.5)
 side_panel         = 0      ; 1 = widescreen window with a side panel: party, meseta, map (like SEGA AGES; also gamepad R1 / F2)

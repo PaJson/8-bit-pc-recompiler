@@ -8,6 +8,7 @@
  *
  *     exp_multiplier     = 1       ; battle EXP reward x N (0..100, 0 = none)
  *     meseta_multiplier  = 1       ; battle Meseta reward x N (0..100, 0 = none)
+ *     unlimited_meseta   = 0       ; 1 = buying costs nothing (the meseta you have stays)
  *     damage_dealt       = 1       ; damage the party deals x N (0, 0.25 .. 10)
  *     damage_received    = 1       ; damage the party takes x N (0 = invincible, 0.25 .. 10)
  *     encounter_percent  = 100     ; random-encounter chance, 100 = original, 50 = half, 0 = none
@@ -108,6 +109,7 @@ static int nearest_dmg(double v) { int b = 0; for (int i = 1; i < N_DMG; i++) if
 static int s_exp_i = 1, s_mes_i = 1, s_enc_i = 4, s_map_i = 0;   /* map side window off: the map is a HUD page */
 static int s_walk_i = 0;                       /* walk speed: 0 = x1 (original), 1 = x2, 2 = x4 */
 static int s_reveal_i = 0, s_secrets_i = 1;    /* dungeon map: explored / whole floor; secrets hidden / shown */
+static int s_freepay_i = 0;                    /* UNLIMITED MESETA: off / on (ps_pay) */
 static int s_panel_i = 0;                      /* widescreen side panel (party, meseta, map) off / on */
 static int s_hover_i = 0;                      /* hovercraft also drives on land: off / on */
 static int s_diag_i = 0;                       /* DIAGONAL WALKING: off / on */
@@ -171,6 +173,7 @@ static void load_config(void)
         double v = atof(val);
         if (!strcmp(key, "exp_multiplier") && v >= 0) s_exp_i = nearest_mult(v);
         else if (!strcmp(key, "meseta_multiplier") && v >= 0) s_mes_i = nearest_mult(v);
+        else if (!strcmp(key, "unlimited_meseta")) s_freepay_i = v != 0;
         else if (!strcmp(key, "damage_dealt") && v >= 0) s_dealt_i = nearest_dmg(v);
         else if (!strcmp(key, "damage_received") && v >= 0) s_recv_i = nearest_dmg(v);
         else if (!strcmp(key, "automap")) s_map_i = v != 0;
@@ -209,6 +212,7 @@ static void save_config(void)
     fprintf(f, "; Phantasy Star QoL options (also editable in game: F1 / gamepad L1). Original game = 1.0 / 100.\n");
     fprintf(f, "exp_multiplier     = %-6u ; battle EXP reward multiplier (0..100, 0 = none)\n", exp_mult());
     fprintf(f, "meseta_multiplier  = %-6u ; battle Meseta reward multiplier (0..100, 0 = none)\n", mes_mult());
+    fprintf(f, "unlimited_meseta   = %d      ; 1 = shops, healers and other fees take no meseta (what you have stays)\n", s_freepay_i);
     fprintf(f, "damage_dealt       = %-6g ; damage the party deals: 1 = original (0, 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 5, 10)\n", k_dmg_vals[s_dealt_i] / 100.0);
     fprintf(f, "damage_received    = %-6g ; damage the party takes: 1 = original, 0 = invincible\n", k_dmg_vals[s_recv_i] / 100.0);
     fprintf(f, "encounter_percent  = %d      ; random encounter chance: 100 = original, 50 = half, 0 = none\n", enc_pct());
@@ -411,6 +415,17 @@ int ps_run_away(void)
         s_run_check = glue_frame_count() + 1;
     }
     return go;
+}
+/* [insn_hooks] every `ld hl,($C4E0) ; or a ; sbc hl,de` (8 sites: shops, healers, tolls, passport and the
+   other fees), at the sbc, resume after it. UNLIMITED MESETA: no subtraction and no borrow, so the price
+   check passes and the game stores the meseta you already had. Tools/sms/ps_find_hooks.py group "money". */
+int ps_pay(void)
+{
+    if (!s_freepay_i) return 0;
+    if (getenv("PS_PAY_LOG")) fprintf(stderr, "[pay] meseta %u, price %u: kept\n",
+                                      (unsigned)(g_z80.h << 8 | g_z80.l), (unsigned)(g_z80.d << 8 | g_z80.e));
+    g_z80.f &= (uint8_t)~1;                          /* carry clear: `jr c` = can pay */
+    return 1;
 }
 /* test: the game's own verdict one frame later: $C267 = 5 got away; otherwise blocked (the "BLOCKS YOUR
    RETREAT" text is on screen, $C267 still = the character who chose RUN, 4 only after the text) */
@@ -811,6 +826,7 @@ static const HudOption k_opts[] = {          /* GAMEPLAY */
     { "FLY LIST",          k_flylist_names, 2,   &s_flyall_i, NULL, "Places on the FLY page: visited ones or all." },
     { "FLY COST",          k_flycost_names, 2,   &s_flyfree_i, NULL, "Free: no MP, also from inside a dungeon." },
     { "ORIGINAL BUG FIXES", k_onoff,     2,      &s_fix_i,   on_fix_changed, "Fixes text box, soft lock and level 30 bugs." },
+    { "UNLIMITED MESETA",   k_onoff,     2,      &s_freepay_i, NULL, "Buying costs nothing; your meseta stays." },
 };
 static const HudOption k_display_opts[] = {
     { "SIDE PANEL",        k_onoff,      2,      &s_panel_i, on_panel_changed, "Party, meseta and map beside the game. Also R1." },

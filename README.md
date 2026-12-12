@@ -54,7 +54,8 @@ screen taken from your ROM, and the first time you play a game it builds it on y
   every game that is not built yet, one after the other. Esc (pad B) cancels a build.
 - Or per game: `Games/<platform>/<slug>/build.ps1`, then `Games/<platform>/<slug>/play.ps1`.
 - Keys: arrows, Z / X = buttons 1 / 2, Enter = Pause, F1 = menu, F2 = side panel, Tab = fast forward,
-  F11 = fullscreen. Gamepads work too: L1 = menu, R1 = side panel, Select = map, Start = Pause,
+  F11 = fullscreen. The thin black frame around the picture is SCREEN BORDER on the menu's DISPLAY page.
+  Gamepads work too: L1 = menu, R1 = side panel, Select = map, Start = Pause,
   R2 = fast forward, L2 = half speed. The menu's CONTROLS page lists everything.
 - Saves go to `Games/<platform>/<slug>/saves/`.
 
