@@ -33,6 +33,7 @@ if [ -z "$ini" ]; then ini="$out/qol.ini"
 G="$(ls -d "$P/Games"/*/"$g" | head -1)"
 rel="$(grep '^rom' "$G/game.toml" | sed 's/^[^"]*"\(.*\)".*/\1/')"
 rom="$(cd "$G/$(dirname "$rel")" && pwd)/$(basename "$rel")"
+rom="$(cygpath -m "$rom")"   # MSYS leaves a path with [ ] (patched ROMs) unconverted
 exe="$(ls "$G/build/"*.exe | head -1)"
 VP=$(seq 5000 400 15800 | awk '{printf "%s%d:%d", (NR>1?",":""), $1, (NR%2)+1}')
 cat > "$out/one.sh" <<EOF
