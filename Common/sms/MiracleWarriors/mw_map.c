@@ -578,7 +578,7 @@ static void slot_header(uint32_t *b, int w, int h, int y, int slot, const uint8_
     hud_text_scaled(b, w, h, 16, y + 9, t, CYAN, 2);
     int x = 16, ly = y + 37;
     hud_text(b, w, h, x, ly, "$", GREY);
-    snprintf(t, sizeof t, "%d", (rd16(blk, 0xC430) + rd16(blk, 0xC4FA)) * 10); hud_text(b, w, h, x + 12, ly, t, WHITE);
+    snprintf(t, sizeof t, "%d", (rd16(blk, 0xC430) + rd16(blk, 0xC4FA) + (rd8(blk, 0xC4FC) << 16)) * 10); hud_text(b, w, h, x + 12, ly, t, WHITE);
     x += 12 + 6 * (int)strlen(t) + 12;
     hud_text(b, w, h, x, ly, "FANGS", GREY);
     snprintf(t, sizeof t, "%d", rd16(blk, 0xC434)); hud_text(b, w, h, x + 36, ly, t, WHITE);

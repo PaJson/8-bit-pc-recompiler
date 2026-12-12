@@ -7,7 +7,7 @@
  *               (engine hud_set_turbo_speed; LT = x0.5).
  *  MULTIPLIERS: EXP (the level bar, per hit) / GUILDERS / FANGS / CHARACTER POINTS x0..x100 (x1 = original);
  *               DAMAGE DEALT / DAMAGE RECEIVED x0..x10; MAX LEVEL 15 (original) / 99 (below);
- *               MAX GUILDERS 600000 (original) / 1048570 (below).
+ *               MAX GUILDERS 600000 (original) / 9999990 (below).
  *
  * Battles (found 2026-11-22 from the ROM): after every step ($C44A set) the encounter check $08F4 rolls
  * $243A (0..255): overworld (mode 1) a battle below $18 (24/256), other modes below $20 with the monster
@@ -63,9 +63,9 @@
  * the HP as its share of it ($491E max HP bar, $48C1 HP bar).
  *
  * MAX GUILDERS (2026-12-12): the purse $C430 counts tens of guilders (16 bits, cap 60000; the game shows
- * it with a 0 behind it). What does not fit goes into a reserve at $C4FA/$C4FB: RAM no instruction of the
+ * it with a 0 behind it). What does not fit goes into a reserve at $C4FA-$C4FC (24 bits): RAM no instruction of the
  * game addresses, inside the saved block $C400-$C8FF, cleared by us on New Game. Total = purse + reserve,
- * at most 104857 (1048570 guilders). Gains: $4A44 (HL = purse, BC = gain, before `call $494E`). Prices:
+ * at most 999999 (9999990 guilders, the most the panel's 7 digits show). Gains: $4A44 (HL = purse, BC = gain, before `call $494E`). Prices:
  * the reserve fills the purse before the compare ($20C2) and before a payment ($4A52). Panel: at
  * `jp $4AE6` ($4A5E) the digits $C300-$C304 are replaced and a 6th digit goes into the blank tile $C49A
  * in front of them. With the option off and the reserve empty the original code runs unchanged.
@@ -111,7 +111,7 @@ static int s_enc_i = 10;
 static int s_retreat_i;                               /* RETREAT: 0 original, 1 always works */
 static int s_freegld_i, s_freefang_i;                 /* UNLIMITED GUILDERS / FANGS: 0 original, 1 on */
 static int s_lv99_i;                                  /* MAX LEVEL: 0 15 (original), 1 99 */
-static int s_big_i;                                   /* MAX GUILDERS: 0 600000 (original), 1 1048570 */
+static int s_big_i;                                   /* MAX GUILDERS: 0 600000 (original), 1 9999990 */
 static uint64_t s_frame;                              /* the emulated frame (mw_on_frame_post) */
 static char s_enc_buf[N_ENC][20];
 static const char *k_enc[N_ENC];
@@ -130,7 +130,9 @@ int mw_max_level(void) { return s_lv99_i ? 99 : 15; }
 #define RAM_PURSE    0xC430                           /* tens of guilders */
 #define RAM_RESERVE  0xC4FA                           /* what does not fit into the purse (our bytes) */
 #define PURSE_MAX    60000u                           /* the game's own cap */
-#define BIG_MAX      104857u                          /* 1048570 guilders */
+#define BIG_MAX      999999u                          /* 9999990 guilders */
+static uint32_t reserve_get(void) { return sms_read16(RAM_RESERVE) | (uint32_t)sms_read8(RAM_RESERVE + 2) << 16; }
+static void reserve_set(uint32_t v) { sms_write16(RAM_RESERVE, (uint16_t)v); sms_write8(RAM_RESERVE + 2, (uint8_t)(v >> 16)); }
 
 static void load_config(void)
 {
@@ -176,7 +178,7 @@ static void save_config(void)
     fprintf(f, "unlimited_guilders  = %-5d ; 1 = paying takes no guilders (what you have stays)\n", s_freegld_i);
     fprintf(f, "unlimited_fangs     = %-5d ; 1 = paying or exchanging takes no fangs (what you have stays)\n", s_freefang_i);
     fprintf(f, "max_level           = %-5d ; highest level: 15 (original) or 99 (stats keep growing up to 99)\n", mw_max_level());
-    fprintf(f, "max_guilders        = %-7d ; most guilders you can hold: 600000 (original) or 1048570\n", s_big_i ? 1048570 : 600000);
+    fprintf(f, "max_guilders        = %-7d ; most guilders you can hold: 600000 (original) or 9999990\n", s_big_i ? 9999990 : 600000);
     fprintf(f, "exp_multiplier      = %-5d ; EXP per hit (the level bar) x N (0..100, 1 = original)\n", s_exp_i);
     fprintf(f, "guilders_multiplier = %-5d ; battle guilders reward x N (0..100, 1 = original)\n", s_gld_i);
     fprintf(f, "fangs_multiplier    = %-5d ; battle fangs reward x N (0..100, 1 = original)\n", s_fang_i);
@@ -230,7 +232,7 @@ static const char *const k_onoff[] = { "OFF", "ON" };
 static const char *const k_reveal[] = { "EXPLORED PART", "WHOLE MAP" };
 static const char *const k_retreat[] = { "ORIGINAL", "ALWAYS WORKS" };
 static const char *const k_maxlv[] = { "15 (ORIGINAL)", "99" };
-static const char *const k_maxgld[] = { "600000 (ORIGINAL)", "1048570" };
+static const char *const k_maxgld[] = { "600000 (ORIGINAL)", "9999990" };
 static const HudOption k_opts[] = {          /* GAMEPLAY */
     { "WALK SPEED",   k_walk, 3, &s_walk_i, NULL, "Faster walking." },
     { "ENCOUNTERS",   k_enc, N_ENC, &s_enc_i, NULL, "How often battles start." },
@@ -272,7 +274,7 @@ int mw_fangs(void)    { if (s_fang_i != 1) scale_bc(s_fang_i, 0xC434, "fangs"); 
 int mw_guilders(void)
 {
     if (s_gld_i == 1) return 0;
-    if (!s_big_i && !sms_read16(RAM_RESERVE)) { scale_bc(s_gld_i, RAM_PURSE, "guilders"); return 0; }
+    if (!s_big_i && !reserve_get()) { scale_bc(s_gld_i, RAM_PURSE, "guilders"); return 0; }
     unsigned v = ((unsigned)g_z80.b << 8 | g_z80.c) * (unsigned)s_gld_i;   /* mw_gld_add takes the sum */
     if (v > 0xFFFF) v = 0xFFFF;
     g_z80.b = (uint8_t)(v >> 8); g_z80.c = (uint8_t)v;
@@ -284,13 +286,13 @@ int mw_guilders(void)
  * that the add gives the new purse) */
 int mw_gld_add(void)
 {
-    uint32_t res = sms_read16(RAM_RESERVE);
+    uint32_t res = reserve_get();
     if (!s_big_i && !res) return 0;
     uint32_t have = sms_read16(RAM_PURSE) + res, bc = (uint32_t)g_z80.b << 8 | g_z80.c, total = have + bc;
     uint32_t top = s_big_i ? BIG_MAX : have > PURSE_MAX ? have : PURSE_MAX;   /* option off: keep what is there */
     if (total > top) total = top;
     uint32_t purse = total > PURSE_MAX ? PURSE_MAX : total;
-    sms_write16(RAM_RESERVE, (uint16_t)(total - purse));
+    reserve_set(total - purse);
     uint16_t hl = (uint16_t)(purse - bc);
     g_z80.h = (uint8_t)(hl >> 8); g_z80.l = (uint8_t)hl;
     if (getenv("MW_LOG")) fprintf(stderr, "[mw] guilders %u + %u -> %u (purse %u)\n", have, bc, total, purse);
@@ -299,11 +301,11 @@ int mw_gld_add(void)
 /* HL = the purse about to be compared or paid from: fill it from the reserve */
 static void wallet_topup(void)
 {
-    uint32_t res = sms_read16(RAM_RESERVE), have = (uint32_t)g_z80.h << 8 | g_z80.l;
+    uint32_t res = reserve_get(), have = (uint32_t)g_z80.h << 8 | g_z80.l;
     if (!res || have >= PURSE_MAX) return;
     uint32_t t = PURSE_MAX - have;
     if (t > res) t = res;
-    sms_write16(RAM_RESERVE, (uint16_t)(res - t));
+    reserve_set(res - t);
     have += t;
     sms_write16(RAM_PURSE, (uint16_t)have);
     g_z80.h = (uint8_t)(have >> 8); g_z80.l = (uint8_t)have;
@@ -314,7 +316,7 @@ static void wallet_topup(void)
  * $46 = '0'), copied to $C49B next; $C49A in front of them is a blank tile */
 int mw_gld_show(void)
 {
-    uint32_t res = sms_read16(RAM_RESERVE), total = sms_read16(RAM_PURSE) + res;
+    uint32_t res = reserve_get(), total = sms_read16(RAM_PURSE) + res;
     if (!res && !sms_read8(0xC49A)) return 0;                /* the original row */
     uint32_t d = 100000;
     bool lead = false;
@@ -325,7 +327,7 @@ int mw_gld_show(void)
     }
     return 0;
 }
-void mw_money_new_game(void) { sms_write16(RAM_RESERVE, 0); }
+void mw_money_new_game(void) { reserve_set(0); }
 /* UNLIMITED GUILDERS / FANGS. Prices are checked by `ld hl,($C430) ; or a ; sbc hl,de` ($20BE, fangs
  * $20CC) and taken by `ld hl,(stat) ; call $4969 ; ld (stat),hl` ($4A4F, fangs $4A8F; $4969 = HL - BC,
  * not below 0). The fang exchange $59D0 pays 5 guilders a fang and then zeroes $C434 ($59E6).
