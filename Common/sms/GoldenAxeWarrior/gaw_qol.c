@@ -4,7 +4,10 @@
  *
  *  GAMEPLAY page: INFINITE LIFE (hits cost nothing, the hearts are kept full), INFINITE MAGIC (spells and the
  *               magic-draining enemies cost nothing), KEEP HORNS (death costs a quarter of the horns: off =
- *               original), SWORD WIDTH (the sword's swing is wider to both sides), FAST FORWARD (speed while TAB / pad R2 is held), SIDE PANEL, MAP REVEAL (gaw_map.c).
+ *               original), SWORD WIDTH (the sword's swing is wider to both sides), KNOCKBACK (off = a hit does not push
+ *               the hero), MAP TELEPORT (from the overworld to a visited town or labyrinth entrance, on the MAP
+ *               page), CRYSTAL RETURN (taking a crystal puts the hero back in the labyrinth's start room).
+ *  DISPLAY page: FAST FORWARD (speed while TAB / pad R2 is held), SIDE PANEL, MAP REVEAL (gaw_map.c).
  *  MULTIPLIERS: HORNS (the horns enemies drop) x0..x10, DAMAGE DEALT / DAMAGE RECEIVED x0..x10
  *               (x0 received = no damage).
  *  SOUND tab  : MUSIC / SOUND EFFECTS volume (host mixing only). The game has no FM sound (it never
@@ -29,6 +32,16 @@
  *    11 down, 12 left, 13 right (bank 2 $8100 + 4n: x offset, width, y offset, height), the same for every
  *    sword. The hit test $2346 (IX = the one hit, IY = the attacker) adds the box to IY's position at
  *    $23B1 (left) / $23B9 (+ width) / $23C1 (top) / $23CA (+ height); the swing is 8 px long ways across.
+ *  - Knockback: the hero's hit reaction $37DA (called from his own update when +$1D is set) snaps him to
+ *    the 8 px grid ($383B..$384A), ends the swing and the walk, and pushes him 8 px away from the attacker
+ *    unless blocked ($386A). The snap must stay: doors need both coordinates on the grid. Enemies are pushed elsewhere ($2818, jump table $2830).
+ *  - Room change: what a house exit does ($65E1): `call $18E2` (HL = the room; keeps the killed enemies),
+ *    hero Y / X / direction, state $C01D = 8, `jp $0B12` (fade to black, in $DCA0 itself); state 8 ($24B6)
+ *    loads the room. $16D0 reloads tiles and colours only when the area changes ($C066 = $0F - area), so
+ *    a warp within an area clears $C066. Done
+ *    from a hook at $2502, right after the room scripts ($5B5A), where the game's own doors change rooms.
+ *  - Crystal: the boss heart's pickup ($2A6B) ends with `jp $1CAF` at $2AA8. A labyrinth is entered at
+ *    Y $98, X $80, direction 0 ($6560 / $65A4), room $100 + byte $6589 + $C037.
  *  - Sound driver (bank 6, update $8000 from the frame interrupt): 48-byte channel slots, music
  *    $DE40 / $DE70 / $DEA0 / $DED0, effects $DF00 / $DF30 / $DF60; +0 bit 7 = playing, +1 = the PSG
  *    channel ($80 / $A0 / $C0 / $E0). Every frame the channels a playing effect slot uses get the effect
@@ -46,6 +59,8 @@
 #include "safe_file.h"
 #include "audio/sn76489.h"
 
+extern uint8_t *glue_rom_image(size_t *size);
+
 static const double k_ff_vals[] = { 0.5, 1, 2, 4 };
 static const char *const k_ff_names[] = { "X0.5 (SLOW)", "X1", "X2", "X4 (DEFAULT)" };
 static int s_ff_i = 3, s_bgm_i = 100, s_sfx_i = 100;
@@ -58,6 +73,13 @@ static int s_panel_i;                                 /* SIDE PANEL: 0 off (defa
 static int s_width_i;                                 /* SWORD WIDTH: k_width_px index, 0 = original */
 static const int k_width_px[] = { 0, 4, 8 };          /* added on each side of the swing */
 static uint64_t s_frame;
+static int s_knock_i;                                 /* KNOCKBACK: 0 original (on), 1 off */
+static int s_tp_i;                                    /* MAP TELEPORT: 0 off (original), 1 on */
+static int s_cret_i;                                  /* CRYSTAL RETURN: 0 off (original), 1 on */
+static int s_tp_room = -1;                            /* requested on the MAP page, done at the next $2502 */
+static uint64_t s_cret_at;                            /* the frame the crystal return happens, 0 = none */
+#define CRYSTAL_WAIT 60                               /* frames between the pickup and the return */
+extern bool gaw_map_tp_spot(int room, int *x, int *y);
 extern int gaw_map_reveal;                            /* MAP REVEAL (gaw_map.c): 0 explored, 1 whole map */
 extern void gaw_map_init(void), gaw_map_frame(uint64_t frame), gaw_map_hud_closed(void), gaw_map_reveal_changed(void);
 extern void gaw_map_panel(uint32_t *b, int w, int h);
@@ -83,6 +105,9 @@ static void load_config(void)
         else if (!strcmp(key, "side_panel")) s_panel_i = v != 0;
         else if (!strcmp(key, "sword_width")) s_width_i = v >= 8 ? 2 : v >= 4 ? 1 : 0;
         else if (!strcmp(key, "map_reveal")) gaw_map_reveal = v != 0;
+        else if (!strcmp(key, "knockback")) s_knock_i = v == 0;
+        else if (!strcmp(key, "teleport")) s_tp_i = v != 0;
+        else if (!strcmp(key, "crystal_return")) s_cret_i = v != 0;
         else if (!strcmp(key, "keep_horns")) s_keep_i = v != 0;
         else if (!strcmp(key, "infinite_life")) s_life_i = v != 0;
         else if (!strcmp(key, "infinite_magic")) s_magic_i = v != 0;
@@ -111,6 +136,9 @@ static void save_config(void)
     fprintf(f, "damage_dealt     = %-5d ; damage the hero deals x N (0..10, 1 = original)\n", s_dealt_i);
     fprintf(f, "damage_received  = %-5d ; damage the hero receives x N (0..10, 1 = original, 0 = none)\n", s_recv_i);
     fprintf(f, "sword_width      = %-5d ; pixels added on each side of the sword's swing (0 = original, 4 or 8)\n", k_width_px[s_width_i]);
+    fprintf(f, "knockback        = %-5d ; 1 = original (a hit pushes the hero back), 0 = no push\n", !s_knock_i);
+    fprintf(f, "teleport         = %-5d ; 0 = original, 1 = MAP tab: teleport from the overworld to a visited town or labyrinth\n", s_tp_i);
+    fprintf(f, "crystal_return   = %-5d ; 0 = original, 1 = taking a crystal puts you back at the labyrinth's start\n", s_cret_i);
     fprintf(f, "side_panel       = %d     ; widescreen window with a side panel: the rooms around the hero + the world map (F2 / pad R1)\n", s_panel_i);
     fprintf(f, "map_reveal       = %d     ; maps (MAP tab, side panel): 0 = the explored part, 1 = the whole map\n", gaw_map_reveal);
     fprintf(f, "fast_forward     = %-5g ; speed while TAB / pad R2 is held: 0.5, 1, 2 or 4 (pad L2 = x0.5)\n", k_ff_vals[s_ff_i]);
@@ -145,12 +173,16 @@ static const char *const k_onoff[] = { "OFF", "ON" };
 static const char *const k_keep[] = { "OFF (ORIGINAL)", "ON" };
 static const char *const k_reveal[] = { "EXPLORED PART", "WHOLE MAP" };
 static const char *const k_width[] = { "OFF (ORIGINAL)", "+4 PIXELS", "+8 PIXELS" };
+static const char *const k_knock[] = { "ON (ORIGINAL)", "OFF" };
 static const HudOption k_opts[] = {          /* GAMEPLAY */
     { "INFINITE LIFE",  k_keep, 2, &s_life_i, NULL, "Life never runs out." },
     { "INFINITE MAGIC", k_keep, 2, &s_magic_i, NULL, "Magic never runs out." },
     { "UNLIMITED HORNS", k_keep, 2, &s_freepay_i, NULL, "Buying costs nothing; your horns stay." },
     { "KEEP HORNS",   k_keep, 2, &s_keep_i, NULL, "Keep your horns when you continue." },
     { "SWORD WIDTH",  k_width, 3, &s_width_i, NULL, "Hit enemies a bit to the side of your swing." },
+    { "KNOCKBACK",    k_knock, 2, &s_knock_i, NULL, "Off: a hit does not push you back." },
+    { "MAP TELEPORT", k_keep, 2, &s_tp_i, NULL, "From the overworld: zoom a town or labyrinth, then A." },
+    { "CRYSTAL RETURN", k_keep, 2, &s_cret_i, NULL, "Back to the labyrinth's start with the crystal." },
 };
 static const HudOption k_display_opts[] = {
     { "SIDE PANEL",     k_onoff, 2, &s_panel_i, on_panel, "Rooms around you and the world map. Also R1." },
@@ -243,6 +275,69 @@ int gaw_sword_right(void)  { return sword_edge(true, 2); }         /* left edge 
 int gaw_sword_top(void)    { return sword_edge(false, -1); }
 int gaw_sword_bottom(void) { return sword_edge(false, 2); }
 
+/* [insn_hooks] $386A (the 8 px push of the hero's hit reaction, resume $386D = `ret`): KNOCKBACK off =
+   no push. The snap to the 8 px grid before it stays: doors and stairs only work on the grid ($C0A6 bit 4
+   = X and Y both multiples of 8), and the hero only leaves a grid line along the way he walks. */
+int gaw_knock_push(void)
+{
+    if (glog()) fprintf(stderr, "[gaw] %llu hit at %u,%u%s\n", (unsigned long long)s_frame, sms_read8(0xC313), sms_read8(0xC311), s_knock_i ? " (not pushed)" : "");
+    return s_knock_i;
+}
+
+/* MAP TELEPORT and CRYSTAL RETURN */
+static void call_game(uint16_t addr)          /* run a game routine from a hook (its RET pops the dummy) */
+{
+    g_z80.sp = (uint16_t)(g_z80.sp - 2); sms_write16(g_z80.sp, 0x0000);
+    call_by_address(addr);
+}
+static void go_room(int room, int x, int y, int dir)
+{
+    Z80State keep = g_z80;
+    g_z80.h = (uint8_t)(room >> 8); g_z80.l = (uint8_t)room;
+    call_game(0x18E2);
+    sms_write8(0xC311, (uint8_t)y); sms_write8(0xC313, (uint8_t)x); sms_write8(0xC30A, (uint8_t)dir);
+    sms_write8(0xC066, 0);                    /* reload the area: $16D0 skips it (and the colours) otherwise */
+    sms_write8(0xC01D, 0x08);
+    call_game(0x0B12);
+    keep.cyc = g_z80.cyc; keep.r = g_z80.r; g_z80 = keep;
+}
+bool gaw_tp_enabled(void) { return s_tp_i != 0; }
+void gaw_tp_request(int room) { s_tp_room = room; }
+/* [insn_hooks] $2AA8: the crystal's pickup is done */
+int gaw_crystal(void)
+{
+    if (s_cret_i) s_cret_at = s_frame + CRYSTAL_WAIT;
+    if (glog()) fprintf(stderr, "[gaw] %llu crystal of labyrinth %u%s\n", (unsigned long long)s_frame, sms_read8(0xC037), s_cret_i ? " (return)" : "");
+    return 0;
+}
+/* [insn_hooks] $2502 (main loop of state $0C, after the room scripts) */
+int gaw_room_tick(void)
+{
+    bool ok = sms_read8(0xC01D) == 0x0C && sms_read8(0xC300) == 2 && sms_read8(0xC318);
+    if (s_tp_room >= 0) {                             /* only from the overworld, checked again here */
+        int x, y, to = s_tp_room;
+        s_tp_room = -1;
+        if (ok && sms_read8(0xC040) == 0 && gaw_map_tp_spot(to, &x, &y)) {
+            if (glog()) fprintf(stderr, "[gaw] %llu teleport $%02X -> $%02X at %d,%d\n", (unsigned long long)s_frame, sms_read8(0xC0B9), to, x, y);
+            go_room(to, x, y, 1);
+        }
+        return 0;
+    }
+    if (s_cret_at && s_frame >= s_cret_at) {
+        unsigned lab = sms_read8(0xC037);
+        if (sms_read8(0xC040) != 2 || lab < 1 || lab > 10) s_cret_at = 0;    /* left the labyrinth meanwhile */
+        else if (ok) {
+            s_cret_at = 0;
+            size_t n = 0; const uint8_t *r = glue_rom_image(&n);
+            if (!r || n <= 0x6589 + lab) return 0;
+            if (glog()) fprintf(stderr, "[gaw] %llu crystal return $%03X -> $%03X\n", (unsigned long long)s_frame,
+                                sms_read8(0xC0B9) | (sms_read8(0xC0BA) & 1) << 8, 0x100 + r[0x6589 + lab]);
+            go_room(0x100 + r[0x6589 + lab], 0x80, 0x98, 0);
+        }
+    }
+    return 0;
+}
+
 /* INFINITE LIFE: while playing and the hero is alive (object type 2), the hearts are kept full */
 static void life_frame(void)
 {
@@ -253,6 +348,7 @@ static void life_frame(void)
 
 void gaw_on_post_reset(void)
 {
+    s_tp_room = -1; s_cret_at = 0;
     load_config();
     hud_set_turbo_speed(k_ff_vals[s_ff_i]);
     hud_set_title("GOLDEN AXE WARRIOR - OPTIONS");
@@ -295,11 +391,18 @@ void gaw_on_frame_post(uint64_t frame)
                 else if (!strcmp(key, "free")) s_freepay_i = v;
                 else if (!strcmp(key, "life")) s_life_i = v; else if (!strcmp(key, "magic")) s_magic_i = v;
                 else if (!strcmp(key, "width")) s_width_i = v;
+                else if (!strcmp(key, "knock")) s_knock_i = !v; else if (!strcmp(key, "tp")) s_tp_i = v;
+                else if (!strcmp(key, "cret")) s_cret_i = v;
                 else if (!strcmp(key, "reveal")) { gaw_map_reveal = v; gaw_map_reveal_changed(); }
                 else if (!strcmp(key, "panel")) { s_panel_i = v; on_panel(); }
             }
             q = strchr(q, ','); if (q) q++;
         } }
+    {   /* test: GAW_TP_TEST=<frame>:<room, hex> = a teleport request */
+        static long tf = -2; static unsigned to;
+        if (tf == -2) { const char *e = getenv("GAW_TP_TEST"); if (!e || sscanf(e, "%ld:%x", &tf, &to) != 2) tf = -1; }
+        if (tf >= 0 && frame == (uint64_t)tf) gaw_tp_request((int)to);
+    }
     life_frame();
     sound_frame();
 }

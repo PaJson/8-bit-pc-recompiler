@@ -103,11 +103,26 @@ Settings: `gaw_qol.ini` in the game folder or `$GAW_QOL_INI`. Every default = th
 | UNLIMITED HORNS | `unlimited_horns` | price checks: `gaw_price` (A = 255 before `sub` / `cp`) at `$61D9`, `$74AE`, `$6879`, `$7A7B`, `$7AA6`. Horns taken: `gaw_pay` skips the store at `$61EB`, `$2F8D`, `$6514`, bank 2 `$A3FA`; `gaw_pay_step` at `$686A` (only when C = `$FF`: the same loop adds). Also keeps the horns on death. Test: warp to shop rooms `$5F` (gamble, 10) / `$7F` (inn, 70) with 0 horns |
 | KEEP HORNS | `keep_horns` | `gaw_death_horns` at `$262B` (resume `$2638`): the quarter is not taken |
 | SWORD WIDTH (off / +4 / +8 px) | `sword_width` (0 / 4 / 8) | `gaw_sword_left` / `_right` / `_top` / `_bottom` at `$23B1` / `$23B9` / `$23C1` / `$23CA`: for the hero's boxes 10-13 the two edges across the swing move apart (the length stays) |
+| KNOCKBACK (on / off) | `knockback` (1 = original, 0 = off) | `gaw_knock_push` at `$386A` (resume `$386D`): no 8 px push (the grid snap stays); damage, the grace time and the ended swing stay |
+| MAP TELEPORT | `teleport` | MAP page (`gaw_map.c`) -> `gaw_tp_request`; `gaw_room_tick` at `$2502` changes the room |
+| CRYSTAL RETURN | `crystal_return` | `gaw_crystal` at `$2AA8` (the pickup is done); 60 frames later `gaw_room_tick` puts the hero in the labyrinth's start room |
 | FAST FORWARD | `fast_forward` | engine turbo speed |
 | SIDE PANEL, MAP REVEAL (DISPLAY) | `side_panel`, `map_reveal` | `gaw_map.c` (below) |
 | HORNS x0..x10 | `horns_multiplier` | `gaw_horn1` / `gaw_horn5` at `$28F0` / `$295C` (resume `$28F6` / `$2962`): A + gain x N, cap 255 |
 | DAMAGE DEALT / RECEIVED x0..x10 | `damage_dealt`, `damage_received` | `gaw_damage` at `$277B`: C x N (cap 255); IX = `$C300` = received |
 | MUSIC / SOUND EFFECTS 0..100 % | `music_volume`, `sfx_volume` | the effect slots' channels get the effect gain, all others the music gain |
+
+- **Hit reaction** (hero): his update `$2DBE` calls `$37DA` when +`$1D` is set (not when the shield blocks).
+  `$37DA` picks the direction from the attacker, snaps the hero to the 8 px grid, ends the swing / walk and
+  adds 8 px unless blocked. Doors, stairs and entrances need X and Y both multiples of 8
+  (`$C0A6` bit 4) and the hero only leaves a grid line along the way he walks: skipping the snap left him
+  off the grid, with nothing to enter. Enemies are pushed by the object update instead (`$2818`, jump table `$2830`,
+  only with +3 bit 3, which the hero does not have).
+- **Room change** (what a house exit `$65E1` does): `call $18E2` (HL = room), hero `$C311` / `$C313` /
+  `$C30A` (direction), `$C01D = 8`, `jp $0B12` (fade out, in `$DCA0` itself); state 8 = `$24B6` loads the
+  room. The area set `$16D0` (tiles + colours) is skipped when the area is unchanged (`$C066` = `$0F -
+  area`), and the faded colours would stay black: a warp within an area writes `$C066 = 0`.
+- **Crystal**: object type `$0F` (routine `$2A6B`; the object table `$2B65` is indexed by type - 1).
 
 ## Maps and side panel (`gaw_map.c`)
 
@@ -133,6 +148,12 @@ Settings: `gaw_qol.ini` in the game folder or `$GAW_QOL_INI`. Every default = th
   and names are drawn into the map pictures (`hud_text` would lie under the hi-res images).
 - Side panel (F2 / pad R1): logo, LIFE / MAGIC (hearts / pots) / HORNS / CRYSTALS, the 3 x 3 rooms around
   the hero (only rooms of the same map), then the WORLD or the labyrinth's map with the room framed.
+- **Teleport**: with MAP TELEPORT on, the hero playing on the overworld and a destination under the cursor in
+  the single-room zoom, confirm asks and confirm again goes (back or an arrow = no). Destinations: a visited
+  town (and `$94`, "THE FIRST VILLAGE") or a visited room with a labyrinth badge. Arrival spot
+  (`gaw_map_tp_spot`): 16 x 16 px free of name-table bits `$A0`, connected to the room's edge (rooms closed
+  by a secret, `$57` / `$29` / `$89` in the ROM's layout: any free spot), nearest the middle, or below the
+  doorway at an entrance.
 - Explored rooms + layouts per save slot: hooks `gaw_map_saved` (`$742A`, DE = the slot address),
   `gaw_map_loaded` (`$15F9`, HL), `gaw_map_new_game` (`$2440`); file `<save>.gawmap` ("GWM1": per set a
   present byte, 512 explored bytes, then the kept layouts as room + 160 bytes).
@@ -160,13 +181,19 @@ Settings: `gaw_qol.ini` in the game folder or `$GAW_QOL_INI`. Every default = th
   spell costs 24 magic (kept with the option).
 - Hook tests: horn pickups by poke (type `08` / `09` into `$C600` / `$C630` at the hero's Y / X); damage with
   random attacking input in room `$A5`; death with `damage_received` 10.
+- Teleport test: `GAW_TP_TEST=<frame>:<room, hex>` (works from any overworld room, visited or not); all 20
+  destinations arrive on a free spot and can walk. Menu flow: `SMS_TEST_KEYS` with `--window 3 --hidden`
+  (no `--frames`: that is headless, no keys).
+- CRYSTAL RETURN test: room `$1D4`, `$C037 = 1`, clear `$C600-$C77F`, poke `C600=0F`, then pin the object
+  (`C611` / `C613`) on the hero.
+- KNOCKBACK test: room `$A5` with random input, INFINITE LIFE; `GAW_LOG` prints `hit at x,y`. After any
+  change here check that `$C311` or `$C313` is always a multiple of 8.
 - Test env: `GAW_LOG=1` (`[gaw] <frame> horns / damage / death`), `GAW_MAP_LOG=1`, `GAW_SET=<frame>:<key>=<v>,...`
-  (keys horns, dealt, received, keep, width = 0..2, life, magic, reveal, panel), `GAW_MAP_PPM=<file>` + `GAW_MAP_FRAME=n` (the overview of
+  (keys horns, dealt, received, keep, width = 0..2, life, magic, knock, tp, cret, reveal, panel), `GAW_MAP_PPM=<file>` + `GAW_MAP_FRAME=n` (the overview of
   the hero's map), `GAW_HUD_OPEN=<frame>`, `GAW_HUD_PAGE`, `GAW_HUD_KEYS` (L / R / U / D / A = confirm / X / Y on the MAP page). Window shots:
   `SMS_WINDOW_SHOT` + `SMS_WINDOW_SHOT_GFRAME` (with the menu open the game pauses: use `SMS_WINDOW_SHOT_FRAME`).
 
 ## Plans
 
 - Played by the user (fine, 2026-12-11), before INFINITE LIFE / MAGIC and the MAP zoom were added.
-- Ideas not built: continent names (Firewood, Nendoria, Altorulia: their borders are not in the data), MAP
-  TELEPORT.
+- Ideas not built: continent names (Firewood, Nendoria, Altorulia: their borders are not in the data).

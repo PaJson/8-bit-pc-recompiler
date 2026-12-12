@@ -114,6 +114,8 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
 - Unlimited money (PS / GAW / MW) and SCREEN BORDER (unreleased, not yet played by the user): PS and GAW paid
   in tests with nothing in the purse; MW's option has not been tried in a shop.
 - Golden Axe Warrior SWORD WIDTH (unreleased): tested with pinned enemies, not yet played by the user.
+- Golden Axe Warrior KNOCKBACK, MAP TELEPORT, CRYSTAL RETURN (unreleased): tested by script (crystal with a
+  spawned heart); the user only tried KNOCKBACK off briefly (found the off-grid bug, since fixed).
 - Not yet tested by the user: Golvellius Plus save-slot preview; saving from Game Over (also not
   re-tested since the in-game OPTIONS entry); a patched game in the launcher's Build all queue.
 - Golden Axe Warrior (new in v0.5.0): the user played it (fine); not yet tested by the user:
