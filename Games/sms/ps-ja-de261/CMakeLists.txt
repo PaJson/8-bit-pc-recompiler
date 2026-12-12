@@ -5,4 +5,4 @@ include("${SMSGG_ROOT}/cmake/SmsGame.cmake")
 sms_add_game(PsJaDe261Recomp)
 
 # Phantasy Star QoL hooks (auto-map, EXP/Meseta/encounter options) shared by all PS builds.
-target_sources(PsJaDe261Recomp PRIVATE ../../../Common/sms/PhantasyStar/ps_automap.c ../../../Common/sms/PhantasyStar/ps_qol.c ../../../Common/sms/PhantasyStar/ps_worldmap.c ../../../Common/sms/PhantasyStar/ps_panel.c ../../../Common/sms/PhantasyStar/ps_items.c ../../../Common/sms/PhantasyStar/ps_fly.c ../../../Common/sms/PhantasyStar/ps_sound.c ../../../Common/sms/PhantasyStar/ps_fixes.c)
+target_sources(PsJaDe261Recomp PRIVATE ../../../Common/sms/PhantasyStar/ps_automap.c ../../../Common/sms/PhantasyStar/ps_qol.c ../../../Common/sms/PhantasyStar/ps_worldmap.c ../../../Common/sms/PhantasyStar/ps_panel.c ../../../Common/sms/PhantasyStar/ps_items.c ../../../Common/sms/PhantasyStar/ps_fly.c ../../../Common/sms/PhantasyStar/ps_sound.c ../../../Common/sms/PhantasyStar/ps_fixes.c ../../../Common/sms/PhantasyStar/ps_level.c)

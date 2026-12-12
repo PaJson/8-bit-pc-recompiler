@@ -76,6 +76,13 @@ extern int      ps_items_hud_back(void);
 extern void     ps_items_hud_opened(void);
 extern int      g_ps_item_custom_names;
 
+/* MAX LEVEL 99 / MAX MESETA (ps_level.c) */
+extern void     ps_level_init(void);
+extern bool     ps_level_available(void);
+extern void     ps_level_set(bool level99, bool big_wallet);
+extern int      ps_level_calc_exp(bool multiplied);
+extern void     ps_wallet_topup(void);
+
 #define RAM_GAME_MODE 0xC202
 #define RAM_EXP       0xC2D0
 #define RAM_MESETA    0xC2DD
@@ -110,6 +117,10 @@ static int s_exp_i = 1, s_mes_i = 1, s_enc_i = 4, s_map_i = 0;   /* map side win
 static int s_walk_i = 0;                       /* walk speed: 0 = x1 (original), 1 = x2, 2 = x4 */
 static int s_reveal_i = 0, s_secrets_i = 1;    /* dungeon map: explored / whole floor; secrets hidden / shown */
 static int s_freepay_i = 0;                    /* UNLIMITED MESETA: off / on (ps_pay) */
+static int s_lv99_i = 0, s_wallet_i = 0;       /* MAX LEVEL 30 / 99, MAX MESETA 65535 / 1048575 */
+static const char *const k_level_names[]  = { "30 (ORIGINAL)", "99" };
+static const char *const k_wallet_names[] = { "65535", "1048575" };
+static void on_limits_changed(void) { ps_level_set(s_lv99_i != 0, s_wallet_i != 0); }
 static int s_panel_i = 0;                      /* widescreen side panel (party, meseta, map) off / on */
 static int s_hover_i = 0;                      /* hovercraft also drives on land: off / on */
 static int s_diag_i = 0;                       /* DIAGONAL WALKING: off / on */
@@ -174,6 +185,8 @@ static void load_config(void)
         if (!strcmp(key, "exp_multiplier") && v >= 0) s_exp_i = nearest_mult(v);
         else if (!strcmp(key, "meseta_multiplier") && v >= 0) s_mes_i = nearest_mult(v);
         else if (!strcmp(key, "unlimited_meseta")) s_freepay_i = v != 0;
+        else if (!strcmp(key, "max_level")) s_lv99_i = v > 30;
+        else if (!strcmp(key, "max_meseta")) s_wallet_i = v > 65535;
         else if (!strcmp(key, "damage_dealt") && v >= 0) s_dealt_i = nearest_dmg(v);
         else if (!strcmp(key, "damage_received") && v >= 0) s_recv_i = nearest_dmg(v);
         else if (!strcmp(key, "automap")) s_map_i = v != 0;
@@ -213,6 +226,8 @@ static void save_config(void)
     fprintf(f, "exp_multiplier     = %-6u ; battle EXP reward multiplier (0..100, 0 = none)\n", exp_mult());
     fprintf(f, "meseta_multiplier  = %-6u ; battle Meseta reward multiplier (0..100, 0 = none)\n", mes_mult());
     fprintf(f, "unlimited_meseta   = %d      ; 1 = shops, healers and other fees take no meseta (what you have stays)\n", s_freepay_i);
+    fprintf(f, "max_level          = %d     ; highest level: 30 = original, 99 (EXP up to 1048575)\n", s_lv99_i ? 99 : 30);
+    fprintf(f, "max_meseta         = %-6d ; most meseta you can hold: 65535 = original, 1048575\n", s_wallet_i ? 1048575 : 65535);
     fprintf(f, "damage_dealt       = %-6g ; damage the party deals: 1 = original (0, 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 5, 10)\n", k_dmg_vals[s_dealt_i] / 100.0);
     fprintf(f, "damage_received    = %-6g ; damage the party takes: 1 = original, 0 = invincible\n", k_dmg_vals[s_recv_i] / 100.0);
     fprintf(f, "encounter_percent  = %d      ; random encounter chance: 100 = original, 50 = half, 0 = none\n", enc_pct());
@@ -421,6 +436,7 @@ int ps_run_away(void)
    check passes and the game stores the meseta you already had. Tools/sms/ps_find_hooks.py group "money". */
 int ps_pay(void)
 {
+    ps_wallet_topup();                                /* MAX MESETA: fill the purse first (ps_level.c) */
     if (!s_freepay_i) return 0;
     if (getenv("PS_PAY_LOG")) fprintf(stderr, "[pay] meseta %u, price %u: kept\n",
                                       (unsigned)(g_z80.h << 8 | g_z80.l), (unsigned)(g_z80.d << 8 | g_z80.e));
@@ -545,18 +561,11 @@ static bool has_item(uint8_t id)
 /* ---- EXP add per character ([insn_hooks] ps_exp_add, Tools/sms/ps_find_hooks.py group "exp") ----
  * CalculateExp: `ld hl,(CurrentBattle_EXPReward) ; add hl,de ; jr nc,+ ; ld hl,$FFFF ; + ld (iy+exp),l ;
  * ld (iy+exp+1),h ; ret c ; ...level-up check`. On overflow the game stores 65535 and skips that
- * character's level-up check (carry). With an EXP multiplier the hook adds with saturation at 65535
- * and no carry, so every character gets the full reward (up to 65535) and its level-up check runs;
- * an earlier version capped the whole party's reward at the fullest member's headroom instead (user
- * report 2026-11-14: Alis at 65535 -> everybody got x1). At x1 the original code runs. */
-int ps_exp_add(void)
-{
-    if (exp_mult() == 1) return 0;
-    uint32_t sum = (uint32_t)z80_hl(&g_z80) + z80_de(&g_z80);
-    z80_set_hl(&g_z80, (uint16_t)(sum > 0xFFFF ? 0xFFFF : sum));
-    z80f_set(&g_z80, Z80_FLAG_C, false);
-    return 1;                                  /* -> ld (iy+exp),l */
-}
+ * character's level-up check (carry). With an EXP multiplier every character gets the full reward (up
+ * to 65535) and its level-up check runs; an earlier version capped the whole party's reward at the
+ * fullest member's headroom instead (user report 2026-11-14: Alis at 65535 -> everybody got x1).
+ * The same place carries MAX LEVEL 99 (ps_level.c). At x1 without it the original code runs. */
+int ps_exp_add(void) { return ps_level_calc_exp(exp_mult() != 1); }
 
 /* ---- battle auto attack: Y / key V = on, X / key C = off (only during a battle) ----
  * LABEL_100F runs a battle; each round it walks the party (LABEL_1074, $C267 = character) and for
@@ -816,6 +825,8 @@ static const HudOption k_mult_opts[] = {
     { "MESETA",            k_mult_names, N_MULT, &s_mes_i, NULL, "Battle meseta. X1 is the original game." },
     { "DAMAGE DEALT",      k_dmg_names,  N_DMG,  &s_dealt_i, NULL, "Damage the party does." },
     { "DAMAGE RECEIVED",   k_dmg_names,  N_DMG,  &s_recv_i, NULL, "Damage the party takes." },
+    { "MAX LEVEL",         k_level_names,  2,    &s_lv99_i,   on_limits_changed, "99: levels 31-99 after the original ones." },
+    { "MAX MESETA",        k_wallet_names, 2,    &s_wallet_i, on_limits_changed, "How much meseta you can hold." },
 };
 static const HudOption k_opts[] = {          /* GAMEPLAY */
     { "ENCOUNTERS",        k_enc_names,  N_ENC,  &s_enc_i, on_enc_changed, "How often random battles start." },
@@ -947,6 +958,8 @@ void ps_on_post_reset(void)
     init_names();
     load_config();
     build_sound_opts();
+    ps_level_init();
+    on_limits_changed();
     ps_automap_init();
     ps_worldmap_init();
     hover_init();
@@ -958,7 +971,7 @@ void ps_on_post_reset(void)
     ps_fly_init();
     s_map_ctx = 0;
     if (!pages_added) {
-        hud_add_option_page("MULTIPLIERS", k_mult_opts, (int)(sizeof k_mult_opts / sizeof k_mult_opts[0]));
+        hud_add_option_page("MULTIPLIERS", k_mult_opts, (int)(sizeof k_mult_opts / sizeof k_mult_opts[0]) - (ps_level_available() ? 0 : 2));
         hud_add_page("ITEMS", ps_items_hud_draw, ps_items_hud_key);
         hud_set_page_back("ITEMS", ps_items_hud_back);
         hud_add_map_page("MAP", map_page_draw, map_page_key, NULL);

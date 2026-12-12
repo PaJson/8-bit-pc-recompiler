@@ -105,8 +105,10 @@ changes (the Switch EXP options are the emulator's):
   `InventoryMaxNum`), Meseta `$C4E0`, item count `$C4E2`, party size `$C4F0`, dialogue flags `$C500`
   (`$C504` ship state, 7 = finished; `$C506` Gothic Tunnel open; `$C516` Lassic beaten), event / chest
   flags `$C600`.
+- **Ours**: `$C4E3-$C4E6` EXP high bytes and `$C4E7-$C4E9` Meseta reserve (MAX LEVEL / MAX MESETA,
+  `phantasy-star-options.md`).
 - Never non-zero in 44 RAM dumps of 11 scenarios plus a level-26 save: `$C318-$C3FF` (232 B),
-  `$C4D8-$C4DF`, `$C4E3-$C4EF`, `$C4F1-$C4FF`. Candidates for our own per-slot data (the game copies the
+  `$C4D8-$C4DF`, `$C4EA-$C4EF`, `$C4F1-$C4FF`. Candidates for our own per-slot data (the game copies the
   whole block); not yet proven unread (needs a read watch).
 - Map camera: x = `$C302:$C301`, y = `$C306 * 192 + $C305` (top-left of the view). Party leader = object
   `$C800` (32-byte objects, LABEL_576A): `+2` screen y, `+4` screen x of its 16 x 16 cell (the sprite is

@@ -275,7 +275,8 @@ void ps_panel_draw(uint32_t *b, int w, int h)
     y = 8 + 4 * 68;
     box(b, w, h, 8, y, w - 8, y + 30);
     hud_text_scaled(b, w, h, 16, y + 8, "MST", GOLD, 2);
-    snprintf(buf, sizeof buf, "%u", rd(0xC4E0) | (rd(0xC4E1) << 8));
+    /* + the reserve beyond 65535 (ps_level.c, $C4E7-$C4E9) */
+    snprintf(buf, sizeof buf, "%u", (rd(0xC4E0) | (rd(0xC4E1) << 8)) + (rd(0xC4E7) | (rd(0xC4E8) << 8) | ((unsigned)rd(0xC4E9) << 16)));
     text_right(b, w, h, w - 16, y + 8, buf, WHITE, 2);
     /* map box */
     y += 36;
