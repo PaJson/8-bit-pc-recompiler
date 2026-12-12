@@ -41,7 +41,8 @@ comments in `ps_qol.ini.sample`. RAM / ROM facts are in `phantasy-star.md`, maps
   - Wider numbers: EXP bits 16-23 in `$C4E3-$C4E6`, a 24-bit Meseta reserve in `$C4E7-$C4E9` (saved with
     the slot, zeroed by New Game). The purse `$C4E0` stays the game's: `ps_wallet_topup` (from `ps_pay`)
     fills it before a price check, `ps_money_gain` banks what does not fit.
-  - Curve above level 30: EXP from T30 with the step T30 - T29, rising quadratically to 1,000,000 at 99;
+  - Curve above level 30: EXP from T30 with the step T30 - T29, rising quadratically to 1,000,000 at 99,
+    where EXP stops (with the option off it stops at 65535, or at what a high-level save already has);
     HP and MP linearly to 255; attack and defense to the base that gives 255 with the best equipment the
     character can wear; spells of level 30; one level per battle. Stats are one byte, so 255 is the most.
   - Hooks: "exp" `ps_exp_add` (the level-up; resume at its "level up" part), "level" `ps_level_stats`

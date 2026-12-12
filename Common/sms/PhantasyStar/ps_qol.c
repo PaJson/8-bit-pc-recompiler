@@ -226,7 +226,7 @@ static void save_config(void)
     fprintf(f, "exp_multiplier     = %-6u ; battle EXP reward multiplier (0..100, 0 = none)\n", exp_mult());
     fprintf(f, "meseta_multiplier  = %-6u ; battle Meseta reward multiplier (0..100, 0 = none)\n", mes_mult());
     fprintf(f, "unlimited_meseta   = %d      ; 1 = shops, healers and other fees take no meseta (what you have stays)\n", s_freepay_i);
-    fprintf(f, "max_level          = %d     ; highest level: 30 = original, 99 (EXP up to 9999999)\n", s_lv99_i ? 99 : 30);
+    fprintf(f, "max_level          = %d     ; highest level: 30 = original, 99 (EXP up to 1000000)\n", s_lv99_i ? 99 : 30);
     fprintf(f, "max_meseta         = %-6d ; most meseta you can hold: 65535 = original, 9999999\n", s_wallet_i ? 9999999 : 65535);
     fprintf(f, "damage_dealt       = %-6g ; damage the party deals: 1 = original (0, 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 5, 10)\n", k_dmg_vals[s_dealt_i] / 100.0);
     fprintf(f, "damage_received    = %-6g ; damage the party takes: 1 = original, 0 = invincible\n", k_dmg_vals[s_recv_i] / 100.0);

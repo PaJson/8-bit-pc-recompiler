@@ -133,7 +133,10 @@ int ps_level_calc_exp(bool multiplied)
     bool wide = s_ok && (s_max99 || level > 30 || hi);
     if (!wide && !multiplied) return 0;
     uint32_t sum = (uint32_t)z80_hl(&g_z80) + z80_de(&g_z80) + ((uint32_t)hi << 16);
-    uint32_t top = wide ? BIG_MAX : 0xFFFFu;
+    /* MAX LEVEL 99: EXP stops where level 99 is reached. Option off with a high-level save: nothing grows
+       past what is there */
+    uint32_t have = (uint32_t)z80_hl(&g_z80) + ((uint32_t)hi << 16);
+    uint32_t top = s_ok && s_max99 ? EXP_99 : wide && have > 0xFFFFu ? have : 0xFFFFu;
     if (sum > top) sum = top;
     wr16((uint16_t)(g_z80.iy + 3), (uint16_t)sum);
     if (wide) sms_write8((uint16_t)(RAM_EXP_HI + c), (uint8_t)(sum >> 16));
