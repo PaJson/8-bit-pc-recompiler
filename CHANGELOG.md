@@ -4,6 +4,15 @@ One section per release, newest first. The section `## v<version>` becomes the t
 Release for the tag `v<version>` (`.github/workflows/release.yml`); a release branch is checked for it
 (`.github/workflows/check.yml`).
 
+## v0.6.2
+
+A fix for the Phantasy Star Retranslation builds.
+
+- The retranslations keep some of their own code where the original game has none. Some PC options could also act
+  inside that code (one case found: UNLIMITED MESETA). They now stay in the game code they were made for.
+- Upgrading: unzip over your old folder (ROMs, saves and settings stay), then rebuild your Phantasy Star
+  Retranslation builds (R / pad Y in the launcher).
+
 ## v0.6.1
 
 A fix for Golvellius Plus.
