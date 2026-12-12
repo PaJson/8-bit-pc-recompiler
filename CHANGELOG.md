@@ -4,6 +4,17 @@ One section per release, newest first. The section `## v<version>` becomes the t
 Release for the tag `v<version>` (`.github/workflows/release.yml`); a release branch is checked for it
 (`.github/workflows/check.yml`).
 
+## v0.6.1
+
+A fix for Golvellius Plus.
+
+- Golvellius Plus: loading a game saved from Pause in the middle of a sideways step could hang the game when
+  you then walked north to the next screen (it simply closed). Existing saves work as they are.
+- If a game crashes, its `run.log` (in the game's folder) now says so and where. Built games get this when you
+  rebuild them (R / pad Y).
+- Upgrading: unzip over your old folder (ROMs, saves and settings stay). Play Golvellius Plus: the launcher
+  makes the new patched ROM and builds the game again.
+
 ## v0.6.0
 
 A new in-game menu and new gamepad buttons in every game, plus new options.

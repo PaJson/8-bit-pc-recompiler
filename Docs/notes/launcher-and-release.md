@@ -27,7 +27,9 @@ the rules, decisions and pitfalls.
   missing + base present -> cyan "Play makes the patched ROM first" (patch found in `ROMs/<platform>/Patches`
   by CRC32, any name, loose or inside a .zip) or orange "Needs the patch file ...". Play applies it (own IPS /
   BPS code, zip reader + stb_image's zlib), checks `crc32`, writes `ROMs/<platform>/Patched/<rom_name>`
-  (.tmp + MoveFileEx), rescans. **Every BPS file has the same whole-file CRC32 `2144DF1C`** (it ends with the
+  (.tmp + MoveFileEx), rescans. If that replaced an older patched ROM (a new
+  release's patch), the program in `build\` is deleted, so it is built again.
+  **Every BPS file has the same whole-file CRC32 `2144DF1C`** (it ends with the
   CRC32 of everything before it): a BPS is identified by the CRC32 in its last 4 bytes, an IPS by its file
   CRC32.
 - Play = like `play.ps1`: working dir = game folder, `SMS_SAVE_DIR = Games/<slug>/saves`, `--window
