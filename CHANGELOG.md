@@ -4,9 +4,9 @@ One section per release, newest first. The section `## v<version>` becomes the t
 Release for the tag `v<version>` (`.github/workflows/release.yml`); a release branch is checked for it
 (`.github/workflows/check.yml`).
 
-## Unreleased
+## v0.6.0
 
-A new in-game menu and new gamepad buttons, in every game.
+A new in-game menu and new gamepad buttons in every game, plus new options.
 
 - The options overlay is now a menu: a list on the left and the highlighted page beside it, with a short
   description of each option, a QUIT GAME entry and a CONTROLS page that lists every button. Maps fill the
