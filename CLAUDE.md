@@ -16,11 +16,11 @@ This file holds what applies to any task; details are in `Docs/notes/`. Those fi
 | File (in `Docs/notes/`) | Read before working on |
 | --- | --- |
 | `phantasy-star.md` | PS builds, PSRP, shared RAM / ROM facts, PS testing, PS plans |
-| `phantasy-star-maps.md` | PS dungeon / overworld map, MAP tab, side panel, save-slot preview |
-| `phantasy-star-options.md` | PS HUD tabs and every option with its hooks, sound chip / volume |
+| `phantasy-star-maps.md` | PS dungeon / overworld map, MAP page, side panel, save-slot preview |
+| `phantasy-star-options.md` | PS menu pages and every option with its hooks, sound chip / volume |
 | `golvellius.md` | Golvellius ROM, recompiling, RAM / ROM facts, sound, plans |
 | `golvellius-options.md` | Golvellius PC options and their hooks, password save slots, test routes |
-| `golvellius-maps.md` | Golvellius MAP tab, side panel, dungeon map, area names / cave info |
+| `golvellius-maps.md` | Golvellius MAP page, side panel, dungeon map, area names / cave info |
 | `golvellius-plus.md` | Our Golvellius ROM patch (build, bank rules, hooks, saves, options, map), PC build, slot preview |
 | `miracle-warriors.md` | MW ROM / RAM facts, options and hooks, map, side panel, slot preview, Plus plan |
 | `golden-axe-warrior.md` | GAW ROM / RAM facts (dispatch helpers, rooms, labyrinths), options, maps, slot preview, tests |
@@ -109,6 +109,10 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
 ## Current state (replace, don't append)
 
 - Latest release v0.5.0.
+- New overlay menu + pad mapping (engine `hud.c` / `host_sdl.c`, the four games' hooks): play-tested by the
+  user, not yet released (`CHANGELOG.md` "Unreleased"). Open: bright game windows show faintly through the
+  menu; Golvellius' zoomed map hints both "B MAP" and "B BACK"; at TEXT SIZE Large, MAP / FLY / ITEMS preview
+  only "A OPEN".
 - Not yet tested by the user: Golvellius Plus save-slot preview; saving from Game Over (also not
   re-tested since the in-game OPTIONS entry); a patched game in the launcher's Build all queue.
 - Golden Axe Warrior (new in v0.5.0): the user played it (fine); not yet tested by the user:

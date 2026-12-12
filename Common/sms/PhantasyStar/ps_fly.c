@@ -25,7 +25,7 @@
  * three separate parts of one 16 x 16 floor); the names below are per entrance (Tools/sms/ps_dungeons.py
  * splits every floor into its walkable parts and lists which entrance / stairs / pit reaches each).
  *
- * Options (ps_qol.c, OPTIONS tab): FLY LIST = VISITED (towns and dungeons this save has been to:
+ * Options (ps_qol.c, GAMEPLAY page): FLY LIST = VISITED (towns and dungeons this save has been to:
  * ps_automap's visited maps / visited cells) or ALL; FLY COST = SPELL (the game's rules: on a map,
  * Alis alive, Fly learned, 8 MP, not where the game refuses) or FREE (no spell, no MP, also from
  * inside a dungeon). The warp runs in [insn_hooks] hooks: ps_fly_go at the end of GameMode_Map
@@ -503,7 +503,7 @@ static bool do_pending(void)
 }
 
 /* [insn_hooks] ps_fly_go @ GameMode_Map `ld a,(Ctrl_1_held)` -> resume at its `ret z` */
-extern int ps_vehicle_go(void);              /* ps_qol.c: quick vehicles (LB / RB) share this hook */
+extern int ps_vehicle_go(void);              /* ps_qol.c: quick vehicles (X / Y) share this hook */
 int ps_fly_go(void)
 {
     if (ps_vehicle_go()) return 1;
@@ -605,7 +605,7 @@ void ps_fly_hud_draw(uint32_t *fb, int w, int h, int x0, int y0, int x1, int y1)
     else snprintf(buf, sizeof buf, "ALIS MP %u/%u   FLY COSTS %d MP", sms_read8(RAM_ALIS + 2), sms_read8(RAM_ALIS + 7), s_cost);
     hud_text(fb, w, h, x0 + 4, y0, buf, CYAN);
     const char *why = s_msg[0] ? s_msg : refusal();
-    hud_text(fb, w, h, x0 + 4, y0 + 10, why ? why : "CONFIRM = FLY   LEFT/RIGHT = PLANET", why ? YEL : GREY);
+    hud_text(fb, w, h, x0 + 4, y0 + 10, why ? why : "A = FLY   LEFT/RIGHT = PLANET", why ? YEL : GREY);
     Row rows[MAX_ROWS]; int n = build_rows(rows);
     if (!n) { hud_text(fb, w, h, x0 + 4, y0 + 30, ps_fly_opt_all() ? "NO PLACES KNOWN" : "NO PLACES VISITED YET", GREY); return; }
     if (s_sel >= n || rows[s_sel].header) { int k = first_entry(rows, n, 0, 1); s_sel = k < 0 ? 0 : k; }

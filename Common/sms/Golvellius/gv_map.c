@@ -27,7 +27,7 @@
  * GVM2 also has index 182) still load, converted; their screens get the full picture on the next
  * visit. Written when the HUD closes and at exit (not with SMS_NO_SAVE).
  *
- * HUD tab MAP (own Left/Right; LB/RB, Q/E switch tabs): the arrows move a cursor (cyan) over the
+ * Menu page MAP (full screen inside): the arrows move a cursor (cyan) over the
  * map, the screen you are on blinks yellow; A / Enter shows the cursor's screen big (arrows = the
  * neighbouring screens), A / Enter again = back to the map. The cursor starts on your screen each
  * time the HUD opens.
@@ -351,8 +351,12 @@ static void entrances_update(void)
         if (s_seen[i] && s_has_full[i] && entrance_wanted(i) != (s_ent[i] != 0)) { make_cell(i); s_gen++; }
 }
 const uint32_t *gv_map_overview(int *w, int *h, uint32_t *gen) { entrances_update(); *w = MW; *h = MH; *gen = s_gen; return s_map; }
+static bool s_in_cave;                        /* the page shows the dungeon map: no keys */
 static void map_key(int key)
 {
+    if (s_in_cave || key == HUD_KEY_PREV || key == HUD_KEY_NEXT) return;
+    if (key == HUD_KEY_ZOOM_IN) { s_zoom = true; return; }
+    if (key == HUD_KEY_ZOOM_OUT) { s_zoom = false; s_tp_ask = false; return; }
     if (s_cur < 0) { int h = hero_screen(); s_cur = h >= 0 ? h : 180; }      /* L14 = the password start */
     if (s_tp_ask) {
         s_tp_ask = false;
@@ -365,6 +369,13 @@ static void map_key(int key)
         else s_zoom = !s_zoom;
     }
     else cursor_move(key);
+}
+/* Back: first the teleport question, then the zoom */
+static int map_back(void)
+{
+    if (s_tp_ask) { s_tp_ask = false; return 1; }
+    if (s_zoom) { s_zoom = false; return 1; }
+    return 0;
 }
 void gv_map_hud_closed(void) { s_cur = -1; s_zoom = false; s_tp_ask = false; }
 
@@ -437,7 +448,8 @@ extern bool gv_cave_hud(uint32_t *fb, int w, int h, int x0, int y0, int x1, int 
 static void map_draw(uint32_t *fb, int w, int h, int x0, int y0, int x1, int y1)
 {
     const uint32_t CYAN = 0xFF60D0FF, GREY = 0xFFA0A0B0, YEL = 0xFFFFE040;
-    if (gv_cave_hud(fb, w, h, x0, y0, x1, y1)) return;           /* inside a dungeon: its map (gv_cave.c) */
+    s_in_cave = gv_cave_hud(fb, w, h, x0, y0, x1, y1);           /* inside a dungeon: its map (gv_cave.c) */
+    if (s_in_cave) return;
     {   static int dumped; const char *dp = getenv("GV_MAP_DUMP");     /* test: the map image as PPM */
         if (dp && !dumped) { dumped = 1; FILE *f = fopen(dp, "wb");
             if (f) { fprintf(f, "P6\n%d %d\n255\n", MW, MH);
@@ -472,17 +484,18 @@ static void map_draw(uint32_t *fb, int w, int h, int x0, int y0, int x1, int y1)
 
     /* bottom line: cursor / hero screen and what B / Enter does */
     int ly = y1 - 9;
-    if (s_zoom && s_tp_ask) {
-        snprintf(t, sizeof t, "TELEPORT TO %s? A/ENTER=YES", cn);
+    if (hud_preview()) ;                                /* beside the menu list: no key hints */
+    else if (s_zoom && s_tp_ask) {
+        snprintf(t, sizeof t, "TELEPORT TO %s?  A = YES", cn);
         hud_text(fb, w, h, x0 + 4, ly, t, YEL);
     }
-    else if (s_zoom) hud_text(fb, w, h, x0 + 4, ly, gv_tp_allowed(s_cur) ? "ARROWS NEXT  A/ENTER TELEPORT"
-                                                                     : "ARROWS NEXT SCREEN   A/ENTER MAP", GREY);
+    else if (s_zoom) hud_text(fb, w, h, x0 + 4, ly, gv_tp_allowed(s_cur) ? "ARROWS NEXT  A TELEPORT  B MAP"
+                                                                     : "ARROWS NEXT SCREEN   B MAP", GREY);
     else {
         int x = x0 + 4;
         snprintf(t, sizeof t, "CURSOR %s", cn); hud_text(fb, w, h, x, ly, t, CYAN); x += 6 * ((int)strlen(t) + 2);
         if (hero >= 0) { snprintf(t, sizeof t, "YOU %s", hn); hud_text(fb, w, h, x, ly, t, YEL); }
-        const char *z = "A/ENTER ZOOM";
+        const char *z = "A ZOOM";
         hud_text(fb, w, h, x1 - 4 - 6 * (int)strlen(z), ly, z, GREY);
     }
 
@@ -526,5 +539,5 @@ void gv_map_init(void)
     static bool pages;
     map_load();
     hud_set_overlay(overlay);
-    if (!pages) { hud_add_page_ex("MAP", map_draw, map_key, true); pages = true; atexit(gv_map_save); }
+    if (!pages) { hud_add_map_page("MAP", map_draw, map_key, map_back); pages = true; atexit(gv_map_save); }
 }

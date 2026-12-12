@@ -103,7 +103,7 @@ headers repeat the ROM facts they use). Game folder `Games/sms/miracle-warriors`
 (32 KB `.sav`). Saved from the menu QUIT -> SAVE -> SAVE n (button 2 confirms, button 1 back); loaded from
 the title CONTINUE (`$6F77 / $6FB2 / ...` -> `$6F8C`).
 
-## Options (HUD tabs MAP, OPTIONS, MULTIPLIERS, SOUND)
+## Options (menu pages MAP, GAMEPLAY, MULTIPLIERS, DISPLAY, SOUND)
 
 Settings: `mw_qol.ini` in the game folder or `$MW_QOL_INI`. Every default = the original game.
 
@@ -113,7 +113,7 @@ Settings: `mw_qol.ini` in the game folder or `$MW_QOL_INI`. Every default = the 
 | ENCOUNTERS 0..200 % (steps of 10) | `encounter_percent` | `mw_enc_world` / `mw_enc_other` at the `cp $18` / `cp $20` (`$090D` / `$0928`): the compare redone with the scaled limit |
 | RETREAT ORIGINAL / ALWAYS WORKS | `retreat_always` | `mw_retreat` at `$0C96` (A = 0) |
 | FAST FORWARD | `fast_forward` | engine turbo speed |
-| SIDE PANEL, MAP REVEAL | `side_panel`, `map_reveal` | `mw_map.c` (below) |
+| SIDE PANEL, MAP REVEAL, TEXT SIZE (DISPLAY) | `side_panel`, `map_reveal`, `text_size` | `mw_map.c` (below) |
 | EXP x0..x100 | `exp_multiplier` | `mw_exp_bar` at the four `call $495D` (`$45CA $4632 $469A $4702`: BC = gain, HL = bar) |
 | GUILDERS, FANGS, CHARACTER POINTS x0..x100 | `guilders_multiplier`, `fangs_multiplier`, `char_points_multiplier` | `mw_guilders` / `mw_fangs` / `mw_points` at `$03A7` / `$03A0` / `$03B3` scale BC (point gains only; losses unchanged), clamped so the 16-bit add cannot wrap past its cap. The `$C14E` item is not multiplied |
 | (victory text) | | `mw_msg_fangs` / `mw_msg_guilders` at `$4DF6` / `$4E12` scale HL the same way (not clamped by the current total, as the original also shows the full reward); `mw_msg_guilders_end` at `$4E19` (resume `$4E21`): with a ten-thousands digit (`$C305` != 0, only with a multiplier) the line is copied without the '.' so it fits |
@@ -123,7 +123,8 @@ Settings: `mw_qol.ini` in the game folder or `$MW_QOL_INI`. Every default = the 
 
 ## Map and side panel (`mw_map.c`)
 
-- HUD MAP tab first (Left / Right = maps seen); side panel (F2 / pad Back) = the current map, the party box
+- MAP page first (full screen inside): Left / Right or X / Y = maps seen; confirm or R2 = 2.5x zoom on the
+  party (arrows move, back / L2 / confirm = whole map). Side panel (F2 / pad R1) = the current map, the party box
   and the WORLD overview. MAP REVEAL = explored / whole map.
 - Explored = cells whose name-table entries match the map data (blank 256 allowed in the dark). Kept per
   save slot: hooks `mw_map_saved` (the five save routines `$31D3 / $3200 / $322D / $325A / $3287`),

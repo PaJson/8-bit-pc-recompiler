@@ -82,7 +82,7 @@ headers repeat the ROM facts they use). Game folder `Games/sms/golden-axe-warrio
   $DEA0 / $DED0`, effects `$DF00 / $DF30 / $DF60`; +0 bit 7 playing, +1 PSG channel (`$80 / $A0 / $C0 /
   $E0`). Requests `$DE08`.
 
-## Options (HUD tabs MAP, OPTIONS, MULTIPLIERS, SOUND)
+## Options (menu pages MAP, GAMEPLAY, MULTIPLIERS, DISPLAY, SOUND)
 
 Settings: `gaw_qol.ini` in the game folder or `$GAW_QOL_INI`. Every default = the original game.
 
@@ -92,7 +92,7 @@ Settings: `gaw_qol.ini` in the game folder or `$GAW_QOL_INI`. Every default = th
 | INFINITE MAGIC | `infinite_magic` | `gaw_magic` at `$30CE` / `$4FCA` / `$4FEB` (resume +3): the store is skipped |
 | KEEP HORNS | `keep_horns` | `gaw_death_horns` at `$262B` (resume `$2638`): the quarter is not taken |
 | FAST FORWARD | `fast_forward` | engine turbo speed |
-| SIDE PANEL, MAP REVEAL | `side_panel`, `map_reveal` | `gaw_map.c` (below) |
+| SIDE PANEL, MAP REVEAL, TEXT SIZE (DISPLAY) | `side_panel`, `map_reveal`, `text_size` | `gaw_map.c` (below) |
 | HORNS x0..x10 | `horns_multiplier` | `gaw_horn1` / `gaw_horn5` at `$28F0` / `$295C` (resume `$28F6` / `$2962`): A + gain x N, cap 255 |
 | DAMAGE DEALT / RECEIVED x0..x10 | `damage_dealt`, `damage_received` | `gaw_damage` at `$277B`: C x N (cap 255); IX = `$C300` = received |
 | MUSIC / SOUND EFFECTS 0..100 % | `music_volume`, `sfx_volume` | the effect slots' channels get the effect gain, all others the music gain |
@@ -103,23 +103,23 @@ Settings: `gaw_qol.ini` in the game folder or `$GAW_QOL_INI`. Every default = th
   screens and the user's map picture. A room is explored once the hero was in it (state `$0C`); its live
   layout (`$DC00`) is kept too (opened doors, secrets) and drawn instead of the ROM's: cells that change more
   than once in a visit are animation and keep the ROM's value, a layout is kept once it stayed 40 frames.
-- MAP tab (first): a cyan cursor on a room (arrows); A / Z / Enter zooms: the whole map -> 3 x 3 rooms
-  around the cursor -> the cursor's room alone ("NOT EXPLORED" if so) -> the whole map. Up from the top row
-  selects the map name (yellow `< WORLD >`): Left / Right = WORLD and each labyrinth seen (all with MAP
-  REVEAL), Down / confirm = back. The explored %, the hero blinking (in a house: the room it was entered
-  from); the cursor starts on the hero's room each time the HUD opens. MAP REVEAL = explored / whole map.
+- MAP page (first, full screen inside): a cyan cursor on a room (arrows); A / Z / Enter cycles the zoom: the
+  whole map -> 3 x 3 rooms around the cursor -> the cursor's room alone ("NOT EXPLORED" if so) -> the whole
+  map; R2 / L2 zoom in / out, back = out. X / Y (Q / E) = WORLD and each labyrinth seen (all with MAP
+  REVEAL). The explored %, the hero blinking (in a house: the room it was entered
+  from); the cursor starts on the hero's room each time the menu opens. MAP REVEAL = explored / whole map.
 - **Town names** (`k_towns`, by overworld room): `$22` Numibi, `$2E` Eren, `$4C` Sid, `$55` Kari-Kari, `$57`
   Dagorald, `$C7` Saylun, `$CE` Halls, `$F0` Riksas, `$FE` Aires. From the dialogue (bank 3, plain ASCII):
   house room scripts pick a line by `$C0BB`, the outside room (lists of room + text pointer, `$667E`). Each town
   names itself, except Saylun (a line there speaks of the many who used to live in Saylun, and the map shows
   it destroyed). The starting village `$94` is never named. Shown on explored rooms: on the zoomed room
-  pictures, in the MAP tab header at the cursor ("WORLD: KARI-KARI") and as the side panel's room title.
+  pictures, in the MAP page header at the cursor ("WORLD: KARI-KARI") and as the side panel's room title.
 - **Labyrinth entrances**: from the overworld room scripts (`ld bc,pos ; ld e,n ; call $6560`; pos = `row * 64 + column * 2`,
   row and column in 8 px, the foot of the doorway). A numbered badge on the world map and the room pictures once
   the labyrinth has been entered (all with MAP REVEAL): yellow, green when its crystal is taken (a save
   slot's preview uses that slot's crystals). The header says "WORLD: LABYRINTH n" at the cursor. The badges
   and names are drawn into the map pictures (`hud_text` would lie under the hi-res images).
-- Side panel (F2 / pad Back): logo, LIFE / MAGIC (hearts / pots) / HORNS / CRYSTALS, the 3 x 3 rooms around
+- Side panel (F2 / pad R1): logo, LIFE / MAGIC (hearts / pots) / HORNS / CRYSTALS, the 3 x 3 rooms around
   the hero (only rooms of the same map), then the WORLD or the labyrinth's map with the room framed.
 - Explored rooms + layouts per save slot: hooks `gaw_map_saved` (`$742A`, DE = the slot address),
   `gaw_map_loaded` (`$15F9`, HL), `gaw_map_new_game` (`$2440`); file `<save>.gawmap` ("GWM1": per set a
@@ -147,8 +147,8 @@ Settings: `gaw_qol.ini` in the game folder or `$GAW_QOL_INI`. Every default = th
   random attacking input in room `$A5`; death with `damage_received` 10.
 - Test env: `GAW_LOG=1` (`[gaw] <frame> horns / damage / death`), `GAW_MAP_LOG=1`, `GAW_SET=<frame>:<key>=<v>,...`
   (keys horns, dealt, received, keep, life, magic, reveal, panel), `GAW_MAP_PPM=<file>` + `GAW_MAP_FRAME=n` (the overview of
-  the hero's map), `GAW_HUD_OPEN=<frame>`, `GAW_HUD_PAGE`, `GAW_HUD_KEYS` (L / R / U / D / A = confirm on the MAP tab). Window shots:
-  `SMS_WINDOW_SHOT` + `SMS_WINDOW_SHOT_GFRAME` (with the HUD open the game pauses: use `SMS_WINDOW_SHOT_FRAME`).
+  the hero's map), `GAW_HUD_OPEN=<frame>`, `GAW_HUD_PAGE`, `GAW_HUD_KEYS` (L / R / U / D / A = confirm / X / Y on the MAP page). Window shots:
+  `SMS_WINDOW_SHOT` + `SMS_WINDOW_SHOT_GFRAME` (with the menu open the game pauses: use `SMS_WINDOW_SHOT_FRAME`).
 
 ## Plans
 

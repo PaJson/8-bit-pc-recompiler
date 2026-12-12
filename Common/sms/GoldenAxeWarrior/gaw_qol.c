@@ -1,10 +1,10 @@
 /*
- * gaw_qol.c - Golden Axe Warrior options (HUD: F1 / gamepad Start; gaw_qol.ini in the game folder or
+ * gaw_qol.c - Golden Axe Warrior options (menu: F1 / gamepad L1; gaw_qol.ini in the game folder or
  * $GAW_QOL_INI). Every option defaults to the original game.
  *
- *  OPTIONS tab: INFINITE LIFE (hits cost nothing, the hearts are kept full), INFINITE MAGIC (spells and the
+ *  GAMEPLAY page: INFINITE LIFE (hits cost nothing, the hearts are kept full), INFINITE MAGIC (spells and the
  *               magic-draining enemies cost nothing), KEEP HORNS (death costs a quarter of the horns: off =
- *               original), FAST FORWARD (speed while TAB / pad RT is held), SIDE PANEL, MAP REVEAL (gaw_map.c).
+ *               original), FAST FORWARD (speed while TAB / pad R2 is held), SIDE PANEL, MAP REVEAL (gaw_map.c).
  *  MULTIPLIERS: HORNS (the horns enemies drop) x0..x10, DAMAGE DEALT / DAMAGE RECEIVED x0..x10
  *               (x0 received = no damage).
  *  SOUND tab  : MUSIC / SOUND EFFECTS volume (host mixing only). The game has no FM sound (it never
@@ -74,6 +74,7 @@ static void load_config(void)
         if (!strcmp(key, "music_volume")) s_bgm_i = clampi(v, 0, 100, 0);
         else if (!strcmp(key, "sfx_volume")) s_sfx_i = clampi(v, 0, 100, 0);
         else if (!strcmp(key, "side_panel")) s_panel_i = v != 0;
+        else if (!strcmp(key, "text_size")) g_hud_text_large = v != 0;
         else if (!strcmp(key, "map_reveal")) gaw_map_reveal = v != 0;
         else if (!strcmp(key, "keep_horns")) s_keep_i = v != 0;
         else if (!strcmp(key, "infinite_life")) s_life_i = v != 0;
@@ -91,7 +92,7 @@ static void save_config(void)
 {
     if (getenv("SMS_NO_SAVE")) return;
     FILE *f = safe_fopen_w(s_ini, "w"); if (!f) return;   /* "<ini>.tmp", swapped in when complete */
-    fprintf(f, "; Golden Axe Warrior options (also in game: F1 / gamepad Start).\n");
+    fprintf(f, "; Golden Axe Warrior options (also in game: F1 / gamepad L1).\n");
     fprintf(f, "music_volume     = %-5d ; music volume in percent (0..100)\n", s_bgm_i);
     fprintf(f, "sfx_volume       = %-5d ; sound effects volume in percent (0..100)\n", s_sfx_i);
     fprintf(f, "infinite_life    = %-5d ; 0 = original, 1 = hits cost no life and the hearts stay full\n", s_life_i);
@@ -100,9 +101,10 @@ static void save_config(void)
     fprintf(f, "horns_multiplier = %-5d ; horns dropped by enemies x N (0..10, 1 = original; the game caps horns at 255)\n", s_horn_i);
     fprintf(f, "damage_dealt     = %-5d ; damage the hero deals x N (0..10, 1 = original)\n", s_dealt_i);
     fprintf(f, "damage_received  = %-5d ; damage the hero receives x N (0..10, 1 = original, 0 = none)\n", s_recv_i);
-    fprintf(f, "side_panel       = %d     ; widescreen window with a side panel: the rooms around the hero + the world map (F2 / pad Back)\n", s_panel_i);
+    fprintf(f, "text_size        = %d     ; overlay menu text: 0 = fine, 1 = large\n", g_hud_text_large);
+    fprintf(f, "side_panel       = %d     ; widescreen window with a side panel: the rooms around the hero + the world map (F2 / pad R1)\n", s_panel_i);
     fprintf(f, "map_reveal       = %d     ; maps (MAP tab, side panel): 0 = the explored part, 1 = the whole map\n", gaw_map_reveal);
-    fprintf(f, "fast_forward     = %-5g ; speed while TAB / pad RT is held: 0.5, 1, 2 or 4 (pad LT = x0.5)\n", k_ff_vals[s_ff_i]);
+    fprintf(f, "fast_forward     = %-5g ; speed while TAB / pad R2 is held: 0.5, 1, 2 or 4 (pad L2 = x0.5)\n", k_ff_vals[s_ff_i]);
     safe_fclose(f, s_ini);
 }
 
@@ -123,7 +125,7 @@ static void on_volume_changed(void) { sound_frame(); }
 static void on_ff(void) { hud_set_turbo_speed(k_ff_vals[s_ff_i]); }
 static void on_close(void) { save_config(); gaw_map_hud_closed(); }
 static void on_panel(void) { hud_set_panel_enabled(s_panel_i != 0); }
-static void on_panel_toggled(bool on) { s_panel_i = on; save_config(); }   /* F2 / pad Back */
+static void on_panel_toggled(bool on) { s_panel_i = on; save_config(); }   /* F2 / pad R1 */
 static int open_page(void)
 {
     const char *t = getenv("GAW_HUD_PAGE");               /* test: the tab the HUD opens on */
@@ -133,22 +135,25 @@ static int open_page(void)
 static const char *const k_onoff[] = { "OFF", "ON" };
 static const char *const k_keep[] = { "OFF (ORIGINAL)", "ON" };
 static const char *const k_reveal[] = { "EXPLORED PART", "WHOLE MAP" };
-static const HudOption k_opts[] = {
-    { "INFINITE LIFE",  k_keep, 2, &s_life_i, NULL },
-    { "INFINITE MAGIC", k_keep, 2, &s_magic_i, NULL },
-    { "KEEP HORNS",   k_keep, 2, &s_keep_i, NULL },
-    { "FAST FORWARD", k_ff_names, 4, &s_ff_i, on_ff },
-    { "SIDE PANEL",   k_onoff, 2, &s_panel_i, on_panel },
-    { "MAP REVEAL",   k_reveal, 2, &gaw_map_reveal, gaw_map_reveal_changed },
+static const HudOption k_opts[] = {          /* GAMEPLAY */
+    { "INFINITE LIFE",  k_keep, 2, &s_life_i, NULL, "Life never runs out." },
+    { "INFINITE MAGIC", k_keep, 2, &s_magic_i, NULL, "Magic never runs out." },
+    { "KEEP HORNS",   k_keep, 2, &s_keep_i, NULL, "Keep your horns when you continue." },
+};
+static const HudOption k_display_opts[] = {
+    { "SIDE PANEL",     k_onoff, 2, &s_panel_i, on_panel, "Rooms around you and the world map. Also R1." },
+    { "FAST FORWARD",   k_ff_names, 4, &s_ff_i, on_ff, "Speed while R2 (Tab) is held." },
+    HUD_TEXT_SIZE_OPTION,
+    { "MAP REVEAL",   k_reveal, 2, &gaw_map_reveal, gaw_map_reveal_changed, "The explored part or the whole map." },
 };
 static const HudOption k_mult_opts[] = {
-    { "HORNS",           k_mult, N_MULT, &s_horn_i,  NULL },
-    { "DAMAGE DEALT",    k_mult, N_MULT, &s_dealt_i, NULL },
-    { "DAMAGE RECEIVED", k_mult, N_MULT, &s_recv_i,  NULL },
+    { "HORNS",           k_mult, N_MULT, &s_horn_i,  NULL, "Horns dropped by enemies. The game caps at 255." },
+    { "DAMAGE DEALT",    k_mult, N_MULT, &s_dealt_i, NULL, "Damage you do." },
+    { "DAMAGE RECEIVED", k_mult, N_MULT, &s_recv_i,  NULL, "Damage you take." },
 };
 static HudOption k_sound_opts[] = {
-    { "MUSIC",         k_pct, 101, &s_bgm_i, on_volume_changed },
-    { "SOUND EFFECTS", k_pct, 101, &s_sfx_i, on_volume_changed },
+    { "MUSIC",         k_pct, 101, &s_bgm_i, on_volume_changed, "Volume of the music." },
+    { "SOUND EFFECTS", k_pct, 101, &s_sfx_i, on_volume_changed, "Volume of the sound effects." },
 };
 
 /* [insn_hooks] $28F0 (`add a,$01`, resume $28F6 = `ld ($C0DD),a`) and $295C (`add a,$05`, resume $2962):
@@ -216,10 +221,11 @@ void gaw_on_post_reset(void)
                 snprintf(s_mult_buf[i], sizeof s_mult_buf[i], i == 0 ? "X0 (NONE)" : i == 1 ? "X1 (ORIGINAL)" : "X%d", i);
                 k_mult[i] = s_mult_buf[i]; }
             hud_add_option_page("MULTIPLIERS", k_mult_opts, (int)(sizeof k_mult_opts / sizeof k_mult_opts[0]));
+            hud_add_option_page("DISPLAY", k_display_opts, (int)(sizeof k_display_opts / sizeof k_display_opts[0]));
             hud_add_option_page("SOUND", k_sound_opts, (int)(sizeof k_sound_opts / sizeof k_sound_opts[0])); } }
     gaw_map_init();                                   /* MAP tab (once) */
-    {   static const char *const order[] = { "MAP", "OPTIONS", "MULTIPLIERS", "SOUND" };
-        hud_set_page_order(order, 4); }
+    {   static const char *const order[] = { "MAP", "GAMEPLAY", "MULTIPLIERS", "DISPLAY", "SOUND" };
+        hud_set_page_order(order, 5); }
     hud_set_open_page(open_page);
     hud_set_panel(gaw_map_panel);                     /* rooms around the hero + world map (gaw_map.c) */
     hud_set_panel_enabled(s_panel_i != 0);

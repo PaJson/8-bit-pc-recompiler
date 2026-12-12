@@ -378,16 +378,41 @@ static float fit(int a, float x, float y, float w, float h, float *ox, float *oy
 }
 
 /* ---- HUD MAP tab ---- */
-static void map_key(int key)
+static int s_zoom;                            /* 0 = the whole map, 1 = closer, the arrows move */
+static float s_zx, s_zy;                      /* zoomed: the picture pixel in the middle */
+static void other_map(int d)
 {
-    if (key != HUD_KEY_LEFT && key != HUD_KEY_RIGHT) return;
-    int d = key == HUD_KEY_RIGHT ? 1 : -1;
     for (int i = 1; i <= NAREA; i++) {
         int a = ((s_view + d * i) % NAREA + NAREA) % NAREA;
-        if (a == 0 || mw_map_reveal || any_seen(a) || a == s_area) { s_view = a; if (!s_pic[a]) redraw(a); return; }
+        if (a == 0 || mw_map_reveal || any_seen(a) || a == s_area) { s_view = a; s_zoom = 0; if (!s_pic[a]) redraw(a); return; }
     }
 }
-void mw_map_hud_closed(void) { s_view = -1; mw_map_save(); }
+/* the party's cell on map a, -1 = not on it (in a town: its overworld cell) */
+static int party_cell(int a) { return a == s_area ? s_pos : a == 0 && s_area > 0 ? sms_read16(0xC441) : -1; }
+static void zoom_in(void)
+{
+    int a = s_view < 0 ? 0 : s_view, pa = party_cell(a);
+    s_zoom = 1;
+    s_zx = pa >= 0 ? (pa % aw(a) - 2 + 0.5f) * CS : iw(a) * CS / 2.f;
+    s_zy = pa >= 0 ? (pa / aw(a) - 2 + 0.5f) * CS : ih(a) * CS / 2.f;
+}
+static void map_key(int key)
+{
+    if (key == HUD_KEY_PREV) other_map(-1);
+    else if (key == HUD_KEY_NEXT) other_map(1);
+    else if (key == HUD_KEY_ZOOM_IN) { if (!s_zoom) zoom_in(); }
+    else if (key == HUD_KEY_ZOOM_OUT) s_zoom = 0;
+    else if (key == HUD_KEY_SELECT) { if (s_zoom) s_zoom = 0; else zoom_in(); }
+    else if (!s_zoom) { if (key == HUD_KEY_LEFT || key == HUD_KEY_RIGHT) other_map(key == HUD_KEY_RIGHT ? 1 : -1); }
+    else {                                            /* draw keeps the window on the map */
+        if (key == HUD_KEY_LEFT) s_zx -= 3 * CS;
+        if (key == HUD_KEY_RIGHT) s_zx += 3 * CS;
+        if (key == HUD_KEY_UP) s_zy -= 3 * CS;
+        if (key == HUD_KEY_DOWN) s_zy += 3 * CS;
+    }
+}
+static int map_back(void) { if (!s_zoom) return 0; s_zoom = 0; return 1; }
+void mw_map_hud_closed(void) { s_view = -1; s_zoom = 0; mw_map_save(); }
 static void map_draw(uint32_t *fb, int w, int h, int x0, int y0, int x1, int y1)
 {
     if (!s_rom) { hud_text(fb, w, h, x0 + 4, y0, "NO MAP", GREY); return; }
@@ -395,23 +420,38 @@ static void map_draw(uint32_t *fb, int w, int h, int x0, int y0, int x1, int y1)
     int a = s_view;
     if (!s_pic[a]) redraw(a);
     {   static int sent; const char *k = getenv("MW_HUD_KEYS");      /* test: keys for this page */
-        if (k && !sent) { sent = 1; for (; *k; k++) map_key(*k == 'L' ? HUD_KEY_LEFT : *k == 'R' ? HUD_KEY_RIGHT : -1); a = s_view; } }
+        if (k && !sent) { sent = 1; for (; *k; k++) map_key(*k == 'L' ? HUD_KEY_LEFT : *k == 'R' ? HUD_KEY_RIGHT :
+                *k == 'U' ? HUD_KEY_UP : *k == 'D' ? HUD_KEY_DOWN : *k == 'A' ? HUD_KEY_SELECT : -1); a = s_view; } }
     char t[48], n[24];
     area_name(a, n, sizeof n);
     hud_text(fb, w, h, x0 + 4, y0, n, CYAN);
     snprintf(t, sizeof t, "%d%% EXPLORED", explored_pct(a));
     hud_text(fb, w, h, x1 - 4 - 6 * (int)strlen(t), y0, t, GREY);
     int ly = y1 - 9;
-    hud_text(fb, w, h, x0 + 4, ly, "LEFT/RIGHT: OTHER MAPS", GREY);
+    if (!hud_preview())
+        hud_text(fb, w, h, x0 + 4, ly, s_zoom ? "ARROWS MOVE  B WHOLE MAP" : "A ZOOM   X/Y: OTHER MAPS", GREY);
     float ox, oy, bx = (float)x0 + 4, by = (float)y0 + 11, bw = (float)(x1 - x0 - 8), bh = (float)(ly - 2 - by);
-    float s = fit(a, bx, by, bw, bh, &ox, &oy), pw = iw(a) * CS * s, ph = ih(a) * CS * s;
+    float s = fit(a, bx, by, bw, bh, &ox, &oy);
+    int sx = 0, sy = 0, sw = iw(a) * CS, sh = ih(a) * CS;
+    if (s_zoom) {                                     /* 2.5 x, a window on the map */
+        float z = s * 2.5f;
+        if (bw / z < sw) sw = (int)(bw / z);
+        if (bh / z < sh) sh = (int)(bh / z);
+        float hx = sw / 2.f, hy = sh / 2.f, mx = iw(a) * CS - hx, my = ih(a) * CS - hy;
+        s_zx = s_zx < hx ? hx : s_zx > mx ? mx : s_zx;
+        s_zy = s_zy < hy ? hy : s_zy > my ? my : s_zy;
+        sx = (int)(s_zx - hx); sy = (int)(s_zy - hy); s = z;
+        ox = bx + (bw - sw * s) / 2; oy = by + (bh - sh * s) / 2;
+    }
+    float pw = sw * s, ph = sh * s;
     hud_fill(fb, w, h, (int)ox - 1, (int)oy - 1, (int)(ox + pw) + 1, (int)(oy + ph) + 1, 0xFF000000u, false);
-    blit(fb, w, h, HUD_SPACE_GAME, ox, oy, pw, ph, s_pic[a], iw(a) * CS, ih(a) * CS, 0, 0, iw(a) * CS, ih(a) * CS, s_gen[a]);
-    int pa = a == s_area ? s_pos : a == 0 && s_area > 0 ? sms_read16(0xC441) : -1;   /* in a town: its overworld cell */
+    blit(fb, w, h, HUD_SPACE_GAME, ox, oy, pw, ph, s_pic[a], iw(a) * CS, ih(a) * CS, sx, sy, sw, sh, s_gen[a]);
+    int pa = party_cell(a);
     static unsigned blink; blink++;
     if (pa >= 0 && (blink / 18) % 2 == 0) {
-        float cs = CS * s;
-        marker(fb, w, h, HUD_SPACE_GAME, ox + (pa % aw(a) - 2 + 0.5f) * cs, oy + (pa / aw(a) - 2 + 0.5f) * cs, cs * 0.45f < 1.5f ? 1.5f : cs * 0.45f);
+        float cs = CS * s, px = ox + ((pa % aw(a) - 2 + 0.5f) * CS - sx) * s, py = oy + ((pa / aw(a) - 2 + 0.5f) * CS - sy) * s;
+        if (px >= ox && px <= ox + pw && py >= oy && py <= oy + ph)
+            marker(fb, w, h, HUD_SPACE_GAME, px, py, cs * 0.45f < 1.5f ? 1.5f : cs * 0.45f);
     }
 }
 
@@ -664,6 +704,6 @@ void mw_map_init(void)
     if (once) return;
     once = true;
     map_load();
-    hud_add_page_ex("MAP", map_draw, map_key, true);
+    hud_add_map_page("MAP", map_draw, map_key, map_back);
     atexit(mw_map_save);
 }
