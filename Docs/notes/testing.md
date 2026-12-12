@@ -36,6 +36,8 @@ scenarios and test env vars are in each game's notes; engine features in `engine
   tick ahead; after 30000 frames ~10 RAM bytes differ (counters, stack, one animation byte), game state
   equal. The IRQ model checks the deadline before an instruction's cycles are added; fixing it needs a core
   timing-contract change.
+  A run can also end "final DIFF" on the one byte `$C879` (random-number accumulator, `$0DAF`: adds `R`), after
+  the drift made one call more or less; VRAM / CRAM stay equal (seen in Golvellius Plus, inputs rand1 / 2).
 - **Sonic 1**: RAM drifts (`$C007` off by one), likely a timing input in an idle loop; not analyzed.
 - Miracle Warriors / Sonic: differing checkpoints of ONE stack byte (the IRQ-pushed PC) = timing.
 - Golden Axe Warrior: lockstep with `SMS_STATE_SKIP` `DF00-DFFF` (the stack page). `gaw_suite.sh` scenario
@@ -97,6 +99,9 @@ cmake -S . -B build_diag -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=
 
 ## Gotchas
 
+- A crash writes `[runner] CRASH: ...` (kind, frame, Z80 pc / sp, last function entries) to stderr, so to the
+  launcher's `run.log` (`runner/main.c crash_report`, Windows). "stack overflow" = recompiled code looping
+  without returning: check whether `--interp` hangs on the same input (then the ROM itself loops).
 - **One ninja per build folder**: a second start fails with "failed recompaction: Permission denied" (use
   another `-Build <dir>`).
 - `check.ps1` aborts on the runner's stderr (PowerShell NativeCommandError): for regressions run the exe

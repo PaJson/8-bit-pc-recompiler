@@ -44,7 +44,7 @@ in other emulators and in our PC build. Every option defaults to the original ga
   11 options; `plus_rom()` in `gv_qol.c` needs >= 7).
 - Code in slot 2 never switches slot 2 itself. Everything that does (the asset loader `$0E0B`, going back
   into game code, battery RAM via `$FFFC` bit 3) goes through stubs in bank 1 `$7E99-$7FEF`, the ROM's only
-  free space. Stubs end at `$7FE6` (9 bytes free): new hooks must be 6-byte `Enter16` stubs or live in bank
+  free space. Stubs end at `$7FEC` (3 bytes free): new hooks must be 6-byte `Enter16` stubs or live in bank
   16.
 - Every bank switch uses a constant and every jump a fixed target, so the recompiler follows it
   statically. Pagers: `Enter16` (saves the slot-2 bank in `SavedBank` `$C0D0`, maps 16, keeps AF; falls into
@@ -76,6 +76,7 @@ in other emulators and in our PC build. Every option defaults to the original ga
 | `$2156` | Game Over `call $7774` | SAVE THIS GAME? |
 | `$1A52` | `ld ($C819),a` | `GfxId` = the area set the game loaded |
 | `$193D` | `ld a,($CAD0)` | MAP FIXES; marks the screen seen |
+| `$3D05` | hero set-up `ld (ix+$10),$85` | a loaded save between two 8-px columns starts facing right (below) |
 | `$3ED3` | step tail `ld a,(ix+$10)` | OVERWORLD SPEED, EASY CAVE ENTRY |
 | `$1334`, `$136D` | gold halving | KEEP GOLD (in place, no stub) |
 | `$33EE`, `$35EA`, `$37D8` | damage, gold drop, damage taken | multipliers |
@@ -86,6 +87,15 @@ in other emulators and in our PC build. Every option defaults to the original ga
 | bank 7 `$9138` | Winkle's `call $8336` | AUTO save |
 
 The option logic is the same as the C versions in `golvellius-options.md`; ROM-side details below.
+
+## Start facing (`HeroFaceH`)
+
+A Pause save can be made in the middle of a sideways step (x not a multiple of 8), and a slot stores no
+facing: the game sets the hero up facing up (`$85`). That state never happens in the original game. A scroll
+upwards leaves the facing `$05` (by design, `$4099`), and with x off the grid the up handler `$3E49` then
+jumps to itself through `$3D43` for ever (console: freeze; PC build: stack overflow). So on the overworld an
+off-grid x starts facing right (`$07`): the step is finished first. y off the grid needs nothing (`$85` is
+a vertical facing). Test: poke `LoadY` `$C0A6` / `LoadX` `$C0A7` after choosing LOAD.
 
 ## Title menus
 

@@ -306,6 +306,11 @@ MAP ":" = $BB                    ; our own tile (GlyphUp ColonBits): see ColonTi
 .SECTION "hook_area" OVERWRITE
     call Hook_Area
 .ENDS
+.ORGA $3D05                      ; the hero object is set up (a game start, after a screen): was ld (ix+$10),$85
+.SECTION "hook_hero_face" OVERWRITE
+    call Hook_HeroFace
+    nop
+.ENDS
 .ORGA $3ED3                      ; the overworld hero's step is done (shared tail): was ld a,(ix+$10)
 .SECTION "hook_walk_step" OVERWRITE
     call Hook_Step
@@ -482,6 +487,9 @@ Stub_TitleButton:                ; from $27F8
 Stub_ContMenu:                   ; from $284B
     call Map16
     jp ContMenu
+Hook_HeroFace:                   ; from $3D05
+    call Enter16
+    jp HeroFaceH
 Hook_Step:                       ; from $3ED3: another 1-pixel step this frame, or the tail (A = (ix+$10))
     call Enter16
     jp StepH
@@ -4731,6 +4739,20 @@ StartPosH:                       ; $1391: the hero's start position (and the loa
 @set:
     ld ($C101),hl                ; $C101 = y, $C102 = x
     jp Leave16                   ; (-> 7 x nop, $139B)
+HeroFaceH:                       ; $3D05: the facing the hero starts with: $85 (up, the original), but a loaded save
+    ld a,($C802)                 ; can stand between two 8-pixel columns (saved in a sideways step). Facing up
+    cp 6                         ; there breaks the game's turn rule: after a scroll upwards (which leaves $05)
+    jr nz,@up                    ; its movement code loops for ever. Facing right instead, the step is finished
+    ld a,(ix+2)                  ; first, as in the game. (Positions the game itself sets are on the grid.)
+    and 7
+    jr z,@up
+    ld a,$07
+    jr @set
+@up:
+    ld a,$85
+@set:
+    ld (ix+$10),a                ; (A is loaded again after the hook)
+    jp Leave16
 
 ; --- option hooks (Hook_* in bank 1: entered with Enter16, back with Leave16 = the game's bank, AF kept) ---
 MapH:                            ; $193D: the screen just loaded ($C80D) is seen (the map); MAP FIXES: its room record is at $CAD0
