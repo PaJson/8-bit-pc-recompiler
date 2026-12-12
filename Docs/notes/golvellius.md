@@ -57,6 +57,9 @@ Code: `Common/sms/Golvellius/` (`gv_qol.c` options + hooks, `gv_map.c`, `gv_pane
   overflow seen; watch long sessions).
 - Recompiled vs `--interp` (`SMS_FIXED_R`) after 30000 frames: ~10 RAM bytes differ (frame counters
   `$C007 / $C83A`, stack, one animation byte) = interrupt-phase drift.
+  `Tools/lockstep.sh` therefore ends in DIFF: once the counters are one apart every later hash differs
+  (from frame 180 on). Compare `--dump-frame` RAM / VRAM of both builds instead: only those bytes, the
+  stack and the sprite table (`$3F00`) should differ.
 
 ## RAM and ROM facts
 
