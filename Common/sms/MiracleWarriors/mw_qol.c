@@ -458,6 +458,31 @@ int mw_bar_hp(void)
     return 0;
 }
 
+/* At level 99 nothing more is earned: the EXP bar is drawn full and red (display only).
+ * [insn_hooks] $48BB: HL = the bar about to be drawn (the game divides it by 16 for pixels), DE = its name
+ * table address ($7C0A + $80 * member); $C48C = the attribute byte of the tiles (bit 3 = sprite palette).
+ * $48CD: the `call` that writes a full tile, L = its number: $98 (the bar background tile) is red in the
+ * sprite palette (the fill tile $90 is the same cream in both). $48D3: behind the full tiles (a full bar
+ * has no part tile): the attribute back. All observe. */
+static bool s_bar_recoloured;
+int mw_exp_max(void)
+{
+    unsigned m = ((unsigned)(g_z80.d << 8 | g_z80.e) - 0x7C0A) / 0x80;
+    if (m > 3 || sms_read8((uint16_t)(0xC501 + 0x40 * m)) < 99) return 0;
+    uint16_t full = sms_read16((uint16_t)(0xC508 + 0x40 * m));
+    g_z80.h = (uint8_t)(full >> 8); g_z80.l = (uint8_t)full;
+    sms_write8(0xC48C, (uint8_t)(sms_read8(0xC48C) | 0x08));
+    s_bar_recoloured = true;
+    return 0;
+}
+int mw_exp_max_tile(void) { if (s_bar_recoloured) g_z80.l = 0x98; return 0; }
+int mw_exp_max_end(void)
+{
+    if (s_bar_recoloured) sms_write8(0xC48C, (uint8_t)(sms_read8(0xC48C) & ~0x08));
+    s_bar_recoloured = false;
+    return 0;
+}
+
 /* [insn_hooks] $45CA / $4632 / $469A / $4702: BC = the bar gain of this hit, HL = the bar (observe: 0) */
 int mw_exp_bar(void)
 {

@@ -134,6 +134,8 @@ Settings: `mw_qol.ini` in the game folder or `$MW_QOL_INI`. Every default = the 
   (`$499D $49D1 $4A05 $4A39`), `mw_bar_max` / `mw_bar_hp` at `$491E` / `$48C1`.
 - Above 15 (linear from the level-15 values to level 99): attack add 32 -> 255, defense 50 -> 75 %, max HP
   128 -> 999; EXP limit stays 1920.
+- At level 99 the EXP bar is drawn full and red (`mw_exp_max` `$48BB`, `mw_exp_max_tile` `$48CD`,
+  `mw_exp_max_end` `$48D3`: tile `$98` in the sprite palette; screen only, the saved bar is untouched). No EXP is earned at the maximum (the game's own `cp`).
 - The in-game bars are pixels (HP 1 px each, EXP 1 px per 16) from column 5 to the money box = 128 px: the
   EXP bar still fits; a max HP above 128 draws as a full bar with HP as its share. The level itself is shown
   only in the side panel.
