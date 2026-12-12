@@ -188,9 +188,12 @@ def hooks_for(rom, log=print):
 def block(rows):
     if not rows: return ""
     return ("[insn_hooks]   # QoL hooks (Tools/sms/ps_find_hooks.py; each returns 0 = original code unless enabled)\n"
-            "addr   = [%s]\nfunc   = [%s]\nresume = [%s]\n" % (
+            "addr   = [%s]\nfunc   = [%s]\nresume = [%s]\nbank   = [%s]\n" % (
                 ", ".join("0x%04X" % r[0] for r in rows), ", ".join('"%s"' % r[1] for r in rows),
-                ", ".join("0x%04X" % r[2] for r in rows)))
+                ", ".join("0x%04X" % r[2] for r in rows),
+                # the site's own bank: a game may page other code into $4000-$7FFF (PSRP does), where
+                # the same address is something else
+                ", ".join("%d" % (0 if r[0] < 0x4000 else 1) for r in rows)))
 
 def main():
     if len(sys.argv) == 3 and sys.argv[1] == "--update":
