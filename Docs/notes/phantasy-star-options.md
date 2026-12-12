@@ -36,7 +36,7 @@ comments in `ps_qol.ini.sample`. RAM / ROM facts are in `phantasy-star.md`, maps
   party attacks LABEL_121D + party attack magic, e.g. `$1EC6`) and LABEL_15C2 (enemy attacks LABEL_1579 /
   15B2 + enemy magic LABEL_1443 / 1505). Hook `ps_damage` (group "damage") does the add with the scaled
   damage (same flags; 0 = HP unchanged, carry set) and resumes at the `jr c`.
-- **MAX LEVEL** 30 / 99 (ini `max_level`) and **MAX MESETA** 65535 / 1048575 (ini `max_meseta`), both in
+- **MAX LEVEL** 30 / 99 (ini `max_level`) and **MAX MESETA** 65535 / 9999999 (ini `max_meseta`), both in
   `ps_level.c`; not offered where its tables or printers are not found (Korea).
   - Wider numbers: EXP bits 16-23 in `$C4E3-$C4E6`, a 24-bit Meseta reserve in `$C4E7-$C4E9` (saved with
     the slot, zeroed by New Game). The purse `$C4E0` stays the game's: `ps_wallet_topup` (from `ps_pay`)

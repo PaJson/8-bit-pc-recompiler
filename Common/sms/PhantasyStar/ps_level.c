@@ -1,5 +1,5 @@
 /*
- * ps_level.c - Phantasy Star: MAX LEVEL 99 and MAX MESETA 1,048,575 (both options, default off).
+ * ps_level.c - Phantasy Star: MAX LEVEL 99 and MAX MESETA 9,999,999 (both options, default off).
  *
  * The game keeps EXP and Meseta in 16 bits and every stat in one byte. Stats stay bytes (they grow to
  * 255). EXP and Meseta get extra bytes in the saved block, in RAM the game never touches (no
@@ -40,7 +40,7 @@ extern uint8_t *glue_rom_image(size_t *size);
 #define RAM_MONEY    0xC4E0
 #define RAM_EXP_HI   0xC4E3
 #define RAM_RESERVE  0xC4E7
-#define BIG_MAX      1048575u                  /* 20 bits, 7 digits */
+#define BIG_MAX      9999999u                  /* 7 digits; the three bytes would hold 16,777,215 */
 #define EXP_99       1000000u                  /* threshold of level 99 */
 
 static bool s_ok, s_max99, s_big;

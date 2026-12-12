@@ -117,9 +117,9 @@ static int s_exp_i = 1, s_mes_i = 1, s_enc_i = 4, s_map_i = 0;   /* map side win
 static int s_walk_i = 0;                       /* walk speed: 0 = x1 (original), 1 = x2, 2 = x4 */
 static int s_reveal_i = 0, s_secrets_i = 1;    /* dungeon map: explored / whole floor; secrets hidden / shown */
 static int s_freepay_i = 0;                    /* UNLIMITED MESETA: off / on (ps_pay) */
-static int s_lv99_i = 0, s_wallet_i = 0;       /* MAX LEVEL 30 / 99, MAX MESETA 65535 / 1048575 */
+static int s_lv99_i = 0, s_wallet_i = 0;       /* MAX LEVEL 30 / 99, MAX MESETA 65535 / 9999999 */
 static const char *const k_level_names[]  = { "30 (ORIGINAL)", "99" };
-static const char *const k_wallet_names[] = { "65535", "1048575" };
+static const char *const k_wallet_names[] = { "65535", "9999999" };
 static void on_limits_changed(void) { ps_level_set(s_lv99_i != 0, s_wallet_i != 0); }
 static int s_panel_i = 0;                      /* widescreen side panel (party, meseta, map) off / on */
 static int s_hover_i = 0;                      /* hovercraft also drives on land: off / on */
@@ -226,8 +226,8 @@ static void save_config(void)
     fprintf(f, "exp_multiplier     = %-6u ; battle EXP reward multiplier (0..100, 0 = none)\n", exp_mult());
     fprintf(f, "meseta_multiplier  = %-6u ; battle Meseta reward multiplier (0..100, 0 = none)\n", mes_mult());
     fprintf(f, "unlimited_meseta   = %d      ; 1 = shops, healers and other fees take no meseta (what you have stays)\n", s_freepay_i);
-    fprintf(f, "max_level          = %d     ; highest level: 30 = original, 99 (EXP up to 1048575)\n", s_lv99_i ? 99 : 30);
-    fprintf(f, "max_meseta         = %-6d ; most meseta you can hold: 65535 = original, 1048575\n", s_wallet_i ? 1048575 : 65535);
+    fprintf(f, "max_level          = %d     ; highest level: 30 = original, 99 (EXP up to 9999999)\n", s_lv99_i ? 99 : 30);
+    fprintf(f, "max_meseta         = %-6d ; most meseta you can hold: 65535 = original, 9999999\n", s_wallet_i ? 9999999 : 65535);
     fprintf(f, "damage_dealt       = %-6g ; damage the party deals: 1 = original (0, 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 5, 10)\n", k_dmg_vals[s_dealt_i] / 100.0);
     fprintf(f, "damage_received    = %-6g ; damage the party takes: 1 = original, 0 = invincible\n", k_dmg_vals[s_recv_i] / 100.0);
     fprintf(f, "encounter_percent  = %d      ; random encounter chance: 100 = original, 50 = half, 0 = none\n", enc_pct());
