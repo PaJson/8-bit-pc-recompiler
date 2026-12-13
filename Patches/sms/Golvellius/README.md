@@ -3,14 +3,14 @@
 A patch for **Golvellius - Valley of Doom (USA, Europe, Brazil)** (No-Intro, 256 KB,
 CRC32 `A51376FE`) that works on real hardware (a cartridge board with battery RAM), in other
 emulators and in our recompiled PC build (`Games/sms/golvellius-plus`). Everything new is optional and
-starts at the original game's behaviour.
+starts at the original game's behavior.
 
 This folder holds only our own source (`golvellius_plus.asm`). No ROM data is stored here; the
 patch is always built from your own ROM.
 
 ## Build
 
-```
+```sh
 git submodule update --init External/wla-dx          # once: the WLA-DX assembler (the user's fork)
 python -I Tools/sms/gv_build_patch.py [<ROM>]            # ROM found in ROMs/ by CRC32 when not given
 ```
@@ -30,7 +30,7 @@ header checksum with `python -I Tools/sms/sms_checksum.py <rom>`.
 ## Status
 
 | Step | What | State |
-|---|---|---|
+| --- | --- | --- |
 | 1 | ROM grows to 512 KB (banks 16-31 new, `$FF`), header size code `$1` = 512 KB, checksum over the whole ROM, ID block at bank 16 `$8000` ("GOLVELLIUS PLUS", format 1) | done |
 | 2 | Research: menus / window and text routines, Pause loop, free RAM, bank selects, save state (`RESEARCH.md`) | done (a few details left, listed there) |
 | 3 | Title menus: START / OPTIONS; START -> original NEW GAME / CONTINUE; CONTINUE -> PASSWORD / SAVE; OPTIONS / SAVE = full-screen pages (placeholders); in our menus button 1 = select, button 2 = back | done |
@@ -40,10 +40,11 @@ header checksum with `python -I Tools/sms/sms_checksum.py <rom>`.
 | 7 | PC build (`Games/sms/golvellius-plus`): the HUD shows the ROM's own options (one setting with title -> OPTIONS), the ROM's save slots replace the PC password slots, the world / dungeon maps follow the ROM's slots | done |
 | 8 | Follow-ups from the user's play (2026-11-17): Winkle's "GAME SAVED TO AUTO." garbled after a Pause save (font offset left over) fixed; with a save the title's cursors start on CONTINUE / SAVE and the SAVE page on the newest save (save number per slot); the status screen says "1  SAVE GAME" | done |
 | 9 | OPTIONS: OVERWORLD SPEED 1X / 1.5X / 2X (10 options; an out-of-range value resets only its option); '*' after the original game's values, RESET TO DEFAULTS removed (user's choice) | done |
-| 10 | The map: Pause + button 2 = a 13 x 14 grid of the screens seen (area colours, dot = cave entered, your screen blinks), button 1 = the screen's page (area, the cave's person / item / price / BOUGHT, advice text; only for caves entered), kept per save slot (battery RAM `$8300 + 64 n`) | done |
-| 11 | OPTIONS on two pages (PAGE row; page 2 = the multipliers), EASY CAVE ENTRY (enter a cave when the hero is within 8 px of the entrance point on both axes (2026-11-17: values OFF / HALF = in line on one axis / QUARTER = any; a 4-px step is pointless: the hero turns only on 8-px lines) and the step brought him closer; snapped onto the point, then the game's own entry), help / prompt lines centred with our own ':', play time h:mm, multipliers 0X..10X | done |
+| 10 | The map: Pause + button 2 = a 13 x 14 grid of the screens seen (area colors, dot = cave entered, your screen blinks), button 1 = the screen's page (area, the cave's person / item / price / BOUGHT, advice text; only for caves entered), kept per save slot (battery RAM `$8300 + 64 n`) | done |
+| 11 | OPTIONS on two pages (PAGE row; page 2 = the multipliers), EASY CAVE ENTRY (enter a cave when the hero is within 8 px of the entrance point on both axes (2026-11-17: values OFF / HALF = in line on one axis / QUARTER = any; a 4-px step is pointless: the hero turns only on 8-px lines) and the step brought him closer; snapped onto the point, then the game's own entry), help / prompt lines centered with our own ':', play time h:mm, multipliers 0X..10X | done |
 | 12 | Map page: a half-size picture of the screen (rows 1-12; one 8 x 8 tile per metatile, every other pixel; made at run time from the ROM's room / metatile / tile data, the area's tiles loaded into VRAM `$2000-$37FF` when another area's are there and put back afterwards; hook `$1A52` = the loaded area); text below in the sprite palette | done |
 | 13 | OPTIONS while playing: Pause -> SAVE GAME -> OPTIONS (entry under slot 5, cursor position 6); the title page's code runs on the Pause screen too (`PauseOptions`, `OptLoop`); no bank-1 bytes | done 2026-11-25 (PC build tested; not played by the user yet) |
+| 14 | Map page: button 1 = the screen at full size (the game's own tiles; arrows = the next seen screen, button 1 / 2 = back); plan in `Docs/notes/golvellius-plus.md` | planned |
 
 ## Notes
 

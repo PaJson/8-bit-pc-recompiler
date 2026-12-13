@@ -116,9 +116,11 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
   recompiler trampoline check. Not yet tried by the user in play: all of those.
 - Now (decided): the in-ROM OPTIONS menu for PS Rev A, all stages (`Patches/sms/PhantasyStar/`), settings
   per save slot, with room left for an in-game map. Stages 1 (1 MB, stub room) and 2 (`OPTN` window:
-  EXPERIENCE, MESETA, FREE SHOPS, BATTLES, DAMAGE OUT / IN; multipliers X1 X2 X4 X8 X0) merged. Next:
-  stages 3 / 4 on a second OPTIONS page. Open before a release: ship a Plus BPS (like Golvellius Plus's
-  `dist/`) or keep the profile out of the zip (its CRC32 changes with every patch build).
+  EXPERIENCE, MESETA, FREE SHOPS, BATTLES, DAMAGE OUT / IN; multipliers X1 X2 X4 X8 X0) merged. Stages 3 / 4
+  on a second OPTIONS page come after the next item. Open before a release: ship a Plus BPS (like
+  Golvellius Plus's `dist/`) or keep the profile out of the zip (its CRC32 changes with every patch build).
+- Next (decided, before PS stages 3 / 4): Golvellius Plus map page, the screen at full size on button 1
+  (plan: "Plan: full-size view" in `golvellius-plus.md`); one open question (hero marker) for the user.
 - Not specifically tried by the user: MW unlimited money in a shop (nor in tests); Golvellius Plus save-slot
   preview; saving from Game Over (also not re-tested since the in-game OPTIONS entry); a patched game in the
   launcher's Build all queue; GAW CRYSTAL RETURN after a real boss fight (tested with a spawned heart).

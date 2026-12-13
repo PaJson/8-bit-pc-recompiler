@@ -203,6 +203,33 @@ a vertical facing). Test: poke `LoadY` `$C0A6` / `LoadX` `$C0A7` after choosing 
   while another set is loaded) and `$C84C`. The hero's own screen comes from RAM `$CA00 / $CC00` / palette
   `$C84D`. Text color: `NtAttr` `$08` = sprite palette (color 15 = white).
 
+### Plan: full-size view (decided 2026-12-13, not built; before PS Plus stages 3 / 4)
+
+The user asked for a bigger picture than half size (75-80 %). That does not fit: 18-19 rows leave 4-5 for
+the name, the cave lines, the advice and the help line; and at 75 % a metatile is 12 x 12 px, so nearly
+every 8 x 8 tile of the picture is new (about 23 x 18 = 400 tiles; the Pause screen has about 65 free)
+and the pixels would have to be scaled in Z80 code. Decided instead: the screen at **100 %** as a view of
+its own; the info page (half-size picture + text) stays as it is.
+
+- **Open:** button 1 on the info page (unused there now). Help line: "ARROWS:NEXT 2:BACK PAUSE:EXIT" gets
+  "1:" too; with all four it is 35 characters (> 32), so take a shorter wording (e.g. "1:BIG 2:BACK
+  ARROWS:NEXT", Pause exits on every page) and confirm with the user.
+- **Draw:** name table rows 0-23, columns 1-30 (the playfield, x 8..247): cell (row / 2, col / 2), its
+  metatile from `PicCellM`, the 4 tile numbers from `PicMeta` (TL TR / BL BR), attribute `$01` (tile
+  256 + n, background palette, as `$0E34`); columns 0 and 31 blank. The same data as the half-size picture:
+  tiles and palette from `PicGfx` (already loaded by the info page), the hero's own screen live from RAM,
+  entrances only for caves entered, MAP FIXES. No text, no sprites (hero, enemies), as the half-size picture.
+- **Keys there:** arrows = the next seen screen that way (`MapNext`), drawn full size again; button 1 or 2
+  = back to the info page; Pause = back to the game (`PicRestore` as now).
+- **Cost:** about 100-150 bytes in bank 16, no new RAM, no new tiles (the game's own at `$2000-$37FF`).
+- **Check while building:** what the Pause screen does with sprites and VDP reg 0 bit 5 (column 0
+  blanked); the half-size picture's low tiles stay (the info page draws them again anyway).
+- **Open question for the user:** a blinking marker (one sprite) for the hero on his own screen?
+- **Tests:** route grid -> info -> full view (`--dump-frame`) for the hero's screen, another area's
+  screen, a `$C84C` screen (layout id >= `$53`), a screen with an entered cave and the MAP FIXES screens
+  46 / 54; compare each with the PC build's capture of that screen walked to (`GV_MAP_PICDUMP`, 240 x 192
+  without sprites); lockstep the route; regenerate `Games/sms/golvellius-plus`.
+
 ## PC build (`Games/sms/golvellius-plus`)
 
 - `game.toml` keeps only the hooks the ROM does not do itself (password slots hooks, Dina, overworld music,
