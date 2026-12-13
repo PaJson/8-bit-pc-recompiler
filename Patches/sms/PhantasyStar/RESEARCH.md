@@ -34,6 +34,13 @@ A sixth entry `OPTN` in the player menu opens one window. It is drawn with the g
          +---------------------+
 ```
 
+Built in stage 2 with one difference: a blank row between the options, as in all of the game's menus.
+The font fills the whole 8-pixel cell, so rows without a gap touch and are hard to read. Six options make a
+13-row window; the ten of the mockup would need 21 rows (and more RAM than the borrowed buffers have),
+so stages 3 / 4 get a second page (`OPT_SPACING` = 1 gives the mockup's layout). A page is simpler than
+a scrolling list: the window keeps its size, and turning the page redraws the option rows with the code
+that draws them now; a list would have to shift rows and draw a scroll mark.
+
 Up / Down picks a row, button 2 (or Left / Right) changes the value, button 1 closes. A pixel mockup over a
 real frame is in `Bugs/sms/ps-options-menu-mockup.png` on the development PC (it contains SEGA artwork, so
 it is not in git).
@@ -49,13 +56,14 @@ it is not in git).
 | Cursor / choice | `$2D51` (returns the buttons; the row is in `$C26B`) |
 | Font | name table: blank `$C0`, `0-9` = `$C1-$CA`, `A-Z` = `$CB-$E4`, `, ; . ! ? - "` = `$E5-$EB`, attribute `$10` |
 
-Two things follow for a sixth entry:
+Two things follow for a sixth entry (solved in stage 2, see "Work RAM"):
 
 - The window grows from 11 to 13 rows. The buffer at `$D8A4` ends exactly at `$D928`, where the next one
-  starts, so the background save must move elsewhere.
-- The options window itself covers most of the screen (about 1 KB of name table to save and restore). Free
-  RAM for that is **not yet found**; the battle window buffers are the first candidate (not in use while the
-  player menu is open).
+  starts, so the background save moves to unused RAM.
+- The OPTIONS window needs its own background save; it borrows the buffers of the other entries' windows.
+
+The game's cursor (`LABEL_2E62`, drawn in the interrupt) puts entries two rows apart, so the OPTIONS
+window (one row per option, as in the mockup) draws and blinks its own cursor the same way.
 
 PSRP 2.6.1 already has a menu of this shape (walk speed, experience, meseta, battles, hair, font, fades,
 text speed). We may look at how it behaves, but not copy its code: it has no license.
@@ -75,11 +83,11 @@ in every case.
 
 | Option | Values | Site | Work |
 | --- | --- | --- | --- |
-| EXPERIENCE | X1 / X2 / X4 / X8 | known (reward `$C2D0`) | small |
-| MESETA | X1 / X2 / X4 / X8 | known (reward `$C2DD`) | small |
+| EXPERIENCE | X0 / X1 / X2 / X4 / X8 | known (reward `$C2D0`) | small |
+| MESETA | X0 / X1 / X2 / X4 / X8 | known (reward `$C2DD`) | small |
 | FREE SHOPS | NO / YES | known (8 price checks) | small |
-| DAMAGE OUT / IN | X0 to X4 | known (2 places) | small |
-| BATTLES | ALL / HALF / NONE | known (overworld rate table bank 3, dungeon `$C2E3`); the ROM version must hook the read | small |
+| DAMAGE OUT / IN | X0 / X1 / X2 / X4 / X8 | known (2 places) | small |
+| BATTLES | NONE / HALF / NORMAL / DOUBLE | known (overworld rate table bank 3, dungeon `$C2E3`); the ROM version must hook the read | small |
 | RUN AWAY | ORIGINAL / ALWAYS | known | small |
 | BUG FIXES | NO / YES | known (`ps_fixes.c`) | medium |
 | WALK SPEED | X1 / X2 / X4 | known (6 places); vehicles stay at X2 at most | medium |
@@ -91,16 +99,59 @@ and fly pages of the PC menu.
 
 ## Where the settings are kept
 
-- **Per save slot (recommended):** three bytes in the saved block (`$C4EA-$C4EF` are unused). Saved and
-  loaded by the game's own code, no new battery RAM layout. A New Game starts with everything off.
-- **One setting for all slots:** needs a free place in battery RAM outside the slots. Not verified where
-  the slots end.
+**Decided and built: per save slot.** SAVE copies `$C300-$C6FF` to the slot, loading copies it back, and
+New Game (`LABEL_5E8`) clears it, so settings stored there need no new battery RAM layout. `$C4EA-$C4EF`
+are free: no instruction in the ROM names them, no non-zero write to `$C4E3-$C4EF` in the 56 suite
+scenarios (RAM survey with `SMS_RAM_WATCH=ALL`), and a write watch on `$C4EA` / `$C4EF` sees only the
+boot clear (`$00A0`) and New Game's clear (`$05F2`). Stage 2 uses two bytes, 0 = original in every field:
+
+| Byte | Bits |
+| --- | --- |
+| `$C4EA` | 0-2 EXPERIENCE, 3-5 MESETA, 6-7 BATTLES (0 normal, 1 double, 2 none, 3 half) |
+| `$C4EB` | 0-2 DAMAGE OUT, 3-5 DAMAGE IN, 6 FREE SHOPS, 7 free |
+
+The four multipliers store 0-4 = X1, X2, X4, X8, X0: Right / Left step through them in that order, so
+0 stays the original.
+
+`$C4EC-$C4EF` are left for stages 3 / 4.
+
+## Work RAM
+
+The window routines save what a window covers with `LABEL_3AA6` (VRAM to RAM). All their buffers lie in
+`$D700-$DE95`; `$DE96-$DFFB` is never used (no reference in the ROM, no write in the survey; `$DFFC-$DFFF`
+mirror the mapper registers). Stage 2 uses `$DE96-$DF49` for the player menu's background (6 x 15 tiles,
+room for a seventh entry), `$DF4A-$DF4B` for the OPTIONS cursor and `$DF4C-$DF75` for the window row being
+built; `$DF76-$DFFB` are free. While the OPTIONS window is open it borrows `$DB74-$DD95` for its
+background (13 rows; up to 16 rows fit before `$DE14`), the buffers of the windows the other entries
+open (magic list, items, character choice): they are closed again before the menu takes the next
+choice, and the dialogue box that can stay open under the menu uses `$DA18-$DB73`. During map play only the boot
+clear writes there (write watches on `$DB80`, `$DC80`, `$DD40`, `$DDF0`).
+
+## Stage 2 hooks (Rev A addresses)
+
+| Where | Was | Now |
+| --- | --- | --- |
+| `$1BFB` | menu count 4 (5 entries) | 5 |
+| `$1C08` | `ld hl,PlayerMenu_OptionTbl` | our table at `$4034` (6 entries, a word kept for a seventh) |
+| `$36DD`, `$36EF`, `$36FB` | menu window open / redraw / close (11 rows, buffer `$D8A4`) | `ld a,n ; jp Stub_Menu`: 13 rows from bank 32, buffer `$DE96` |
+| `$60BC`, `$60D3` | battle setup `ld ($C2DD),hl`, `ld ($C2D0),hl` | `call` = MESETA / EXPERIENCE |
+| `$5FA2` | `ld b,(hl) ; ld a,($C30E)` (planet chance) | `call ; nop` = BATTLES, before the vehicle quarter |
+| `$0F54` | `ld a,($C2E3) ; ld b,a` (dungeon chance) | `call ; nop` = BATTLES |
+| `$1268`, `$15C2` | `add a,(ix+1)` (damage applied) | `call` = DAMAGE OUT / IN by the target's record |
+| 8 price checks (`$2A12` ...) | `or a ; sbc hl,de` | `call` = FREE SHOPS |
+
+The stubs in bank 1 use 195 of the 471 freed bytes (276 left); the menu window, the OPTIONS window and
+the damage arithmetic run in bank 32. The menu window gets a blank row and `OPTN` before its bottom frame;
+the build tool makes that picture and the frame tile numbers from the ROM (`moved.inc`).
 
 ## What it means for the PC build
 
-The patched ROM would be its own game in the launcher, as Golvellius Plus is. Our PC hooks sit on addresses
-the patch partly changes, so they have to be checked again, and the overlay menu should hide the options
-the ROM offers (one place per option).
+The patched ROM is its own game in the launcher, as Golvellius Plus is (`Games/sms/ps-plus`). The overlay
+menu hides the options the ROM offers (one place per option): `ps_qol.c` recognizes the ID block in bank
+32 and keeps EXP, MESETA, UNLIMITED MESETA, ENCOUNTERS and DAMAGE DEALT / RECEIVED at the original values
+(their ini lines are kept). Of our PC hooks only two groups sit on changed bytes: `ps_damage` (its option
+is hidden, so `Tools/sms/ps_find_hooks.py` leaves it out) and `ps_pay`, which MAX MESETA still needs: the
+group "money (Plus)" hooks the new `call` instead.
 
 ## Suggested stages
 
@@ -120,15 +171,47 @@ Not built and not designed in detail. What the earlier stages must leave room fo
 | Code and picture space | 1 MB: banks 32-63, plenty |
 | Hook stubs in banks 0 / 1 | stage 1 frees 471 bytes; the menu stages use about half |
 | A way in | a `MAP` entry in the player menu (7 entries: the window grows to 15 rows, so stage 2 should size the background save for that), or Pause |
-| Explored areas, per save slot | **the tight part**, below |
+| Explored areas, per save slot | **decided: 32 KB battery RAM**, below |
 
-Battery RAM: the save slots are 1 KB each at `$8400-$97FF` of the first 16 KB page, so an 8 KB chip has
-about 2 KB left at `$9800-$9FFF` (and under 500 bytes below the slots). One bit per cell of the 61
-dungeon floors is 61 x 32 = 1952 bytes **per slot**. So a map needs one of:
+**Decided** (user: not picky about battery RAM if it makes the work easier): the patch may require 32 KB.
+Map records go in the second page (`$FFFC` bit 2 with bit 3): 2 KB each (61 floors x 32 bytes = 1952, no
+lookup table, + up to 96 bytes for the planets), six of them (the unsaved game + 5 slots) = 12 KB of the
+16 KB. The first 8 KB keeps the original layout, so original saves stay valid. The patch must detect an
+8 KB chip, where the second page is a mirror of the first, and then record no map. The size figures below
+are what keeping to 8 KB would take.
 
-- the second battery-RAM page (`$FFFC` bit 2): 16 KB more, room for everything, but it needs a 32 KB chip
-  (emulators, flash carts and our PC build have it; the original cartridge had 8 KB);
-- a much coarser record (for example visited 2 x 2 blocks: 488 bytes per slot, still tight for 5 slots);
-- no record: the map shows the whole floor.
+**Size.** Only cells the party can stand on need a bit. Counted in the ROM's 61 floor layouts (bank 15):
+4907 non-wall cells = 614 bytes; plain floor and fake walls only (stairs, doors and exits can be drawn
+from the floor around them) 4326 cells = **541 bytes per slot**, 2705 for 5 slots.
 
-The planet maps need a few hundred bytes more if explored areas are recorded there too.
+**Room in the original 8 KB** (first battery-RAM page). A new battery is cleared from `$8000` to `$9FFB`,
+then gets the signature (`$8000-$803F`), the slot names (`$8100-$81D7`), the used flags (`$8201-$8205`)
+and the slots (1 KB each, `$8400-$97FF`). By that code, free and zero in an original save: `$8040-$80FF`,
+`$81D8-$81FF`, `$8206-$83FF`, `$9800-$9FFB` = 2783 bytes. Not yet checked with a write watch.
+
+**Planets** (maps 0-3, each 8 x 8 screens of 16 x 12 metatiles): one bit per screen is 8 bytes per planet,
+32 per slot; one bit per quarter screen is 128 per slot.
+
+**Smaller dungeon record.** Sharing one bit between neighboring cells in a straight line (table built
+from the user's ROM by the patch tool) needs 292 bytes for pairs, 230 for up to 3 cells, 201 for up to 4.
+
+| Per slot | Bytes | 5 slots (2783 free) |
+| --- | --- | --- |
+| 1 bit per cell, no planets | 541 | 2705, fits |
+| 1 bit per cell + planets by screen | 573 | 2865, **82 short** |
+| Pairs + planets by screen | 324 | 1620, fits |
+| Pairs + planets by quarter screen | 420 | 2100, fits |
+
+So pairs fit all 5 slots with planets. The game writes its slot only on SAVE, so the **unsaved** game's
+record needs a place too: a sixth record in battery RAM, written while walking, needs no work RAM. Six
+records of 324 bytes (planets by screen) = 1944 bytes, all in `$9800-$9FFB`.
+
+Other ways:
+
+- one record shared by all slots: fits easily and needs no work RAM, but a New Game sees earlier exploration;
+- the second battery-RAM page (`$FFFC` bit 2): 16 KB more, but a 32 KB chip (emulators, flash carts and our
+  PC build; the original cartridge had 8 KB, where writes to it would hit the saves, so the patch would
+  have to detect that);
+- fewer save slots: frees 1 KB each, but hides saves already in slots 4 and 5.
+
+In every case an original save stays valid: the slots keep their layout.

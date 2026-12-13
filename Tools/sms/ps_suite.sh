@@ -29,7 +29,7 @@ for a in 0 16 32 48; do add item$a 16000 --menu 2:$a:$((a+16)) --seed $((400+a))
 for c in 0 1 2 3; do add mag$c 12000 --menu 1:0:8:600:$c --seed $((500+c)) --level 30 --frames 12000; done
 printf 'encounter_percent = 200\n' > "$out/enc.ini"
 if [ -z "$ini" ]; then ini="$out/qol.ini"
-  printf 'exp_multiplier = 50\nmeseta_multiplier = 50\ndamage_dealt = 2\ndamage_received = 0.5\nencounter_percent = 150\nwalk_speed = 4\ndiagonal_walking = 1\nhovercraft_land = 1\nfly_free = 1\nfly_list_all = 1\nsound_chip = fm\nmap_reveal = 1\n' > "$ini"; fi
+  printf 'exp_multiplier = 50\nmeseta_multiplier = 50\ndamage_dealt = 2\ndamage_received = 0\nencounter_percent = 150\nwalk_speed = 4\ndiagonal_walking = 1\nhovercraft_land = 1\nfly_free = 1\nfly_list_all = 1\nsound_chip = fm\nmap_reveal = 1\n' > "$ini"; fi
 G="$(ls -d "$P/Games"/*/"$g" | head -1)"
 rel="$(grep '^rom' "$G/game.toml" | sed 's/^[^"]*"\(.*\)".*/\1/')"
 rom="$(cd "$G/$(dirname "$rel")" && pwd)/$(basename "$rel")"

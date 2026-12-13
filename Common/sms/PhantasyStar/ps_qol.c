@@ -9,8 +9,8 @@
  *     exp_multiplier     = 1       ; battle EXP reward x N (0..100, 0 = none)
  *     meseta_multiplier  = 1       ; battle Meseta reward x N (0..100, 0 = none)
  *     unlimited_meseta   = 0       ; 1 = buying costs nothing (the meseta you have stays)
- *     damage_dealt       = 1       ; damage the party deals x N (0, 0.25 .. 10)
- *     damage_received    = 1       ; damage the party takes x N (0 = invincible, 0.25 .. 10)
+ *     damage_dealt       = 1       ; damage the party deals x N (0, 1, 2, 4, 8)
+ *     damage_received    = 1       ; damage the party takes x N (0 = invincible, 1, 2, 4, 8)
  *     encounter_percent  = 100     ; random-encounter chance, 100 = original, 50 = half, 0 = none
  *     automap            = 1       ; 0 = no dungeon auto-map window
  *
@@ -105,11 +105,11 @@ static const char *const k_enc_names[]  = { "NONE", "25%", "50%", "75%", "100% (
 static const int         k_enc_vals[]   = { 0, 25, 50, 75, 100, 150, 200 };
 static const char *const k_onoff[]      = { "OFF", "ON" };
 #define N_ENC  7
-/* damage multipliers (percent) */
-static const char *const k_dmg_names[] = { "X0 (NO DAMAGE)", "X0.25", "X0.5", "X0.75", "X1 (ORIGINAL)", "X1.5", "X2", "X3", "X4", "X5", "X10" };
-static const int         k_dmg_vals[]  = { 0, 25, 50, 75, 100, 150, 200, 300, 400, 500, 1000 };
-#define N_DMG  11
-#define DMG_X1 4
+/* damage multipliers (percent); the same steps as Phantasy Star Plus's DAMAGE OUT / IN */
+static const char *const k_dmg_names[] = { "X0 (NO DAMAGE)", "X1 (ORIGINAL)", "X2", "X4", "X8" };
+static const int         k_dmg_vals[]  = { 0, 100, 200, 400, 800 };
+#define N_DMG  5
+#define DMG_X1 1
 static int s_dealt_i = DMG_X1, s_recv_i = DMG_X1;
 static int nearest_dmg(double v) { int b = 0; for (int i = 1; i < N_DMG; i++) if (abs(k_dmg_vals[i] - (int)(v * 100 + 0.5)) < abs(k_dmg_vals[b] - (int)(v * 100 + 0.5))) b = i; return b; }
 
@@ -152,10 +152,34 @@ static const char *const k_ff_names[] = { "X0.5 (SLOW)", "X1", "X2", "X4 (DEFAUL
 static int s_ff_i = 3;
 static const char *s_ini_path = "ps_qol.ini";
 
-static unsigned exp_mult(void)  { return (unsigned)s_exp_i; }
-static unsigned mes_mult(void)  { return (unsigned)s_mes_i; }
+/* Phantasy Star Plus (our ROM patch, Patches/sms/PhantasyStar): its OPTIONS window in the player menu
+   has EXPERIENCE, MESETA, FREE SHOPS, BATTLES and DAMAGE OUT / IN (kept per save slot), so the overlay
+   does not offer the PC versions of these (one place per option): they stay at the original game's
+   values here, and their ini lines are kept as they are for the other PS builds. */
+static bool s_plus;
+static bool rom_is_plus(void)
+{
+    size_t n = 0; const uint8_t *rom = glue_rom_image(&n);
+    return rom && n >= 0x80000 + 19 && !memcmp(rom + 0x80000, "PHANTASY STAR PLUS", 19);   /* bank 32 ID block */
+}
+static const char *const k_plus_hidden[] = { "EXP", "MESETA", "DAMAGE DEALT", "DAMAGE RECEIVED", "ENCOUNTERS", "UNLIMITED MESETA" };
+static bool opt_hidden(const char *label, bool hide_limits)
+{
+    if (hide_limits && (!strcmp(label, "MAX LEVEL") || !strcmp(label, "MAX MESETA"))) return true;
+    if (s_plus) for (size_t i = 0; i < sizeof k_plus_hidden / sizeof k_plus_hidden[0]; i++) if (!strcmp(label, k_plus_hidden[i])) return true;
+    return false;
+}
+static int visible_opts(const HudOption *src, int n, HudOption *dst, bool hide_limits)
+{
+    int m = 0;
+    for (int i = 0; i < n; i++) if (!opt_hidden(src[i].label, hide_limits)) dst[m++] = src[i];
+    return m;
+}
+
+static unsigned exp_mult(void)  { return s_plus ? 1u : (unsigned)s_exp_i; }
+static unsigned mes_mult(void)  { return s_plus ? 1u : (unsigned)s_mes_i; }
 static unsigned walk_mult(void) { return 1u << s_walk_i; }      /* 1, 2, 4 */
-static int    enc_pct(void)  { return k_enc_vals[s_enc_i]; }
+static int    enc_pct(void)  { return s_plus ? 100 : k_enc_vals[s_enc_i]; }
 
 static int nearest_mult(double v){ int m = (int)(v + 0.5); return m < 0 ? 0 : m > N_MULT - 1 ? N_MULT - 1 : m; }
 static void init_names(void)
@@ -215,7 +239,7 @@ static void load_config(void)
     }
     fclose(f);
     fprintf(stderr, "[ps_qol] exp x%u  meseta x%u  damage dealt %d%% received %d%%  encounters %d%%  automap %d  walk x%u (from %s)\n",
-            exp_mult(), mes_mult(), k_dmg_vals[s_dealt_i], k_dmg_vals[s_recv_i], enc_pct(), s_map_i, walk_mult(), s_ini_path);
+            exp_mult(), mes_mult(), s_plus ? 100 : k_dmg_vals[s_dealt_i], s_plus ? 100 : k_dmg_vals[s_recv_i], enc_pct(), s_map_i, walk_mult(), s_ini_path);
 }
 
 static void save_config(void)
@@ -223,14 +247,14 @@ static void save_config(void)
     FILE *f = safe_fopen_w(s_ini_path, "w");      /* "<ini>.tmp", swapped in when complete */
     if (!f) { fprintf(stderr, "[ps_qol] cannot write %s\n", s_ini_path); return; }
     fprintf(f, "; Phantasy Star QoL options (also editable in game: F1 / gamepad L1). Original game = 1.0 / 100.\n");
-    fprintf(f, "exp_multiplier     = %-6u ; battle EXP reward multiplier (0..100, 0 = none)\n", exp_mult());
-    fprintf(f, "meseta_multiplier  = %-6u ; battle Meseta reward multiplier (0..100, 0 = none)\n", mes_mult());
+    fprintf(f, "exp_multiplier     = %-6u ; battle EXP reward multiplier (0..100, 0 = none)\n", (unsigned)s_exp_i);
+    fprintf(f, "meseta_multiplier  = %-6u ; battle Meseta reward multiplier (0..100, 0 = none)\n", (unsigned)s_mes_i);
     fprintf(f, "unlimited_meseta   = %d      ; 1 = shops, healers and other fees take no meseta (what you have stays)\n", s_freepay_i);
     fprintf(f, "max_level          = %d     ; highest level: 30 = original, 99 (EXP up to 1000000)\n", s_lv99_i ? 99 : 30);
     fprintf(f, "max_meseta         = %-6d ; most meseta you can hold: 65535 = original, 9999999\n", s_wallet_i ? 9999999 : 65535);
-    fprintf(f, "damage_dealt       = %-6g ; damage the party deals: 1 = original (0, 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 5, 10)\n", k_dmg_vals[s_dealt_i] / 100.0);
+    fprintf(f, "damage_dealt       = %-6g ; damage the party deals: 1 = original (0, 1, 2, 4, 8)\n", k_dmg_vals[s_dealt_i] / 100.0);
     fprintf(f, "damage_received    = %-6g ; damage the party takes: 1 = original, 0 = invincible\n", k_dmg_vals[s_recv_i] / 100.0);
-    fprintf(f, "encounter_percent  = %d      ; random encounter chance: 100 = original, 50 = half, 0 = none\n", enc_pct());
+    fprintf(f, "encounter_percent  = %d      ; random encounter chance: 100 = original, 50 = half, 0 = none\n", k_enc_vals[s_enc_i]);
     fprintf(f, "run_away           = %d      ; 1 = RUN in battle always gets away (not from the 5 bosses the game never lets you flee)\n", s_run_i);
     fprintf(f, "automap            = %d      ; extra auto-map side window (the map is always on the HUD's MAP page)\n", s_map_i);
     fprintf(f, "walk_speed         = %-6u ; 1 = original, 2 or 4 = faster walking on maps (vehicles x2 max)\n", walk_mult());
@@ -342,7 +366,7 @@ int ps_damage(void)
 {
     {   static int log = -1; if (log < 0) log = getenv("PS_DAMAGE_LOG") != NULL;   /* test */
         if (log) fprintf(stderr, "[dmg] target %04X damage %u hp %u\n", g_z80.ix, (256u - g_z80.a) & 0xFF, sms_read8((uint16_t)(g_z80.ix + 1))); }
-    if (s_dealt_i == DMG_X1 && s_recv_i == DMG_X1) return 0;
+    if (s_plus || (s_dealt_i == DMG_X1 && s_recv_i == DMG_X1)) return 0;   /* Plus: the ROM's DAMAGE options */
     uint16_t ix = g_z80.ix;
     bool party = ix >= RAM_STATS && ix < RAM_STATS + 0x40, enemy = ix >= RAM_STATS + 0x40 && ix < RAM_STATS + 0xC0;
     if ((!party && !enemy) || g_z80.a == 0) return 0;
@@ -434,10 +458,16 @@ int ps_run_away(void)
 /* [insn_hooks] every `ld hl,($C4E0) ; or a ; sbc hl,de` (8 sites: shops, healers, tolls, passport and the
    other fees), at the sbc, resume after it. UNLIMITED MESETA: no subtraction and no borrow, so the price
    check passes and the game stores the meseta you already had. Tools/sms/ps_find_hooks.py group "money". */
+static uint64_t s_pay_check;                   /* test (PS_PAY_LOG, Plus): frame at which to print the meseta */
 int ps_pay(void)
 {
     ps_wallet_topup();                                /* MAX MESETA: fill the purse first (ps_level.c) */
-    if (!s_freepay_i) return 0;
+    if (s_plus && getenv("PS_PAY_LOG")) {             /* test: the ROM's FREE SHOPS decides */
+        fprintf(stderr, "[pay] frame %llu meseta %u, price %u, FREE SHOPS %s\n", (unsigned long long)glue_frame_count(),
+                (unsigned)(g_z80.h << 8 | g_z80.l), (unsigned)(g_z80.d << 8 | g_z80.e), (sms_read8(0xC4EA) & 0x10) ? "YES" : "NO");
+        s_pay_check = glue_frame_count() + 1;
+    }
+    if (!s_freepay_i || s_plus) return 0;             /* Plus: the hook is on its `call` (FREE SHOPS) */
     if (getenv("PS_PAY_LOG")) fprintf(stderr, "[pay] meseta %u, price %u: kept\n",
                                       (unsigned)(g_z80.h << 8 | g_z80.l), (unsigned)(g_z80.d << 8 | g_z80.e));
     g_z80.f &= (uint8_t)~1;                          /* carry clear: `jr c` = can pay */
@@ -447,6 +477,10 @@ int ps_pay(void)
    RETREAT" text is on screen, $C267 still = the character who chose RUN, 4 only after the text) */
 static void run_log_frame(uint64_t frame)
 {
+    if (s_pay_check && frame >= s_pay_check) {
+        fprintf(stderr, "[pay]   -> meseta %u\n", (unsigned)(sms_read8(0xC4E0) | sms_read8(0xC4E1) << 8));
+        s_pay_check = 0;
+    }
     if (!s_run_check || frame < s_run_check) return;
     uint8_t c = sms_read8(0xC267);
     fprintf(stderr, "[run]   -> $C267 = %u (%s)\n", c, c == 5 ? "got away" : "blocked");
@@ -955,6 +989,7 @@ void ps_on_post_reset(void)
 {
     static bool pages_added;
     ps_sound_init();          /* first: may append sound banks from other ROMs to the ROM image */
+    s_plus = rom_is_plus();
     init_names();
     load_config();
     build_sound_opts();
@@ -970,8 +1005,11 @@ void ps_on_post_reset(void)
     ps_items_init();
     ps_fly_init();
     s_map_ctx = 0;
+    static HudOption mult_vis[sizeof k_mult_opts / sizeof k_mult_opts[0]], opts_vis[sizeof k_opts / sizeof k_opts[0]];
+    int n_mult_vis = visible_opts(k_mult_opts, (int)(sizeof k_mult_opts / sizeof k_mult_opts[0]), mult_vis, !ps_level_available());
+    int n_opts_vis = visible_opts(k_opts, (int)(sizeof k_opts / sizeof k_opts[0]), opts_vis, false);
     if (!pages_added) {
-        hud_add_option_page("MULTIPLIERS", k_mult_opts, (int)(sizeof k_mult_opts / sizeof k_mult_opts[0]) - (ps_level_available() ? 0 : 2));
+        hud_add_option_page("MULTIPLIERS", mult_vis, n_mult_vis);
         hud_add_page("ITEMS", ps_items_hud_draw, ps_items_hud_key);
         hud_set_page_back("ITEMS", ps_items_hud_back);
         hud_add_map_page("MAP", map_page_draw, map_page_key, NULL);
@@ -995,7 +1033,7 @@ void ps_on_post_reset(void)
     ps_automap_set_view(s_reveal_i, s_secrets_i);
     hud_set_turbo_speed(k_ff_vals[s_ff_i]);
     hud_set_title("PHANTASY STAR - OPTIONS");
-    hud_set_options(k_opts, (int)(sizeof k_opts / sizeof k_opts[0]));
+    hud_set_options(opts_vis, n_opts_vis);
     hud_set_on_close(save_config);
     hud_set_panel(ps_panel_draw);
     hud_set_panel_enabled(s_panel_i != 0);
