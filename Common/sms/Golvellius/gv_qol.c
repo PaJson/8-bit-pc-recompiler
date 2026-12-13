@@ -188,7 +188,7 @@ static void load_config(void)
         else if (!strcmp(key, "cave_info_all")) gv_cave_info_all = v != 0;
         else if (!strcmp(key, "teleport")) s_tp_i = v < 0 ? 0 : v > 2 ? 2 : (int)v;
         else if (!strcmp(key, "sword_reach")) s_reach_i = v < 0 ? 0 : v > 2 ? 2 : (int)v;
-        else if (!strcmp(key, "cave_down_fast")) s_down_i = v < 0 ? 0 : v > 2 ? 2 : (int)v;   /* 1 = 1.5X (older inis: 0 / 1) */
+        else if (!strcmp(key, "cave_down_fast")) s_down_i = v < 0 ? 0 : v > 2 ? 2 : (int)v;
         else if (!strcmp(key, "overworld_speed")) s_walk_i = v < 0 ? 0 : v > 2 ? 2 : (int)v;
         else if (!strcmp(key, "easy_cave_entry")) s_easy_i = v < 0 ? 0 : v > 2 ? 2 : (int)v;
         else if (!strcmp(key, "keep_gold")) s_keep_i = v != 0;

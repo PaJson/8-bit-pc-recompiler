@@ -101,7 +101,8 @@ static void names_init(void)
 }
 
 /* ---- file: "GVC2", per dungeon: seen bits (MAXST / 8), has_snap, [snapshot]; then 182 bytes: the screens
-   whose cave the hero has been in (gv_info.c: CAVE INFO = entered caves). "GVC1" = without them. ---- */
+   whose cave the hero has been in (gv_info.c: CAVE INFO = entered caves). Any other or damaged file =
+   nothing seen. ---- */
 static uint8_t s_entered[182];
 bool gv_cave_entered(int scr) { return scr >= 0 && scr < 182 && s_entered[scr]; }
 /* "Despa's Cave", "Fosbus' Cave" (the game's hints say "DESPA CAVE", "CRAWKY'S CAVE"; user's choice);
@@ -154,15 +155,15 @@ static void cave_load_file(void)
     char p[1100]; cave_path(p, sizeof p);
     FILE *f = p[0] ? fopen(p, "rb") : NULL; if (!f) return;
     char mg[4];
-    bool v2 = false, ok = true;
-    if (fread(mg, 1, 4, f) == 4 && (!memcmp(mg, "GVC1", 4) || (v2 = !memcmp(mg, "GVC2", 4)))) {
-        for (int i = 0; i < NCAVE && ok; i++) {
-            uint8_t h = 0;
-            if (fread(s_seen[i], 1, sizeof s_seen[i], f) != sizeof s_seen[i] || fread(&h, 1, 1, f) != 1) { ok = false; break; }
-            if (h) { if (fread(s_snap[i], 1, sizeof s_snap[i], f) != sizeof s_snap[i]) { ok = false; break; } s_has_snap[i] = true; }
-        }
-        if (ok && v2 && fread(s_entered, 1, sizeof s_entered, f) != sizeof s_entered) memset(s_entered, 0, sizeof s_entered);
+    bool ok = fread(mg, 1, 4, f) == 4 && !memcmp(mg, "GVC2", 4);
+    for (int i = 0; i < NCAVE && ok; i++) {
+        uint8_t h = 0;
+        ok = fread(s_seen[i], 1, sizeof s_seen[i], f) == sizeof s_seen[i] && fread(&h, 1, 1, f) == 1
+             && (!h || fread(s_snap[i], 1, sizeof s_snap[i], f) == sizeof s_snap[i]);
+        s_has_snap[i] = ok && h;
     }
+    ok = ok && fread(s_entered, 1, sizeof s_entered, f) == sizeof s_entered;
+    if (!ok) { memset(s_seen, 0, sizeof s_seen); memset(s_has_snap, 0, sizeof s_has_snap); memset(s_entered, 0, sizeof s_entered); }
     fclose(f);
 }
 

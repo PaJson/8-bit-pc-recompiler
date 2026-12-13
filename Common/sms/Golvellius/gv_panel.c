@@ -389,11 +389,11 @@ static int bcd(uint8_t v) { return (v >> 4) * 10 + (v & 15); }
  *     column with one constant offset. Shows the saved gold (it is what would be overwritten).
  * Slot n (0 = AUTO): record $8100 + 64 n (+0 $A5, +1 screen, +2 hero y, +3 x, +4 play time: frames,
  * seconds (both binary), minutes, hours (both BCD), +10 $C839-$C84B, +63 sum of +0..+62 xor $5A), map block $8300 + 64 n
- * (+0 $A5, +1 screens seen 23 bytes, +24 caves entered 23, +47 sum of +0..+46 xor $5A; none for a slot
- * saved before the ROM had its map). The PC build's own maps of the slot (gv_slots.c:
+ * (+0 $A5, +1 screens seen 23 bytes, +24 caves entered 23, +47 sum of +0..+46 xor $5A; missing or
+ * damaged = no screens). The PC build's own maps of the slot (gv_slots.c:
  * <save>.save<n>.gvmap / .gvcave) are added: their visited screens / entered caves count too. The
  * screens are drawn from the ROM like the panel's neighbours (the slot's progress flags $C845), so a
- * slot saved before any map existed still shows its own screen. */
+ * slot without any map still shows its own screen. */
 extern const uint8_t *glue_sram_image(size_t *size);
 extern void gv_slots_plus_file(int n, const char *ext, char *out, size_t sz);
 extern int gv_cave_info_all;
@@ -434,8 +434,8 @@ static void pv_files(int slot)                      /* the PC build's maps of th
 {
     char p[1100]; FILE *f; uint8_t v[NSCR]; char mg[4];
     gv_slots_plus_file(slot, ".gvmap", p, sizeof p);
-    if ((f = fopen(p, "rb"))) {                     /* "GVM1/2/3" + the visited flags first (GVM2: 183, the first 182 = screens) */
-        if (fread(mg, 1, 4, f) == 4 && !memcmp(mg, "GVM", 3) && mg[3] >= '1' && mg[3] <= '3' && fread(v, 1, NSCR, f) == NSCR)
+    if ((f = fopen(p, "rb"))) {                     /* "GVM3" + the visited flags first */
+        if (fread(mg, 1, 4, f) == 4 && !memcmp(mg, "GVM3", 4) && fread(v, 1, NSCR, f) == NSCR)
             for (int i = 0; i < NSCR; i++) s_pv.seen[i] |= v[i] != 0;
         fclose(f);
     }

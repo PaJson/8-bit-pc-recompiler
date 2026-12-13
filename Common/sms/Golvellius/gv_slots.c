@@ -29,7 +29,7 @@
  *   delete = a slot record becomes invalid: its map files are removed;
  *   load   = LoadPending ($C0A5) goes 0 -> 1 (the SAVE page copied a slot into RAM; LastSlot $C0AA =
  *            which): that slot's maps become the current ones (old files kept as <save>.bak.*); a slot
- *            saved before this existed has no map files: the current maps are kept.
+ *            without map files (e.g. saved in another emulator) keeps the current maps.
  * New Game ($12C8) empties the current maps as before; a password continue keeps them.
  */
 #include <stdint.h>

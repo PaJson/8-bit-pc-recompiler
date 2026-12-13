@@ -19,8 +19,8 @@ keeps the rules and the pitfalls. ROM facts (screens, rooms, assets, full load, 
   while the previous picture is still shown: after a password, mode 6 + screen 180 appear while the
   password screen (reg 0 `$06`) is up.
 - File `<save>.gvmap`: "GVM3" + 182 visited flags + 182 full-size flags + per visited screen a 60 x 48
-  overview cell (ARGB) and, if full, the PackBits-packed picture. GVM1 / GVM2 (62 x 44 cells with sprites)
-  still load. Written when the menu closes and at exit, not with `SMS_NO_SAVE`.
+  overview cell (ARGB) and the PackBits-packed picture. Any other file (or a damaged one) = an empty map.
+  Written when the menu closes and at exit, not with `SMS_NO_SAVE`.
 - A map page (full screen inside; pad Select opens it); R2 / L2 zoom in / out, back = zoom out; arrows move a cyan cursor, your screen blinks
   yellow; confirm = the screen big (arrows step to neighbors), confirm again = the overview (or the teleport
   question with MAP TELEPORT on). The cursor starts on your screen each time the menu opens. Header = "`<area>`
@@ -86,7 +86,7 @@ screens (720 x 576 picture, hi-res layer) with the hero blinking, GOLD / MAX / P
 - Panel: top-down = a 1:1 window around the hero + the whole dungeon as a strip; side-view = the whole
   dungeon in stacked strips (the game's view framed). The MAP page inside a dungeon: wrapped segments.
 - Option DUNGEON MAP = explored part / whole. Explored steps + a VRAM `$2000-$3FFF` snapshot per dungeon
-  in `<save>.gvcave` ("GVC2" = GVC1 + 182 entered-cave flags), saved when the menu closes and at exit.
+  in `<save>.gvcave` ("GVC2", then 182 entered-cave flags), saved when the menu closes and at exit.
 - Names "Despa's Cave", "Fosbus' Cave" (`gv_cave_title`; the game's boss list bank 7 `$933C`: DESPA ROLICK
   BACHULAR FOSBUS WARLIC CRAWKY HAIDEE; 8 = GOLVELLIUS, 0 = START AREA): "DUNGEON 1: Despa's Cave" on the
   MAP page, "DUNGEON: Despa's Cave" as the entrance's cave line. User's style: names in title case, labels
