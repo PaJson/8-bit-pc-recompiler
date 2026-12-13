@@ -271,10 +271,8 @@ int mw_map_loaded(void)
     return 0;
 }
 /* [insn_hooks] $02AE (New Game: `ld hl,$0558`, the start position) */
-extern void mw_money_new_game(void);             /* mw_qol.c: the guilders reserve */
 int mw_map_new_game(void)
 {
-    mw_money_new_game();
     memset(s_set[0], 0, CELLS); s_dirty = true; redraw_all();
     if (mlog()) fprintf(stderr, "[mw_map] new game: map emptied\n");
     mw_map_save();
@@ -469,7 +467,6 @@ static char name_char(uint8_t c)
     switch (c) { case 0x1C: return '.'; case 0x1D: return ','; case 0x3E: return '!'; case 0x3F: return '?'; case 0x41: return '-'; }
     return '*';
 }
-extern int mw_max_level(void);                   /* mw_qol.c: 15 or 99 */
 /* the 4 members: name, LV, HP x/y, EXP x/y (the game's two bars as numbers), from RAM or a save
    slot's copy of it (blk); returns the box height */
 static int party_box(uint32_t *b, int w, int h, int y, const uint8_t *blk)
@@ -502,7 +499,7 @@ static int party_box(uint32_t *b, int w, int h, int y, const uint8_t *blk)
         hud_text(b, w, h, x + 15, ly, t, !alive || hp * 4 <= mhp ? RED : WHITE);
         x += 6 * 11;
         hud_text(b, w, h, x, ly, "EXP", GREY);
-        if (lv >= mw_max_level()) snprintf(t, sizeof t, "MAX"); else snprintf(t, sizeof t, "%d/%d", ex, lim);
+        if (lv >= 15) snprintf(t, sizeof t, "MAX"); else snprintf(t, sizeof t, "%d/%d", ex, lim);
         hud_text(b, w, h, x + 21, ly, t, WHITE);
         ly += 12;
     }
@@ -578,7 +575,7 @@ static void slot_header(uint32_t *b, int w, int h, int y, int slot, const uint8_
     hud_text_scaled(b, w, h, 16, y + 9, t, CYAN, 2);
     int x = 16, ly = y + 37;
     hud_text(b, w, h, x, ly, "$", GREY);
-    snprintf(t, sizeof t, "%d", (rd16(blk, 0xC430) + rd16(blk, 0xC4FA) + (rd8(blk, 0xC4FC) << 16)) * 10); hud_text(b, w, h, x + 12, ly, t, WHITE);
+    snprintf(t, sizeof t, "%d", rd16(blk, 0xC430) * 10); hud_text(b, w, h, x + 12, ly, t, WHITE);
     x += 12 + 6 * (int)strlen(t) + 12;
     hud_text(b, w, h, x, ly, "FANGS", GREY);
     snprintf(t, sizeof t, "%d", rd16(blk, 0xC434)); hud_text(b, w, h, x + 36, ly, t, WHITE);

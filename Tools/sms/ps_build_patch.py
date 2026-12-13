@@ -11,7 +11,7 @@ code is in the repository. Then:
   - writes Patches/sms/PhantasyStar/build/Phantasy Star Plus.ips and .bps and verifies both
   - writes the patched ROM to ROMs/sms/Patched/ (not with --no-rom)
 """
-import sys, os, shutil
+import sys, os, re, shutil
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE); sys.path.insert(0, os.path.dirname(HERE))   # Tools/sms, Tools (apply_patch)
 import apply_patch, sms_checksum
@@ -85,13 +85,31 @@ def font_tiles(ch8):
     return bytes(out)
 
 
-def font_inc():
-    """NewFont, when the user's copy of the font is there (Fonts/ is not committed)"""
+GAME_FONT = 16 * 0x4000 + 0x3AD8     # the game's font: bank 16 $BAD8, packed (LABEL_3FA)
+
+
+def packed_size(data, o):
+    """length of the game's packed tiles at o: 4 bitplanes of runs, each plane ends with 0"""
+    start = o
+    for _ in range(4):
+        while data[o]:
+            o += 1 + (data[o] & 0x7F if data[o] & 0x80 else 1)
+        o += 1
+    return o - start
+
+
+def font_inc(src):
+    """NewFont and a copy of the game's font (to switch back at once), when the user's copy of the new
+    font is there (Fonts/ is not committed)"""
     if not os.path.isfile(FONT_FILE):
         print('NOTE: %s is not there: built without the FONT option' % os.path.relpath(FONT_FILE, ROOT))
         return ''
     data = font_tiles(open(FONT_FILE, 'rb').read())
     out = ['.DEFINE HAS_FONT 1', '.BANK 32 SLOT 2', '.SECTION "new_font" FREE', 'NewFont:']
+    out += ['    .DB ' + ','.join('$%02X' % v for v in data[i:i + 16]) for i in range(0, len(data), 16)]
+    out.append('.ENDS')
+    data = src[GAME_FONT:GAME_FONT + packed_size(src, GAME_FONT)]
+    out += ['.BANK 32 SLOT 2', '.SECTION "game_font_copy" FREE', 'GameFontCopy:']
     out += ['    .DB ' + ','.join('$%02X' % v for v in data[i:i + 16]) for i in range(0, len(data), 16)]
     out.append('.ENDS')
     return '\n'.join(out) + '\n'
@@ -162,7 +180,7 @@ def main(argv):
     wla, link = ensure_wla()
     os.makedirs(OUT_DIR, exist_ok=True)
     open(os.path.join(OUT_DIR, 'background.sms'), 'wb').write(src + b'\xFF' * (SIZE - len(src)))
-    open(os.path.join(OUT_DIR, 'moved.inc'), 'w').write(moved_inc(src) + menu_inc(src) + font_inc())
+    open(os.path.join(OUT_DIR, 'moved.inc'), 'w').write(moved_inc(src) + menu_inc(src) + font_inc(src))
     shutil.copyfile(os.path.join(SRC_DIR, ASM), os.path.join(OUT_DIR, ASM))
     run([wla, '-o', 'psplus.o', ASM], cwd=OUT_DIR)
     open(os.path.join(OUT_DIR, 'link.txt'), 'w').write('[objects]\npsplus.o\n')
@@ -185,6 +203,14 @@ def main(argv):
     if apply_patch.apply_bps(bps, src, False) != dst: raise SystemExit('BPS check failed')
     print('%s: %d bytes, .bps: %d bytes (both re-applied = the linked ROM)' % (os.path.relpath(pi, ROOT), len(ips), len(bps)))
     print('patched ROM: CRC32 %08X' % crc(dst))
+    # the game folder's ROM CRC32 (header comment; the runner refuses any other ROM)
+    gt = os.path.join(ROOT, 'Games', 'sms', 'ps-plus', 'game.toml')
+    if os.path.isfile(gt):
+        t = open(gt, encoding='utf-8', newline='').read()
+        t2 = re.sub(r'CRC32 [0-9A-F]{8} \(the runner', 'CRC32 %08X (the runner' % crc(dst), t, count=1)
+        if t2 != t:
+            open(gt, 'w', encoding='utf-8', newline='').write(t2)
+            print('updated %s: CRC32 (then: ps_find_hooks.py --update, build.ps1)' % os.path.relpath(gt, ROOT))
     if write_rom:
         d = os.path.join(ROOT, 'ROMs', 'sms', 'Patched'); os.makedirs(d, exist_ok=True)
         p = os.path.join(d, ROM_NAME); open(p, 'wb').write(dst)

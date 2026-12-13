@@ -121,6 +121,8 @@ Code: `Common/sms/Golvellius/` (`gv_qol.c` options + hooks, `gv_map.c`, `gv_pane
   `$C842-$C844`; bank 7 `$9482` gold -= BC, `$94A7` gold += BC (only Dina). Sword level `$C848` (1 / 3 / 6),
   shield `$C849`, crystals `$C847` bits 0-6, progress `$C845`, `$C846`, `$C84A / $C84B`, `$C83E`, `$C86E`,
   `$C86F-$C878` (bought / done bits).
+- **Hero contact** (object `$C100`, `+$1F` = hit timer): handlers `$4178` overworld, `$4563` side view (mode
+  7), `$474A` vertical dungeons (mode 8); what each does: `golvellius-plus.md` NO KNOCKBACK.
 - **Damage**: `$33BC` = sword contact (`$C80F` = 4 = the sword): damage only when the enemy's `+$1F` is 0,
   then `+$1F` = 11; it counts down ONLY while the sword touches (`$33D4`), otherwise the hit only knocks back
   (`$3402`). So a leftover count swallows the next swing ("every other hit only stuns"); holding the sword

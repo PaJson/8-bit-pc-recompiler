@@ -186,8 +186,9 @@ SLOT 2 $8000 $4000
 .DEFINE OPT_VALUE 6                       ; "NORMAL"
 .DEFINE OPT_W     OPT_LABEL + OPT_VALUE + 2   ; + the frames (values are padded on the left)
 .DEFINE OPT_VALCOL OPT_LABEL + 1          ; the value's column in the window
-.DEFINE OPT_VRAM  $7800 + 1 * 64 + (32 - OPT_W) * 2  ; row 1, against the right edge (as the ITEM window)
-.DEFINE CURSOR    $F0                     ; the game's menu cursor tile (LABEL_2E62)
+.DEFINE OPT_VRAM  $7800 + 1 * 64 + (32 - OPT_W) / 2 * 2  ; row 1, centered
+.DEFINE CURSOR    $F0                     ; the game's menu cursor tile (LABEL_2E62); it points right
+.DEFINE OPT_FOOT  OPT_W - 10              ; the column of " n OF m " in the bottom frame
 
 ; text in the game's font (name table tile numbers, attribute $10)
 .ASCIITABLE
@@ -1055,6 +1056,16 @@ Far_Font:
     or 1
     ret
 
+ShowFont:                            ; A = FONT, chosen in the OPTIONS window; keeps BC
+    or a
+    jr nz, LoadNewFont
+    push bc
+    ld hl, GameFontCopy              ; the game's own is in bank 16, out of reach from here
+    ld de, $5800
+    call LoadTiles                   ; (bank 0, switches no banks)
+    pop bc
+    ret
+
 LoadNewFont:                         ; our letters into the font's tiles $C0-$EB; keeps BC
     push bc
     ld hl, NewFont
@@ -1376,8 +1387,8 @@ TxtDiag:    .ASC "DIAGONAL WALKING  "
 TxtHover:   .ASC "HOVERCRAFT ON LAND"
 TxtFont:    .ASC "FONT              "
 ValFont:    .ASC "NORMAL", "   NEW"
-TxtPage:    .ASC "PAGE"                  ; the last row: PAGE ... n OF 4
-TxtOf:      .ASC "1 OF 4"                ; the 1 is replaced
+TxtPage:    .ASC "PAGE"                  ; the last row: < PAGE >
+TxtOf:      .ASC " 1 OF 4 "              ; in the bottom frame; the 1 is replaced
 
 ; the original first, then upward, the values below it last: Right goes up, Left goes down, and the
 ; list wraps round, so the original sits between the two directions
@@ -1474,10 +1485,9 @@ OptionsMenu:
     call SelOption
     cp OPT_FONT
     jr nz, +
-    pop af                           ; NEW shows at once; NORMAL from the next text screen (the game's
-    push af                          ; font is packed in bank 16, out of reach from here)
-    or a
-    call nz, LoadNewFont
+    pop af                           ; the letters on screen change at once
+    push af
+    call ShowFont
 +   pop af
 .ENDIF
     call DrawValue
@@ -1573,19 +1583,20 @@ DrawPage:
 @pageRow:
     call BuildBlankRow
     call DrawRow
-    call BuildBlankRow
+    call BuildBlankRow               ; "< PAGE >": the arrows are the cursor, the left one mirrored
     push de
     ld de, TxtPage
-    ld hl, RowBuf + 1 * 2
+    ld hl, RowBuf + 4 * 2
     ld b, 4
     call PutText
-    ld de, TxtOf
-    ld hl, RowBuf + OPT_VALCOL * 2   ; in the value column
-    ld b, OPT_VALUE
-    call PutText
-    ld a, (OptPage)
-    add a, $C2                       ; the digit: "1" is tile $C2
-    ld (RowBuf + OPT_VALCOL * 2), a
+    ld hl, RowBuf + 2 * 2
+    ld (hl), CURSOR
+    inc hl
+    ld (hl), FRAME_ATTR_L | $02
+    ld hl, RowBuf + 9 * 2
+    ld (hl), CURSOR
+    inc hl
+    ld (hl), FRAME_ATTR_L
     pop de
     call DrawRow
     ld a, FRAME_BL
@@ -1593,6 +1604,15 @@ DrawPage:
     ld c, FRAME_BR
     ld l, FRAME_ATTR_BOTTOM
     call BuildFrameRow
+    push de
+    ld de, TxtOf                     ; " n OF 4 " in the bottom frame
+    ld hl, RowBuf + OPT_FOOT * 2
+    ld b, 8
+    call PutText
+    ld a, (OptPage)
+    add a, $C2                       ; the digit: "1" is tile $C2
+    ld (RowBuf + (OPT_FOOT + 1) * 2), a
+    pop de
     call DrawRow
     ret
 

@@ -12,18 +12,14 @@ Release for the tag `v<version>` (`.github/workflows/release.yml`); a release br
 - Phantasy Star: a character now gets every level earned in a battle, not only one, each with its own
   message, so with an EXP multiplier the church no longer shows a wrong, huge number. A character whose EXP
   has reached 65535 still levels up.
-- Phantasy Star: MAX LEVEL 99 (EXP stops at 1,000,000 there; stats grow to 255) and MAX MESETA 9,999,999, on
-  the MULTIPLIERS page. Both are off by default. Not in the Korean version.
 - Phantasy Star: DAMAGE DEALT and DAMAGE RECEIVED now have the steps X0, X1, X2, X4 and X8. If you had set
   one of them, check it again on the MULTIPLIERS page.
-- Miracle Warriors: MAX LEVEL 99 (a full red EXP bar at the top) and MAX GUILDERS 9,999,990, on the
-  MULTIPLIERS page. Both are off by default.
 - Golvellius Plus: the OPTIONS page is now the four pages all our patched games share (MULTIPLIERS, TRAVEL,
   HELPERS, EXTRAS). New: INFINITE LIFE, FREE SHOPS, DINA'S PAYOUT, WALK SPEED X4, MONEY up to X100 and X0.5.
   Every save slot now keeps its own settings; the title screen's OPTIONS sets what a new game starts with.
   Settings you had before are back at the original values: set them once again.
-- Saves above the original maximums are for these PC builds: do not continue a Phantasy Star save above level
-  30 in an emulator, where the game would read the wrong level table.
+- Golvellius Plus: NO KNOCKBACK (HELPERS page): a hit in a dungeon no longer throws you back or locks the
+  controls. Every page now ends with a `< PAGE >` row and its number at the bottom.
 
 ## v0.6.2
 

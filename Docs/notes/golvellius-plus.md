@@ -40,8 +40,8 @@ in other emulators and in our PC build. Every option defaults to the original ga
 
 ## Code layout and rules
 
-- New code in **bank 16** (slot 2); ID block at bank 16 `$8000`: "GOLVELLIUS PLUS\0", format 1, level 8 (the
-  common option pages).
+- New code in **bank 16** (slot 2); ID block at bank 16 `$8000`: "GOLVELLIUS PLUS\0", format 1, level 9 (NO
+  KNOCKBACK).
 - Code in slot 2 never switches slot 2 itself. Everything that does (the asset loader `$0E0B`, going back
   into game code, battery RAM via `$FFFC` bit 3) goes through stubs in bank 1 `$7E99-$7FEF`, the ROM's only
   free space. Stubs end at `$7FEC` (3 bytes free): new hooks must be 6-byte `Enter16` stubs or live in bank
@@ -154,22 +154,29 @@ a vertical facing). Test: poke `LoadY` `$C0A6` / `LoadX` `$C0A7` after choosing 
 
 ## OPTIONS page
 
-The four common pages (`options-spec.md`), 14 rows: MULTIPLIERS (MONEY, DAMAGE OUT, DAMAGE IN), TRAVEL (WALK
-SPEED), HELPERS (INFINITE LIFE, FREE SHOPS, KEEP MONEY ON DEATH), EXTRAS (TEXT FIXES, MAP FIXES, SWORD HIT
-FIX, SWORD REACH, EASY CAVE ENTRY, CAVE DOWN SPEED, DINA'S PAYOUT). NO KNOCKBACK is not built (not checked
-whether the hero is knocked back); TELEPORT is still to be discussed.
+The four common pages (`options-spec.md`), 15 rows: MULTIPLIERS (MONEY, DAMAGE OUT, DAMAGE IN), TRAVEL (WALK
+SPEED), HELPERS (INFINITE LIFE, NO KNOCKBACK, FREE SHOPS, KEEP MONEY ON DEATH), EXTRAS (TEXT FIXES, MAP FIXES, SWORD HIT
+FIX, SWORD REACH, EASY CAVE ENTRY, CAVE DOWN SPEED, DINA'S PAYOUT). TELEPORT is still to be built.
 
 - Title -> OPTIONS, and while playing: Pause -> SAVE GAME -> OPTIONS (6th entry on row 20 under slot 5;
   Down from slot 5 / Up from slot 1 wrap to it; not on Game Over's SAVE GAME). Both share `OptBody` and
   `OptLoop` (`WaitPaused` instead of `WaitFrame` when `NtTileOfs` <> 0). Title on row 0, labels from column 3,
-  values from column 23, `*` (original) at column 31, PAGE on row 20. Left / right on PAGE turns the page.
-- **Settings**: 3 bytes `OptB0-OptB2` (`$C0D1-$C0D3`), every field 0 = original; described by `OptTable`
+  values from column 23, `*` (original) at column 31, `< PAGE >` on row 20 (the cursor's glyph, mirrored for
+  `<`), `n OF 4` on row 23 at column 25. Left / right on PAGE turns the page.
+- **Settings**: 4 bytes `OptB0-OptB3` (`$C0D1-$C0D4`; `OptB3` bit 0 = NO KNOCKBACK), every field 0 = original; described by `OptTable`
   (byte, shift, mask, count, value texts, label), read with `OptGet`, written with `OptPut`. `OptApply`
-  clamps bad values and keeps `DinaBC` (`$C0D4`) and `OptKeepRam` (`$C0D7`) for the in-place patches.
-- **Per slot**: record `+42..+44`; older saves have zeros there = all original. Load = the slot's settings;
+  clamps bad values and keeps `DinaBC` (`$C0D8`) and `OptKeepRam` (`$C0D7`) for the in-place patches.
+- **Per slot**: record `+42..+45`; older saves have zeros there = all original. Load = the slot's settings;
   New Game = the title's (`OptLoad` in `NewGameH`); LAST GAME / PASSWORD CONTINUE keep what is in RAM.
-- **Title's settings**: battery RAM `$8010-$8012` + check byte `$8013` (sum xor `$A5`); loaded at the first
+- **Title's settings**: battery RAM `$8010-$8013` + check byte `$8014` (sum xor `$A5`); loaded at the first
   frame wait after power-on (so the intro demo uses them), written when the title's OPTIONS is left.
+- **NO KNOCKBACK** (no stubs: two sites in bank 1 long enough for `call Enter16`). The hero has one contact
+  handler per view. Side view (`$4563`, mode 7): sets the timer `(ix+$1F)` = `$20` and an x velocity, and
+  while bit 7 of the timer is clear the pad is ignored (`$42DF`). `KnockSideH` (site `$4599`) sets `$A0`
+  instead, the game's own "push ended" state (`$452C`): same invulnerable time, no velocity, the pad works.
+  Vertical dungeons (`$474A`, mode 8): timer `$38`, and while it is >= `$30` the hero is pushed 2 px down a
+  frame, pad ignored (`$4729`): `KnockVertH` (site `$4736`) goes on to the normal walk `$45F2`. The
+  overworld (`$4178`) only stops the hero for 8 frames: left as it is.
 - **FREE SHOPS / DINA'S PAYOUT** need no stubs: bank 7's code is rewritten in place, shorter. `$9106`
   (Randar / Enny enough-gold test), `$9155` (a shop's price becomes 0 when free), `$9482` (gold subtract,
   returns at once when free), `$94A7` (gold add, only Dina: `ld bc,(DinaBC)`). Shops still show their

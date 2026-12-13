@@ -10,8 +10,8 @@ and `PAGE` row for the rows it had before; what each game does today is in its o
 - The PC overlay is mainly for maps and stats. PC builds without a patch (the other 16 Phantasy Star
   builds) keep the options in the overlay.
 - PC and ROM use the same row names, values and order.
-- No raised level or money maximums: PS and MW lose MAX LEVEL, MAX MESETA and MAX GUILDERS (never
-  released, so no converters).
+- No raised level or money maximums (MAX LEVEL, MAX MESETA and MAX GUILDERS were removed before any
+  release).
 
 ## Menu rules
 
@@ -19,8 +19,13 @@ and `PAGE` row for the rows it had before; what each game does today is in its o
 - Settings are stored per save slot. The title screen sets what a new game starts with.
 - Every option starts at the original game's behavior.
 - Four pages, the same order and title in every game: MULTIPLIERS, TRAVEL, HELPERS, EXTRAS.
-- The last row of every page is `PAGE n OF m`; Left / Right on it turns the page (as Golvellius Plus).
-  Up / Down moves only within the page.
+- The last row of every page is `< PAGE >`; Left / Right on it turns the page. Up / Down moves only
+  within the page.
+- At least one empty row above the `< PAGE >` row, so it is never read as an option.
+- `n OF m` is a footer: in the window's bottom frame (Phantasy Star), on the page's bottom line at the
+  right (Golvellius, whose pages fill the screen).
+- The arrows are the game's menu cursor, mirrored for `<`.
+- A window is centered on the screen where the game allows it.
 - A row the game has no use for is hidden.
 - At most 7 rows on a page. A game that needs more gets a fifth page for its fixes; no cramming.
 - Each game uses its own font and its own confirm / back buttons.
@@ -62,7 +67,7 @@ and `PAGE` row for the rows it had before; what each game does today is in its o
 | | TELEPORT | x | x | x | x |
 | 3 Helpers | INFINITE LIFE | x | x | x | x |
 | | INFINITE MAGIC | x | | ? | x |
-| | NO KNOCKBACK | x | ? | | |
+| | NO KNOCKBACK | x | x | | |
 | | FREE SHOPS | x | x | x | x |
 | | FREE FANGS | | | x | |
 | | KEEP MONEY ON DEATH | x | x | ? | ? |
@@ -94,7 +99,7 @@ Page 4 (game-unique rows and fixes):
 
 - PS: how many rows its window can take.
 - Golvellius: walk speed X4 (too fast to the user's taste, kept for conformity; scrolling and EASY CAVE
-  ENTRY need tests). Does the hero get knocked back?
+  ENTRY need tests).
 - MW: is there a magic meter; what happens to money on death; do enemy strengths and weaknesses depend on
   the character or on the weapon (decides how AUTO BATTLE picks).
 - PS: is there any money loss on death to switch off.
