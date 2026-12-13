@@ -60,7 +60,9 @@ Games/sms/<slug>/play.ps1 [-Scale 3] [-Speed 1.0]    # saves in Games/sms/<slug>
   straight-line walk reaches an unconditional `ret`; an instruction that loads A unpredictably (`ld a,(nn)`)
   makes A unknown until a constant load, and a mapper write of an unknown A cancels the pager.
 - Continuations: `ld rr,cont ; push rr ; jp T` = a call to T with continuation; `ld hl,cont ; jp T` where
-  `T: push hl` (`trace_trampoline_call`); `ld de,cont ; push de ; call F` where F drops its own return
+  `T: push hl` (`trace_trampoline_call`: PS sound driver `$851C`), but not when T's straight-line code pops
+  that word again itself (`pops_pushed_word`: a saved register, e.g. PS `LABEL_3A68` `push bc ; ... ; pop bc ;
+  djnz ; ret`, so `ld bc,$0918 ; jr $7CF7` is a tail jump, not a call returning to the count); `ld de,cont ; push de ; call F` where F drops its own return
   (`trace_push_call`: PS LABEL_787B `pop hl ; ret`); a jump to ANOTHER function while this function's own
   constant continuation is on the stack = a call with that continuation (`trace_tail_jump_cont`, MW sound
   driver `$8F60`). Continuations must be < `$C000`.
