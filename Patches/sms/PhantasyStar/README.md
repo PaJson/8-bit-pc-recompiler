@@ -7,21 +7,41 @@ starts at the original game's behavior.
 ## The OPTIONS window
 
 The player menu (button 2 on a map or in a dungeon) has a sixth entry, `OPTN`. It opens a window
-beside the menu:
+beside the menu with two pages:
 
-| Option | Values (first = original) | What it does |
-| --- | --- | --- |
-| EXPERIENCE | X1, X2, X4, X8, X0 | experience from battles (65535 at most) |
-| MESETA | X1, X2, X4, X8, X0 | meseta from battles (65535 at most); treasure chests stay as they are |
-| FREE SHOPS | NO, YES | shops, healers and other fees take no meseta |
-| BATTLES | NORMAL, DOUBLE, NONE, HALF | how often random battles start (planets and dungeons) |
-| DAMAGE OUT | X1, X2, X4, X8, X0 | damage the party deals (255 per hit at most) |
-| DAMAGE IN | the same | damage the party takes (X0: none) |
+| Page | Option | Values (first = original) | What it does |
+| --- | --- | --- | --- |
+| 1 | EXPERIENCE | X1, X2, X4, X8, X10, X25, X50, X100, X0 | experience from random battles (65535 at most) |
+| 1 | MESETA | the same | meseta from random battles (65535 at most); treasure chests stay as they are |
+| 1 | BATTLES | NORMAL, DOUBLE, NONE, HALF | how often random battles start (planets and dungeons) |
+| 1 | RUN AWAY | NORMAL, ALWAYS | ALWAYS: RUN always gets away, except from the five bosses the game never lets you flee |
+| 1 | DAMAGE OUT | X1, X2, X4, X8, X0 | damage the party deals (255 per hit at most) |
+| 1 | DAMAGE IN | the same | damage the party takes (X0: none) |
+| 2 | WALK SPEED | X1, X2, X4 | faster walking on the planets and in towns (vehicles X2 at most) |
+| 2 | FREE SHOPS | NO, YES | shops, healers and other fees take no meseta |
+| 2 | BUG FIXES | NO, YES | two soft locks of the original game, below |
 
-Up / Down picks a row, Right or button 2 shows the next value, Left the one before, button 1 closes the
-window. Right goes up, Left goes down, and past the highest value Right wraps round to the lowest
-(X0, NONE), so the original value always sits between the two directions. Each save slot keeps its own settings (SAVE stores them with the game); a New Game starts
-with the original values, and saves from the original game load with them too.
+Up / Down picks a row; past the last row of a page the cursor runs over to the other page (the bottom
+frame says `1 OF 2` / `2 OF 2`; the game's font has no slash). Right or button 2 shows the next value,
+Left the one before, button 1 closes the window. Right goes up, Left goes down, and past the highest value
+Right wraps round to the lowest (X0, NONE), so the original value always sits between the two directions.
+Each save slot keeps its own settings (SAVE stores them with the game); a New Game starts with the
+original values, and saves from the original game load with them too.
+
+EXPERIENCE and MESETA change only random battles. The set battles keep the game's rewards: the story
+battles (Dr. Mad, Saccubus, Lassic, Dark Falz, Tarzimal, Shadow, the Gold Dragon, the robot cops ...)
+and the dungeons' fixed encounters (Medusa, Titan, the dragons and the monsters that guard things).
+
+BUG FIXES (both found by the PS retranslation, PSRP; our own code):
+
+- The Air Castle: leaving it needs the Laerma nuts with Myau alive, else Alis's Fly, Noah's Rise or a
+  TranCarpet, and there is no inn up there. If none of them is left, the chest after the Lassic battle (or
+  any later battle at the castle) holds a TranCarpet.
+- The ship: when the Luveno is finished the spaceports close; with Paseo as the last church, Fly or a
+  TranCarpet would leave the party on Motavia and the ship on Palma. The last church becomes Camineet's.
+
+The PC builds' third fix, the text box line count, is never visible in this version of the game, so the
+patch leaves it out.
 
 This folder holds only our own source (`phantasy_star_plus.asm`). No ROM data is stored here: the
 patch is always built from your own ROM. Research: [RESEARCH.md](RESEARCH.md).
@@ -42,7 +62,8 @@ PC build: `Games/sms/ps-plus` (local for now, not in git), `Games/sms/ps-plus/bu
 patch. Its `game.toml` is kept by hand: the `[jump_tables]` entry `0x4034` (the patch's six-entry player
 menu table) and the `[insn_hooks]` from `python -I Tools/sms/ps_find_hooks.py --update
 Games/sms/ps-plus/game.toml`. The PC overlay menu does not offer the options the ROM has (EXP,
-MESETA, UNLIMITED MESETA, ENCOUNTERS, DAMAGE DEALT / RECEIVED); they stay at the original values there.
+MESETA, UNLIMITED MESETA, ENCOUNTERS, DAMAGE DEALT / RECEIVED, RUN AWAY, WALK SPEED, ORIGINAL BUG
+FIXES); they stay at the original values there.
 
 ## Status
 
@@ -50,6 +71,6 @@ MESETA, UNLIMITED MESETA, ENCOUNTERS, DAMAGE DEALT / RECEIVED); they stay at the
 | --- | --- | --- |
 | 1 | ROM grows to 1 MB (banks 32-63 new), ID block at bank 32 `$8000` ("PHANTASY STAR PLUS"), the name-entry loader moves to bank 32 so banks 0 / 1 have room for stubs | built; plays as the original |
 | 2 | `OPTN` entry and window: experience, meseta, free shops, battles, damage | built |
-| 3 | Walk speed, run away, bug fixes | not started |
+| 3 | Second OPTIONS page; walk speed, run away, bug fixes; EXPERIENCE / MESETA up to X100, random battles only | built |
 | 4 | Max level 99 and max meseta | not started |
 | Later | In-game map | prepared for, see RESEARCH.md |

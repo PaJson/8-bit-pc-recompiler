@@ -116,8 +116,10 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
   recompiler trampoline check. Not yet tried by the user in play: all of those.
 - Now (decided): the in-ROM OPTIONS menu for PS Rev A, all stages (`Patches/sms/PhantasyStar/`), settings
   per save slot, with room left for an in-game map. Stages 1 (1 MB, stub room) and 2 (`OPTN` window:
-  EXPERIENCE, MESETA, FREE SHOPS, BATTLES, DAMAGE OUT / IN; multipliers X1 X2 X4 X8 X0) merged. Stages 3 / 4
-  on a second OPTIONS page are next. Open before a release: ship a Plus BPS (like
+  EXPERIENCE, MESETA, FREE SHOPS, BATTLES, DAMAGE OUT / IN; multipliers X1 X2 X4 X8 X0) merged. Stage 3 built
+  (second page, cursor runs over; RUN AWAY, WALK SPEED, BUG FIXES; tried by the user) + since then
+  EXPERIENCE / MESETA X1..X100 for random battles only (set battles keep theirs; not tried yet). Stage 4
+  (MAX LEVEL, MAX MESETA on page 2) next. Open before a release: ship a Plus BPS (like
   Golvellius Plus's `dist/`) or keep the profile out of the zip (its CRC32 changes with every patch build).
 - Built, not yet tried by the user: Golvellius Plus map page, the screen at full size on button 1 (+ the
   game's progress patches in both pictures; `golvellius-plus.md` "Map on the Pause screen").

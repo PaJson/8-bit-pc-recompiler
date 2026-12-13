@@ -10,6 +10,8 @@
 ;   BATTLES, DAMAGE OUT, DAMAGE IN. The settings are kept in the save block, so each save slot has
 ;   its own; 0 = the original game in every field, so a New Game and an original save start with
 ;   everything as in the original.
+; Stage 3: a second OPTIONS page (the cursor runs over from one page to the other) and WALK SPEED,
+;   RUN AWAY, BUG FIXES (the Air Castle and the ship soft locks); EXPERIENCE and MESETA up to X100.
 ;
 ; Memory: banks 0 and 1 are always in slots 0 / 1 ($0000-$7FFF), slot 2 ($8000-$BFFF) is switched
 ; by the game (register $FFFF, readable in the RAM mirror) and also shows the battery RAM when
@@ -60,20 +62,46 @@ SLOT 2 $8000 $4000
 .DEFINE PlayerMenu_Search     $2839
 .DEFINE CopyToVramAnimated    $3A68   ; LABEL_3A68: HL = source, DE = VRAM, B rows of C bytes, one frame per row
 .DEFINE CopyFromVram          $3AA6   ; LABEL_3AA6: DE = VRAM, HL = RAM buffer, B rows of C bytes
+.DEFINE UpdateRNGSeed         $05B1   ; A = a random byte
+.DEFINE BattleSetup           $5FFE   ; LABEL_5FFE: the enemies of encounter $C2E6, the rewards
+.DEFINE RetreatBlocked        $687A   ; NZ = no open cell behind / beside the party (dungeon battles)
 .DEFINE Ctrl_1_pressed        $C205
+.DEFINE MoveCounter           $C265   ; frames left of the step on the map (counts down from 15 / 7)
+.DEFINE InteractionType       $C29E   ; 0 = a random battle
 .DEFINE CurrentBattle_EXPReward $C2D0
 .DEFINE BattleMeseta          $C2DD   ; meseta of the battle (and of treasure chests)
+.DEFINE BattleChestItem       $C2DF   ; the item in the battle's chest
 .DEFINE DungeonEncounterRate  $C2E3   ; x / 256 per step
+.DEFINE BattleEnemy           $C2E6   ; the encounter ($48 = Lassic)
+.DEFINE RunChance             $C2E7   ; x / 256 (0 = the five bosses: never)
+.DEFINE MapNumber             $C309   ; $17 = the Air Castle
+.DEFINE DungeonNumber         $C30D   ; $35-$39 = the Air Castle's floors
 .DEFINE VehicleType           $C30E
+.DEFINE LastChurch            $C317   ; where Fly / a TranCarpet take the party (4 = Paseo)
+.DEFINE Alis                  $C400   ; character records, $10 bytes: +0 bit 0 alive, +2 MP,
+.DEFINE Myau                  $C410   ; +$0F map spells known
+.DEFINE Noah                  $C430
+.DEFINE Inventory             $C4C0
+.DEFINE InventoryCount        $C4E2
+.DEFINE ShipProgress          $C504   ; 7 = the Luveno is finished
+.DEFINE LassicBeaten          $C516
+.DEFINE ITEM_TRANCARPET       $29
 
 ; --- our settings, inside the save block ($C300-$C6FF is copied to / from the save slot) ----------
 ; $C4EA-$C4EF are never used by the game (RESEARCH.md: no reference in the ROM, no write in the
 ; 56 test scenarios). Cleared by New Game (LABEL_5E8 clears $C300-$C6FF). 0 = original everywhere.
-; The multipliers (EXPERIENCE, MESETA, DAMAGE OUT / IN) all store 0-4 = X1, X2, X4, X8, X0.
-.DEFINE OptByte0 $C4EA   ; bits 0-2 EXPERIENCE, 3-5 MESETA, 6-7 BATTLES (NORMAL / DOUBLE / NONE / HALF)
+; DAMAGE OUT / IN store 0-4 = X1, X2, X4, X8, X0; EXPERIENCE and MESETA 0-8 = X1, X2, X4, X8, X10,
+; X25, X50, X100, X0.
+.DEFINE OptByte0 $C4EA   ; bits 0-5 free (stage 2 kept EXPERIENCE / MESETA here), 6-7 BATTLES
+                         ; (NORMAL / DOUBLE / NONE / HALF)
 .DEFINE OptByte1 $C4EB   ; bits 0-2 DAMAGE OUT, 3-5 DAMAGE IN, 6 FREE SHOPS, bit 7 free
-                         ; $C4EC-$C4EF: free for the next stages
-.DEFINE MULT_X0  4       ; the stored value of X0
+.DEFINE OptByte2 $C4EC   ; bits 0-1 WALK SPEED (X1 / X2 / X4), 2 RUN AWAY, 3 BUG FIXES, 4-7 free
+.DEFINE OptByte3 $C4ED   ; bits 0-3 EXPERIENCE, 4-7 MESETA
+                         ; $C4EE-$C4EF: free for the next stages
+.DEFINE MULT_X0  4       ; the stored value of X0 (DAMAGE OUT / IN)
+.DEFINE N_REWARD 9       ; EXPERIENCE / MESETA values
+.DEFINE OPT_RUN   $04    ; OptByte2: RUN AWAY = ALWAYS
+.DEFINE OPT_FIXES $08    ; OptByte2: BUG FIXES = YES
 
 ; --- work RAM (RESEARCH.md "Work RAM") ------------------------------------------------------------
 ; $DE96-$DFFB is never used by the game: ours.
@@ -82,23 +110,30 @@ SLOT 2 $8000 $4000
 .DEFINE OptSel   $DF4A   ; the row of the OPTIONS cursor
 .DEFINE OptBlink $DF4B   ; its blink counter
 .DEFINE RowBuf   $DF4C   ; one OPTIONS window row being built (42 bytes, $DF4C-$DF75)
-                         ; $DF76-$DFFB: free
+.DEFINE RandomBattle $DF76 ; 1 while a random battle is set up (EXPERIENCE / MESETA apply), else 0
+                         ; $DF77-$DFFB: free
 ; Borrowed while the OPTIONS window is open: the buffers of the windows the other menu entries open
 ; (magic $DB74, items $DC04, character choice $DDA8), all closed again by then.
 .DEFINE OptBuf   $DB74   ; what the OPTIONS window covers: OPT_ROWS x 42 bytes (13 rows: $DB74-$DD95;
                          ; up to 16 rows end before $DE14)
 
-; the player menu window functions in bank 32 (Stub_Menu -> Far_Menu)
+; the routines in bank 32 that the fixed banks call through Stub_Far (A = one of these)
 .DEFINE MENU_OPEN    0               ; LABEL_36DD: save the background, draw the window
 .DEFINE MENU_REDRAW  1               ; LABEL_36EF: draw it again at once (after an entry's windows)
 .DEFINE MENU_CLOSE   2               ; LABEL_36FB: put the background back
 .DEFINE MENU_OPTIONS 3               ; the OPTN entry
+.DEFINE FAR_RUN      4               ; RUN AWAY
+.DEFINE FAR_CHEST    5               ; BUG FIXES: the Air Castle
+.DEFINE FAR_SHIP     6               ; BUG FIXES: the ship
+.DEFINE FAR_EXP      7               ; EXPERIENCE
+.DEFINE FAR_MESETA   8               ; MESETA
 
 ; --- the OPTIONS window (name table at $3800, VRAM write address $7800 + row * 64 + column * 2) ----
-.DEFINE N_OPT     6                       ; options in this stage
+.DEFINE N_OPT     9                       ; options in this stage
+.DEFINE OPT_PAGE  6                       ; options per page (two pages)
 .DEFINE OPT_SPACING 2                     ; rows per option: the game's font fills its 8 pixels, so its
                                           ; menus leave a blank row between entries (1 = the mockup)
-.DEFINE OPT_ROWS  (N_OPT - 1) * OPT_SPACING + 3
+.DEFINE OPT_ROWS  (OPT_PAGE - 1) * OPT_SPACING + 3
 .DEFINE OPT_W     21                      ; tiles: frame, 10 label, 2 gap, 7 value, frame
 .DEFINE OPT_VRAM  $7800 + 1 * 64 + 9 * 2  ; row 1, column 9 (the player menu is at columns 1-6)
 .DEFINE CURSOR    $F0                     ; the game's menu cursor tile (LABEL_2E62)
@@ -118,7 +153,7 @@ MAP "-" = $EA
 .SECTION "id_block" FORCE
     .DB "PHANTASY STAR PLUS", 0
     .DB 1                           ; format
-    .DB 2                           ; level = the stage built
+    .DB 3                           ; level = the stage built
 .ENDS
 
 ; the moved code and data, and the tiles of the player-menu window with OPTN (generated from the
@@ -149,17 +184,17 @@ MAP "-" = $EA
 .ORGA $36DD
 .SECTION "hook_menu_open" OVERWRITE
     ld a, MENU_OPEN
-    jp Stub_Menu
+    jp Stub_Far
 .ENDS
 .ORGA $36EF
 .SECTION "hook_menu_redraw" OVERWRITE
     ld a, MENU_REDRAW
-    jp Stub_Menu
+    jp Stub_Far
 .ENDS
 .ORGA $36FB
 .SECTION "hook_menu_close" OVERWRITE
     ld a, MENU_CLOSE
-    jp Stub_Menu
+    jp Stub_Far
 .ENDS
 
 ; --- EXPERIENCE / MESETA: battle setup (LABEL_5FFE) stores the rewards ----------------------------
@@ -172,6 +207,18 @@ MAP "-" = $EA
 .SECTION "hook_store_exp" OVERWRITE
     call Stub_StoreExp
 .ENDS
+; Only random battles get the multipliers; the set battles (story scripts, dungeon events: the bosses
+; and their guards) keep their rewards. The two random-battle setups mark theirs:
+.BANK 0 SLOT 0
+.ORGA $3C1A                          ; GameMode_Interaction with $C29D set (Map_RunRandomBattles chose one)
+.SECTION "hook_map_battle" OVERWRITE
+    call Stub_RandomBattle
+.ENDS
+.ORGA $0F6F                          ; GameMode_Dungeon, after the encounter chance
+.SECTION "hook_dungeon_battle" OVERWRITE
+    call Stub_RandomBattle
+.ENDS
+.BANK 1 SLOT 1
 
 ; --- BATTLES: the encounter chance per step -------------------------------------------------------
 .ORGA $5FA2                          ; Map_RunRandomBattles: ld b,(hl) ; ld a,(VehicleType)
@@ -213,6 +260,60 @@ MAP "-" = $EA
     PAY_HOOK $508D
     PAY_HOOK $512A
 
+; --- WALK SPEED: the map step (LABEL_7140) and the followers (LABEL_5A98 ...) ---------------------
+; Where a hook is shorter than what it replaces, the rest stays as it was: it is never reached.
+.ORGA $7166                          ; ld a,(VehicleType) ; or a ; ld a,$0F ; jr z,+ ; ld a,$07 ;
+.SECTION "hook_walk_frames" OVERWRITE ; + ld (MoveCounter),a  (13 bytes)
+    call Stub_WalkFrames
+    jp $7173
+.ENDS
+.ORGA $7173                          ; ld de,1 ; ld a,(VehicleType) ; or a ; jr z,+ ; inc e  (10 bytes;
+.SECTION "hook_walk_pixels" OVERWRITE ; also entered from $7159, the rest of a step)
+    call Stub_WalkPixels
+    jp $717D
+.ENDS
+.ORGA $5AA0                          ; (after ld a,(MoveCounter)) or a ; jp z,$5AFC ; cp $0F ; jp nz,$5B30
+.SECTION "hook_walk_anim" OVERWRITE
+    call Stub_WalkAnim               ; Z = counter 0, else carry = the step's first frame
+    jp z, $5AFC
+    jp nc, $5B30
+.ENDS
+.ORGA $5B3F                          ; ld (iy+$0E),7: the followers' animation timer
+.SECTION "hook_walk_anim_timer" OVERWRITE
+    call Stub_WalkAnimTimer
+    nop
+.ENDS
+.ORGA $5B70                          ; or a ; jr nz,+ ; dec a ; + add a,(iy+2) ; ld (iy+2),a ; ret
+.SECTION "hook_walk_follow_x" OVERWRITE
+    jp Stub_WalkFollowX
+.ENDS
+.ORGA $5B7B                          ; sub 2 ; jr nz,+ ; dec a ; + add a,(iy+4) ; ld (iy+4),a ; ret
+.SECTION "hook_walk_follow_y" OVERWRITE
+    jp Stub_WalkFollowY
+.ENDS
+
+; --- RUN AWAY: BattleMenu_Run, from its chance test to the success path $19BA (21 bytes) ----------
+.BANK 0 SLOT 0
+.ORGA $19A5                          ; ld a,(RunChance) ; ld b,a ; call UpdateRNGSeed ; cp b ; jr nc,$19C5 ;
+.SECTION "hook_run_away" OVERWRITE   ; ld a,(InteractionType) ; or a ; jr nz,$19BA ; call RetreatBlocked ; jr nz,$19C5
+    ld a, FAR_RUN
+    call Stub_Far                    ; Z = got away
+    jp z, $19BA
+    jp $19C5                         ; "... BLOCKS YOUR RETREAT."
+.ENDS
+
+; --- BUG FIXES ------------------------------------------------------------------------------------
+.ORGA $169A                          ; after a battle, before the chest: ld hl,(BattleMeseta)
+.SECTION "hook_battle_chest" OVERWRITE
+    call Stub_BattleChest
+.ENDS
+.BANK 1 SLOT 1
+.ORGA $4E91                          ; the Luveno is finished: ld a,7 ; ld (ShipProgress),a
+.SECTION "hook_ship_done" OVERWRITE
+    ld a, FAR_SHIP
+    call Stub_Far
+.ENDS
+
 ; =================================================================================================
 ; Stubs in the freed room of bank 1 (fixed: they run whatever bank slot 2 holds)
 ; =================================================================================================
@@ -239,20 +340,139 @@ PlayerMenuTable:
     .DW $FFFF
 .ENDS
 
-; The player menu window (now 6 x 13 tiles) and the OPTIONS window: A = MENU_* -> Far_Menu in bank 32
-.SECTION "stub_menu" FREE
+; A routine in bank 32: A = MENU_* / FAR_* -> Far_Call. Returns the routine's A and flags; BC kept.
+; (The player menu window, now 6 x 13 tiles, the OPTIONS window, RUN AWAY, BUG FIXES.)
+.SECTION "stub_far" FREE
 Stub_Options:
     ld a, MENU_OPTIONS
-Stub_Menu:
+Stub_Far:
+    push bc
     ld c, a
     ld a, ($FFFF)
     push af
-    ld a, :Far_Menu
+    ld a, :Far_Call
     ld ($FFFF), a
     ld a, c
-    call Far_Menu
+    call Far_Call
+    push af
+    pop bc                           ; B = A, C = flags of the result
     pop af
     ld ($FFFF), a
+    push bc
+    pop af
+    pop bc
+    ret
+.ENDS
+
+; BUG FIXES: the Air Castle chest, for ld hl,(BattleMeseta)
+.SECTION "stub_battle_chest" FREE
+Stub_BattleChest:
+    ld a, FAR_CHEST
+    call Stub_Far
+    ld hl, (BattleMeseta)
+    ret
+.ENDS
+
+; WALK SPEED X1 / X2 / X4 (as the PC option): on foot 16 / 8 / 4 frames of 1 / 2 / 4 pixels per step,
+; vehicles 8 / 4 / 4 frames of 2 / 4 / 4 pixels (X2 at most: the map engine draws a new tile column in
+; two halves on two frames, so at 8 pixels per frame the top half would stay old). The followers'
+; animation (its first frame, its timer) and their steps are scaled the same way, by the on-foot speed.
+; X1 gives the game's own values. Here in bank 1: the walking code runs every frame.
+.SECTION "stub_walk" FREE
+WalkFrames:  .DB 15, 7, 3,  7, 3, 3      ; MoveCounter at the step's start: on foot, in a vehicle
+WalkPixels:  .DB 1, 2, 4,   2, 4, 4      ; pixels per frame: on foot, in a vehicle
+WalkTimer:   .DB 7, 3, 1                 ; the followers' animation timer
+
+WalkPickVeh:                         ; A = byte WALK SPEED of the table at HL, 3 bytes further in a vehicle
+    ld a, (VehicleType)
+    or a
+    jr z, WalkPick
+    inc hl
+    inc hl
+    inc hl
+WalkPick:                            ; A = byte WALK SPEED (0-2) of the table at HL; changes F, HL
+    ld a, (OptByte2)
+    and $03
+    cp 3
+    jr c, +
+    xor a                            ; (not stored by the menu: as the original)
++   add a, l
+    ld l, a
+    jr nc, +
+    inc h
++   ld a, (hl)
+    ret
+
+Stub_WalkFrames:                     ; A = MoveCounter = the step's frames - 1
+    push hl
+    ld hl, WalkFrames
+    call WalkPickVeh
+    ld (MoveCounter), a
+    pop hl
+    ret
+
+Stub_WalkPixels:                     ; DE = pixels per frame, A = VehicleType
+    push hl
+    ld hl, WalkPixels
+    call WalkPickVeh
+    ld e, a
+    ld d, 0
+    ld a, (VehicleType)
+    pop hl
+    ret
+
+Stub_WalkAnim:                       ; A = MoveCounter: Z if 0, else carry if it is the step's first frame
+    or a
+    ret z
+    push hl
+    push bc
+    ld b, a
+    ld hl, WalkFrames
+    call WalkPick                    ; the on-foot value, as the game compares with $0F in vehicles too
+    cp b
+    pop bc
+    pop hl
+    ld a, 1
+    jr z, +
+    or a                             ; NZ, no carry
+    ret
++   or a
+    scf                              ; NZ, carry
+    ret
+
+Stub_WalkAnimTimer:                  ; ld (iy+$0E),7
+    push hl
+    ld hl, WalkTimer
+    call WalkPick
+    ld (iy+$0E), a
+    pop hl
+    ret
+
+Stub_WalkFollowX:                    ; A = 0 left, 1 right: (iy+2) -/+ pixels
+    call WalkFollowStep
+    add a, (iy+2)
+    ld (iy+2), a
+    ret
+
+Stub_WalkFollowY:                    ; A = 2 up, 3 down: (iy+4) -/+ pixels
+    sub 2
+    call WalkFollowStep
+    add a, (iy+4)
+    ld (iy+4), a
+    ret
+
+WalkFollowStep:                      ; A = 0 -> -pixels, else +pixels (on foot); HL kept
+    push hl
+    push af
+    ld hl, WalkPixels
+    call WalkPick
+    ld l, a
+    pop af
+    or a
+    ld a, l
+    pop hl
+    ret nz
+    neg
     ret
 .ENDS
 
@@ -277,39 +497,27 @@ Stub_Damage:
     ret
 .ENDS
 
-; EXPERIENCE and MESETA x1 / 2 / 4 / 8 (65535 at most, as the game's own 16-bit values) or x0. HL =
-; the reward the battle setup computed; it continues with pop hl, so A and the flags are free.
-; Meseta 0 is a battle without a chest (unless the enemy drops an item), as in the original.
+; EXPERIENCE and MESETA: HL = the reward the battle setup computed (Far_StoreExp / Far_StoreMeseta in
+; bank 32 scale and store it); it continues with pop hl, so A, the flags and HL are free.
 .SECTION "stub_rewards" FREE
 Stub_StoreMeseta:
-    ld a, (OptByte0)
-    rrca
-    rrca
-    rrca
-    call ScaleHL
-    ld (BattleMeseta), hl
-    ret
+    ld a, FAR_MESETA
+    jp Stub_Far
 
 Stub_StoreExp:
-    ld a, (OptByte0)
-    call ScaleHL
-    ld (CurrentBattle_EXPReward), hl
-    ret
+    ld a, FAR_EXP
+    jp Stub_Far
 
-ScaleHL:                             ; HL scaled by the multiplier in A bits 0-2; changes A, F
-    and $07
-    ret z                            ; X1
-    cp MULT_X0
-    jr z, ++
-    ret nc                           ; (not stored by the menu: as the original)
--   add hl, hl
-    jr c, +
-    dec a
-    jr nz, -
-    ret
-+   ld hl, $FFFF
-    ret
-++  ld hl, 0
+; for call BattleSetup in the two random-battle paths: RandomBattle = 1 only while it runs (the setup
+; can return before the rewards, when there is no enemy)
+Stub_RandomBattle:
+    ld a, 1
+    ld (RandomBattle), a
+    call BattleSetup
+    push af
+    xor a
+    ld (RandomBattle), a
+    pop af
     ret
 .ENDS
 
@@ -387,9 +595,19 @@ Stub_Pay:
 ; =================================================================================================
 .BANK 32 SLOT 2
 
-; --- the player menu window, A = MENU_* (from Stub_Menu, bank 32 in slot 2) -----------------------
+; --- A = MENU_* / FAR_* (from Stub_Far, bank 32 in slot 2) ----------------------------------------
 .SECTION "far_menu" FREE
-Far_Menu:
+Far_Call:
+    cp FAR_RUN
+    jp z, Far_RunAway
+    cp FAR_CHEST
+    jp z, Far_CastleChest
+    cp FAR_SHIP
+    jp z, Far_ShipDone
+    cp FAR_EXP
+    jp z, Far_StoreExp
+    cp FAR_MESETA
+    jp z, Far_StoreMeseta
     cp MENU_OPTIONS
     jp z, OptionsMenu
     ld de, $7842                     ; the window: row 1, column 1, 6 x MENU_ROWS tiles
@@ -497,6 +715,178 @@ Far_Damage:
     ret
 .ENDS
 
+; EXPERIENCE and MESETA x1 / 2 / 4 / 8 / 10 / 25 / 50 / 100 (65535 at most, as the game's own 16-bit
+; values) or x0, for ld (CurrentBattle_EXPReward),hl / ld (BattleMeseta),hl with HL = the reward; only
+; in random battles (RandomBattle), the set battles keep theirs. Meseta 0 is a battle without a chest
+; (unless the enemy drops an item), as in the original. Keeps DE.
+.SECTION "far_rewards" FREE
+Far_StoreExp:
+    ld a, (RandomBattle)
+    or a
+    ld a, (OptByte3)
+    call nz, ScaleReward
+    ld (CurrentBattle_EXPReward), hl
+    ret
+
+Far_StoreMeseta:
+    ld a, (RandomBattle)
+    or a
+    ld a, (OptByte3)
+    rrca
+    rrca
+    rrca
+    rrca
+    call nz, ScaleReward
+    ld (BattleMeseta), hl
+    ret
+
+RewardFactors:
+    .DB 1, 2, 4, 8, 10, 25, 50, 100, 0
+
+ScaleReward:                         ; HL x the factor of value A bits 0-3 (65535 at most); keeps DE
+    and $0F
+    cp N_REWARD
+    ret nc                           ; (not stored by the menu: as the original)
+    push de
+    ex de, hl                        ; DE = the reward
+    ld l, a
+    ld h, 0
+    push de
+    ld de, RewardFactors
+    add hl, de
+    pop de
+    ld a, (hl)                       ; A = the factor
+    ld hl, 0
+    ld b, 8                          ; shift and add, highest bit first (Stub_Far keeps BC)
+-   add hl, hl
+    jr c, @max
+    rla
+    jr nc, +
+    add hl, de
+    jr c, @max
++   djnz -
+    pop de
+    ret
+@max:
+    ld hl, $FFFF
+    pop de
+    ret
+.ENDS
+
+; RUN AWAY. Z = the party gets away, NZ = "... BLOCKS YOUR RETREAT." NORMAL is the game's own test
+; (a random byte below the enemy's chance, and in a random dungeon battle an open cell behind or
+; beside the party); ALWAYS gets away, except from the five bosses with chance 0 (the game never lets
+; the party flee them, the Escaper item neither), which keep the game's test.
+.SECTION "far_run_away" FREE
+Far_RunAway:
+    ld a, (OptByte2)
+    and OPT_RUN
+    jr z, @test
+    ld a, (RunChance)
+    or a
+    jr nz, @away
+@test:
+    ld a, (RunChance)
+    ld b, a
+    call UpdateRNGSeed
+    cp b
+    jr nc, @blocked
+    ld a, (InteractionType)
+    or a
+    jr nz, @away
+    call RetreatBlocked
+    ret
+@away:
+    xor a
+    ret
+@blocked:
+    ld a, 1
+    or a
+    ret
+.ENDS
+
+; BUG FIXES, both found by the PS retranslation (PSRP) and redone here.
+; The Air Castle: leaving it needs the Laerma nuts with Myau alive, else Alis's Fly, Noah's Rise or a
+; TranCarpet, and there is no inn up there. If none of them is left, the chest of the Lassic battle,
+; or of any later battle at the castle, holds a TranCarpet (the game's own chest texts and full-
+; inventory prompt follow). Keeps DE.
+.SECTION "far_castle_chest" FREE
+Far_CastleChest:
+    ld a, (OptByte2)
+    and OPT_FIXES
+    ret z
+    ld a, (BattleEnemy)
+    cp $48                           ; Lassic
+    jr z, @castle
+    ld a, (LassicBeaten)
+    or a
+    ret z
+    ld a, (MapNumber)
+    cp $17
+    jr z, @castle
+    ld a, (DungeonNumber)
+    sub $35
+    cp 5
+    ret nc
+@castle:
+    ld a, (Myau)
+    rrca
+    ret c                            ; Myau alive: the nuts
+    ld a, (Alis)
+    rrca
+    jr nc, +
+    ld a, (Alis + $0F)
+    cp 2
+    jr c, +
+    ld a, (Alis + 2)
+    cp 8
+    ret nc                           ; Alis can cast Fly
++   ld a, (Noah)
+    rrca
+    jr nc, +
+    ld a, (Noah + $0F)
+    cp 5
+    jr c, +
+    ld a, (Noah + 2)
+    cp 12
+    ret nc                           ; Noah can cast Rise
++   ld a, (InventoryCount)
+    cp 25
+    jr c, +
+    ld a, 24
++   or a
+    jr z, @give
+    ld b, a
+    ld hl, Inventory
+-   ld a, (hl)
+    cp ITEM_TRANCARPET
+    ret z
+    inc hl
+    djnz -
+@give:
+    ld a, ITEM_TRANCARPET
+    ld (BattleChestItem), a
+    ret
+.ENDS
+
+; The ship: when the Luveno is finished the spaceports close, so with Paseo (Motavia) as the last
+; church, Fly or a TranCarpet would leave the party on Motavia and the ship on Palma. The last church
+; becomes Camineet's. Then the game's own ld a,7 ; ld (ShipProgress),a.
+.SECTION "far_ship_done" FREE
+Far_ShipDone:
+    ld a, (OptByte2)
+    and OPT_FIXES
+    jr z, +
+    ld a, (LastChurch)
+    cp 4
+    jr nz, +
+    ld a, 1
+    ld (LastChurch), a
++   ld a, 7
+    ld (ShipProgress), a
+    ret
+.ENDS
+
 
 ; one option: label (10 characters), settings byte, shift, mask, number of values, value texts
 ; (7 characters each, by stored value)
@@ -509,25 +899,38 @@ Far_Damage:
 .DEFINE OPT_SIZE 10
 
 .SECTION "options_data" FREE
-OptionTable:
-    OPTION TxtExp,     OptByte0, 0, $07, 5, ValMult
-    OPTION TxtMeseta,  OptByte0, 3, $07, 5, ValMult
-    OPTION TxtShops,   OptByte1, 6, $01, 2, ValNoYes
+OptionTable:                         ; page 1: battles
+    OPTION TxtExp,     OptByte3, 0, $0F, N_REWARD, ValReward
+    OPTION TxtMeseta,  OptByte3, 4, $0F, N_REWARD, ValReward
     OPTION TxtBattles, OptByte0, 6, $03, 4, ValBattles
+    OPTION TxtRun,     OptByte2, 2, $01, 2, ValRun
     OPTION TxtDmgOut,  OptByte1, 0, $07, 5, ValMult
     OPTION TxtDmgIn,   OptByte1, 3, $07, 5, ValMult
+                                     ; page 2
+    OPTION TxtWalk,    OptByte2, 0, $03, 3, ValWalk
+    OPTION TxtShops,   OptByte1, 6, $01, 2, ValNoYes
+    OPTION TxtFixes,   OptByte2, 3, $01, 2, ValNoYes
 
 TxtExp:     .ASC "EXPERIENCE"
 TxtMeseta:  .ASC "MESETA    "
-TxtShops:   .ASC "FREE SHOPS"
 TxtBattles: .ASC "BATTLES   "
+TxtRun:     .ASC "RUN AWAY  "
 TxtDmgOut:  .ASC "DAMAGE OUT"
 TxtDmgIn:   .ASC "DAMAGE IN "
+TxtWalk:    .ASC "WALK SPEED"
+TxtShops:   .ASC "FREE SHOPS"
+TxtFixes:   .ASC "BUG FIXES "
+TxtPage1:   .ASC " 1 OF 2 "              ; in the bottom frame (the font has no slash)
+TxtPage2:   .ASC " 2 OF 2 "
 
 ; Right goes up, Left goes down; from the highest value Right wraps round to the lowest
 ValMult:    .ASC "     X1", "     X2", "     X4", "     X8", "     X0"
+ValReward:  .ASC "     X1", "     X2", "     X4", "     X8", "    X10", "    X25", "    X50", "   X100"
+            .ASC "     X0"
 ValNoYes:   .ASC "     NO", "    YES"
 ValBattles: .ASC " NORMAL", " DOUBLE", "   NONE", "   HALF"
+ValRun:     .ASC " NORMAL", " ALWAYS"
+ValWalk:    .ASC "     X1", "     X2", "     X4"
 .ENDS
 
 .SECTION "options_menu" FREE
@@ -536,6 +939,9 @@ OptionsMenu:
     ld de, OPT_VRAM
     ld bc, OPT_ROWS << 8 | (OPT_W * 2)
     call CopyFromVram
+    xor a
+    ld (OptSel), a
+    ld (OptBlink), a
     ld de, OPT_VRAM                  ; draw it one row per frame, as the game's windows open
     ld a, FRAME_TL
     ld b, FRAME_H
@@ -543,33 +949,7 @@ OptionsMenu:
     ld l, FRAME_ATTR_TOP
     call BuildFrameRow
     call DrawRow
-    xor a
--   push af
-    push de                          ; DE = the next window row in VRAM
-    call BuildOptionRow
-    pop de
-    call DrawRow
-    pop af
-    inc a
-    cp N_OPT
-    jr nc, +
-.IF OPT_SPACING == 2
-    push af                          ; a blank row between two options, as in the game's menus
-    call BuildBlankRow
-    call DrawRow
-    pop af
-.ENDIF
-    jr -
-+
-    ld a, FRAME_BL
-    ld b, FRAME_B
-    ld c, FRAME_BR
-    ld l, FRAME_ATTR_BOTTOM
-    call BuildFrameRow
-    call DrawRow
-    xor a
-    ld (OptSel), a
-    ld (OptBlink), a
+    call DrawPage
 
 @loop:
     ld a, $08
@@ -579,10 +959,12 @@ OptionsMenu:
     bit 4, a                         ; button 1: close
     jr nz, @close
     ld c, a
-    and $03                          ; up / down: another row
+    and $03                          ; up / down: another row, past the end of a page the other page
     jr z, @value
     ld a, FRAME_L                    ; take the cursor off the old row
     call PutCursorTile
+    call SelPage
+    ld b, a                          ; B = the page before
     ld a, (OptSel)
     bit 0, c
     jr z, +
@@ -597,6 +979,11 @@ OptionsMenu:
 ++  ld (OptSel), a
     xor a
     ld (OptBlink), a                 ; the cursor shows at once on the new row
+    call SelPage
+    cp b
+    jr z, @loop
+    ld de, OPT_VRAM + 64             ; the other page: its rows and page mark, one row per frame
+    call DrawPage
     jr @loop
 @value:
     ld a, c
@@ -628,6 +1015,75 @@ OptionsMenu:
     ld de, OPT_VRAM
     ld bc, OPT_ROWS << 8 | (OPT_W * 2)
     call CopyToVramAnimated
+    ret
+
+; the window's rows from row 1 (DE = its VRAM address): the options of the cursor's page with blank
+; rows between them, then the bottom frame with the page mark; one row per frame
+DrawPage:
+    call SelPage                     ; A = the page's first option
+    ld b, OPT_PAGE
+@row:
+    push bc
+    push af
+    push de                          ; DE = the next window row in VRAM
+    cp N_OPT
+    jr nc, +
+    call BuildOptionRow
+    jr ++
++   call BuildBlankRow               ; (the second page has fewer options)
+++  pop de
+    call DrawRow
+    pop af
+    pop bc
+.IF OPT_SPACING == 2
+    dec b
+    jr z, @bottom
+    push bc                          ; a blank row between two options, as in the game's menus
+    push af
+    call BuildBlankRow
+    call DrawRow
+    pop af
+    pop bc
+    inc a
+    jr @row
+.ELSE
+    inc a
+    djnz @row
+.ENDIF
+@bottom:
+    ld a, FRAME_BL
+    ld b, FRAME_B
+    ld c, FRAME_BR
+    ld l, FRAME_ATTR_BOTTOM
+    call BuildFrameRow
+    push de
+    call SelPage
+    ld de, TxtPage1
+    or a
+    jr z, +
+    ld de, TxtPage2
++   ld hl, RowBuf + (OPT_W - 9) * 2  ; at the right, before the corner
+    ld b, 8
+    call PutText
+    pop de
+    call DrawRow
+    ret
+
+; A = the first option of the cursor's page
+SelPage:
+    ld a, (OptSel)
+    cp OPT_PAGE
+    ld a, 0
+    ret c
+    ld a, OPT_PAGE
+    ret
+
+; A = the cursor's row on its page
+SelRow:
+    ld a, (OptSel)
+    cp OPT_PAGE
+    ret c
+    sub OPT_PAGE
     ret
 
 ; RowBuf = a frame row: A left corner, B middle, C right corner (tiles), L attribute
@@ -789,7 +1245,7 @@ ValueText:
 DrawValue:
     call ValueText
     push de
-    ld a, (OptSel)
+    call SelRow
     call RowAddress
     ld de, 13 * 2                    ; the value starts at column 13 of the window
     add hl, de
@@ -808,7 +1264,7 @@ DrawValue:
     ei
     ret
 
-; HL = VRAM write address of option row A (left frame column)
+; HL = VRAM write address of row A of the page (left frame column)
 RowAddress:
 .IF OPT_SPACING == 2
     add a, a
@@ -839,7 +1295,7 @@ DrawCursor:
 
 PutCursorTile:                       ; tile A at the left frame of the cursor's row
     push af
-    ld a, (OptSel)
+    call SelRow
     call RowAddress
     ex de, hl
     pop hl                           ; H = tile
