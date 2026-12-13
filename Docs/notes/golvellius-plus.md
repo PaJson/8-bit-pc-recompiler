@@ -192,8 +192,10 @@ a vertical facing). Test: poke `LoadY` `$C0A6` / `LoadX` `$C0A7` after choosing 
 - Info page (button 1 on a seen square; only for caves entered): screen + area name, `CaveLines` (what
   `gv_info.c` shows: START, DUNGEON + boss's cave, Randar / Enny / Winkle / Dina, ADVICE, offers with price,
   crystal number, FREE, BOUGHT / TAKEN), `MapAdvice` (the text up to its first command; TEXT FIXES applied);
-  arrows = the next seen screen that way. Help lines centered by `DrawHelp` / `NtCentre` ("1:OPEN 2:BACK
-  PAUSE:EXIT"); `SubDraw` prompts are centered, their two cursor bytes are positions IN the text.
+  arrows = the next seen screen that way, button 1 = the full-size view (below). Help lines centered by
+  `DrawHelp` / `NtCentre` (grid "1:OPEN 2:BACK PAUSE:EXIT", info page "1:BIG 2:BACK ARROWS:NEXT": 4
+  hints would be > 32 characters, and Pause exits on every page); `SubDraw` prompts are centered, their two
+  cursor bytes are positions IN the text.
 - Picture (`PicDraw`): the screen at half size on rows 1-12, columns 8-22, one low tile (`$3A..$7A`) per
   distinct metatile (2..61 per screen, median 36), every other pixel of its 16 x 16 (`CompactTab`: bits 7 5
   3 1). Source tiles are read back from VRAM `$2000-$37FF` (the Pause screen uses only `$0000-$13BF`). For
@@ -202,33 +204,24 @@ a vertical facing). Test: poke `LoadY` `$C0A6` / `LoadX` `$C0A7` after choosing 
   maps the asset over slot 2); the game's set comes back in `PicRestore` from `GfxId` (`$C819` can be 0
   while another set is loaded) and `$C84C`. The hero's own screen comes from RAM `$CA00 / $CC00` / palette
   `$C84D`. Text color: `NtAttr` `$08` = sprite palette (color 15 = white).
+- Other screens get the game's **progress patches** (`$1AC4`, done by `PicRoom` / `PicCellM`): the high
+  nibble of `$9E48[screen]` (1-4 = L12, K6, J7, C8) -> table `$1B03` -> a mask of `$C845`, then (cell,
+  metatile) pairs up to `$FF` (`PicProgP`, 0 = none), e.g. the opened wall on J7.
+- **Full-size view** (`MapFull`, button 1 on the info page): the screen at 100 % on name table rows 0-23,
+  columns 1-30 (x 8-247, where the game draws it; columns 0 and 31 stay blank like the game's): per cell
+  `PicCellM` -> `PicMeta` -> 2 of its 4 tile numbers per row (`PicH` = top / bottom half), attribute `$01`
+  (tile 256 + n, background palette, as `$0E34`). `PicPrep` (`PicDraw`'s first half) loads the screen's
+  tiles and palette, so it uses the same data as the half-size picture; no text, no sprites (no hero marker:
+  user's choice). Arrows = `MapNext`, drawn again; button 1 / 2 = back to the info page of the screen shown
+  last; Pause = carry -> the info page's `PicRestore` path.
+- Why not 75-80 % (the user's first wish): 18-19 rows leave too few for the text, and at 75 % nearly every
+  8 x 8 tile is new (~400; the Pause screen has ~65 free), scaled in Z80 code.
 
-### Plan: full-size view (decided 2026-12-13, not built; before PS Plus stages 3 / 4)
-
-The user asked for a bigger picture than half size (75-80 %). That does not fit: 18-19 rows leave 4-5 for
-the name, the cave lines, the advice and the help line; and at 75 % a metatile is 12 x 12 px, so nearly
-every 8 x 8 tile of the picture is new (about 23 x 18 = 400 tiles; the Pause screen has about 65 free)
-and the pixels would have to be scaled in Z80 code. Decided instead: the screen at **100 %** as a view of
-its own; the info page (half-size picture + text) stays as it is.
-
-- **Open:** button 1 on the info page (unused there now). Help line: "ARROWS:NEXT 2:BACK PAUSE:EXIT" gets
-  "1:" too; with all four it is 35 characters (> 32), so take a shorter wording (e.g. "1:BIG 2:BACK
-  ARROWS:NEXT", Pause exits on every page) and confirm with the user.
-- **Draw:** name table rows 0-23, columns 1-30 (the playfield, x 8..247): cell (row / 2, col / 2), its
-  metatile from `PicCellM`, the 4 tile numbers from `PicMeta` (TL TR / BL BR), attribute `$01` (tile
-  256 + n, background palette, as `$0E34`); columns 0 and 31 blank. The same data as the half-size picture:
-  tiles and palette from `PicGfx` (already loaded by the info page), the hero's own screen live from RAM,
-  entrances only for caves entered, MAP FIXES. No text, no sprites (hero, enemies), as the half-size picture.
-- **Keys there:** arrows = the next seen screen that way (`MapNext`), drawn full size again; button 1 or 2
-  = back to the info page; Pause = back to the game (`PicRestore` as now).
-- **Cost:** about 100-150 bytes in bank 16, no new RAM, no new tiles (the game's own at `$2000-$37FF`).
-- **Check while building:** what the Pause screen does with sprites and VDP reg 0 bit 5 (column 0
-  blanked); the half-size picture's low tiles stay (the info page draws them again anyway).
-- **Open question for the user:** a blinking marker (one sprite) for the hero on his own screen?
-- **Tests:** route grid -> info -> full view (`--dump-frame`) for the hero's screen, another area's
-  screen, a `$C84C` screen (layout id >= `$53`), a screen with an entered cave and the MAP FIXES screens
-  46 / 54; compare each with the PC build's capture of that screen walked to (`GV_MAP_PICDUMP`, 240 x 192
-  without sprites); lockstep the route; regenerate `Games/sms/golvellius-plus`.
+Tested (2026-12-13, PC build, route SAVE page -> LOAD -> Pause -> map with `MapVis` / `MapEnt` / `$C845` /
+`MapCur` poked): full view vs the PC build's captures in the `.gvmap` files (240 x 192, no sprites) pixel for
+pixel on the hero's screen (sprites aside) and on 8, 33, 46, 75, 87, 92 (`$C84C`), 93, 150, 154; every
+difference was a cave entrance or progress state the capture was made with. Arrows / button 1 / 2 / Pause
+work; recompiled vs `--interp` dumps along the route: VRAM / CRAM equal, RAM only `$C007` + stack.
 
 ## PC build (`Games/sms/golvellius-plus`)
 

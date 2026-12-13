@@ -98,8 +98,8 @@ Code: `Common/sms/Golvellius/` (`gv_qol.c` options + hooks, `gv_map.c`, `gv_pane
   `$CD60` <- asset `$1ABB[id]` (`$2A0`), terrain `$D058` <- (asset `$8C`)[id] RLE). **`$C84C` = 1 for
   screens whose layout id >= `$53`** (set by `$1BC5` when walking in; the full load only reads it). Area 0:
   walking in (`$1A1D`) keeps the loaded set and sets `$C819 = 0`; a full load (`$1A3D`) takes the left
-  screen's. Progress patches `$1AC4`: high nibble -> table `$1B03` (4 entries: F12, J6, J7, C8): a mask byte
-  vs `$C845`, then (cell, metatile) pairs up to `$FF`. The load sequence: display off, `$C819` ~20 frames
+  screen's. Progress patches `$1AC4`: high nibble of `$CAD9` (= `$15E48[screen]`) -> table `$1B03` (4
+  entries: L12, K6, J7, C8): a mask byte vs `$C845`, then (cell, metatile) pairs up to `$FF`. The load sequence: display off, `$C819` ~20 frames
   later, area metatiles / terrain ~30, `$CA00` ~85, display on, palette fade-in ~110.
 - **Hero** = object `$C100` (`+1` y, `+2` x, `+5` last facing, `+$10` facing: `$01 / $07 / $85 / $83`, bit 7
   = vertical). Poking `$C101 / $C102` breaks movement: walk instead. Sword objects `$C120 / $C140` (type

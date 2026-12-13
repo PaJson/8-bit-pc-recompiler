@@ -48,8 +48,8 @@
 ; The map: the overworld's Pause screen + button 2 = a 13 x 14 grid of the screens seen in this game
 ;   (area colours; once a square's cave was entered a mark in its corner: white = a cave, black =
 ;   Winkle, white with a black centre = a dungeon; your screen blinks), button 1 on a square = its
-;   page (area, a half-size picture, what its cave holds, the advice text; only for caves entered);
-;   kept with every save slot.
+;   page (area, a half-size picture, what its cave holds, the advice text; only for caves entered),
+;   button 1 there = the screen at full size; kept with every save slot.
 ;
 ; Memory: banks 0 and 1 are always in slots 0/1 ($0000-$7FFF; the game never remaps them),
 ; slot 2 ($8000-$BFFF) is switched by the game (register $FFFF) and also shows the battery RAM
@@ -207,6 +207,7 @@ MAP ":" = $BB                    ; our own tile (GlyphUp ColonBits): see ColonTi
 .DEFINE PicH        $CBE1        ; its half (0 = from TL / TR, 1 = from BL / BR)
 .DEFINE PicR        $CBE2        ; its row in that half (0-3)
 .DEFINE PicS        $CBE3        ; the screen drawn
+.DEFINE PicProgP    $CBE4        ; 2: another screen: its progress patch pairs (bank 0), 0 = none
 .DEFINE GfxId       $CBF1        ; the area id whose tiles the game loaded last ($1A52 hook)
 .DEFINE PicCode     $CBF2        ; the area palette asset whose tiles (+1) are in VRAM $2E00 now
 .DEFINE PicFlag     $CBF3        ; the $C84C state the common tiles in VRAM $2000 have now
@@ -2666,12 +2667,18 @@ MapInfo:                         ; the cursor's screen page; arrows = the next s
     ld b,a
     and $20
     jr nz,@back
+    bit 4,b
+    jr nz,@big
     ld a,b
     and $0F
     jr z,@loop
     ld e,a
     call MapNext
     jr c,@loop
+    jp MapInfo
+@big:
+    call MapFull                 ; (back: the page of the screen it showed last)
+    jr c,@pause
     jp MapInfo
 @pause:
     call PicRestore
@@ -2681,6 +2688,82 @@ MapInfo:                         ; the cursor's screen page; arrows = the next s
 @back:
     call PicRestore
     or a                         ; (carry clear)
+    ret
+
+MapFull:                         ; the cursor's screen at full size: name table rows 0-23, columns 1-30 (x 8-247,
+                                 ; where the game draws it), the game's own tiles ($2000-$37FF, tile 256 + n,
+                                 ; background palette as $0E34), no text; arrows = the next seen screen that
+                                 ; way, 1 / 2 = back (carry clear), Pause = carry (back to the game)
+    call ScreenOff
+    call MapClearNt
+    ld a,(MapCur)
+    call PicPrep
+    ld a,1
+    ld (NtAttr),a
+    xor a
+    ld (PicCell),a
+    ld (PicH),a                  ; PicH = the half of the metatile row (0 = TL TR, 1 = BL BR)
+    ld b,a
+@row:
+    push bc
+    ld c,1
+    call NtAt
+    ld b,15
+@col:
+    push bc
+    call PicCellM
+    ld (PicM),a
+    call PicMeta
+    ld hl,Meta
+    ld a,(PicH)
+    or a
+    jr z,@top
+    inc hl
+    inc hl
+@top:
+    ld a,(hl)
+    call NtTile
+    inc hl
+    ld a,(hl)
+    call NtTile
+    ld hl,PicCell
+    inc (hl)
+    pop bc
+    djnz @col
+    pop bc
+    ld hl,PicH
+    ld a,(hl)
+    xor 1
+    ld (hl),a
+    jr z,@next                   ; the bottom half done: the next 15 cells
+    ld a,(PicCell)               ; the top half done: the same 15 cells again
+    sub 15
+    ld (PicCell),a
+@next:
+    inc b
+    ld a,b
+    cp 24
+    jr nz,@row
+    call ScreenOn
+@loop:
+    call WaitPaused
+    ld a,($C005)                 ; Pause: carry (MapInfo restores the graphics)
+    inc a
+    jr z,@pause
+    call ReadPad
+    ld a,(PadNew)
+    ld b,a
+    and $30
+    ret nz                       ; 1 / 2 (carry clear after the and)
+    ld a,b
+    and $0F
+    jr z,@loop
+    ld e,a
+    call MapNext
+    jr c,@loop
+    jp MapFull
+@pause:
+    scf
     ret
 
 ; ---- the picture: the screen at half size, made from the ROM's own data (nothing of it is stored in the
@@ -2693,8 +2776,35 @@ MapInfo:                         ; the cursor's screen page; arrows = the next s
 ; them alone) when another area's are there, read back, every other pixel of a metatile's 16 x 16 kept ->
 ; one low tile ($3A..), and the game's set is put back when the page closes (PicRestore). The hero's own
 ; screen comes from RAM as it is now ($CA00, $CC00, palette $C84D). An entrance is drawn only for caves
-; you have been inside (MapEnt), MAP FIXES as at $193D.
+; you have been inside (MapEnt), MAP FIXES as at $193D, the progress patches as $1AC4 (PicRoom). MapFull
+; shows the same cells at full size in the game's own tiles.
 PicDraw:                         ; A = screen (display off; the name table cleared)
+    call PicPrep
+    xor a
+    ld (PicCell),a
+    ld b,PIC_ROW
+@row:
+    push bc
+    ld c,PIC_COL
+    call NtAt
+    ld b,15
+@col:
+    push bc
+    call PicCellM
+    call PicTile
+    call NtTile
+    ld hl,PicCell
+    inc (hl)
+    pop bc
+    djnz @col
+    pop bc
+    inc b
+    ld a,b
+    cp PIC_ROW+12
+    jr nz,@row
+    ret
+
+PicPrep:                         ; A = screen: PicS, PicLive or PicRoom, its tiles in VRAM, its palette
     ld (PicS),a
     xor a
     ld (NtAttr),a
@@ -2713,7 +2823,7 @@ PicDraw:                         ; A = screen (display off; the name table clear
     call PicGfx
     ld hl,$C84D                  ; the overworld's palette (kept there during the pause)
     call $0490
-    jr @cells
+    ret
 @other:
     xor a
     ld (PicLive),a
@@ -2738,29 +2848,6 @@ PicDraw:                         ; A = screen (display off; the name table clear
     djnz @pal
     ld hl,Tmp
     call $0490
-@cells:
-    xor a
-    ld (PicCell),a
-    ld b,PIC_ROW
-@row:
-    push bc
-    ld c,PIC_COL
-    call NtAt
-    ld b,15
-@col:
-    push bc
-    call PicCellM
-    call PicTile
-    call NtTile
-    ld hl,PicCell
-    inc (hl)
-    pop bc
-    djnz @col
-    pop bc
-    inc b
-    ld a,b
-    cp PIC_ROW+12
-    jr nz,@row
     ret
 
 PicRestore:                      ; the game's own overworld graphics back into VRAM (display off first)
@@ -2975,6 +3062,35 @@ PicRoom:                         ; PicS (another screen): layout, entrance, area
     and $0F
 @got:
     ld (PicArea),a
+    ld a,(PicS)                  ; progress patches as $1AC4: the high nibble of $9E48[screen] (1-4: L12,
+    ld e,a                       ; K6, J7, C8) -> table $1B03 -> a mask of $C845, then (cell, metatile)
+    ld d,0                       ; pairs up to $FF (e.g. a wall that opens)
+    ld hl,$9E48
+    add hl,de
+    ld a,5
+    call Stub_ReadB
+    ld hl,0
+    and $F0
+    jr z,@prog
+    rrca
+    rrca
+    rrca                         ; nibble * 2
+    sub 2
+    ld e,a
+    ld hl,$1B03
+    add hl,de
+    ld e,(hl)
+    inc hl
+    ld d,(hl)
+    ld a,(de)
+    ld hl,$C845
+    and (hl)
+    ld hl,0
+    jr z,@prog
+    ex de,hl
+    inc hl
+@prog:
+    ld (PicProgP),hl
     ret
 
 PicCellM:                        ; A = the metatile of cell PicCell
@@ -2998,7 +3114,26 @@ PicCellM:                        ; A = the metatile of cell PicCell
     ld hl,(PicLayP)
     add hl,de
     ld a,(PicLayB)
-    jp Stub_ReadB
+    call Stub_ReadB
+    ld c,a
+    ld hl,(PicProgP)
+    ld a,h
+    or l
+    jr z,@done
+@prog:
+    ld a,(hl)
+    cp $FF
+    jr z,@done
+    inc hl
+    cp e
+    jr nz,@skip
+    ld c,(hl)
+@skip:
+    inc hl
+    jr @prog
+@done:
+    ld a,c
+    ret
 
 PicTile:                         ; A = metatile -> A = its output tile (made the first time)
     ld (PicM),a
@@ -5221,7 +5356,7 @@ StrWorldMap:   .ASC "WORLD MAP"
                .DB 0
 StrMapHelp:    .ASC "1:OPEN 2:BACK PAUSE:EXIT"
                .DB 0
-StrMapInfoHelp: .ASC "ARROWS:NEXT 2:BACK PAUSE:EXIT"
+StrMapInfoHelp: .ASC "1:BIG 2:BACK ARROWS:NEXT"   ; (Pause exits on every page: the grid's line says so)
                .DB 0
 StrGap2:       .ASC "  "
                .DB 0
