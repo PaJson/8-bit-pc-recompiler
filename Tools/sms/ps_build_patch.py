@@ -71,19 +71,55 @@ def moved_inc(src):
 # The player-menu window (bank 27 $BB8B, 6 x 11 tiles of 2 bytes: frame, STAS, blank, MAGC, blank, ITEM,
 # blank, SRCH, blank, SAVE, frame) becomes 6 x 13 with a blank row and OPTN before the bottom frame.
 MENU_PIC = 27 * 0x4000 + 0x3B8B
-OPTN = bytes([0xD9, 0x10, 0xDA, 0x10, 0xDE, 0x10, 0xD8, 0x10])     # "OPTN" in the game's font
+WORDS = ['STATS', 'MAGIC', 'ITEMS', 'SEARCH', 'SAVE', 'OPTIONS']      # the player menu, 7 letters at most
+FONT_FILE = os.path.join(ROOT, 'Fonts', 'zx-origins', 'pristine', 'Pristine Bold.ch8')
+FONT_CHARS = ' 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ,;.!?-"'              # the game's font tiles $C0-$EB
+
+
+def font_tiles(ch8):
+    """8 x 8 one-bit glyphs (ASCII from 32) as the game's tiles: background colour 1, letter colour 2"""
+    out = bytearray()
+    for c in FONT_CHARS:
+        for row in ch8[(ord(c) - 32) * 8:(ord(c) - 31) * 8]:
+            out += bytes([~row & 0xFF, row, 0, 0])
+    return bytes(out)
+
+
+def font_inc():
+    """NewFont, when the user's copy of the font is there (Fonts/ is not committed)"""
+    if not os.path.isfile(FONT_FILE):
+        print('NOTE: %s is not there: built without the FONT option' % os.path.relpath(FONT_FILE, ROOT))
+        return ''
+    data = font_tiles(open(FONT_FILE, 'rb').read())
+    out = ['.DEFINE HAS_FONT 1', '.BANK 32 SLOT 2', '.SECTION "new_font" FREE', 'NewFont:']
+    out += ['    .DB ' + ','.join('$%02X' % v for v in data[i:i + 16]) for i in range(0, len(data), 16)]
+    out.append('.ENDS')
+    return '\n'.join(out) + '\n'
+
+
+def word_tiles(word):
+    """7 name-table entries: the word in the game's font, padded with blanks"""
+    return b''.join(bytes([0xCB + ord(c) - 65 if c != ' ' else 0xC0, 0x10]) for c in word.ljust(7))
 
 
 def menu_inc(src):
-    """MenuPicture (13 rows) and the frame tiles of the window as FRAME_* defines, from the ROM"""
+    """MenuPicture (13 rows of 9 tiles) and the frame tiles of the window as FRAME_* defines, from the ROM"""
     rows = [bytes(src[MENU_PIC + 12 * y:MENU_PIC + 12 * y + 12]) for y in range(11)]
     blank, last = rows[2], rows[9]
     if blank[2:10] != bytes([0xC0, 0x10] * 4) or last[2:10] != bytes([0xDD, 0x10, 0xCB, 0x10, 0xE0, 0x10, 0xCF, 0x10]):
         raise SystemExit('player-menu window: unexpected tiles')
-    pic = rows[:10] + [blank, last[:2] + OPTN + last[10:], rows[10]]
     top, side, bot = rows[0], rows[1], rows[10]
     if top[11] != top[1] | 2 or side[11] != side[1] | 2 or bot[11] != bot[1] | 2:
         raise SystemExit('player-menu window: unexpected frame')
+    # the frame's sides from the ROM, 7 inner tiles each: the horizontal frame piece or a word
+    wide = lambda row, inner: row[:2] + inner + row[10:]
+    space = word_tiles('')
+    pic = [wide(top, top[2:4] * 7)]
+    for i, w in enumerate(WORDS):
+        if i: pic.append(wide(blank, space))
+        pic.append(wide(side, word_tiles(w)))
+    pic.append(wide(bot, bot[2:4] * 7))
+    assert len(pic) == 13
     out = ['.DEFINE FRAME_TL $%02X' % top[0], '.DEFINE FRAME_H $%02X' % top[2], '.DEFINE FRAME_TR $%02X' % top[10],
            '.DEFINE FRAME_ATTR_TOP $%02X' % top[1],
            '.DEFINE FRAME_L $%02X' % side[0], '.DEFINE FRAME_ATTR_L $%02X' % side[1],
@@ -126,7 +162,7 @@ def main(argv):
     wla, link = ensure_wla()
     os.makedirs(OUT_DIR, exist_ok=True)
     open(os.path.join(OUT_DIR, 'background.sms'), 'wb').write(src + b'\xFF' * (SIZE - len(src)))
-    open(os.path.join(OUT_DIR, 'moved.inc'), 'w').write(moved_inc(src) + menu_inc(src))
+    open(os.path.join(OUT_DIR, 'moved.inc'), 'w').write(moved_inc(src) + menu_inc(src) + font_inc())
     shutil.copyfile(os.path.join(SRC_DIR, ASM), os.path.join(OUT_DIR, ASM))
     run([wla, '-o', 'psplus.o', ASM], cwd=OUT_DIR)
     open(os.path.join(OUT_DIR, 'link.txt'), 'w').write('[objects]\npsplus.o\n')

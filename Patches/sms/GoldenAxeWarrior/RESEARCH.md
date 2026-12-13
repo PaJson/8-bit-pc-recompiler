@@ -1,0 +1,49 @@
+# Golden Axe Warrior - research for an in-ROM OPTIONS menu
+
+Not built. First pass, 2026-12-13. ROM facts and the PC build's hooks: `Docs/notes/golden-axe-warrior.md`.
+The pages and values: `Docs/notes/options-spec.md`.
+
+## Room
+
+- 256 KB (CRC32 `C7DED988`), no FM. Bank 1 has 1,213 bytes of `$00` at `$7B33`, up to the header: enough for
+  stubs, if a read / write watch confirms nothing uses them. Other banks have large `$FF` runs. As for the
+  other games: expand to 512 KB and put the code in new banks.
+- The recompiler reaches almost all code through `[jump_tables]` (103 of them), so new code should use plain
+  calls and jumps.
+
+## Where the menu can open (to decide)
+
+- **Inventory screen** (state `$10`, code `$70F2`): a full screen built in RAM, then a loop (`$71DB-$71F7`)
+  that waits a frame, moves the item cursor and leaves on button 1 (`$C021` bit 4). OPTIONS could open from
+  here by a new key or a new cursor position. Recommended: **Pause while on the inventory screen** (the game
+  records Pause in `$C01C`; what it does with it there is not checked).
+- **Title screen**: needed too ("reachable before the game starts"); not looked at yet.
+
+## To find before building
+
+- The text routine and which font tiles (letters, digits) are loaded on the inventory screen (`$0818`,
+  `$085B` print text and numbers there; tiles from `$B7B5`).
+- What Pause does in play and on the inventory screen.
+- The title menu's loop.
+- Free bytes in the saved block `$C0B0-$C2FF` (3 bytes are enough for all settings) - a read watch.
+- WALK SPEED X2 / X4: no PC hook exists; the hero's step code has to be found.
+
+## The rows and their places
+
+| Row | Site (the PC build's hooks) | Note |
+| --- | --- | --- |
+| MONEY (horns) | `$28F0`, `$295C` | cap 255 |
+| DAMAGE OUT / IN | `$277B` (IX = `$C300` = the hero) | one place |
+| WALK SPEED | not found yet | new |
+| INFINITE LIFE | the same damage place; the PC build also refills each frame | |
+| INFINITE MAGIC | `$30CE`, `$4FCA`, `$4FEB` | three stores |
+| NO KNOCKBACK | `$386A` | keeps the grid snap |
+| FREE SHOPS | five price checks and five stores (`$61D9` ...) | |
+| KEEP MONEY ON DEATH | `$262B` | |
+| sword width | `$23B1`, `$23B9`, `$23C1`, `$23CA` | |
+| crystal return | `$2AA8` + a delayed room change | the largest row |
+
+## Size
+
+About as Golvellius Plus: a menu (window, text, cursor, save) plus ten small hooks. The menu part is the
+unknown; the hooks are known and tested in the PC build.

@@ -6,7 +6,9 @@ starts at the original game's behavior.
 
 ## The OPTIONS window
 
-The player menu (button 2 on a map or in a dungeon) has a sixth entry, `OPTN`. It opens a window
+The player menu (button 2 on a map or in a dungeon) is in full words: STATS, MAGIC, ITEMS, SEARCH, SAVE and
+a sixth entry, OPTIONS (the game's own menu says STAS, MAGC, ITEM, SRCH, SAVE). The other windows of the
+game still use its short words. OPTIONS opens a window
 against the right edge of the screen with four pages, the same in all our games (`Docs/notes/options-spec.md`):
 
 | Page | Option | Values (first = original) | What it does |
@@ -24,6 +26,7 @@ against the right edge of the screen with four pages, the same in all our games 
 | 4 EXTRAS | BUG FIXES | NO, YES | two soft locks of the original game, below |
 | 4 | DIAGONAL WALKING | NO, YES | two directions held walk a staircase of whole cells (original: up / down first) |
 | 4 | HOVERCRAFT ON LAND | NO, YES | the Hovercraft also drives on land; board it anywhere (get out to enter a town) |
+| 4 | FONT | NORMAL, NEW | NEW: the game's text in Pristine Bold, capitals and digits (see below) |
 
 INFINITE LIFE and MAGIC keep what the party has: they do not heal or refill.
 
@@ -37,6 +40,11 @@ original values, and saves from the original game load with them too.
 EXPERIENCE and MESETA change only random battles. The set battles keep the game's rewards: the story
 battles (Dr. Mad, Saccubus, Lassic, Dark Falz, Tarzimal, Shadow, the Gold Dragon, the robot cops ...)
 and the dungeons' fixed encounters (Medusa, Titan, the dragons and the monsters that guard things).
+
+FONT: NEW shows at once; NORMAL comes back with the next text screen (close the menu and open it again).
+The title screen and the name-entry screen keep the game's letters. The row is there only when the font file
+was at hand at build time: `Fonts/zx-origins/pristine/Pristine Bold.ch8`, your own download from
+<https://damieng.com/zx-origins> (not in this repository). Pristine font by DamienG.
 
 BUG FIXES (both found by the PS retranslation, PSRP; our own code):
 
@@ -85,5 +93,6 @@ FIXES, DIAGONAL WALKING, HOVERCRAFT ON LAND, MAX LEVEL); they stay at the origin
 | 3 | Second OPTIONS page; walk speed, run away, bug fixes; EXPERIENCE / MESETA up to X100, random battles only | built |
 | 4 | The common options pages (`Docs/notes/options-spec.md`): the rows of stages 2 and 3 on four pages, the common values, a PAGE row | built |
 | 5 | INFINITE LIFE / MAGIC, DIAGONAL WALKING, HOVERCRAFT ON LAND, the wider window | built |
-| 6 | TELEPORT, AUTO BATTLE; options from the title screen | not started |
+| 6 | FONT (NORMAL / NEW capitals); the player menu in full words | built |
+| 7 | TELEPORT, AUTO BATTLE; options from the title screen; upper and lower case; full words everywhere | not started (research: RESEARCH.md) |
 | Later | In-game map | prepared for, see RESEARCH.md |

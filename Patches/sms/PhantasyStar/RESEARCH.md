@@ -288,7 +288,7 @@ Other ways:
 
 In every case an original save stays valid: the slots keep their layout.
 
-## Font swap (researched 2026-12-13, not built)
+## Font swap (researched 2026-12-13; capitals built, lowercase not)
 
 The user's wish: ORIGINAL, the new font in capitals, or the new font in capitals and lowercase (Pristine
 Bold by DamienG), with full words in place of the 4 and 8 letter ones.
@@ -359,10 +359,23 @@ from 6 to 9 tiles), battle and item menus, status windows (`LV EXP MST` ...), sh
 item and enemy names (`SHT. SWD`, `GR.DRAGN`: the tables, the windows that show them and their background
 buffers all widen) and the save list.
 
+### Built (stage 6)
+
+FONT = NORMAL / NEW (`$C4EE` bit 0) on the EXTRAS page. The build tool turns the user's `.ch8` into 44 tiles
+(background color 1, letter color 2) in bank 32 (`NewFont`); without the file the row and hooks are left
+out (`HAS_FONT`). Each of the five load sites (`ld hl ; ld de ; call LABEL_3FA`, 9 bytes) is now `ld
+a,FAR_FONT ; call Stub_Far ; call nz,LABEL_3FA`: `Far_Font` writes ours and returns Z, or returns the game's
+HL / DE, so no fixed-bank bytes are needed. Choosing NEW writes the tiles at once; NORMAL waits for the next
+load (the game's font is packed in bank 16, which bank-32 code cannot reach).
+
+Player menu in full words: the window is 9 x 13 tiles (`MENU_W`, picture made by the build tool), its
+background buffer `$DE96-$DFA3`, so our work RAM moved to `$DFB0-$DFEC`. The OPTIONS window covers the menu's
+right side. With a seventh entry the buffer is 270 bytes, as reserved.
+
 ### Plan
 
 1. Decode the script and dictionary (tool), count sentence starts and dictionary cases, list the names.
-2. Font loader and `FONT` = ORIGINAL / NEW (capitals only): small, safe, testable by picture.
+2. Font loader and `FONT` (capitals only): built (above).
 3. Lowercase tiles, the character table and the recased script: `NEW Aa`.
 4. Full words, window by window.
 
