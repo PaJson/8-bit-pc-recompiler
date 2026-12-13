@@ -1,7 +1,7 @@
 # Common options: spec
 
-The target for all four main games, agreed on 2026-12-13. **Not built yet**: what each game does today
-is in its own note. Where this spec and older plans differ (PS Plus stage 4), this spec wins.
+The target for all four main games, agreed on 2026-12-13. Phantasy Star Plus has the pages, values
+and `PAGE` row for the rows it had before; what each game does today is in its own note. Where this spec and older plans differ (PS Plus stage 4), this spec wins.
 
 ## Direction
 
@@ -18,7 +18,9 @@ is in its own note. Where this spec and older plans differ (PS Plus stage 4), th
 - Reachable before the game starts and while playing.
 - Settings are stored per save slot. The title screen sets what a new game starts with.
 - Every option starts at the original game's behavior.
-- Four pages, the same order and title in every game, shown as `PAGE n OF m`.
+- Four pages, the same order and title in every game: MULTIPLIERS, TRAVEL, HELPERS, EXTRAS.
+- The last row of every page is `PAGE n OF m`; Left / Right on it turns the page (as Golvellius Plus).
+  Up / Down moves only within the page.
 - A row the game has no use for is hidden.
 - At most 7 rows on a page. A game that needs more gets a fifth page for its fixes; no cramming.
 - Each game uses its own font and its own confirm / back buttons.
