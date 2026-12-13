@@ -199,7 +199,7 @@ static int scr_flag(int s) { return s_rom[0x15947 + s_rom[0x15890 + s] * 7] >= 0
    16 x 16 metatile as SMS colour bytes (the screen's area set and palette, the same rules as the
    panel) and its cell. False when the screen has no entrance (L14) or no ROM. MAP FIXES (screen H4's
    entrance $94 -> $2B): the original build patches the ROM image itself; Golvellius Plus does it in
-   its own code at $193D when its option (RAM $C0D2) is on. */
+   its own code at $193D when its option (RAM $C0D1 bit 7) is on. */
 bool gv_panel_entrance(int s, int *cell, uint8_t px[256])
 {
     if (!s_rom) s_rom = glue_rom_image(&s_rom_n);
@@ -207,7 +207,7 @@ bool gv_panel_entrance(int s, int *cell, uint8_t px[256])
     int room = s_rom[0x15890 + s];
     const uint8_t *r = s_rom + 0x15947 + room * 7;
     uint8_t m = r[6];
-    if (room == 175 && m == 0x94 && gv_is_plus() && sms_read8(0xC0D2)) m = 0x2B;
+    if (room == 175 && m == 0x94 && gv_is_plus() && (sms_read8(0xC0D1) & 0x80)) m = 0x2B;
     if (!m || r[2] >= 180) return false;
     int id = pal_id(s);
     const Set *S = area_set(id, scr_flag(s));
@@ -310,7 +310,7 @@ static void draw_screen_ex(uint32_t *img, int stride, int s, int ox, int oy, int
     if (s != hero && (ent ? ent[s] != 0 : gv_cave_known(s))) {    /* a known cave: its entrance, also when hidden (as the MAP tab) */
         int room = s_rom[0x15890 + s]; const uint8_t *r = s_rom + 0x15947 + room * 7;
         uint8_t m = r[6];
-        if (room == 175 && m == 0x94 && gv_is_plus() && sms_read8(0xC0D2)) m = 0x2B;
+        if (room == 175 && m == 0x94 && gv_is_plus() && (sms_read8(0xC0D1) & 0x80)) m = 0x2B;
         if (m && r[2] < 180) cl[r[2]] = m;
     }
     for (int cell = 0; cell < 180; cell++) {
@@ -381,7 +381,7 @@ static int bcd(uint8_t v) { return (v >> 4) * 10 + (v & 15); }
  *   SAVE page (title -> CONTINUE -> SAVE, AUTO + slots 1-5): a page on name table $3000 (VDP reg 2
  *     $FD) in the title's high tile set, "SAVE" at row 1, column 14 (the OPTIONS page has "OPTIONS").
  *     Loading halves the gold (the game's LAST GAME CONTINUE, asset $79 = bank 7 $8014: the BCD gold
- *     $C83F-$C841 halved digit by digit = rounded down) unless KEEP GOLD (OptVals+5 = RAM $C0D6) is on:
+ *     $C83F-$C841 halved digit by digit = rounded down) unless the slot's KEEP MONEY ON DEATH (record +44 bit 0) is on:
  *     the gold line shows what a load gives, with the saved amount beside it.
  *   SAVE GAME (Pause on the overworld + button 1, and after Game Over's password; slots 1-5): the game's
  *     name table $3800 cleared, "SAVE GAME" on row 1 at a column that follows the scroll, in the low
@@ -452,7 +452,7 @@ static void pv_files(int slot)                      /* the PC build's maps of th
 static void pv_update(int list, int slot, const uint8_t *rec, const uint8_t *mb)
 {
     static unsigned tick;
-    uint8_t opt[2] = { sms_read8(0xC0D2), (uint8_t)gv_cave_info_all };
+    uint8_t opt[2] = { (uint8_t)(sms_read8(0xC0D1) & 0x80), (uint8_t)gv_cave_info_all };
     uint32_t key = fnv(fnv(fnv(2166136261u ^ (uint32_t)slot, rec, 64), mb, 48), opt, 2);
     bool same = slot == s_pv.slot && key == s_pv.key && s_pv.fresh;
     if (same && ++tick % 30) return;
@@ -573,7 +573,7 @@ static bool slot_preview(uint32_t *b, int w, int h)
     /* gold (the SAVE page: what a load gives) + power */
     box(b, w, h, 8, y, w - 8, y + 92);
     long saved = bcd_n(g + (0xC83F - 0xC839), 3), gold = saved;
-    if (list == 1 && !sms_read8(0xC0D6)) gold = saved / 2;           /* KEEP GOLD off: the continue halves it */
+    if (list == 1 && !(s_pv.rec[44] & 1)) gold = saved / 2;              /* the slot's KEEP MONEY ON DEATH off: halved */
     long gmax = bcd_n(g + (0xC842 - 0xC839), 3);
     hud_text_scaled(b, w, h, 16, y + 8, "GOLD", GOLDC, 2);
     snprintf(t, sizeof t, "%ld", gold * 10); hud_text_scaled(b, w, h, w - 16 - 12 * (int)strlen(t), y + 8, t, WHITE, 2);

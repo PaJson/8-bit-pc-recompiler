@@ -40,8 +40,8 @@ in other emulators and in our PC build. Every option defaults to the original ga
 
 ## Code layout and rules
 
-- New code in **bank 16** (slot 2); ID block at bank 16 `$8000`: "GOLVELLIUS PLUS\0", format 1, level (7 =
-  11 options; `plus_rom()` in `gv_qol.c` needs >= 7).
+- New code in **bank 16** (slot 2); ID block at bank 16 `$8000`: "GOLVELLIUS PLUS\0", format 1, level 8 (the
+  common option pages).
 - Code in slot 2 never switches slot 2 itself. Everything that does (the asset loader `$0E0B`, going back
   into game code, battery RAM via `$FFFC` bit 3) goes through stubs in bank 1 `$7E99-$7FEF`, the ROM's only
   free space. Stubs end at `$7FEC` (3 bytes free): new hooks must be 6-byte `Enter16` stubs or live in bank
@@ -154,25 +154,37 @@ a vertical facing). Test: poke `LoadY` `$C0A6` / `LoadX` `$C0A7` after choosing 
 
 ## OPTIONS page
 
+The four common pages (`options-spec.md`), 14 rows: MULTIPLIERS (MONEY, DAMAGE OUT, DAMAGE IN), TRAVEL (WALK
+SPEED), HELPERS (INFINITE LIFE, FREE SHOPS, KEEP MONEY ON DEATH), EXTRAS (TEXT FIXES, MAP FIXES, SWORD HIT
+FIX, SWORD REACH, EASY CAVE ENTRY, CAVE DOWN SPEED, DINA'S PAYOUT). NO KNOCKBACK is not built (not checked
+whether the hero is knocked back); TELEPORT is still to be discussed.
+
 - Title -> OPTIONS, and while playing: Pause -> SAVE GAME -> OPTIONS (6th entry on row 20 under slot 5;
   Down from slot 5 / Up from slot 1 wrap to it; not on Game Over's SAVE GAME). Both share `OptBody` and
-  `OptLoop` (`WaitPaused` instead of `WaitFrame` when `NtTileOfs` <> 0); `SaveMenu` = `SaveClearNt` +
-  `SaveDraw` (redrawn after the page). The '*' is tile `$7A` on the Pause screen (`StarBits`), ':' = `$7B`.
-- Two pages (`OptPages`): page 0 = TEXT FIXES, MAP FIXES, SWORD HIT FIX, SWORD REACH, EASY CAVE ENTRY, CAVE
-  DOWN SPEED, OVERWORLD SPEED, KEEP GOLD; page 1 = GOLD DROPS, DAMAGE DEALT, DAMAGE RECEIVED (0X..10X). Row 20
-  = PAGE (left / right / button 1 flips). Up / down = row, left = previous value, right / button 1 = next,
-  button 2 = save + back. '*' after each original value, legend row 23; no RESET TO DEFAULTS (user's choice).
-- Stored at `$8010` (`OPT_N` bytes) + check byte (sum xor `$5A`); a missing or damaged block = the
-  defaults, an out-of-range value resets only its option. Loaded once at the first
-  frame wait after power-on (`PlayTick` -> `OptLoad`), so the intro demo uses them too.
-- ROM-side notes: OVERWORLD SPEED `Hook_Step` -> `StepH`: with steps left (`StepLeft`, refilled from
-  `OptWalk` on the frame's last pass; `StepFlags` bit 1 = the 1.5X phase) `Step_Again` = `call Leave16 ; pop
-  hl ; jp $3D40` (the dispatch again, same `$C801`); a cave entrance sets mode `$11` inside the step, so the
-  next pass stops; `StepFace` keeps the first step's `(ix+5)`. EASY CAVE ENTRY = `CaveEasy` from `StepH`
-  (`CaveLastX / Y` reset to y `$FF` by `MapH` on every screen load). TEXT FIXES: 10 letters by bank-7
-  address in `TypoFix` + the credits bytes in bank 15 (`SavedBank`) via the DrawString hook (the ending draws
-  via `$7DAC` -> bank 15 -> `$030F`). MAP FIXES at `$193D`: `$CAD0` `$8E -> $7E` on screen 54, `$CAD6` `$94 ->
-  $2B` on screen 46. Not tested: the credits fix (needs the ending).
+  `OptLoop` (`WaitPaused` instead of `WaitFrame` when `NtTileOfs` <> 0). Title on row 0, labels from column 3,
+  values from column 23, `*` (original) at column 31, PAGE on row 20. Left / right on PAGE turns the page.
+- **Settings**: 3 bytes `OptB0-OptB2` (`$C0D1-$C0D3`), every field 0 = original; described by `OptTable`
+  (byte, shift, mask, count, value texts, label), read with `OptGet`, written with `OptPut`. `OptApply`
+  clamps bad values and keeps `DinaBC` (`$C0D4`) and `OptKeepRam` (`$C0D7`) for the in-place patches.
+- **Per slot**: record `+42..+44`; older saves have zeros there = all original. Load = the slot's settings;
+  New Game = the title's (`OptLoad` in `NewGameH`); LAST GAME / PASSWORD CONTINUE keep what is in RAM.
+- **Title's settings**: battery RAM `$8010-$8012` + check byte `$8013` (sum xor `$A5`); loaded at the first
+  frame wait after power-on (so the intro demo uses them), written when the title's OPTIONS is left.
+- **FREE SHOPS / DINA'S PAYOUT** need no stubs: bank 7's code is rewritten in place, shorter. `$9106`
+  (Randar / Enny enough-gold test), `$9155` (a shop's price becomes 0 when free), `$9482` (gold subtract,
+  returns at once when free), `$94A7` (gold add, only Dina: `ld bc,(DinaBC)`). Shops still show their
+  prices.
+- ROM-side notes: WALK SPEED `Hook_Step` -> `StepH`: with steps left (`StepLeft`, 1 for X2, 3 for X4)
+  `Step_Again` = `call Leave16 ; pop hl ; jp $3D40` (the dispatch again, same `$C801`); a cave entrance sets
+  mode `$11` inside the step, so the next pass stops; `StepFace` keeps the first step's `(ix+5)`. EASY CAVE
+  ENTRY = `CaveEasy` from `StepH` (`CaveLastX / Y` reset to y `$FF` by `MapH` on every screen load). MONEY
+  X0.5 carries the half in `HalfGold`; half damage is rounded up. TEXT FIXES: 10 letters by bank-7 address in
+  `TypoFix` + the credits bytes in bank 15 (`SavedBank`) via the DrawString hook (the ending draws via `$7DAC`
+  -> bank 15 -> `$030F`). MAP FIXES at `$193D`: `$CAD0` `$8E -> $7E` on screen 54, `$CAD6` `$94 -> $2B` on
+  screen 46. Not tested: the credits fix (needs the ending).
+- Tested 2026-12-13: the changed bank-7 routines and the multiplier hooks against the original ROM on a Z80
+  core (181,000 random cases); all pages by picture; title -> new game, pause menu -> save -> load (old save
+  loads); walk speed X4; 6 x 40,000 frames of random input. **Not yet tried by the user.**
 
 ## Map on the Pause screen
 
@@ -247,7 +259,7 @@ is unchanged.
   `$3000` with "SAVE" (high tile set) at row 1, column 14; SAVE GAME (Pause, and Game Over + YES) = name
   table `$3800` with "SAVE GAME" on row 1 at any column (it follows the scroll) and one constant tile offset
   (`$C0` on the Pause screen, 0 after Game Over). SAVE GAME uses slots 1-5 only.
-- Gold: the SAVE page shows what a load gives (KEEP GOLD `$C0D6` off -> half, rounded down, "(SAVED n)"
+- Gold: the SAVE page shows what a load gives (the slot's KEEP MONEY ON DEATH, record +44 bit 0, off -> half, rounded down, "(SAVED n)"
   beside it); SAVE GAME shows the saved amount. POWER = the slot's maximum twice (no current power stored;
   a continue starts full).
 - Record fields: +1 screen, +2 y, +3 x, +4 frames, +5 seconds (binary), +6 minutes, +7 hours (BCD), +10
@@ -259,11 +271,11 @@ is unchanged.
 
 ## Testing
 
-- Use `SMS_SAVE_DIR=<copy of the saves>`; options can be poked into `OptVals` after power-on (e.g.
-  `--poke 1050:C0D9=01` = DAMAGE RECEIVED x1).
+- Use `SMS_SAVE_DIR=<copy of the saves>`; options can be poked into `OptB0-2` after a load (e.g.
+  `--poke 1050:C0D2=40` = INFINITE LIFE).
 - Press routes (6-frame presses): `300:A 380:A 460:A 540:A 620:A` = the SAVE page; `+ 700:A 760:A` = LOAD;
   then `1100:P 1180:A` = Pause -> SAVE GAME; + 5 x D (`1250..1410`) + `1520:A` = OPTIONS. Game Over:
-  `--poke 1050:C836=00 1050:C81A=00 1050:C0D9=01` (power 0) and wait on K13. `--poke 2000:CAD7=01` makes
+  `--poke 1050:C836=00 1050:C81A=00` (power 0) and wait on K13. `--poke 2000:CAD7=01` makes
   the Game Over password show.
 - Engine `SMS_RESET_AT=<frame>,...` (Reset held 10 frames). A Reset-button glitch (scrolled title with
   garbage rows 24-27) the user saw in Emulicious was not reproduced in our runner.

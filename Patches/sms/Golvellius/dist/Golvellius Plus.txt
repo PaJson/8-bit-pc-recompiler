@@ -6,7 +6,7 @@ OPTIONS page. Every option starts at the original game's behaviour, and password
 
 Base ROM:   Golvellius - Valley of Doom (USA, Europe, Brazil) (En).sms
             256 KB, CRC32 A51376FE (No-Intro). Use the original, unpatched ROM.
-Result:     512 KB, CRC32 DF80B801, header checksum $3EB1 (valid for the real BIOS).
+Result:     512 KB, CRC32 65040D1E, header checksum $4A6A (valid for the real BIOS).
 
 Apply "Golvellius Plus.bps" (it refuses a wrong base ROM) or "Golvellius Plus.ips" with any
 IPS / BPS patcher (for example Flips). Only one patch, nothing else to apply first.
@@ -28,18 +28,28 @@ Save slots: AUTO + 5.
   - Game Over asks "SAVE THIS GAME?" under the password (you continue at the start house).
   - SAVE page: button 1 on a slot = LOAD / DELETE. A loaded game starts where it was saved.
   - Each slot shows its screen, play time, gold, power and crystals.
-OPTIONS page (stored in the battery RAM; * marks the original game's value; two pages: the PAGE row
-at the bottom, left / right there switches):
-  TEXT FIXES        PASSWARD, three "GOLD" that should be "FIND", DESGINED in the credits
-  MAP FIXES         screen C5 gets its own room, H4 the right cave picture (SMS Power fix)
-  SWORD HIT FIX     every new swing can hurt (original: often only knocks back)
-  SWORD REACH       the sword's hit area 4 or 8 pixels larger
-  EASY CAVE ENTRY   walk into a cave when HALF of you is over the entrance, or already a QUARTER
-                    (at a corner); original: only when you are exactly lined up with it
-  CAVE DOWN SPEED   walking down in top-down caves 1.5x / 2x as fast
-  OVERWORLD SPEED   walking on the overworld 1.5x / 2x as fast
-  KEEP GOLD         continuing no longer halves your gold
-  page 2: GOLD DROPS, DAMAGE DEALT, DAMAGE RECEIVED   0X .. 10X (1X = original)
+OPTIONS: four pages; * marks the original game's value. The last row is PAGE: left / right there turns
+the page. Every save slot keeps its own settings. Title screen -> OPTIONS sets what a new game starts
+with; OPTIONS opened from the Pause screen changes the game you are playing (save it to keep them).
+  MULTIPLIERS
+    MONEY                 gold dropped by enemies: X0, X0.5, X1 .. X10, X25, X50, X100 (GOLD MAX still counts)
+    DAMAGE OUT            your sword's damage: X0, X0.5, X1 .. X10
+    DAMAGE IN             the damage you take: the same steps (healing is not changed)
+  TRAVEL
+    WALK SPEED            walking on the overworld: X1, X2, X4
+  HELPERS
+    INFINITE LIFE         nothing that touches you takes power
+    FREE SHOPS            shops, Randar and Enny take no gold
+    KEEP MONEY ON DEATH   continuing no longer halves your gold
+  EXTRAS
+    TEXT FIXES            PASSWARD, three "GOLD" that should be "FIND", DESGINED in the credits
+    MAP FIXES             screen C5 gets its own room, H4 the right cave picture (SMS Power fix)
+    SWORD HIT FIX         every new swing can hurt (original: often only knocks back)
+    SWORD REACH           the sword's hit area 4 or 8 pixels larger
+    EASY CAVE ENTRY       walk into a cave when HALF of you is over the entrance, or already a QUARTER
+                          (at a corner); original: only when you are exactly lined up with it
+    CAVE DOWN SPEED       walking down in top-down caves X2
+    DINA'S PAYOUT         what Dina pays: 150 (original) or 2600 gold
 
 THE MAP (Pause on the overworld, then button 2): every screen you have seen, in its area's colour
 (a mark in the upper left corner once you have been inside its cave: white = a cave, black =

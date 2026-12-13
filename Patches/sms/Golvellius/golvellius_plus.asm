@@ -28,23 +28,24 @@
 ;   game asks SAVE THIS GAME? (NO first; such a save continues at L14 like LAST GAME CONTINUE).
 ;   The status screen says "1 SAVE" and "2 MAP" under its frame (letters in tiles the unpause reloads).
 ;   Once a slot is used, the title's cursors start on CONTINUE and on SAVE.
-; Step 6: OPTIONS page (title -> OPTIONS, and Pause -> SAVE GAME -> OPTIONS), two pages: TEXT FIXES,
-;   MAP FIXES, SWORD HIT FIX, SWORD REACH, EASY CAVE ENTRY, CAVE DOWN SPEED, OVERWORLD SPEED, KEEP GOLD;
-;   then GOLD DROPS / DAMAGE DEALT / DAMAGE RECEIVED 0X-10X. '*' marks the original game's values. The
-;   options are kept in battery RAM (not shown as a slot), loaded into RAM at the first frame wait after
-;   power-on, so everything, the intro demo included, uses them; saved when the page is left. Every
-;   default = the original game.
-;   What each does (hooks below): TEXT FIXES = the 5 typos of the English ROM (PASSWARD, 3 x GOLD for
-;   FIND, DESGINED in the credits), MAP FIXES = the SMS Power bug fix (screen C5's own room, screen H4's
-;   cave graphic), SWORD HIT FIX = every swing can hit (an enemy's hit cooldown counts down only
-;   while the sword touches it, so what a swing leaves of it used to swallow the next swing's hit:
-;   now the first contact of each new swing starts with the cooldown at 0), SWORD REACH = the sword's
-;   hit area 4 / 8 pixels wider on every side, EASY CAVE ENTRY = a cave is entered when the hero is
-;   in line with the entrance on one axis (HALF) or up to 8 px off on both (QUARTER), CAVE DOWN SPEED
-;   = the hero walks down faster in top-down caves (1X / 1.5X / 2X), OVERWORLD SPEED 1X / 1.5X / 2X =
-;   the hero's 1-pixel overworld step runs up to 2 times per frame, with every check of the game,
-;   KEEP GOLD = a continue does not halve the gold, multipliers = gold dropped by enemies, sword
-;   damage, damage taken (healing unchanged).
+; Step 6: OPTIONS (title -> OPTIONS, and Pause -> SAVE GAME -> OPTIONS): the four pages all our games
+;   share (Docs/notes/options-spec.md), a PAGE row (left / right turns the page), '*' marks the original
+;   game's values. Every save slot keeps its own settings; title -> OPTIONS sets what a new game starts
+;   with (battery RAM, loaded at power-on, so the intro demo uses it too). Every default = the original.
+;     MULTIPLIERS  MONEY (gold dropped by enemies), DAMAGE OUT (sword), DAMAGE IN (healing unchanged);
+;                  X0.5 money carries the half to the next drop, half damage is rounded up.
+;     TRAVEL       WALK SPEED X1 / X2 / X4 = the hero's 1-pixel overworld step runs 1 / 2 / 4 times per
+;                  frame, with every check of the game.
+;     HELPERS      INFINITE LIFE (no touch takes power), FREE SHOPS (shops, Randar and Enny take no
+;                  gold), KEEP MONEY ON DEATH (a continue does not halve the gold).
+;     EXTRAS       TEXT FIXES (the 5 typos of the English ROM: PASSWARD, 3 x GOLD for FIND, DESGINED in
+;                  the credits), MAP FIXES (the SMS Power bug fix: screen C5's own room, screen H4's cave
+;                  graphic), SWORD HIT FIX (every swing can hit: an enemy's hit cooldown counts down only
+;                  while the sword touches it, so what a swing leaves of it used to swallow the next
+;                  swing's hit; now the first contact of each new swing starts at 0), SWORD REACH (hit
+;                  area 4 / 8 pixels wider on every side), EASY CAVE ENTRY (in line with the entrance on
+;                  one axis: HALF; up to 8 px off on both: QUARTER), CAVE DOWN SPEED (X2: down in
+;                  top-down caves), DINA'S PAYOUT (150 or 2600 gold).
 ; The map: the overworld's Pause screen + button 2 = a 13 x 14 grid of the screens seen in this game
 ;   (area colours; once a square's cave was entered a mark in its corner: white = a cave, black =
 ;   Winkle, white with a black centre = a dungeon; your screen blinks), button 1 on a square = its
@@ -66,14 +67,15 @@
 ;
 ; Battery RAM (8 KB is enough; a real board needs battery RAM, emulators and flash carts have it):
 ;   $8000 "GVPLUS", format 1, slot loaded last
-;   $8010 the options (OptVals, OPT_N = 11 bytes: the index of each chosen value), $801B their check
-;     byte (sum xor $5A); missing / damaged / out of range = the defaults
+;   $8010 the settings a new game starts with (OptB0-OptB2, 3 bytes), $8013 their check byte (sum xor
+;     $A5); missing / damaged = all original
 ;   $8300 + 64 * n  slot n's map: +0 $A5, +1 the screens seen (23 bytes), +24 the caves entered (23),
 ;     +47 check byte (sum xor $5A); missing / damaged = an empty map
 ;   $8100 + 64 * n  slot n (0 = AUTO, 1-5): +0 $A5 = used, +1 screen, +2 hero y, +3 hero x,
 ;     +4 play time (frames, seconds, minutes BCD, hours BCD), +8 $C84C (screen tile-set flag),
 ;     +9 $C817, +10 $C839-$C84B (19), +29 $C86E-$C878 (11), +40 save number (word: the highest
-;     = the newest save), +42..+62 0, +63 checksum
+;     = the newest save), +42..+44 the settings (OptB0-OptB2; 0 = original, as in older saves),
+;     +45..+62 0, +63 checksum
 
 .MEMORYMAP
 DEFAULTSLOT 2
@@ -147,19 +149,18 @@ MAP ":" = $BB                    ; our own tile (GlyphUp ColonBits): see ColonTi
 .DEFINE UpCnt       $C0CC        ; 2
 .DEFINE UpDst       $C0CE        ; 2: ... and writes them to VRAM from UpDst
 .DEFINE SavedBank   $C0D0        ; Enter16 / Leave16: the slot-2 bank of the game code a hook came from
-.DEFINE OptVals     $C0D1        ; 10: the options (index of the chosen value; OptDefaults = the original game)
-.DEFINE OptText     OptVals+0    ; TEXT FIXES       0 off, 1 on
-.DEFINE OptMap      OptVals+1    ; MAP FIXES        0 off, 1 on
-.DEFINE OptSword    OptVals+2    ; SWORD HIT FIX    0 off, 1 on
-.DEFINE OptReach    OptVals+3    ; SWORD REACH      0 off, 1 = 4 pixels, 2 = 8 pixels wider
-.DEFINE OptCave     OptVals+4    ; CAVE DOWN SPEED  0 = speed 2 (original), 1 = 3, 2 = 4
-.DEFINE OptKeepGold OptVals+5    ; KEEP GOLD        0 off (a continue halves the gold), 1 on
-.DEFINE OptGold     OptVals+6    ; GOLD DROPS       x0..x10 (1 = original)
-.DEFINE OptDealt    OptVals+7    ; DAMAGE DEALT     x0..x10
-.DEFINE OptRecv     OptVals+8    ; DAMAGE RECEIVED  x0..x10
-.DEFINE OptWalk     OptVals+9    ; OVERWORLD SPEED  0 = 1X (original), 1 = 1.5X, 2 = 2X
-.DEFINE OptEasyCave OptVals+10   ; EASY CAVE ENTRY  0 off (original), 1 HALF (half the hero over it), 2 QUARTER
-.DEFINE OPT_N       11
+; the settings: 3 bytes, 0 = the original game in every field (so an older save loads as original).
+; The values of each field are in the order of its list in OptTable.
+.DEFINE OptB0       $C0D1        ; bits 0-3 MONEY, 4-5 WALK SPEED, 6 TEXT FIXES, 7 MAP FIXES
+.DEFINE OptB1       $C0D2        ; bits 0-2 DAMAGE OUT, 3-5 DAMAGE IN, 6 INFINITE LIFE, 7 FREE SHOPS
+.DEFINE OptB2       $C0D3        ; bit 0 KEEP MONEY ON DEATH, 1 SWORD HIT FIX, 2-3 SWORD REACH,
+                                 ; 4-5 EASY CAVE ENTRY, 6 CAVE DOWN SPEED, 7 DINA'S PAYOUT
+.DEFINE DinaBC      $C0D4        ; 2: what Dina pays (BCD tens, for BC), kept by OptApply
+.DEFINE HalfGold    $C0D6        ; MONEY X0.5: the half (0 / 1) carried to the next drop
+.DEFINE OptKeepRam  $C0D7        ; KEEP MONEY ON DEATH as a byte (the two bank-0 patches test it)
+.DEFINE OPT_BYTES   3
+.DEFINE OPT_COUNT   14
+.DEFINE OPT_PAGES   4
 .DEFINE OptLoaded   $C0F5        ; 1 = OptVals came from the battery RAM (or the defaults) since power-on
 .DEFINE ReachBox    $C0DC        ; 8: SWORD REACH: the box last widened, per sword object ($C120, $C140)
 .DEFINE SwingNo     $C0E4        ; SWORD HIT FIX: counts the swings (1..255)
@@ -194,7 +195,7 @@ MAP ":" = $BB                    ; our own tile (GlyphUp ColonBits): see ColonTi
 .DEFINE HintGlyphs  $CB94        ; 88: the glyphs of both texts (8 bytes per character)
 .DEFINE CentreCol   $CBEC        ; NtCentre: the column the last centred text started at (SubDraw's cursors)
 .DEFINE OptCur      $CBED        ; OPTIONS page: the cursor's position on the page (OPT_PAGEPOS = the PAGE row)
-.DEFINE OptPage     $CBEE        ; OPTIONS page: 0 / 1
+.DEFINE OptPage     $CBEE        ; OPTIONS page: 0-3
 .DEFINE CaveLastX   $CBEF        ; EASY CAVE ENTRY: the hero's position at the previous step
 .DEFINE CaveLastY   $CBF0
 .DEFINE OPT_PAGEPOS 9            ; the PAGE row (screen row 20)
@@ -325,7 +326,7 @@ MAP ":" = $BB                    ; our own tile (GlyphUp ColonBits): see ColonTi
 .ENDS
 .ORGA $1334                      ; LAST GAME CONTINUE: was ld a,$79 / call $0E0B / ld de,$1377 / push de /
 .SECTION "keep_gold_last" OVERWRITE  ;   push hl / ret (asset $79 = bank 7 $8014 halves the gold, returns to $1377)
-    ld a,(OptKeepGold)            ; KEEP GOLD: the same call, skipped when on ($2996 = call $0E0B / jp (hl))
+    ld a,(OptKeepRam)             ; KEEP MONEY ON DEATH: the same call, skipped when on ($2996 = call $0E0B / jp (hl))
     or a
     ld a,$79
     call z,$2996
@@ -333,7 +334,7 @@ MAP ":" = $BB                    ; our own tile (GlyphUp ColonBits): see ColonTi
 .ENDS
 .ORGA $136D                      ; PASSWORD CONTINUE: was ld a,$79 / call $0E0B / ld bc,$1377 / push bc / jp (hl)
 .SECTION "keep_gold_password" OVERWRITE
-    ld a,(OptKeepGold)
+    ld a,(OptKeepRam)
     or a
     ld a,$79
     call z,$2996
@@ -397,6 +398,86 @@ MAP ":" = $BB                    ; our own tile (GlyphUp ColonBits): see ColonTi
 .ORGA $8EC8                      ; the cave-text interpreter's character fetch: was ld a,(hl) / cp $F0
 .SECTION "hook_text" OVERWRITE
     call Hook_Text
+.ENDS
+; FREE SHOPS and DINA'S PAYOUT: the game's shop code rewritten in place, shorter, so the tests fit.
+.ORGA $9106                      ; Randar / Enny (power for gold, B = price): enough gold? (19 bytes)
+.SECTION "hook_free_power" OVERWRITE
+    ld a,(OptB1)
+    and $80                       ; free: passes like a full purse
+    ld hl,$C83F
+    or (hl)
+    inc hl
+    or (hl)                       ; $C83F or $C840 <> 0: more than the price
+    jr nz,FreePowerPay
+    inc hl
+    ld a,(hl)
+    cp b
+    jp c,$92E9                    ; "not enough gold"
+FreePowerPay:                     ; = $9119
+.ENDS
+.ORGA $9155                      ; a shop's price: BC = ($C16D:$C16C) * 16 (22 bytes); free: 0
+.SECTION "hook_free_shop" OVERWRITE
+    ld hl,($C16C)
+    add hl,hl
+    add hl,hl
+    add hl,hl
+    add hl,hl
+    ld b,h
+    ld c,l
+    ld a,(OptB1)
+    rla
+    jr nc,FreeShopDone
+    ld bc,0
+FreeShopDone:
+    nop
+    nop
+    nop
+    nop
+.ENDS
+.ORGA $9482                      ; gold -= BC (25 bytes; the clamp at 0 follows); free: kept
+.SECTION "hook_free_pay" OVERWRITE
+    ld a,(OptB1)
+    rla
+    ret c
+    ld hl,$C841
+    ld a,(hl)
+    sub c
+    daa
+    ld (hl),a
+    dec hl
+    ld a,(hl)
+    sbc a,b
+    daa
+    ld (hl),a
+    dec hl
+    ld a,(hl)
+    sbc a,0
+    daa
+    ld (hl),a
+    nop
+    nop
+.ENDS
+.ORGA $94A7                      ; gold += BC, only Dina (25 bytes; the cap at GOLD MAX follows)
+.SECTION "hook_dina" OVERWRITE
+    ld bc,(DinaBC)                ; DINA'S PAYOUT, for the game's ld bc,$0015
+    ld hl,$C841
+    ld a,(hl)
+    add a,c
+    daa
+    ld (hl),a
+    dec hl
+    ld a,(hl)
+    adc a,b
+    daa
+    ld (hl),a
+    dec hl
+    ld a,(hl)
+    adc a,0
+    daa
+    ld (hl),a
+    nop
+    nop
+    nop
 .ENDS
 .ORGA $9138                      ; Winkle (text command $FA): was call $8336 (make + draw the password)
 .SECTION "hook_winkle" OVERWRITE
@@ -604,7 +685,7 @@ Stub_Unpack:                     ; A = asset, DE = VRAM: the game's tile unpacke
 GvPlusId:
     .DB "GOLVELLIUS PLUS", 0     ; 16 bytes
     .DB 1                         ; patch format version
-    .DB 7                         ; step / feature level (7 = EASY CAVE ENTRY, 11 options on two pages)
+    .DB 8                         ; step / feature level (8 = the four common option pages, settings per save)
 .ENDS
 
 .SECTION "gvplus_title" FREE
@@ -1280,7 +1361,12 @@ SaveSlot:                        ; A = slot, B = hero y, C = x, D = start screen
     inc hl
     ld (hl),d
     inc hl
-    ld b,21
+    ex de,hl                     ; +42: the settings
+    ld hl,OptB0
+    ld bc,OPT_BYTES
+    ldir
+    ex de,hl
+    ld b,21-OPT_BYTES
     xor a
 @zero:
     ld (hl),a
@@ -1341,26 +1427,23 @@ FindNewest:
 ; frame: back to the dispatch $3D40 (same input) until the extra steps are used up or a scroll
 ; ($C814) / a cave entrance (mode $11) started; the tail runs once.
 StepH:                           ; (only A and the flags change: the tail may use the other registers)
-    ld a,(OptEasyCave)
-    or a
+    ld a,(OptB2)
+    and $30                      ; EASY CAVE ENTRY
     call nz,CaveEasy
-    ld a,(OptWalk)
-    or a
+    ld a,(OptB0)
+    and $30                      ; WALK SPEED
     jr z,@tail
     ld a,(StepFlags)
     bit 0,a
     jr nz,@more                  ; an extra step of this frame
-    xor 2                        ; the frame's own step: this frame's extra steps (2X: 1, 1.5X: 1 every
-    ld (StepFlags),a             ; other frame)
     ld a,(ix+5)                  ; the facing before this frame's steps ($3D64 stores it before every step)
     ld (StepFace),a
-    ld a,(OptWalk)
-    cp 2
-    ld a,1
-    jr z,@set
-    ld a,(StepFlags)
-    and 2
-    rrca
+    ld a,(OptB0)
+    and $30
+    cp $20
+    ld a,1                       ; X2: one more step
+    jr nz,@set
+    ld a,3                       ; X4: three more
 @set:
     ld (StepLeft),a
 @more:
@@ -1488,8 +1571,9 @@ CaveEasy:
     add a,h
     cp d
     ret nc                       ; not closer
-    ld a,(OptEasyCave)           ; HALF: in line with the point on one axis (at least half of the hero over
-    dec a                        ; the entrance); QUARTER: any candidate (8 off on both axes = a quarter)
+    ld a,(OptB2)                 ; HALF: in line with the point on one axis (at least half of the hero over
+    and $30                      ; the entrance); QUARTER: any candidate (8 off on both axes = a quarter)
+    cp $10
     jr nz,@near
     ld a,h
     or a
@@ -2003,8 +2087,8 @@ TypoFix:                         ; A = the bank-7 character at HL: TEXT FIXES ap
     push bc
     push de
     ld c,a
-    ld a,(OptText)
-    or a
+    ld a,(OptB0)
+    and $40
     jr z,@done
     push hl
     ex de,hl
@@ -2963,8 +3047,8 @@ PicRoom:                         ; PicS (another screen): layout, entrance, area
     ld a,5
     call Stub_ReadB              ; layout id
     ld c,a
-    ld a,(OptMap)                ; MAP FIXES: C5 (screen 54) its own layout
-    or a
+    ld a,(OptB0)                ; MAP FIXES: C5 (screen 54) its own layout
+    and $80
     jr z,@nofix1
     ld a,(PicS)
     cp 54
@@ -3023,8 +3107,8 @@ PicRoom:                         ; PicS (another screen): layout, entrance, area
     ld a,5
     call Stub_ReadB              ; entrance metatile
     ld c,a
-    ld a,(OptMap)                ; MAP FIXES: H4 (screen 46) the cave picture $2B
-    or a
+    ld a,(OptB0)                ; MAP FIXES: H4 (screen 46) the cave picture $2B
+    and $80
     jr z,@nofix2
     ld a,(PicS)
     cp 46
@@ -3684,18 +3768,148 @@ HintPart:                        ; HL -> glyph: each line rotated right by HintS
     djnz @line
     ret
 
-; --- OPTIONS: battery RAM $8010 = OptVals (OPT_N bytes), then their check byte ---
-OptDefaults: .DB 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0     ; the original game
-OptCount:    .DB 2, 2, 2, 3, 3, 2, 11, 11, 11, 3, 3  ; number of values
-OptKinds:    .DB 0, 0, 0, 1, 1, 0, 2, 2, 2, 1, 1     ; 0 OFF / ON, 1 a name from OptNames, 2 0X..10X
-OptNames:    .DW 0, 0, 0, ReachNames, SpeedNames, 0, 0, 0, 0, SpeedNames, EasyNames
-OptPages:    .DW OptPage0, OptPage1               ; the options on each page (storage numbers), $FF = end
-OptPage0:    .DB 0, 1, 2, 3, 10, 4, 9, 5, $FF     ; fixes and helpers
-OptPage1:    .DB 6, 7, 8, $FF                     ; multipliers
+; --- OPTIONS: the settings in RAM = OptB0-OptB2; battery RAM $8010 = the settings a new game starts with
+; (3 bytes), $8013 their check byte ---
+; one option: settings byte (0-2), shift, mask, number of values, the value texts, the label
+.MACRO OPTION ARGS byte, shift, mask, count, values, label
+    .DB byte, shift, mask, count
+    .DW values
+    .DW label
+.ENDM
+OptTable:                                          ; page 1: multipliers
+    OPTION 0, 0, $0F, 11, ValGold,   LblMoney      ; 0
+    OPTION 1, 0, $07,  8, ValDamage, LblDmgOut     ; 1
+    OPTION 1, 3, $07,  8, ValDamage, LblDmgIn      ; 2
+                                                   ; page 2: travel
+    OPTION 0, 4, $03,  3, ValWalk,   LblWalk       ; 3
+                                                   ; page 3: helpers
+    OPTION 1, 6, $01,  2, ValOnOff,  LblLife       ; 4
+    OPTION 1, 7, $01,  2, ValOnOff,  LblShops      ; 5
+    OPTION 2, 0, $01,  2, ValOnOff,  LblKeep       ; 6
+                                                   ; page 4: extras
+    OPTION 0, 6, $01,  2, ValOnOff,  LblText       ; 7
+    OPTION 0, 7, $01,  2, ValOnOff,  LblMap        ; 8
+    OPTION 2, 1, $01,  2, ValOnOff,  LblSword      ; 9
+    OPTION 2, 2, $03,  3, ValReach,  LblReach      ; 10
+    OPTION 2, 4, $03,  3, ValEasy,   LblEasy       ; 11
+    OPTION 2, 6, $01,  2, ValCave,   LblCave       ; 12
+    OPTION 2, 7, $01,  2, ValDina,   LblDina       ; 13
+OptPages:    .DW OptPage0, OptPage1, OptPage2, OptPage3    ; the options on each page, $FF = end
+OptPage0:    .DB 0, 1, 2, $FF
+OptPage1:    .DB 3, $FF
+OptPage2:    .DB 4, 5, 6, $FF
+OptPage3:    .DB 7, 8, 9, 10, 11, 12, 13, $FF
+OptTitles:   .DW TtlMult, TtlTravel, TtlHelp, TtlExtras   ; 11 characters each
 
-OptSum:                          ; HL -> OPT_N bytes: A = their check byte
-    ld b,OPT_N
-OptSumB:                         ; (B bytes)
+OptDesc:                         ; A = option -> HL = its OptTable entry (BC, DE kept)
+    push de
+    add a,a
+    add a,a
+    add a,a
+    ld e,a
+    ld d,0
+    ld hl,OptTable
+    add hl,de
+    pop de
+    ret
+OptGet:                          ; HL = the option's entry -> A = its value (BC, DE, HL kept)
+    push hl
+    push bc
+    push de
+    ld e,(hl)
+    inc hl
+    ld b,(hl)                    ; shift
+    inc hl
+    ld c,(hl)                    ; mask
+    ld d,0
+    ld hl,OptB0
+    add hl,de
+    ld a,(hl)
+    inc b
+    jr @in
+@shift:
+    rrca
+@in:
+    djnz @shift
+    and c
+    pop de
+    pop bc
+    pop hl
+    ret
+OptPut:                          ; HL = the option's entry, A = the value: stored (BC, DE, HL kept)
+    push hl
+    push bc
+    push de
+    ld e,(hl)
+    inc hl
+    ld b,(hl)
+    inc hl
+    ld c,(hl)
+    inc b
+    jr @in
+@shift:
+    rlca
+    sla c
+@in:
+    djnz @shift
+    ld d,b                       ; 0
+    ld b,a                       ; value << shift, C = mask << shift
+    ld hl,OptB0
+    add hl,de
+    ld a,c
+    cpl
+    and (hl)
+    or b
+    ld (hl),a
+    pop de
+    pop bc
+    pop hl
+    ret
+
+OptApply:                        ; values out of range -> original; then the bytes the in-place patches read
+    push hl                      ; (BC, DE, HL kept)
+    push bc
+    ld bc,OPT_COUNT*256
+@each:
+    ld a,c
+    call OptDesc
+    call OptGet
+    inc hl
+    inc hl
+    inc hl
+    cp (hl)                      ; the number of values
+    dec hl
+    dec hl
+    dec hl
+    jr c,@ok
+    xor a
+    call OptPut
+@ok:
+    inc c
+    djnz @each
+    ld a,(OptB2)
+    and $01
+    ld (OptKeepRam),a
+    ld hl,$0015                  ; 150 gold (BCD tens), as the game
+    ld a,(OptB2)
+    rla
+    jr nc,@dina
+    ld hl,$0260                  ; 2600 gold
+@dina:
+    ld (DinaBC),hl
+    pop bc
+    pop hl
+    ret
+
+OptSum:                          ; HL -> OPT_BYTES bytes: A = their check byte
+    ld a,(hl)
+    inc hl
+    add a,(hl)
+    inc hl
+    add a,(hl)
+    xor $A5
+    ret
+OptSumB:                         ; (B bytes at HL, the map blocks' check byte)
     xor a
 @add:
     add a,(hl)
@@ -3704,65 +3918,54 @@ OptSumB:                         ; (B bytes)
     xor $5A
     ret
 
-OptLoad:                         ; battery RAM -> OptVals; missing, damaged or out of range = the defaults
+OptLoad:                         ; battery RAM -> the settings; missing or damaged = all original
     ld a,1
     ld (OptLoaded),a
     ld hl,$8010
     ld de,Tmp
-    ld bc,OPT_N+1
+    ld bc,OPT_BYTES+1
     call Stub_Sram
     ld hl,Tmp
     call OptSum
-    ld hl,Tmp+OPT_N
+    ld hl,Tmp+OPT_BYTES
     cp (hl)
-    jr nz,@def                   ; missing or damaged
+    jr z,@ok
     ld hl,Tmp
-    ld de,OptCount
-    ld bc,OptDefaults
-@range:                          ; a value out of range: that option's default
-    ld a,(de)
-    dec a                        ; the highest index
-    cp (hl)
-    jr nc,@inrange
-    ld a,(bc)
+    xor a
     ld (hl),a
-@inrange:
     inc hl
-    inc de
-    inc bc
-    ld a,l
-    cp (Tmp+OPT_N)&$FF
-    jr nz,@range
+    ld (hl),a
+    inc hl
+    ld (hl),a
+@ok:
     ld hl,Tmp
-    jr OptCopy
-@def:
-OptReset:
-    ld hl,OptDefaults
-OptCopy:
-    ld de,OptVals
-    ld bc,OPT_N
+    ld de,OptB0
+    ld bc,OPT_BYTES
     ldir
-    ret
+    jp OptApply
 
-OptSave:                         ; OptVals -> battery RAM (with our header when the battery RAM has none yet)
+OptSave:                         ; the settings -> battery RAM (with our header when it has none yet)
     call SramPrepare
-    ld hl,OptVals
+    ld hl,OptB0
     ld de,Tmp
-    ld bc,OPT_N
+    ld bc,OPT_BYTES
     ldir
     ld hl,Tmp
     call OptSum
-    ld (Tmp+OPT_N),a
+    ld (Tmp+OPT_BYTES),a
     ld hl,Tmp
     ld de,$8010
-    ld bc,OPT_N+1
+    ld bc,OPT_BYTES+1
     jp Stub_Sram
 
-; the page: title row 0, page option n on row 2 + 2n (label column 3, value column 22, arrow column 1, '*' at
-; column 30 when the value is the original game's), the PAGE row on row 20, help on row 22, the '*' legend
+; the page: the page's title on row 0, page option n on row 2 + 2n (label column 3, value column 23, arrow column 1, '*' at
+; column 31 when the value is the original game's), the PAGE row on row 20, help on row 22, the '*' legend
 ; on row 23. Up / down = row, left = previous value, right / button 1 = next value (on the PAGE row: the
-; other page), button 2 = save and back.
+; next page; left: the one before), button 2 = back. From the title the settings shown are the ones a new
+; game starts with and they are saved on the way out; on the Pause screen they are this game's, which its
+; next save (or AUTO) keeps.
 OptionsPage:
+    call OptLoad
     call PageOpen
     ld hl,$2000+StarTile*32      ; our '*' (colour 15 = every plane, as the font)
     ld de,StarBits
@@ -3782,8 +3985,7 @@ PauseOptions:
     call SaveClearNt
     call OptBody
     call ScreenOn
-    call OptLoop
-    jp OptSave
+    jp OptLoop
 
 OptBody:                         ; legend, title, help line, page 1
     ld b,23
@@ -3792,10 +3994,6 @@ OptBody:                         ; legend, title, help line, page 1
     xor a
     ld (OptCur),a
     ld (OptPage),a
-    ld bc,12+256*0
-    call NtAt
-    ld hl,StrOptTitle
-    call NtPrint
     ld hl,StrOptHelp
     ld (HelpText),hl
     call DrawHelp
@@ -3857,40 +4055,43 @@ OptLoop:                         ; the keys; returns on button 2 (NtTileOfs <> 0
     ld a,c
     cp OPT_PAGEPOS
     jr nz,@value
-    ld a,(OptPage)               ; the PAGE row: the other page
-    xor 1
+    ld a,(OptPage)               ; the PAGE row: left = the page before, else the next one
+    bit 2,b
+    jr z,@fwd
+    dec a
+    jr @turned
+@fwd:
+    inc a
+@turned:
+    and OPT_PAGES-1
     ld (OptPage),a
     call OptDrawPage
     jp @loop
 @value:
     call OptIndex
-    ld c,a                       ; the option
-    ld e,c
-    ld d,0
-    ld hl,OptCount
-    add hl,de
-    ld a,(hl)
-    ld (Tmp+14),a                ; number of values
-    ld hl,OptVals
-    add hl,de
-    ld a,(hl)
+    call OptDesc                 ; HL = the option's entry
+    push hl
+    inc hl
+    inc hl
+    inc hl
+    ld c,(hl)                    ; number of values
+    pop hl
+    call OptGet
     bit 2,b
     jr z,@next
-    dec a                        ; left
-    jp p,@set
-    ld a,(Tmp+14)
+    sub 1                        ; left
+    jr nc,@set
+    ld a,c
     dec a
     jr @set
 @next:
     inc a
-    push hl
-    ld hl,Tmp+14
-    cp (hl)
-    pop hl
+    cp c
     jr c,@set
     xor a
 @set:
-    ld (hl),a
+    call OptPut
+    call OptApply
     ld a,(OptCur)
     call OptDrawRow
     jp @loop
@@ -3940,7 +4141,20 @@ OptIndex:                        ; A = position on the page -> A = the option (B
     pop de
     ret
 
-OptDrawPage:                     ; rows 2-20: this page's options, the PAGE row, the cursor
+OptDrawPage:                     ; the title, rows 2-20: this page's options, the PAGE row, the cursor
+    ld bc,10+256*0
+    call NtAt
+    ld a,(OptPage)
+    add a,a
+    ld e,a
+    ld d,0
+    ld hl,OptTitles
+    add hl,de
+    ld a,(hl)
+    inc hl
+    ld h,(hl)
+    ld l,a
+    call NtPrint
     ld a,OPT_PAGEPOS
 @clear:
     push af
@@ -3949,7 +4163,7 @@ OptDrawPage:                     ; rows 2-20: this page's options, the PAGE row,
     ld b,a
     ld c,3
     call NtAt
-    ld b,28
+    ld b,29
     call NtSpaces
     pop af
     dec a
@@ -3968,15 +4182,13 @@ OptDrawPage:                     ; rows 2-20: this page's options, the PAGE row,
     call NtAt
     ld hl,StrPage
     call NtPrint
-    ld bc,22+256*20
+    ld bc,23+256*20
     call NtAt
     ld a,(OptPage)
     inc a
     call NtDigit
-    ld a,$6E                     ; '/' (MAP "/": a quoted '/' would be ASCII $2F)
-    call NtChar
-    ld a,2
-    call NtDigit
+    ld hl,StrOf
+    call NtPrint
 OptCursors:                      ; the arrow at the row under the cursor, spaces elsewhere
     ld a,OPT_PAGEPOS
 @each:
@@ -4011,34 +4223,28 @@ OptDrawRow:                      ; A = position on the page: its option's label,
     ld c,3
     call NtAt
     ld a,(Tmp+15)
-    add a,a
-    ld e,a
-    ld d,0
-    ld hl,OptLabels
+    call OptDesc
+    ld de,6
     add hl,de
     ld a,(hl)
     inc hl
     ld h,(hl)
     ld l,a
-    call NtPrint
+    call NtPrint                 ; the label
     ld a,(Tmp+13)
     add a,a
     add a,2
     ld b,a
-    ld c,22
+    ld c,23
     call NtAt
     push bc
     ld b,8
-    call NtSpaces
-    ld a,(Tmp+15)                ; column 30: '*' = the original game's value
-    ld e,a
-    ld d,0
-    ld hl,OptDefaults
-    add hl,de
-    ld a,(hl)
-    ld hl,OptVals
-    add hl,de
-    cp (hl)
+    call NtSpaces                ; columns 23-30; NtChar goes on at column 31
+    ld a,(Tmp+15)                ; '*' = the original game's value (value 0 everywhere)
+    call OptDesc
+    call OptGet
+    ld (Tmp+14),a
+    or a
     ld a,$40
     jr nz,@mark
     ld a,StarTile
@@ -4047,45 +4253,14 @@ OptDrawRow:                      ; A = position on the page: its option's label,
     pop bc
     call NtAt
     ld a,(Tmp+15)
-    ld e,a
-    ld d,0
-    ld hl,OptKinds
-    add hl,de
-    ld b,(hl)
-    ld hl,OptVals
-    add hl,de
-    ld a,(hl)                    ; the value's index
-    dec b
-    jp m,@onoff
-    jr z,@speed
-    cp 10                        ; 0X..10X
-    jr c,@one
-    ld a,1
-    call NtDigit
-    xor a
-@one:
-    call NtDigit
-    ld a,'X'
-    jp NtChar
-@onoff:
-    ld hl,StrOff
-    or a
-    jp z,NtPrint
-    ld hl,StrOn
-    jp NtPrint
-@speed:                          ; a name: OptNames[option][value]
-    push af
-    ld a,(Tmp+15)
-    add a,a
-    ld e,a
-    ld d,0
-    ld hl,OptNames
+    call OptDesc
+    ld de,4
     add hl,de
     ld a,(hl)
     inc hl
     ld h,(hl)
-    ld l,a
-    pop af
+    ld l,a                       ; HL -> the value texts
+    ld a,(Tmp+14)
     add a,a
     ld e,a
     ld d,0
@@ -4096,48 +4271,89 @@ OptDrawRow:                      ; A = position on the page: its option's label,
     ld l,a
     jp NtPrint
 
-OptLabels:   .DW @l0, @l1, @l2, @l3, @l4, @l5, @l6, @l7, @l8, @l9, @l10
-@l0: .ASC "TEXT FIXES"
-     .DB 0
-@l1: .ASC "MAP FIXES"
-     .DB 0
-@l2: .ASC "SWORD HIT FIX"
-     .DB 0
-@l3: .ASC "SWORD REACH"
-     .DB 0
-@l4: .ASC "CAVE DOWN SPEED"
-     .DB 0
-@l5: .ASC "KEEP GOLD"
-     .DB 0
-@l6: .ASC "GOLD DROPS"
-     .DB 0
-@l7: .ASC "DAMAGE DEALT"
-     .DB 0
-@l8: .ASC "DAMAGE RECEIVED"
-     .DB 0
-@l9: .ASC "OVERWORLD SPEED"
-     .DB 0
-@l10: .ASC "EASY CAVE ENTRY"
-     .DB 0
 StrPage:     .ASC "PAGE"
              .DB 0
-ReachNames:  .DW StrOff, @r1, @r2
-@r1: .ASC "4 PIXELS"
-     .DB 0
-@r2: .ASC "8 PIXELS"
-     .DB 0
-EasyNames:   .DW StrOff, @e1, @e2
-@e1: .ASC "HALF"
-     .DB 0
-@e2: .ASC "QUARTER"
-     .DB 0
-SpeedNames:  .DW @s0, @s1, @s2
-@s0: .ASC "1X"
-     .DB 0
-@s1: .ASC "1.5X"
-     .DB 0
-@s2: .ASC "2X"
-     .DB 0
+StrOf:       .ASC " OF 4"
+             .DB 0
+TtlMult:     .ASC "MULTIPLIERS"
+             .DB 0
+TtlTravel:   .ASC "TRAVEL     "
+             .DB 0
+TtlHelp:     .ASC "HELPERS    "
+             .DB 0
+TtlExtras:   .ASC "EXTRAS     "
+             .DB 0
+LblMoney:    .ASC "MONEY"
+             .DB 0
+LblDmgOut:   .ASC "DAMAGE OUT"
+             .DB 0
+LblDmgIn:    .ASC "DAMAGE IN"
+             .DB 0
+LblWalk:     .ASC "WALK SPEED"
+             .DB 0
+LblLife:     .ASC "INFINITE LIFE"
+             .DB 0
+LblShops:    .ASC "FREE SHOPS"
+             .DB 0
+LblKeep:     .ASC "KEEP MONEY ON DEATH"
+             .DB 0
+LblText:     .ASC "TEXT FIXES"
+             .DB 0
+LblMap:      .ASC "MAP FIXES"
+             .DB 0
+LblSword:    .ASC "SWORD HIT FIX"
+             .DB 0
+LblReach:    .ASC "SWORD REACH"
+             .DB 0
+LblEasy:     .ASC "EASY CAVE ENTRY"
+             .DB 0
+LblCave:     .ASC "CAVE DOWN SPEED"
+             .DB 0
+LblDina:     .ASC "DINA'S PAYOUT"
+             .DB 0
+; the values, the original first
+ValOnOff:    .DW StrOff, StrOn
+ValGold:     .DW StrX1, StrX2, StrX4, StrX6, StrX8, StrX10, StrX25, StrX50, StrX100, StrX0, StrXHalf
+ValDamage:   .DW StrX1, StrX2, StrX4, StrX6, StrX8, StrX10, StrX0, StrXHalf
+ValWalk:     .DW StrX1, StrX2, StrX4
+ValCave:     .DW StrX1, StrX2
+ValReach:    .DW StrOff, Str4Px, Str8Px
+ValEasy:     .DW StrOff, StrHalf, StrQuarter
+ValDina:     .DW Str150, Str2600
+StrX0:       .ASC "X0"
+             .DB 0
+StrXHalf:    .ASC "X0.5"
+             .DB 0
+StrX1:       .ASC "X1"
+             .DB 0
+StrX2:       .ASC "X2"
+             .DB 0
+StrX4:       .ASC "X4"
+             .DB 0
+StrX6:       .ASC "X6"
+             .DB 0
+StrX8:       .ASC "X8"
+             .DB 0
+StrX10:      .ASC "X10"
+             .DB 0
+StrX25:      .ASC "X25"
+             .DB 0
+StrX50:      .ASC "X50"
+             .DB 0
+StrX100:     .ASC "X100"
+             .DB 0
+Str4Px:      .ASC "4 PIXELS"
+             .DB 0
+Str8Px:      .ASC "8 PIXELS"
+             .DB 0
+StrHalf:     .ASC "HALF"
+             .DB 0
+StrQuarter:  .ASC "QUARTER"
+             .DB 0
+Str150:      .ASC "150"
+             .DB 0
+Str2600:     .ASC "2600"
+             .DB 0
 StrOff:      .ASC "OFF"
              .DB 0
 StrOn:       .ASC "ON"
@@ -4601,6 +4817,11 @@ LoadSlot:                        ; SlotBuf (valid) -> the game's RAM, then LAST 
     ld de,$C86E
     ld bc,11
     ldir
+    ld hl,SlotBuf+42             ; the slot's settings
+    ld de,OptB0
+    ld bc,OPT_BYTES
+    ldir
+    call OptApply
     ld a,(SaveCur)               ; the slot's map (missing / damaged: the map starts empty)
     call LoadMap
     ld a,1
@@ -4795,7 +5016,8 @@ WaitPaused:                      ; one frame without play time
     jp $07C7
 
 ; game-start hooks (Hook_* in bank 1: entered with Enter16, back with Leave16)
-NewGameH:                        ; $12C8 New Game: play time 0, an empty map, no pending load, then the original code
+NewGameH:                        ; $12C8 New Game: play time 0, an empty map, no pending load, the title's
+    call OptLoad                 ; settings, then the original code
     call MapClear
     xor a
     ld hl,PlayTime
@@ -4861,8 +5083,8 @@ MapH:                            ; $193D: the screen just loaded ($C80D) is seen
     call MarkSet
 @seen:
     pop hl
-    ld a,(OptMap)
-    or a
+    ld a,(OptB0)
+    and $80
     jr z,@done
     ld a,($C80D)
     cp 54                        ; C5 (room record 126): its own layout $7E, not E1's $8E
@@ -4885,21 +5107,44 @@ MapH:                            ; $193D: the screen just loaded ($C80D) is seen
     ld a,($CAD0)                 ; the original instruction
     jp Leave16
 
-DealtH:                          ; $33EE DAMAGE DEALT: A = sword damage -> E, capped at the enemy's HP (IX+$15)
+; the factor of a DAMAGE value: A = 0-7 (X1, X2, X4, X6, X8, X10, X0, X0.5) -> B = 1-10, or 0 for X0
+; and $FF for X0.5. (HL kept)
+DamageFactor:
+    push hl
+    push de
     ld e,a
-    ld a,(OptDealt)
-    cp 1
-    jr z,@done                   ; x1: the original
+    ld d,0
+    ld hl,DamageFactors
+    add hl,de
+    ld b,(hl)
+    pop de
+    pop hl
+    ret
+DamageFactors: .DB 1, 2, 4, 6, 8, 10, 0, $FF
+
+DealtH:                          ; $33EE DAMAGE OUT: A = sword damage -> E, capped at the enemy's HP (IX+$15)
+    ld e,a
+    ld a,(OptB1)
+    and $07
+    jr z,@done                   ; X1: the original
     push bc
-    ld b,a
+    call DamageFactor
+    ld a,b
+    cp $FF
+    jr z,@half
     xor a
     inc b
     dec b
-    jr z,@got                    ; x0: no damage
+    jr z,@got                    ; X0: no damage
 @mul:
     add a,e
     jr c,@sat
     djnz @mul
+    jr @got
+@half:
+    ld a,e
+    srl a
+    adc a,0                      ; (damage + 1) / 2
     jr @got
 @sat:
     ld a,$FF
@@ -4915,12 +5160,37 @@ DealtH:                          ; $33EE DAMAGE DEALT: A = sword damage -> E, ca
     ld a,(ix+$15)                ; the original second instruction
     jp Leave16
 
-GoldH:                           ; $35EA GOLD DROPS: E (BCD tens) added OptGold times; carry = overflow (-> GOLD MAX)
-    push bc
-    ld a,(OptGold)
-    ld b,a
-    or a
-    jr z,@none                   ; x0: nothing
+GoldH:                           ; $35EA MONEY: E (BCD tens) added as often as the factor says; carry =
+    push bc                      ; overflow (-> the game's GOLD MAX cap)
+    push de
+    push hl
+    ld a,(OptB0)
+    and $0F
+    cp 9
+    jr z,@none                   ; X0
+    cp 10
+    jr z,@half
+    ld c,a
+    ld b,0
+    ld hl,GoldFactors
+    add hl,bc
+    ld b,(hl)
+    jr @add
+@half:                           ; (drop + carried half) / 2 in BCD, the odd one is carried on
+    ld a,(HalfGold)
+    add a,e
+    daa
+    ld e,a
+    and 1
+    ld (HalfGold),a
+    ld a,e
+    srl a                        ; halving packed BCD: a tens digit's odd one arrives as 8, it is 5
+    bit 3,a
+    jr z,@halved
+    sub 3
+@halved:
+    ld e,a
+    ld b,1
 @add:
     ld a,($C841)                 ; the original add, once per x
     add a,e
@@ -4937,38 +5207,56 @@ GoldH:                           ; $35EA GOLD DROPS: E (BCD tens) added OptGold 
     jr c,@over
     djnz @add
 @none:
+    pop hl
+    pop de
     pop bc
     or a                         ; no overflow
     jp Leave16
 @over:
+    pop hl
+    pop de
     pop bc
     scf
     jp Leave16
+GoldFactors: .DB 1, 2, 4, 6, 8, 10, 25, 50, 100
 
-RecvH:                           ; $37D8 DAMAGE RECEIVED: A = (HL) (< 0 = power lost), HL = $C81A as the original
-    ld a,(hl)
+RecvH:                           ; $37D8 DAMAGE IN / INFINITE LIFE: A = (HL) (< 0 = power lost), HL = $C81A
+    ld a,(hl)                    ; as the original
     ld hl,$C81A
     bit 7,a
     jp z,Leave16                 ; healing / nothing: unchanged
     push bc
     ld c,a
-    ld a,(OptRecv)
-    cp 1
-    jr z,@keep                   ; x1: the original
-    ld b,a
+    ld a,(OptB1)
+    bit 6,a
+    jr nz,@keep0                 ; INFINITE LIFE
+    and $38
+    jr z,@keep                   ; X1: the original
+    rrca
+    rrca
+    rrca
+    call DamageFactor
     ld a,c
     neg
     ld c,a                       ; the damage (1..128)
+    ld a,b
+    cp $FF
+    jr z,@half
     xor a
     inc b
     dec b
-    jr z,@keep0                  ; x0: no damage
+    jr z,@keep0                  ; X0: no damage
 @mul:
     add a,c
     jr c,@sat
     cp $80
     jr nc,@sat
     djnz @mul
+    jr @neg
+@half:
+    ld a,c
+    srl a
+    adc a,0                      ; (damage + 1) / 2
     jr @neg
 @sat:
     ld a,$7F
@@ -4977,6 +5265,7 @@ RecvH:                           ; $37D8 DAMAGE RECEIVED: A = (HL) (< 0 = power 
     pop bc
     jp Leave16
 @keep0:
+    xor a
     pop bc
     jp Leave16                   ; A = 0
 @keep:
@@ -4985,15 +5274,13 @@ RecvH:                           ; $37D8 DAMAGE RECEIVED: A = (HL) (< 0 = power 
     jp Leave16
 
 ReachH:                          ; $3509 SWORD REACH: widen the box of a hitting sword ($84) once the game wrote it
-    ld a,(OptReach)
-    or a
+    ld a,(OptB2)
+    and $0C
     jr z,@done
     push hl
     push de
     push bc
-    add a,a
-    add a,a
-    ld c,a                       ; 4 / 8 pixels
+    ld c,a                       ; 4 / 8 pixels (the field sits at bits 2-3)
     ld hl,$C120
     ld de,ReachBox
     call @one
@@ -5064,8 +5351,8 @@ SwingH:                          ; $3F45 / $43AC / $4678 SWORD HIT FIX: a new sw
     jp Leave16
 
 ContactH:                        ; $33D1 SWORD HIT FIX: the sword touches the enemy at IX; A = its hit cooldown
-    ld a,(OptSword)              ; (+$1F: damage only at 0, then 11; counted down only while touching)
-    or a
+    ld a,(OptB2)                 ; (+$1F: damage only at 0, then 11; counted down only while touching)
+    and $02
     jr z,@done
     push hl
     push de
@@ -5106,12 +5393,11 @@ ContactH:                        ; $33D1 SWORD HIT FIX: the sword touches the en
 
 CaveH:                           ; bank 1 $4646 CAVE DOWN SPEED: the hero's speed (IX+4 = $C104) by direction
     push af
-    ld a,(OptCave)
-    or a
-    jr z,@done                   ; off: the game's own speed, untouched
+    ld a,(OptB2)
+    bit 6,a
+    jr z,@done                   ; X1: the game's own speed, untouched
     push bc
-    add a,2
-    ld b,a                       ; down: 3 or 4
+    ld b,4                       ; X2 down
     ld a,($C801)                 ; direction: 0 down-left, 3 down, 6 down-right
     or a
     jr z,@down
@@ -5133,8 +5419,8 @@ TextH:                           ; bank 7 $8EC8 TEXT FIXES: A = the character at
     push de
     push bc
     ld c,a
-    ld a,(OptText)
-    or a
+    ld a,(OptB0)
+    and $40
     jr z,@done
     ex de,hl
     ld hl,TypoTable
@@ -5190,8 +5476,8 @@ StrH:                            ; $0306 TEXT FIXES in the credits: A = the char
     push hl
     push bc
     ld c,a
-    ld a,(OptText)
-    or a
+    ld a,(OptB0)
+    and $40
     jr z,@done
     ld a,(SavedBank)
     cp 15                        ; the credits strings are in bank 15
