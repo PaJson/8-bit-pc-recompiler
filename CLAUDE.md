@@ -25,6 +25,7 @@ This file holds what applies to any task; details are in `Docs/notes/`. Those fi
 | `miracle-warriors.md` | MW ROM / RAM facts, options and hooks, map, side panel, slot preview, Plus plan |
 | `golden-axe-warrior.md` | GAW ROM / RAM facts (dispatch helpers, rooms, labyrinths), options, maps, slot preview, tests |
 | `engine.md` | Recompiler (game.toml keys, insn hooks, idioms, misses), runner (CLI, saves, Pause, HUD, art, video, sound), Sonic, upstream changes |
+| `options-spec.md` | The agreed common options menu for all four games (pages, values, rules); before any option work |
 | `testing.md` | Lockstep, soaks, known drifts, coverage, diagnostic build, debug env vars, gotchas |
 | `launcher-and-release.md` | Launcher, patched ROMs, art / titles, release zip, Sandbox test, workflows, release flow |
 | `history.md` | Names, layout decisions, repos, licenses, public repo + `main` ruleset, new PC / moving the project |
@@ -114,12 +115,10 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
   and higher money maximums (PS, MW), PS DAMAGE DEALT / RECEIVED steps X0 X1 X2 X4 X8, Phantasy Star Plus
   stage 2 + `Games/sms/ps-plus`, Golvellius without its pre-release format readers, the stricter
   recompiler trampoline check. Not yet tried by the user in play: all of those.
-- Now (decided): the in-ROM OPTIONS menu for PS Rev A, all stages (`Patches/sms/PhantasyStar/`), settings
-  per save slot, with room left for an in-game map. Stages 1 (1 MB, stub room) and 2 (`OPTN` window:
-  EXPERIENCE, MESETA, FREE SHOPS, BATTLES, DAMAGE OUT / IN; multipliers X1 X2 X4 X8 X0) merged. Stage 3 built
-  (second page, cursor runs over; RUN AWAY, WALK SPEED, BUG FIXES; tried by the user) + since then
-  EXPERIENCE / MESETA X1..X100 for random battles only (set battles keep theirs; not tried yet). Stage 4
-  (MAX LEVEL, MAX MESETA on page 2) next. Open before a release: ship a Plus BPS (like
+- Now (decided): common options pages for all four games, patched into the ROMs (`Docs/notes/options-spec.md`);
+  the PC overlay is for maps / stats. No raised level / money maximums (remove them from PS and MW).
+  Phantasy Star Plus first (`Patches/sms/PhantasyStar/`; stages 1-3 built: `OPTN` window, two pages), then
+  Golvellius Plus, then research for MW and GAW. Open before a release: ship a Plus BPS (like
   Golvellius Plus's `dist/`) or keep the profile out of the zip (its CRC32 changes with every patch build).
 - Built, not yet tried by the user: Golvellius Plus map page, the screen at full size on button 1 (+ the
   game's progress patches in both pictures; `golvellius-plus.md` "Map on the Pause screen").
