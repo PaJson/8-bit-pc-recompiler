@@ -206,8 +206,8 @@ static void save_config(void)
 {
     FILE *f = safe_fopen_w(s_ini, "w"); if (!f) return;   /* "<ini>.tmp", swapped in when complete */
     fprintf(f, "; Golvellius options (also in game: F1 / gamepad L1). 0 = original game.\n");
-    if (s_plus) fprintf(f, "; Golvellius Plus: TEXT FIXES, MAP FIXES, SWORD HIT FIX, SWORD REACH, CAVE DOWN SPEED, OVERWORLD SPEED,\n"
-                       ";   EASY CAVE ENTRY, KEEP GOLD and the multipliers are the ROM's own options (title -> OPTIONS), kept in the battery save\n");
+    if (s_plus) fprintf(f, "; Golvellius Plus: the game options and multipliers are the ROM's own (title -> OPTIONS, or Pause ->\n"
+                       ";   SAVE GAME -> OPTIONS), kept in the battery save\n");
     if (!s_plus) fprintf(f, "map_fixes      = %d     ; 1 = screen C5 gets its own room, screen H5 the right cave graphic (SMS Power bug fix)\n", s_mapfix_i);
     if (!s_plus) fprintf(f, "sword_hit_fix  = %d     ; 1 = every sword swing can hit (original: every other swing only stuns)\n", s_hitfix_i);
     if (!s_plus) fprintf(f, "remember_password = %d  ; 1 = passwords are saved with their maps: slot 0 = autosave, 1-5 = pad X / Y in Winkle's cave and on the password screen\n", s_pw_i);
@@ -218,7 +218,7 @@ static void save_config(void)
     if (!s_plus) fprintf(f, "gold_multiplier = %-4d ; gold dropped by enemies x0..x10 (1 = original; GOLD MAX still caps it)\n", s_gold_i);
     fprintf(f, "side_panel     = %d     ; widescreen window with a side panel: the surrounding screens, gold, power (F2 / pad R1)\n", s_panel_i);
     fprintf(f, "dungeon_map_whole = %d  ; dungeon map (side panel / MAP tab): 0 = the parts you have seen, 1 = the whole dungeon\n", gv_cave_reveal);
-    fprintf(f, "dina_2600      = %d    ; 1 = Dina pays 2600 gold instead of 150 (amount from Alianger's hack)\n", s_dina_i);
+    if (!s_plus) fprintf(f, "dina_2600      = %d    ; 1 = Dina pays 2600 gold instead of 150 (amount from Alianger's hack)\n", s_dina_i);
     fprintf(f, "teleport       = %d     ; MAP tab teleport: 0 off, 1 to visited screens, 2 to visited password caves\n", s_tp_i);
     if (!s_plus) fprintf(f, "sword_reach    = %d     ; sword hit area: 0 original, 1 = 4 pixels wider on every side, 2 = 8 pixels\n", s_reach_i);
     if (!s_plus) fprintf(f, "cave_down_fast = %d     ; top-down caves, moving down: 0 = original, 1 = 1.5x as fast (Alianger's idea), 2 = 2x\n", s_down_i);
@@ -284,7 +284,6 @@ static const HudOption k_mult_opts[] = {
 };
 /* Golvellius Plus: only what the ROM cannot do (the rest is on its title -> OPTIONS page) */
 static HudOption k_opts_plus[] = {
-    { "DINA'S PAYOUT",  k_dina,     2, &s_dina_i,   NULL, "What Dina pays." },
     { "MAP TELEPORT",   k_tp,       3, &s_tp_i,     NULL, "Teleport from the map: zoom a screen, then A." },
 };
 static bool s_music_dirty;
@@ -937,7 +936,7 @@ void gv_on_post_reset(void)
     load_config();
     if (s_plus) {                                     /* the ROM does these (its OPTIONS page) and has its own save slots */
         s_mapfix_i = s_hitfix_i = s_tfix_i = s_reach_i = s_down_i = s_pw_i = 0;
-        s_walk_i = s_easy_i = s_keep_i = 0;
+        s_walk_i = s_easy_i = s_keep_i = s_dina_i = 0;
         s_dealt_i = s_recv_i = s_gold_i = 1;
     }
     { extern void gv_slots_set_plus(bool on); gv_slots_set_plus(s_plus); }
