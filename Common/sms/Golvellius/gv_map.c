@@ -22,10 +22,8 @@
  * and not be (nearly) black. The overview uses 1/4-size cells (60 x 48) made from it. Called from
  * the engine overlay callback (hud_set_overlay) = once per presented frame, window mode only.
  * File <save dir>/<rom>.gvmap: "GVM3" + 182 visited flags + 182 full-size flags + per visited
- * screen the 60 x 48 cell (ARGB) and, if full, a PackBits-packed 240 x 192 picture (u32 length
- * first). GVM1 / GVM2 (62 x 44 cells of the frame incl. sprites, without the top metatile row;
- * GVM2 also has index 182) still load, converted; their screens get the full picture on the next
- * visit. Written when the HUD closes and at exit (not with SMS_NO_SAVE).
+ * screen the 60 x 48 cell (ARGB) and a PackBits-packed 240 x 192 picture (u32 length first). Any
+ * other or damaged file = an empty map. Written when the HUD closes and at exit (not with SMS_NO_SAVE).
  *
  * Menu page MAP (full screen inside): the arrows move a cursor (cyan) over the
  * map, the screen you are on blinks yellow; A / Enter shows the cursor's screen big (arrows = the
@@ -54,8 +52,6 @@ extern const char *glue_save_path(void);
 #define FH    192
 #define CW    60                   /* overview cell = 1/4 */
 #define CH    48
-#define OLD_CW 62                  /* GVM1/GVM2 cells: x 8..255 (the last 2 columns = the black edge), */
-#define OLD_CH 44                  /* y 16..191 (the top metatile row was missing) */
 #define MW    (COLS * CW)
 #define MH    (ROWS * CH)
 
@@ -181,41 +177,24 @@ static void map_load(void)
     char p[1100]; map_path(p, sizeof p);
     FILE *f = p[0] ? fopen(p, "rb") : NULL;
     if (!f) return;
-    char mg[4]; size_t ns = 0; int ver = 0;
-    if (fread(mg, 1, 4, f) == 4) {
-        if (!memcmp(mg, "GVM3", 4)) { ns = NSCR; ver = 3; }
-        else if (!memcmp(mg, "GVM2", 4)) { ns = NSCR + 1; ver = 2; }   /* + index 182 (start area) */
-        else if (!memcmp(mg, "GVM1", 4)) { ns = NSCR; ver = 1; }
-    }
-    uint8_t seen[NSCR + 1] = { 0 }, full[NSCR + 1] = { 0 };
-    bool ok = ns && fread(seen, 1, ns, f) == ns && (ver < 3 || fread(full, 1, ns, f) == ns);
+    char mg[4];
+    uint8_t seen[NSCR], full[NSCR];
+    bool ok = fread(mg, 1, 4, f) == 4 && !memcmp(mg, "GVM3", 4)
+           && fread(seen, 1, NSCR, f) == NSCR && fread(full, 1, NSCR, f) == NSCR;
     static uint8_t buf[FW * FH * 2];
-    for (int i = 0; ok && i < (int)ns; i++) {
+    for (int i = 0; ok && i < NSCR; i++) {
         if (!seen[i]) continue;
-        bool keep = i < NSCR;
         int cx = (i % COLS) * CW, cy = (i / COLS) * CH;
-        if (ver >= 3) {
-            for (int y = 0; y < CH && ok; y++) ok = fread(&s_map[(size_t)(cy + y) * MW + cx], 4, CW, f) == CW;
-        } else {                                    /* old cell: 62 x 44 of y 16..191 -> rows 4..47 */
-            for (int y = 0; y < OLD_CH && ok; y++) {
-                uint32_t row[OLD_CW];
-                ok = fread(row, 4, OLD_CW, f) == OLD_CW;
-                if (ok && keep) memcpy(&s_map[(size_t)(cy + 4 + y) * MW + cx], row, CW * 4);
-            }
-            for (int y = 0; y < 4 && keep; y++)     /* the missing top row: repeat the first one */
-                memcpy(&s_map[(size_t)(cy + y) * MW + cx], &s_map[(size_t)(cy + 4) * MW + cx], CW * 4);
-        }
-        if (keep) s_seen[i] = 1;
-        if (!ok || !full[i]) continue;
-        uint32_t n = 0;
-        ok = fread(&n, 4, 1, f) == 1 && n <= sizeof buf && fread(buf, 1, n, f) == n && unpack(buf, n, s_full[i], FW * FH);
-        s_has_full[i] = ok;
+        for (int y = 0; y < CH && ok; y++) ok = fread(&s_map[(size_t)(cy + y) * MW + cx], 4, CW, f) == CW;
+        uint32_t n = 0;                             /* every visited screen has its picture */
+        ok = ok && full[i] && fread(&n, 4, 1, f) == 1 && n <= sizeof buf && fread(buf, 1, n, f) == n
+             && unpack(buf, n, s_full[i], FW * FH);
+        s_seen[i] = s_has_full[i] = ok;
     }
-    if (!ok) {                                     /* damaged file: start empty */
+    if (!ok) {                                     /* another or damaged file: start empty */
         memset(s_seen, 0, sizeof s_seen); memset(s_has_full, 0, sizeof s_has_full);
         for (int i = 0; i < MW * MH; i++) s_map[i] = 0xFF000000u;
     }
-    else if (ver < 3) s_dirty = true;              /* write it in the new format */
     fclose(f);
     s_gen++;
 }
@@ -424,15 +403,8 @@ static void draw_zoom(uint32_t *fb, int w, int h, float bx, float by, float bw, 
         return;
     }
     if (img_idx != idx || img_src_gen != s_gen) {
-        if (s_has_full[idx]) {
-            const uint8_t *f = with_entrance(idx, s_full[idx]);
-            for (int i = 0; i < FW * FH; i++) img[i] = sms_argb(f[i]);
-        }
-        else {                                          /* old file: only the small cell, enlarged */
-            int cx = (idx % COLS) * CW, cy = (idx / COLS) * CH;
-            for (int y = 0; y < FH; y++)
-                for (int x = 0; x < FW; x++) img[y * FW + x] = s_map[(size_t)(cy + y / 4) * MW + cx + x / 4];
-        }
+        const uint8_t *f = with_entrance(idx, s_full[idx]);   /* (a visited screen always has its picture) */
+        for (int i = 0; i < FW * FH; i++) img[i] = sms_argb(f[i]);
         img_idx = idx; img_src_gen = s_gen; img_gen++;
     }
     if (hud_hires()) hud_image(HUD_SPACE_GAME, dx, dy, dw, dh, img, FW, FH, 0, 0, FW, FH, false, img_gen);

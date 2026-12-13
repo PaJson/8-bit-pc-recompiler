@@ -102,7 +102,7 @@ a vertical facing). Test: poke `LoadY` `$C0A6` / `LoadX` `$C0A7` after choosing 
 - After the title's button: START / OPTIONS; START -> the original NEW GAME / CONTINUE; CONTINUE ->
   PASSWORD / SAVE; PASSWORD -> the original LAST GAME / PASSWORD CONTINUE. Button 1 = select, button 2 =
   back (originally both selected). With a used slot the cursors start on CONTINUE / SAVE, the SAVE page on
-  the newest save (save number per slot, +40 word; 0 everywhere = old saves -> `LastSlot`).
+  the newest save (the highest save number, +40 word of each slot).
 - **Nothing of the title is reloaded**: its unpacking (`$2749`) turns the frame interrupt off (`$0114`, reg 1
   `$82`), which freezes the music. The menus replace only name-table rows 20-23 (`$3D00-$3DFF`, saved to
   `TitleRows` by VRAM reads with `$0208` delays, written back on the way back, then `jp $27AE` = the title's
@@ -162,8 +162,8 @@ a vertical facing). Test: poke `LoadY` `$C0A6` / `LoadX` `$C0A7` after choosing 
   DOWN SPEED, OVERWORLD SPEED, KEEP GOLD; page 1 = GOLD DROPS, DAMAGE DEALT, DAMAGE RECEIVED (0X..10X). Row 20
   = PAGE (left / right / button 1 flips). Up / down = row, left = previous value, right / button 1 = next,
   button 2 = save + back. '*' after each original value, legend row 23; no RESET TO DEFAULTS (user's choice).
-- Stored at `$8010` (`OPT_N` bytes) + check byte (sum xor `$5A`); older 9- / 10-byte blocks still load
-  (newer options at their defaults), an out-of-range value resets only its option. Loaded once at the first
+- Stored at `$8010` (`OPT_N` bytes) + check byte (sum xor `$5A`); a missing or damaged block = the
+  defaults, an out-of-range value resets only its option. Loaded once at the first
   frame wait after power-on (`PlayTick` -> `OptLoad`), so the intro demo uses them too.
 - ROM-side notes: OVERWORLD SPEED `Hook_Step` -> `StepH`: with steps left (`StepLeft`, refilled from
   `OptWalk` on the frame's last pass; `StepFlags` bit 1 = the 1.5X phase) `Step_Again` = `call Leave16 ; pop

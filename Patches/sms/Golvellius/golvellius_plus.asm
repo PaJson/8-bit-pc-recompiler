@@ -66,15 +66,14 @@
 ;
 ; Battery RAM (8 KB is enough; a real board needs battery RAM, emulators and flash carts have it):
 ;   $8000 "GVPLUS", format 1, slot loaded last
-;   $8010 the options (OptVals, 10 bytes: the index of each chosen value), $801A their check byte
-;     (sum xor $5A); missing / damaged / out of range = the defaults; a block saved by level 4 (9
-;     options, check byte $8019) is still read (OVERWORLD SPEED then 1X)
+;   $8010 the options (OptVals, OPT_N = 11 bytes: the index of each chosen value), $801B their check
+;     byte (sum xor $5A); missing / damaged / out of range = the defaults
 ;   $8300 + 64 * n  slot n's map: +0 $A5, +1 the screens seen (23 bytes), +24 the caves entered (23),
-;     +47 check byte (sum xor $5A); missing = an empty map (a slot saved before the map existed)
+;     +47 check byte (sum xor $5A); missing / damaged = an empty map
 ;   $8100 + 64 * n  slot n (0 = AUTO, 1-5): +0 $A5 = used, +1 screen, +2 hero y, +3 hero x,
 ;     +4 play time (frames, seconds, minutes BCD, hours BCD), +8 $C84C (screen tile-set flag),
 ;     +9 $C817, +10 $C839-$C84B (19), +29 $C86E-$C878 (11), +40 save number (word: the highest
-;     = the newest save; 0 = saved before save numbers existed), +42..+62 0, +63 checksum
+;     = the newest save), +42..+62 0, +63 checksum
 
 .MEMORYMAP
 DEFAULTSLOT 2
@@ -1296,8 +1295,7 @@ SaveSlot:                        ; A = slot, B = hero y, C = x, D = start screen
     call Stub_Sram
     jp SaveMap
 
-; A = the newest save slot (the highest save number; slots saved before save numbers existed have 0:
-; then the slot loaded last if it is used, else the first used one); carry = no slot is used.
+; A = the newest save slot (the highest save number); carry = no slot is used.
 ; Tmp+11 = the highest save number. Uses SlotBuf, Tmp+10..+13.
 FindNewest:
     call SramPrepare             ; (LastSlot; a battery RAM without our header gets one)
@@ -1330,22 +1328,10 @@ FindNewest:
     cp 6
     jr c,@slot
     ld a,(Tmp+10)
-    inc a
+    cp $FF
     scf
     ret z                        ; none
-    ld hl,(Tmp+11)
-    ld a,h
-    or l
-    jr nz,@have
-    ld a,(LastSlot)              ; only old saves: the slot loaded last, if it is used
-    push af
-    call ReadSlot
-    pop bc
-    ld a,b
-    ret nc
-@have:
-    ld a,(Tmp+10)
-    or a
+    or a                         ; carry clear
     ret
 
 ; $3ED3 OVERWORLD SPEED: the hero's 1-pixel step (one of $3D8F / $3E06 / $3E49 / $3E8E, each with the
@@ -3563,7 +3549,7 @@ HintPart:                        ; HL -> glyph: each line rotated right by HintS
     djnz @line
     ret
 
-; --- OPTIONS: battery RAM $8010-$8017 = OptVals, $8018 = check byte ---
+; --- OPTIONS: battery RAM $8010 = OptVals (OPT_N bytes), then their check byte ---
 OptDefaults: .DB 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0     ; the original game
 OptCount:    .DB 2, 2, 2, 3, 3, 2, 11, 11, 11, 3, 3  ; number of values
 OptKinds:    .DB 0, 0, 0, 1, 1, 0, 2, 2, 2, 1, 1     ; 0 OFF / ON, 1 a name from OptNames, 2 0X..10X
@@ -3590,37 +3576,11 @@ OptLoad:                         ; battery RAM -> OptVals; missing, damaged or o
     ld de,Tmp
     ld bc,OPT_N+1
     call Stub_Sram
-    ld c,OPT_N                   ; OPT_N options + check byte, else an older block (10 = before EASY CAVE
-@try:                            ; ENTRY, 9 = before OVERWORLD SPEED)
     ld hl,Tmp
-    ld b,c
-    call OptSumB
-    ld e,c
-    ld d,0
-    ld hl,Tmp
-    add hl,de
+    call OptSum
+    ld hl,Tmp+OPT_N
     cp (hl)
-    jr z,@found
-    dec c
-    ld a,c
-    cp OPT_N-2
-    jr nc,@try
-    jr @def
-@found:                          ; the options newer than the block: their defaults
-    ld a,c
-    cp OPT_N
-    jr nc,@valid
-    ld e,c
-    ld d,0
-    ld hl,OptDefaults
-    add hl,de
-    ld a,(hl)
-    ld hl,Tmp
-    add hl,de
-    ld (hl),a
-    inc c
-    jr @found
-@valid:
+    jr nz,@def                   ; missing or damaged
     ld hl,Tmp
     ld de,OptCount
     ld bc,OptDefaults
@@ -4506,7 +4466,7 @@ LoadSlot:                        ; SlotBuf (valid) -> the game's RAM, then LAST 
     ld de,$C86E
     ld bc,11
     ldir
-    ld a,(SaveCur)               ; the slot's map (an older slot: none, the map starts empty)
+    ld a,(SaveCur)               ; the slot's map (missing / damaged: the map starts empty)
     call LoadMap
     ld a,1
     ld (LoadPending),a
