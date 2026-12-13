@@ -31,7 +31,8 @@ comments in `ps_qol.ini.sample`. RAM / ROM facts are in `phantasy-star.md`, maps
   an `all8` pattern in `ps_find_hooks.py`) at each `sbc`: no subtraction, carry clear, so the check passes
   and the old amount is stored again. Test env `PS_PAY_LOG=1`; test with `ps_scenario.py --npc` runs and a
   poke of `$C4E0` to 0 (fees 280 / 400 / 1000 are paid in `--npc 104:130` / `130:156`).
-- **DAMAGE DEALT / RECEIVED** x0, x0.25 .. x10 (ini `damage_dealt`, `damage_received`): HP is lowered in
+- **DAMAGE DEALT / RECEIVED** x0, x1, x2, x4, x8 (ini `damage_dealt`, `damage_received`; the steps of PS
+  Plus's DAMAGE OUT / IN): HP is lowered in
   exactly two places, both `add a,(ix+1)` with A = 256 - damage, ix = the target: LABEL_125E (Rev A `$1268`;
   party attacks LABEL_121D + party attack magic, e.g. `$1EC6`) and LABEL_15C2 (enemy attacks LABEL_1579 /
   15B2 + enemy magic LABEL_1443 / 1505). Hook `ps_damage` (group "damage") does the add with the scaled

@@ -68,6 +68,34 @@ def moved_inc(src):
     return '\n'.join(out) + '\n'
 
 
+# The player-menu window (bank 27 $BB8B, 6 x 11 tiles of 2 bytes: frame, STAS, blank, MAGC, blank, ITEM,
+# blank, SRCH, blank, SAVE, frame) becomes 6 x 13 with a blank row and OPTN before the bottom frame.
+MENU_PIC = 27 * 0x4000 + 0x3B8B
+OPTN = bytes([0xD9, 0x10, 0xDA, 0x10, 0xDE, 0x10, 0xD8, 0x10])     # "OPTN" in the game's font
+
+
+def menu_inc(src):
+    """MenuPicture (13 rows) and the frame tiles of the window as FRAME_* defines, from the ROM"""
+    rows = [bytes(src[MENU_PIC + 12 * y:MENU_PIC + 12 * y + 12]) for y in range(11)]
+    blank, last = rows[2], rows[9]
+    if blank[2:10] != bytes([0xC0, 0x10] * 4) or last[2:10] != bytes([0xDD, 0x10, 0xCB, 0x10, 0xE0, 0x10, 0xCF, 0x10]):
+        raise SystemExit('player-menu window: unexpected tiles')
+    pic = rows[:10] + [blank, last[:2] + OPTN + last[10:], rows[10]]
+    top, side, bot = rows[0], rows[1], rows[10]
+    if top[11] != top[1] | 2 or side[11] != side[1] | 2 or bot[11] != bot[1] | 2:
+        raise SystemExit('player-menu window: unexpected frame')
+    out = ['.DEFINE FRAME_TL $%02X' % top[0], '.DEFINE FRAME_H $%02X' % top[2], '.DEFINE FRAME_TR $%02X' % top[10],
+           '.DEFINE FRAME_ATTR_TOP $%02X' % top[1],
+           '.DEFINE FRAME_L $%02X' % side[0], '.DEFINE FRAME_ATTR_L $%02X' % side[1],
+           '.DEFINE FRAME_R $%02X' % side[10], '.DEFINE FRAME_ATTR_R $%02X' % side[11],
+           '.DEFINE FRAME_BL $%02X' % bot[0], '.DEFINE FRAME_B $%02X' % bot[2], '.DEFINE FRAME_BR $%02X' % bot[10],
+           '.DEFINE FRAME_ATTR_BOTTOM $%02X' % bot[1],
+           '.BANK 32 SLOT 2', '.SECTION "menu_picture" FREE', 'MenuPicture:']
+    out += ['    .DB ' + ','.join('$%02X' % v for v in r) for r in pic]
+    out.append('.ENDS')
+    return '\n'.join(out) + '\n'
+
+
 def find_rom():
     for dp, dn, fn in os.walk(os.path.join(ROOT, 'ROMs')):
         if os.path.basename(dp) in ('Patches', 'Patched'): dn[:] = []; continue
@@ -98,7 +126,7 @@ def main(argv):
     wla, link = ensure_wla()
     os.makedirs(OUT_DIR, exist_ok=True)
     open(os.path.join(OUT_DIR, 'background.sms'), 'wb').write(src + b'\xFF' * (SIZE - len(src)))
-    open(os.path.join(OUT_DIR, 'moved.inc'), 'w').write(moved_inc(src))
+    open(os.path.join(OUT_DIR, 'moved.inc'), 'w').write(moved_inc(src) + menu_inc(src))
     shutil.copyfile(os.path.join(SRC_DIR, ASM), os.path.join(OUT_DIR, ASM))
     run([wla, '-o', 'psplus.o', ASM], cwd=OUT_DIR)
     open(os.path.join(OUT_DIR, 'link.txt'), 'w').write('[objects]\npsplus.o\n')

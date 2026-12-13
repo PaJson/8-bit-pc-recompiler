@@ -6,7 +6,7 @@
 ; MULTIPLIERS page
 exp_multiplier     = 1      ; battle EXP reward multiplier, 0..100 (0 = none; capped so no character overflows 65535 EXP)
 meseta_multiplier  = 1      ; battle Meseta reward multiplier, 0..100 (0 = none; money still tops out at 65535)
-damage_dealt       = 1      ; damage the party deals: 0, 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 5 or 10 (1 = original)
+damage_dealt       = 1      ; damage the party deals: 0, 1, 2, 4 or 8 (1 = original)
 damage_received    = 1      ; damage the party takes: same steps, 1 = original, 0 = invincible
 max_level          = 30     ; highest level: 30 (original) or 99 (stats grow to 255); not Korea
 max_meseta         = 65535  ; most meseta you can hold: 65535 (original) or 9999999; not Korea

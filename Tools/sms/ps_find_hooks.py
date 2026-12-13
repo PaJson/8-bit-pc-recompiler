@@ -129,6 +129,11 @@ GROUPS = [
     ("money", [
         ("ps_pay", "all8 2a e0 c4 b7 ed 52", 4, 2),
     ]),
+    # Phantasy Star Plus (Patches/sms/PhantasyStar) turns each `or a ; sbc hl,de` into `call Stub_Pay`
+    # (its FREE SHOPS option): hook that call; ps_pay then only tops up MAX MESETA (returns 0).
+    ("money (Plus)", [
+        ("ps_pay", "all8 2a e0 c4 cd .. ..", 3, 3),
+    ]),
     # The 2.5 retranslation reads the buttons through its own `call $3F09 ; nop ; nop ; jp z,loop`
     # (mask by game mode): same hook on that call (it only reads Ctrl_1_pressed).
     ("battle (2.5)", [
