@@ -12,6 +12,8 @@
 ;   everything as in the original.
 ; Stage 3: a second OPTIONS page (the cursor runs over from one page to the other) and WALK SPEED,
 ;   RUN AWAY, BUG FIXES (the Air Castle and the ship soft locks); EXPERIENCE and MESETA up to X100.
+; Stage 4: the four pages and value lists all our games share (Docs/notes/options-spec.md): a title
+;   in the top frame, a PAGE row (Left / Right turns the page), X0.5 and X6, MESETA is now MONEY.
 ;
 ; Memory: banks 0 and 1 are always in slots 0 / 1 ($0000-$7FFF), slot 2 ($8000-$BFFF) is switched
 ; by the game (register $FFFF, readable in the RAM mirror) and also shows the battery RAM when
@@ -90,16 +92,18 @@ SLOT 2 $8000 $4000
 ; --- our settings, inside the save block ($C300-$C6FF is copied to / from the save slot) ----------
 ; $C4EA-$C4EF are never used by the game (RESEARCH.md: no reference in the ROM, no write in the
 ; 56 test scenarios). Cleared by New Game (LABEL_5E8 clears $C300-$C6FF). 0 = original everywhere.
-; DAMAGE OUT / IN store 0-4 = X1, X2, X4, X8, X0; EXPERIENCE and MESETA 0-8 = X1, X2, X4, X8, X10,
-; X25, X50, X100, X0.
+; DAMAGE OUT / IN store 0-7 = X1, X2, X4, X6, X8, X10, X0, X0.5; EXPERIENCE and MONEY 0-10 = X1, X2,
+; X4, X6, X8, X10, X25, X50, X100, X0, X0.5.
 .DEFINE OptByte0 $C4EA   ; bits 0-5 free (stage 2 kept EXPERIENCE / MESETA here), 6-7 BATTLES
                          ; (NORMAL / DOUBLE / NONE / HALF)
 .DEFINE OptByte1 $C4EB   ; bits 0-2 DAMAGE OUT, 3-5 DAMAGE IN, 6 FREE SHOPS, bit 7 free
 .DEFINE OptByte2 $C4EC   ; bits 0-1 WALK SPEED (X1 / X2 / X4), 2 RUN AWAY, 3 BUG FIXES, 4-7 free
-.DEFINE OptByte3 $C4ED   ; bits 0-3 EXPERIENCE, 4-7 MESETA
+.DEFINE OptByte3 $C4ED   ; bits 0-3 EXPERIENCE, 4-7 MONEY
                          ; $C4EE-$C4EF: free for the next stages
-.DEFINE MULT_X0  4       ; the stored value of X0 (DAMAGE OUT / IN)
-.DEFINE N_REWARD 9       ; EXPERIENCE / MESETA values
+.DEFINE MULT_X0    6     ; the stored values of X0 and X0.5 (DAMAGE OUT / IN)
+.DEFINE MULT_HALF  7
+.DEFINE REW_HALF   10    ; the stored value of X0.5 (EXPERIENCE / MONEY)
+.DEFINE N_REWARD   11    ; EXPERIENCE / MONEY values
 .DEFINE OPT_RUN   $04    ; OptByte2: RUN AWAY = ALWAYS
 .DEFINE OPT_FIXES $08    ; OptByte2: BUG FIXES = YES
 
@@ -107,14 +111,18 @@ SLOT 2 $8000 $4000
 ; $DE96-$DFFB is never used by the game: ours.
 .DEFINE MenuBuf  $DE96   ; what the player menu covers: 6 x 15 tiles = 180 bytes ($DE96-$DF49)
 .DEFINE MENU_ROWS 13     ; 6 entries (15 with a seventh one)
-.DEFINE OptSel   $DF4A   ; the row of the OPTIONS cursor
+.DEFINE OptRow   $DF4A   ; the OPTIONS cursor's row on the page (OPT_PAGE = the PAGE row)
 .DEFINE OptBlink $DF4B   ; its blink counter
 .DEFINE RowBuf   $DF4C   ; one OPTIONS window row being built (42 bytes, $DF4C-$DF75)
 .DEFINE RandomBattle $DF76 ; 1 while a random battle is set up (EXPERIENCE / MESETA apply), else 0
-                         ; $DF77-$DFFB: free
+.DEFINE HalfExp  $DF77   ; X0.5: the half (0 / 1) carried to the next reward
+.DEFINE HalfMeseta $DF78
+.DEFINE PageEnd  $DF79   ; while a page is drawn: the first option after it
+.DEFINE OptPage  $DF7A   ; the page shown (0 ...)
+                         ; $DF7B-$DFFB: free
 ; Borrowed while the OPTIONS window is open: the buffers of the windows the other menu entries open
 ; (magic $DB74, items $DC04, character choice $DDA8), all closed again by then.
-.DEFINE OptBuf   $DB74   ; what the OPTIONS window covers: OPT_ROWS x 42 bytes (13 rows: $DB74-$DD95;
+.DEFINE OptBuf   $DB74   ; what the OPTIONS window covers: OPT_ROWS x 42 bytes (12 rows: $DB74-$DD6B;
                          ; up to 16 rows end before $DE14)
 
 ; the routines in bank 32 that the fixed banks call through Stub_Far (A = one of these)
@@ -129,11 +137,13 @@ SLOT 2 $8000 $4000
 .DEFINE FAR_MESETA   8               ; MESETA
 
 ; --- the OPTIONS window (name table at $3800, VRAM write address $7800 + row * 64 + column * 2) ----
-.DEFINE N_OPT     9                       ; options in this stage
-.DEFINE OPT_PAGE  6                       ; options per page (two pages)
+.DEFINE N_OPT     9                       ; options in this stage (PageStart: which page has which)
+.DEFINE OPT_PAGE  4                       ; option rows of the window: as many as the longest page has
+.DEFINE N_PAGE    4                       ; pages (a power of two: turning the page wraps with and)
 .DEFINE OPT_SPACING 2                     ; rows per option: the game's font fills its 8 pixels, so its
                                           ; menus leave a blank row between entries (1 = the mockup)
-.DEFINE OPT_ROWS  (OPT_PAGE - 1) * OPT_SPACING + 3
+.DEFINE OPT_ROWS  (OPT_PAGE - 1) * OPT_SPACING + 6   ; + the frames, the PAGE row and a blank row
+                                                     ; below the title and above PAGE
 .DEFINE OPT_W     21                      ; tiles: frame, 10 label, 2 gap, 7 value, frame
 .DEFINE OPT_VRAM  $7800 + 1 * 64 + 9 * 2  ; row 1, column 9 (the player menu is at columns 1-6)
 .DEFINE CURSOR    $F0                     ; the game's menu cursor tile (LABEL_2E62)
@@ -153,7 +163,7 @@ MAP "-" = $EA
 .SECTION "id_block" FORCE
     .DB "PHANTASY STAR PLUS", 0
     .DB 1                           ; format
-    .DB 3                           ; level = the stage built
+    .DB 4                           ; level = the stage built
 .ENDS
 
 ; the moved code and data, and the tiles of the player-menu window with OPTN (generated from the
@@ -650,9 +660,9 @@ CopyToVramNow:                       ; HL = source, DE = VRAM write address, B r
 .ENDS
 
 ; DAMAGE OUT / IN, for add a,(ix+1) with A = 256 - damage and IX = the target's record: the party
-; $C400-$C43F (DAMAGE IN), the enemies $C440-$C4BF (DAMAGE OUT). As the PC option: X2 / X4 / X8 =
-; damage x N, 255 at most; X0 leaves the HP as it is (A = HP, carry set: the game stores it). Then
-; the game's own `jr c` / 0 HP handling follows.
+; $C400-$C43F (DAMAGE IN), the enemies $C440-$C4BF (DAMAGE OUT). X2 ... X10 = damage x N, 255 at
+; most; X0.5 = half, rounded up (a hit of 1 stays 1); X0 leaves the HP as it is (A = HP, carry set:
+; the game stores it). Then the game's own `jr c` / 0 HP handling follows.
 .SECTION "far_damage" FREE
 Far_Damage:
     or a
@@ -684,15 +694,30 @@ Far_Damage:
     jr z, @plain                     ; X1
     cp MULT_X0
     jr z, @none
-    jr nc, @plain                    ; (not stored by the menu: as the original)
-    ld b, a                          ; B = doublings
+    cp MULT_HALF
+    jr z, @half
+    ld l, a
+    ld h, 0
+    push de
+    ld de, DamageFactors
+    add hl, de
+    pop de
+    ld b, (hl)                       ; B = the factor
     ld a, c
-    neg                              ; A = damage (1-255)
--   add a, a
+    neg
+    ld c, a                          ; C = damage (1-255)
+    xor a
+-   add a, c
     jr c, +
     djnz -
     jr @apply
 +   ld a, $FF                        ; 255 at most
+    jr @apply
+@half:
+    ld a, c
+    neg
+    srl a
+    adc a, 0                         ; (damage + 1) / 2
 @apply:
     neg
     pop bc
@@ -713,14 +738,19 @@ Far_Damage:
 @orig:
     add a, (ix+1)
     ret
+
+DamageFactors:                       ; by stored value, below X0
+    .DB 1, 2, 4, 6, 8, 10
 .ENDS
 
-; EXPERIENCE and MESETA x1 / 2 / 4 / 8 / 10 / 25 / 50 / 100 (65535 at most, as the game's own 16-bit
-; values) or x0, for ld (CurrentBattle_EXPReward),hl / ld (BattleMeseta),hl with HL = the reward; only
-; in random battles (RandomBattle), the set battles keep theirs. Meseta 0 is a battle without a chest
-; (unless the enemy drops an item), as in the original. Keeps DE.
+; EXPERIENCE and MONEY x1 / 2 / 4 / 6 / 8 / 10 / 25 / 50 / 100 (65535 at most, as the game's own
+; 16-bit values), x0 or x0.5, for ld (CurrentBattle_EXPReward),hl / ld (BattleMeseta),hl with HL =
+; the reward; only in random battles (RandomBattle), the set battles keep theirs. Meseta 0 is a
+; battle without a chest (unless the enemy drops an item), as in the original. X0.5 carries the
+; half to the next reward, so two rewards of 1 give 1. Keeps DE.
 .SECTION "far_rewards" FREE
 Far_StoreExp:
+    ld bc, HalfExp
     ld a, (RandomBattle)
     or a
     ld a, (OptByte3)
@@ -729,6 +759,7 @@ Far_StoreExp:
     ret
 
 Far_StoreMeseta:
+    ld bc, HalfMeseta
     ld a, (RandomBattle)
     or a
     ld a, (OptByte3)
@@ -741,12 +772,14 @@ Far_StoreMeseta:
     ret
 
 RewardFactors:
-    .DB 1, 2, 4, 8, 10, 25, 50, 100, 0
+    .DB 1, 2, 4, 6, 8, 10, 25, 50, 100, 0
 
-ScaleReward:                         ; HL x the factor of value A bits 0-3 (65535 at most); keeps DE
-    and $0F
+ScaleReward:                         ; HL x the factor of value A bits 0-3 (65535 at most); BC = the
+    and $0F                          ; reward's carried half; keeps DE
     cp N_REWARD
     ret nc                           ; (not stored by the menu: as the original)
+    cp REW_HALF
+    jr z, @half
     push de
     ex de, hl                        ; DE = the reward
     ld l, a
@@ -769,6 +802,19 @@ ScaleReward:                         ; HL x the factor of value A bits 0-3 (6553
     ret
 @max:
     ld hl, $FFFF
+    pop de
+    ret
+@half:                               ; (reward + carried half) / 2, the remainder is carried on
+    push de
+    ld a, (bc)
+    ld e, a
+    ld d, 0
+    add hl, de                       ; 17 bits: rr h takes the carry in
+    rr h
+    rr l
+    ld a, d
+    rla
+    ld (bc), a
     pop de
     ret
 .ENDS
@@ -899,20 +945,33 @@ Far_ShipDone:
 .DEFINE OPT_SIZE 10
 
 .SECTION "options_data" FREE
-OptionTable:                         ; page 1: battles
+OptionTable:                         ; page 1: multipliers
     OPTION TxtExp,     OptByte3, 0, $0F, N_REWARD, ValReward
-    OPTION TxtMeseta,  OptByte3, 4, $0F, N_REWARD, ValReward
+    OPTION TxtMoney,   OptByte3, 4, $0F, N_REWARD, ValReward
+    OPTION TxtDmgOut,  OptByte1, 0, $07, 8, ValMult
+    OPTION TxtDmgIn,   OptByte1, 3, $07, 8, ValMult
+                                     ; page 2: travel
+    OPTION TxtWalk,    OptByte2, 0, $03, 3, ValWalk
     OPTION TxtBattles, OptByte0, 6, $03, 4, ValBattles
     OPTION TxtRun,     OptByte2, 2, $01, 2, ValRun
-    OPTION TxtDmgOut,  OptByte1, 0, $07, 5, ValMult
-    OPTION TxtDmgIn,   OptByte1, 3, $07, 5, ValMult
-                                     ; page 2
-    OPTION TxtWalk,    OptByte2, 0, $03, 3, ValWalk
+                                     ; page 3: helpers
     OPTION TxtShops,   OptByte1, 6, $01, 2, ValNoYes
+                                     ; page 4: extras
     OPTION TxtFixes,   OptByte2, 3, $01, 2, ValNoYes
 
+PageStart:  .DB 0, 4, 7, 8, N_OPT   ; the first option of each page, and the end of the last one
+PageTitle:  .DW TxtMult, TxtTravel, TxtHelp, TxtExtras
+TxtMult:    .DB 13                  ; in the top frame: length, text
+            .ASC " MULTIPLIERS "
+TxtTravel:  .DB 8
+            .ASC " TRAVEL "
+TxtHelp:    .DB 9
+            .ASC " HELPERS "
+TxtExtras:  .DB 8
+            .ASC " EXTRAS "
+
 TxtExp:     .ASC "EXPERIENCE"
-TxtMeseta:  .ASC "MESETA    "
+TxtMoney:   .ASC "MONEY     "
 TxtBattles: .ASC "BATTLES   "
 TxtRun:     .ASC "RUN AWAY  "
 TxtDmgOut:  .ASC "DAMAGE OUT"
@@ -920,13 +979,15 @@ TxtDmgIn:   .ASC "DAMAGE IN "
 TxtWalk:    .ASC "WALK SPEED"
 TxtShops:   .ASC "FREE SHOPS"
 TxtFixes:   .ASC "BUG FIXES "
-TxtPage1:   .ASC " 1 OF 2 "              ; in the bottom frame (the font has no slash)
-TxtPage2:   .ASC " 2 OF 2 "
+TxtPage:    .ASC "PAGE"                  ; the last row: PAGE ... n OF 4
+TxtOf:      .ASC " 1 OF 4"               ; the 1 is replaced
 
-; Right goes up, Left goes down; from the highest value Right wraps round to the lowest
-ValMult:    .ASC "     X1", "     X2", "     X4", "     X8", "     X0"
-ValReward:  .ASC "     X1", "     X2", "     X4", "     X8", "    X10", "    X25", "    X50", "   X100"
-            .ASC "     X0"
+; the original first, then upward, the values below it last: Right goes up, Left goes down, and the
+; list wraps round, so the original sits between the two directions
+ValMult:    .ASC "     X1", "     X2", "     X4", "     X6", "     X8", "    X10", "     X0"
+            .ASC "   X0.5"
+ValReward:  .ASC "     X1", "     X2", "     X4", "     X6", "     X8", "    X10", "    X25", "    X50"
+            .ASC "   X100", "     X0", "   X0.5"
 ValNoYes:   .ASC "     NO", "    YES"
 ValBattles: .ASC " NORMAL", " DOUBLE", "   NONE", "   HALF"
 ValRun:     .ASC " NORMAL", " ALWAYS"
@@ -940,15 +1001,10 @@ OptionsMenu:
     ld bc, OPT_ROWS << 8 | (OPT_W * 2)
     call CopyFromVram
     xor a
-    ld (OptSel), a
+    ld (OptRow), a
+    ld (OptPage), a
     ld (OptBlink), a
     ld de, OPT_VRAM                  ; draw it one row per frame, as the game's windows open
-    ld a, FRAME_TL
-    ld b, FRAME_H
-    ld c, FRAME_TR
-    ld l, FRAME_ATTR_TOP
-    call BuildFrameRow
-    call DrawRow
     call DrawPage
 
 @loop:
@@ -957,39 +1013,51 @@ OptionsMenu:
     call DrawCursor
     ld a, (Ctrl_1_pressed)
     bit 4, a                         ; button 1: close
-    jr nz, @close
+    jp nz, @close
     ld c, a
-    and $03                          ; up / down: another row, past the end of a page the other page
-    jr z, @value
+    and $03                          ; up / down: the page's options and the PAGE row, round
+    jp z, @value
     ld a, FRAME_L                    ; take the cursor off the old row
     call PutCursorTile
-    call SelPage
-    ld b, a                          ; B = the page before
-    ld a, (OptSel)
+    call PageCount
+    ld b, a                          ; B = options on this page
+    ld a, (OptRow)
     bit 0, c
-    jr z, +
-    sub 1
-    jr nc, ++
-    ld a, N_OPT - 1
-    jr ++
-+   inc a
-    cp N_OPT
-    jr c, ++
+    jr z, @down
+    or a
+    jr z, @toPage                    ; up from the first option
+    cp OPT_PAGE
+    jr z, @toLast
+    dec a
+    jr @move
+@down:
+    cp OPT_PAGE
+    jr z, @toFirst
+    inc a
+    cp b
+    jr c, @move
+@toPage:
+    ld a, OPT_PAGE
+    jr @move
+@toLast:
+    ld a, b
+    dec a
+    jr @move
+@toFirst:
     xor a
-++  ld (OptSel), a
+@move:
+    ld (OptRow), a
     xor a
     ld (OptBlink), a                 ; the cursor shows at once on the new row
-    call SelPage
-    cp b
-    jr z, @loop
-    ld de, OPT_VRAM + 64             ; the other page: its rows and page mark, one row per frame
-    call DrawPage
-    jr @loop
+    jp @loop
 @value:
     ld a, c
     and $2C                          ; left, right, button 2: change the value
-    jr z, @loop
-    ld a, (OptSel)
+    jp z, @loop
+    ld a, (OptRow)
+    cp OPT_PAGE
+    jr z, @turn
+    call SelOption
     call OptionDesc                  ; IX = the option
     call GetValue                    ; A = value
     bit 2, c
@@ -1006,7 +1074,21 @@ OptionsMenu:
     dec a
 +   call SetValue
     call DrawValue
-    jr @loop
+    jp @loop
+@turn:                               ; on PAGE: left = the page before, else the next one
+    ld a, (OptPage)
+    bit 2, c
+    jr nz, +
+    inc a
+    jr ++
++   dec a
+++  and N_PAGE - 1
+    ld (OptPage), a
+    ld de, OPT_VRAM                  ; title, rows and page number, one row per frame
+    call DrawPage
+    xor a
+    ld (OptBlink), a
+    jp @loop
 
 @close:
     ld a, FRAME_L                    ; no cursor in the picture we put back
@@ -1017,27 +1099,58 @@ OptionsMenu:
     call CopyToVramAnimated
     ret
 
-; the window's rows from row 1 (DE = its VRAM address): the options of the cursor's page with blank
-; rows between them, then the bottom frame with the page mark; one row per frame
+; the whole window (DE = its VRAM address): the top frame with the page's title, the page's options
+; with blank rows between them, the PAGE row, the bottom frame; one row per frame
 DrawPage:
+    ld a, FRAME_TL
+    ld b, FRAME_H
+    ld c, FRAME_TR
+    ld l, FRAME_ATTR_TOP
+    call BuildFrameRow
+    push de
+    ld a, (OptPage)
+    add a, a
+    ld e, a
+    ld d, 0
+    ld hl, PageTitle
+    add hl, de
+    ld e, (hl)
+    inc hl
+    ld d, (hl)                       ; DE = the title
+    ld a, (de)
+    ld b, a
+    inc de
+    ld hl, RowBuf + 2 * 2            ; after the corner and one piece of frame
+    call PutText
+    pop de
+    call DrawRow
+    call BuildBlankRow
+    call DrawRow
+    call PageCount
+    ld b, a
     call SelPage                     ; A = the page's first option
+    ld c, a
+    add a, b
+    ld (PageEnd), a
+    ld a, c
     ld b, OPT_PAGE
 @row:
     push bc
     push af
     push de                          ; DE = the next window row in VRAM
-    cp N_OPT
+    ld hl, PageEnd
+    cp (hl)
     jr nc, +
     call BuildOptionRow
     jr ++
-+   call BuildBlankRow               ; (the second page has fewer options)
++   call BuildBlankRow               ; (a shorter page)
 ++  pop de
     call DrawRow
     pop af
     pop bc
 .IF OPT_SPACING == 2
     dec b
-    jr z, @bottom
+    jr z, @pageRow
     push bc                          ; a blank row between two options, as in the game's menus
     push af
     call BuildBlankRow
@@ -1050,40 +1163,75 @@ DrawPage:
     inc a
     djnz @row
 .ENDIF
-@bottom:
+@pageRow:
+    call BuildBlankRow
+    call DrawRow
+    call BuildBlankRow
+    push de
+    ld de, TxtPage
+    ld hl, RowBuf + 1 * 2
+    ld b, 4
+    call PutText
+    ld de, TxtOf
+    ld hl, RowBuf + 13 * 2           ; in the value column
+    ld b, 7
+    call PutText
+    ld a, (OptPage)
+    add a, $C2                       ; the digit: "1" is tile $C2
+    ld (RowBuf + 14 * 2), a
+    pop de
+    call DrawRow
     ld a, FRAME_BL
     ld b, FRAME_B
     ld c, FRAME_BR
     ld l, FRAME_ATTR_BOTTOM
     call BuildFrameRow
-    push de
-    call SelPage
-    ld de, TxtPage1
-    or a
-    jr z, +
-    ld de, TxtPage2
-+   ld hl, RowBuf + (OPT_W - 9) * 2  ; at the right, before the corner
-    ld b, 8
-    call PutText
-    pop de
     call DrawRow
     ret
 
-; A = the first option of the cursor's page
+; A = the first option of the page shown
 SelPage:
-    ld a, (OptSel)
-    cp OPT_PAGE
-    ld a, 0
-    ret c
-    ld a, OPT_PAGE
+    push hl
+    push de
+    ld a, (OptPage)
+    ld e, a
+    ld d, 0
+    ld hl, PageStart
+    add hl, de
+    ld a, (hl)
+    pop de
+    pop hl
     ret
 
-; A = the cursor's row on its page
+; A = the number of options on the page shown
+PageCount:
+    push hl
+    push de
+    ld a, (OptPage)
+    ld e, a
+    ld d, 0
+    ld hl, PageStart + 1
+    add hl, de
+    ld a, (hl)
+    dec hl
+    sub (hl)
+    pop de
+    pop hl
+    ret
+
+; A = the option under the cursor (not on the PAGE row)
+SelOption:
+    push bc
+    call SelPage
+    ld b, a
+    ld a, (OptRow)
+    add a, b
+    pop bc
+    ret
+
+; A = the cursor's row on the page
 SelRow:
-    ld a, (OptSel)
-    cp OPT_PAGE
-    ret c
-    sub OPT_PAGE
+    ld a, (OptRow)
     ret
 
 ; RowBuf = a frame row: A left corner, B middle, C right corner (tiles), L attribute
@@ -1269,7 +1417,7 @@ RowAddress:
 .IF OPT_SPACING == 2
     add a, a
 .ENDIF
-    inc a
+    add a, 2                         ; below the top frame and its blank row
     ld l, a
     ld h, 0
     add hl, hl

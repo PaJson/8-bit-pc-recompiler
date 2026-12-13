@@ -195,7 +195,7 @@ changes (the Switch EXP options are the emulator's):
 
 Being built: the OPTIONS menu first (`Patches/sms/PhantasyStar/`: README = build, the window and stage
 state, RESEARCH = menu design, hooks, RAM and what the map needs), the map later. Stages 2 and 3 (player-menu
-entry `OPTN`, two pages, nine options per save slot) are built; PC build `Games/sms/ps-plus`, whose overlay
+entry `OPTN`, nine options per save slot) and stage 4 (the four common pages of `options-spec.md`) are built; PC build `Games/sms/ps-plus`, whose overlay
 hides the options the ROM has (`ps_qol.c` `s_plus`). User's decisions for the map so far: base Rev A; dungeon maps first, then planets; open with Pause and / or a MAP
 entry in the player menu (PSRP grew that menu to 6 entries via `$33B8`; what Pause does today is not
 checked); explored-only if battery RAM allows. Research first, written up like

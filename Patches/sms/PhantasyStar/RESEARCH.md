@@ -15,40 +15,30 @@ It can be done. It is a ROM patch of the same kind as Golvellius Plus, about as 
 part is not the menu but that each option must be rewritten in Z80: our PC options are C code, and only
 their addresses carry over.
 
-## Mockup
-
-A sixth entry `OPTN` in the player menu opens one window. It is drawn with the game's own font and frame:
+## The OPTIONS window
 
 ```text
-+------+ +---------------------+
-| STAS | | >WALK SPEED      X2 |
-| MAGC | |  EXPERIENCE      X4 |
-| ITEM | |  MESETA          X2 |
-| SRCH | |  BATTLES       HALF |
-| SAVE | |  FREE SHOPS      NO |
-| OPTN | |  DAMAGE OUT      X1 |
-+------+ |  DAMAGE IN       X1 |
-         |  MAX LEVEL       30 |
-         |  MAX MESETA   65535 |
-         |  BUG FIXES       ON |
++------+ +---- MULTIPLIERS ----+
+| STAS | |                     |
+| MAGC | |>EXPERIENCE      X1  |
+| ITEM | |                     |
+| SRCH | | MONEY           X1  |
+| SAVE | |                     |
+| OPTN | | DAMAGE OUT      X1  |
++------+ |                     |
+         | DAMAGE IN       X1  |
+         |                     |
+         | PAGE        1 OF 4  |
          +---------------------+
 ```
 
-Built in stage 2 with one difference: a blank row between the options, as in all of the game's menus.
-The font fills the whole 8-pixel cell, so rows without a gap touch and are hard to read. Six options make a
-13-row window; the ten of the mockup would need 21 rows (and more RAM than the borrowed buffers have),
-so stages 3 / 4 get a second page (`OPT_SPACING` = 1 gives the mockup's layout). A page is simpler than
-a scrolling list: the window keeps its size, and turning the page redraws the option rows with the code
-that draws them now; a list would have to shift rows and draw a scroll mark.
-
-Built in stage 3 (user's choices): the cursor runs over from the last row of a page to the other page
-(both ways, and round from the end to the start), the page redraws one row per frame, and the bottom
-frame carries `1 OF 2` / `2 OF 2` (the font has no slash: tiles `$C0-$EB` are blank, digits, letters and
-`, ; . ! ? - "`). Page 1 holds the battle options, page 2 the rest.
-
-Up / Down picks a row, button 2 (or Left / Right) changes the value, button 1 closes. A pixel mockup over a
-real frame is in `Bugs/sms/ps-options-menu-mockup.png` on the development PC (it contains SEGA artwork, so
-it is not in git).
+Drawn with the game's own font and frame, 21 x 12 tiles. A blank row between the options, as in all of the
+game's menus: the font fills the whole 8-pixel cell, so rows without a gap touch and are hard to read.
+Four pages (`PageStart`, `PageTitle`), at most 4 options on one; turning the page redraws the window one
+row per frame. The `PAGE` row is always the last, on shorter pages too, and Left / Right on it turns the
+page (as in Golvellius Plus). The font has no slash, hence `n OF 4`: tiles `$C0-$EB` are blank, digits,
+letters and `, ; . ! ? - "`. Room for longer row names (INFINITE MAGIC, HOVERCRAFT ON LAND): the label
+has 10 characters and the window could grow from 21 to 23 tiles (to the screen edge).
 
 ## How the player menu works (Rev A)
 
@@ -113,18 +103,14 @@ field:
 
 | Byte | Bits |
 | --- | --- |
-| `$C4EA` | 0-5 free (stage 2 kept EXPERIENCE / MESETA here), 6-7 BATTLES (0 normal, 1 double, 2 none, 3 half) |
+| `$C4EA` | 0-5 free (stage 2 kept EXPERIENCE / MONEY here), 6-7 BATTLES (0 normal, 1 double, 2 none, 3 half) |
 | `$C4EB` | 0-2 DAMAGE OUT, 3-5 DAMAGE IN, 6 FREE SHOPS, 7 free |
-| `$C4EC` | 0-1 WALK SPEED (X1, X2, X4), 2 RUN AWAY, 3 BUG FIXES, 4-7 free (stage 4) |
-| `$C4ED` | 0-3 EXPERIENCE, 4-7 MESETA |
+| `$C4EC` | 0-1 WALK SPEED (X1, X2, X4), 2 RUN AWAY, 3 BUG FIXES, 4-7 free |
+| `$C4ED` | 0-3 EXPERIENCE, 4-7 MONEY |
 
-DAMAGE OUT / IN store 0-4 = X1, X2, X4, X8, X0, EXPERIENCE / MESETA 0-8 = X1, X2, X4, X8, X10, X25, X50,
-X100, X0: Right / Left step through them in that order, so 0 stays the original. EXPERIENCE / MESETA
-moved to `$C4ED` when they got nine values (stage 3): that byte is 0 in every earlier save, so those load
-with X1.
-
-`$C4EE-$C4EF` are left for stage 4 (MAX LEVEL / MAX MESETA also need wider numbers: the PC build keeps
-them in `$C4E3-$C4E9`, see `ps_level.c`).
+DAMAGE OUT / IN store 0-7 = X1, X2, X4, X6, X8, X10, X0, X0.5, EXPERIENCE / MONEY 0-10 = X1, X2, X4, X6,
+X8, X10, X25, X50, X100, X0, X0.5: Right / Left step through them in that order, so 0 stays the original.
+`$C4EE-$C4EF` are free.
 
 ## Work RAM
 
@@ -132,8 +118,10 @@ The window routines save what a window covers with `LABEL_3AA6` (VRAM to RAM). A
 `$D700-$DE95`; `$DE96-$DFFB` is never used (no reference in the ROM, no write in the survey; `$DFFC-$DFFF`
 mirror the mapper registers). Stage 2 uses `$DE96-$DF49` for the player menu's background (6 x 15 tiles,
 room for a seventh entry), `$DF4A-$DF4B` for the OPTIONS cursor and `$DF4C-$DF75` for the window row being
-built; stage 3 `$DF76` for the "random battle" flag; `$DF77-$DFFB` are free. While the OPTIONS window is
-open it borrows `$DB74-$DD95` for its background (13 rows; up to 16 rows fit before `$DE14`), the
+built; stage 3 `$DF76` for the "random battle" flag; stage 4 `$DF77` / `$DF78` for the half that X0.5
+experience / money carry to the next battle (not saved) and `$DF79-$DF7A` for the page; `$DF7B-$DFFB` are
+free. While the OPTIONS window is open it borrows `$DB74-$DD6B` for its background (12 rows; up to 16
+rows fit before `$DE14`), the
 buffers of the windows the other entries open (magic list, items, character choice): they are closed
 again before the menu takes the next choice, and the dialogue box that can stay open under the menu uses
 `$DA18-$DB73`. During map play only the boot clear writes there (write watches on `$DB80`, `$DC80`,
