@@ -67,15 +67,15 @@
 ;
 ; Battery RAM (8 KB is enough; a real board needs battery RAM, emulators and flash carts have it):
 ;   $8000 "GVPLUS", format 1, slot loaded last
-;   $8010 the settings a new game starts with (OptB0-OptB2, 3 bytes), $8013 their check byte (sum xor
+;   $8010 the settings a new game starts with (OptB0-OptB3, 4 bytes), $8014 their check byte (sum xor
 ;     $A5); missing / damaged = all original
 ;   $8300 + 64 * n  slot n's map: +0 $A5, +1 the screens seen (23 bytes), +24 the caves entered (23),
 ;     +47 check byte (sum xor $5A); missing / damaged = an empty map
 ;   $8100 + 64 * n  slot n (0 = AUTO, 1-5): +0 $A5 = used, +1 screen, +2 hero y, +3 hero x,
 ;     +4 play time (frames, seconds, minutes BCD, hours BCD), +8 $C84C (screen tile-set flag),
 ;     +9 $C817, +10 $C839-$C84B (19), +29 $C86E-$C878 (11), +40 save number (word: the highest
-;     = the newest save), +42..+44 the settings (OptB0-OptB2; 0 = original, as in older saves),
-;     +45..+62 0, +63 checksum
+;     = the newest save), +42..+45 the settings (OptB0-OptB3; 0 = original, as in older saves),
+;     +46..+62 0, +63 checksum
 
 .MEMORYMAP
 DEFAULTSLOT 2
@@ -149,17 +149,18 @@ MAP ":" = $BB                    ; our own tile (GlyphUp ColonBits): see ColonTi
 .DEFINE UpCnt       $C0CC        ; 2
 .DEFINE UpDst       $C0CE        ; 2: ... and writes them to VRAM from UpDst
 .DEFINE SavedBank   $C0D0        ; Enter16 / Leave16: the slot-2 bank of the game code a hook came from
-; the settings: 3 bytes, 0 = the original game in every field (so an older save loads as original).
+; the settings: 4 bytes, 0 = the original game in every field (so an older save loads as original).
 ; The values of each field are in the order of its list in OptTable.
 .DEFINE OptB0       $C0D1        ; bits 0-3 MONEY, 4-5 WALK SPEED, 6 TEXT FIXES, 7 MAP FIXES
 .DEFINE OptB1       $C0D2        ; bits 0-2 DAMAGE OUT, 3-5 DAMAGE IN, 6 INFINITE LIFE, 7 FREE SHOPS
 .DEFINE OptB2       $C0D3        ; bit 0 KEEP MONEY ON DEATH, 1 SWORD HIT FIX, 2-3 SWORD REACH,
                                  ; 4-5 EASY CAVE ENTRY, 6 CAVE DOWN SPEED, 7 DINA'S PAYOUT
-.DEFINE DinaBC      $C0D4        ; 2: what Dina pays (BCD tens, for BC), kept by OptApply
+.DEFINE OptB3       $C0D4        ; bit 0 NO KNOCKBACK
+.DEFINE DinaBC      $C0D8        ; 2: what Dina pays (BCD tens, for BC), kept by OptApply
 .DEFINE HalfGold    $C0D6        ; MONEY X0.5: the half (0 / 1) carried to the next drop
 .DEFINE OptKeepRam  $C0D7        ; KEEP MONEY ON DEATH as a byte (the two bank-0 patches test it)
-.DEFINE OPT_BYTES   3
-.DEFINE OPT_COUNT   14
+.DEFINE OPT_BYTES   4
+.DEFINE OPT_COUNT   15
 .DEFINE OPT_PAGES   4
 .DEFINE OptLoaded   $C0F5        ; 1 = OptVals came from the battery RAM (or the defaults) since power-on
 .DEFINE ReachBox    $C0DC        ; 8: SWORD REACH: the box last widened, per sword object ($C120, $C140)
@@ -381,6 +382,24 @@ MAP ":" = $BB                    ; our own tile (GlyphUp ColonBits): see ColonTi
 .ORGA $4646                      ; top-down cave hero: was call $2F34 (velocity = direction x speed (ix+4))
 .SECTION "hook_cave_down" OVERWRITE
     call Hook_Cave
+.ENDS
+; NO KNOCKBACK. Side view: the hero's contact handler ($4563) after the hit sound, where it sets the
+; timer and the knockback velocity (B, C, D, E as the game chose them; 16 bytes, we need 11).
+.ORGA $4599
+.SECTION "hook_knock_side" OVERWRITE
+    call Enter16
+    call KnockSideH
+    call Leave16
+    jp $45A9
+.ENDS
+; Vertical dungeons: the timer's first 8 frames push the hero 2 px down each, the pad ignored
+.ORGA $4736                      ; was ld a,$FF ; ld ($C80A),a ; ... add a,(ix+1) ; ld (ix+1),a ; jp $4652
+.SECTION "hook_knock_vert" OVERWRITE
+    call Enter16
+    call KnockVertH              ; carry = no push
+    call Leave16
+    jp c,$45F2                   ; the normal walk
+    jp $4652
 .ENDS
 .ORGA $43AC
 .SECTION "hook_swing_2" OVERWRITE
@@ -685,7 +704,7 @@ Stub_Unpack:                     ; A = asset, DE = VRAM: the game's tile unpacke
 GvPlusId:
     .DB "GOLVELLIUS PLUS", 0     ; 16 bytes
     .DB 1                         ; patch format version
-    .DB 8                         ; step / feature level (8 = the four common option pages, settings per save)
+    .DB 9                         ; step / feature level (9 = NO KNOCKBACK; 8 = the four common option pages, settings per save)
 .ENDS
 
 .SECTION "gvplus_title" FREE
@@ -3768,8 +3787,8 @@ HintPart:                        ; HL -> glyph: each line rotated right by HintS
     djnz @line
     ret
 
-; --- OPTIONS: the settings in RAM = OptB0-OptB2; battery RAM $8010 = the settings a new game starts with
-; (3 bytes), $8013 their check byte ---
+; --- OPTIONS: the settings in RAM = OptB0-OptB3; battery RAM $8010 = the settings a new game starts with
+; (4 bytes), $8014 their check byte ---
 ; one option: settings byte (0-2), shift, mask, number of values, the value texts, the label
 .MACRO OPTION ARGS byte, shift, mask, count, values, label
     .DB byte, shift, mask, count
@@ -3794,10 +3813,12 @@ OptTable:                                          ; page 1: multipliers
     OPTION 2, 4, $03,  3, ValEasy,   LblEasy       ; 11
     OPTION 2, 6, $01,  2, ValCave,   LblCave       ; 12
     OPTION 2, 7, $01,  2, ValDina,   LblDina       ; 13
+                                                   ; (page 3)
+    OPTION 3, 0, $01,  2, ValOnOff,  LblKnock      ; 14
 OptPages:    .DW OptPage0, OptPage1, OptPage2, OptPage3    ; the options on each page, $FF = end
 OptPage0:    .DB 0, 1, 2, $FF
 OptPage1:    .DB 3, $FF
-OptPage2:    .DB 4, 5, 6, $FF
+OptPage2:    .DB 4, 14, 5, 6, $FF
 OptPage3:    .DB 7, 8, 9, 10, 11, 12, 13, $FF
 OptTitles:   .DW TtlMult, TtlTravel, TtlHelp, TtlExtras   ; 11 characters each
 
@@ -3901,8 +3922,10 @@ OptApply:                        ; values out of range -> original; then the byt
     pop hl
     ret
 
-OptSum:                          ; HL -> OPT_BYTES bytes: A = their check byte
+OptSum:                          ; HL -> OPT_BYTES (4) bytes: A = their check byte
     ld a,(hl)
+    inc hl
+    add a,(hl)
     inc hl
     add a,(hl)
     inc hl
@@ -3937,6 +3960,8 @@ OptLoad:                         ; battery RAM -> the settings; missing or damag
     ld (hl),a
     inc hl
     ld (hl),a
+    inc hl
+    ld (hl),a
 @ok:
     ld hl,Tmp
     ld de,OptB0
@@ -3959,8 +3984,8 @@ OptSave:                         ; the settings -> battery RAM (with our header 
     jp Stub_Sram
 
 ; the page: the page's title on row 0, page option n on row 2 + 2n (label column 3, value column 23, arrow column 1, '*' at
-; column 31 when the value is the original game's), the PAGE row on row 20, help on row 22, the '*' legend
-; on row 23. Up / down = row, left = previous value, right / button 1 = next value (on the PAGE row: the
+; column 31 when the value is the original game's), the PAGE row (< PAGE >) on row 20, help on row 22, the '*'
+; legend and "n OF 4" on row 23. Up / down = row, left = previous value, right / button 1 = next value (on the PAGE row: the
 ; next page; left: the one before), button 2 = back. From the title the settings shown are the ones a new
 ; game starts with and they are saved on the way out; on the Pause screen they are this game's, which its
 ; next save (or AUTO) keeps.
@@ -4178,11 +4203,19 @@ OptDrawPage:                     ; the title, rows 2-20: this page's options, th
     pop af
     jr @rows
 @page:
-    ld bc,3+256*20
+    ld bc,3+256*20               ; "< PAGE >": the arrows are the cursor, the left one mirrored
     call NtAt
+    ld a,(NtAttr)
+    push af
+    or $02
+    ld (NtAttr),a
+    ld a,$61
+    call NtChar
+    pop af
+    ld (NtAttr),a
     ld hl,StrPage
     call NtPrint
-    ld bc,23+256*20
+    ld bc,25+256*23              ; "n OF 4": the page's footer, on the legend's row
     call NtAt
     ld a,(OptPage)
     inc a
@@ -4271,8 +4304,8 @@ OptDrawRow:                      ; A = position on the page: its option's label,
     ld l,a
     jp NtPrint
 
-StrPage:     .ASC "PAGE"
-             .DB 0
+StrPage:     .ASC " PAGE "
+             .DB $61,0                   ; the right arrow (the cursor's glyph)
 StrOf:       .ASC " OF 4"
              .DB 0
 TtlMult:     .ASC "MULTIPLIERS"
@@ -4292,6 +4325,8 @@ LblDmgIn:    .ASC "DAMAGE IN"
 LblWalk:     .ASC "WALK SPEED"
              .DB 0
 LblLife:     .ASC "INFINITE LIFE"
+             .DB 0
+LblKnock:    .ASC "NO KNOCKBACK"
              .DB 0
 LblShops:    .ASC "FREE SHOPS"
              .DB 0
@@ -5337,6 +5372,36 @@ ReachH:                          ; $3509 SWORD REACH: widen the box of a hitting
     inc hl
     inc de
     djnz @axis
+    ret
+
+; NO KNOCKBACK: the hit's invulnerable time stays. Side view: timer bit 7 is the game's own "knockback
+; over" (it sets it when the push hits a wall): no velocity, the pad works.
+KnockSideH:
+    ld a,(OptB3)
+    and $01
+    jr nz,@no
+    ld (ix+$1F),$20
+    ld (ix+$14),b
+    ld (ix+$12),c
+    ld (ix+$0B),d
+    ld (ix+$0A),e
+    ret
+@no:
+    ld (ix+$1F),$A0
+    ret
+KnockVertH:                      ; vertical: the push of the first frames, or (carry) none
+    ld a,(OptB3)
+    and $01
+    jr z,@push
+    scf
+    ret
+@push:
+    ld a,$FF
+    ld ($C80A),a
+    ld a,2
+    add a,(ix+1)
+    ld (ix+1),a
+    or a
     ret
 
 SwingH:                          ; $3F45 / $43AC / $4678 SWORD HIT FIX: a new swing (SwingNo + 1, never 0)
