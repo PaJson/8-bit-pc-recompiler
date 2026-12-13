@@ -287,3 +287,112 @@ Other ways:
 - fewer save slots: frees 1 KB each, but hides saves already in slots 4 and 5.
 
 In every case an original save stays valid: the slots keep their layout.
+
+## Font swap (researched 2026-12-13, not built)
+
+The user's wish: ORIGINAL, the new font in capitals, or the new font in capitals and lowercase (Pristine
+Bold by DamienG), with full words in place of the 4 and 8 letter ones.
+
+### Where the font lives
+
+- Tiles `$0C0-$0EB` (44: blank, `0-9`, `A-Z`, `, ; . ! ? - "`), 4bpp (colors 1 = background, 2 = letter),
+  packed at bank 16 `$BAD8`. The frames and cursor are tiles `$1F0-$1FB`, stored behind the visible name
+  table (`$3E00-$3F7F`).
+- Loaded by the same three instructions (`ld hl,$BAD8 ; ld de,$5800 ; call LABEL_3FA`) at **five places**:
+  ROM `$0664` (load a game), `$0F8C` (dungeon), `$3CBF` (interaction: menus, talk, battles), `$434B`,
+  `$4684`. Hooking those five covers every text screen.
+- Characters become tiles through the table at `$7D17` (two tiles per character: the row above and the
+  letter; the apostrophe is the comma on the row above). It is read at `$3174`, `$33DE` / `$33FA` (dialogue),
+  `$358D` (item lists) and `$3961` (shop lists). Numbers are written straight as tiles `$C1-$CA`.
+- Menu and status windows are ready-made tile pictures in ROM, not text: they need their own rewrite
+  (full words need wider windows too).
+- The name-entry screen has its own letters (`$0C1-$0DA` from bank 15) and keeps them in stage 1.
+
+### Free video memory for lowercase
+
+Measured on 484 video memory dumps (the 56 suite scenarios at 8 points each and the intro), 306 with the
+font loaded, plus the map data:
+
+- **`$0EC-$0FF`: 20 tiles never on screen while text is up.** The planet and town tile sets put graphics
+  there (and in `$0C0-$0EB`), but text never appears over the map: the menu opens over a picture screen, and
+  the map is loaded again afterwards (it has to be, the font overwrites `$0C0-$0EB`). So the lowercase can be
+  loaded together with the font.
+- Nothing else is free: enemies fill `$100-$19E`, effects `$1A0-$1BF`, pictures reach `$0BF`, and
+  `$1C0-$1FF` is the name table, the sprite table and the frames.
+- 26 letters are needed. In Pristine Bold **`d` is `b` mirrored and `q` is `p` mirrored** (checked pixel by
+  pixel), and the name table can mirror a tile: **24 tiles**.
+- The last four come from characters mixed case hardly uses: capital `X` (starts no word in the script),
+  `;` (4 uses, becomes a comma), `"` (no use found in the script; verify when the script is decoded) and
+  one more. Open choice for that one: draw the digit `0` with the capital `O` tile (recommended), or give up
+  capital `Z` (`ZE`, `ZEM`, `ZIS` in the Dezorians' speech).
+
+### Upper and lower case
+
+The script is plain ASCII in banks 2, 3 and 12, with control codes `$5B-$65` and a word dictionary from
+`$80` up. So lowercase cannot be ASCII `$61-$7A` (it collides with the controls). Plan:
+
+- Lowercase codes `$01-$1A` (nothing in the parser uses them; to be proven on every text path).
+- The build tool rewrites the user's own script in place, same length, from **our** rules: a capital at a
+  sentence start, for `I`, and for the words in our list of names (people, places, planets). Item, enemy and
+  character names get a capital on each word. Dictionary words that are names are capitals in the
+  dictionary; other dictionary words that begin a sentence need a second, capital entry or the letter spelled
+  out (to be counted when decoding).
+- ORIGINAL and CAPS draw the lowercase codes with the capital tiles, so one script serves all three.
+- The repository holds only the rules and the name list. A distributed BPS would contain the rewritten
+  letters, which is the script in another form: decide this with the open question of shipping a BPS at all.
+
+### ON / OFF
+
+- Setting: `FONT` = ORIGINAL / NEW / NEW Aa, two free bits in `$C4EE`, per save slot like the others.
+  It belongs on the EXTRAS page, which has a free row.
+- At the five load sites our loader unpacks the game's font or ours into `$0C0-$0EB`, and in mixed mode
+  the lowercase into the free tiles. Changing the option reloads the tiles at once, a few per frame.
+- The build reads `Fonts/zx-origins/pristine/Pristine Bold.ch8` (the user's own download, never committed).
+  Without the file the build should leave the option out and say so.
+- Credit in the README: "Pristine font by DamienG https://damieng.com/zx-origins".
+
+### Full words
+
+A separate step from the font, and larger: every place that holds 4 or 8 letters. To list and size:
+player menu (`STAS MAGC ITEM SRCH SAVE OPTN` -> `STATS MAGIC ITEMS SEARCH SAVE OPTIONS`, the window grows
+from 6 to 9 tiles), battle and item menus, status windows (`LV EXP MST` ...), shop windows, the 8-letter
+item and enemy names (`SHT. SWD`, `GR.DRAGN`: the tables, the windows that show them and their background
+buffers all widen) and the save list.
+
+### Plan
+
+1. Decode the script and dictionary (tool), count sentence starts and dictionary cases, list the names.
+2. Font loader and `FONT` = ORIGINAL / NEW (capitals only): small, safe, testable by picture.
+3. Lowercase tiles, the character table and the recased script: `NEW Aa`.
+4. Full words, window by window.
+
+## TELEPORT (researched 2026-12-13, not built)
+
+`options-spec.md`: OFF / VISITED / ALL; on PS an own `FLY` entry in the player menu with an in-game list
+by planet, free of spell and items.
+
+- **The jumps exist** in `Common/sms/PhantasyStar/ps_fly.c` and port directly: a town = the landing record
+  (map, y, x) through `LABEL_787B` and game mode `$08`; a dungeon = return point, `$C30C / $C30D / $C30A`
+  (cell, floor, facing) and mode `$0A`. The PC code reads the tables from the ROM; the patch build can do
+  the same and write one table of 6-byte records into a new bank.
+- **How many places**: 19 towns and spaceports (Air Castle grounds counted apart) and about 30 dungeons by
+  name; several dungeons have two entrances (one row each is enough). Palma has about 22 rows, Motavia 9,
+  Dezoris 13.
+- **Menu room**: the player menu's table keeps a free seventh word at `$4040`, and the background buffer
+  `MenuBuf` was sized for 15 rows. So a seventh entry `FLY` fits (15 of the screen's 24 rows).
+- **List window**: the OPTN window's code (frame, title, rows, cursor) does it: title = planet, up to 8
+  names per page, Left / Right turns pages and planets, button 2 flies. Names need about 20 characters
+  (`LACONIAN SHIELD CAVE`), which the 26-wide window has.
+- **Visited places**: one bit per place, about 7 bytes per save slot. `$C4EE-$C4EF` are too few; candidates
+  are `$C4F1-$C4FF` (15 bytes, never non-zero in the RAM survey, inside the save block) - **prove unread
+  with a read watch first**. Marking: a hook where a town is loaded and where a dungeon is entered. A save
+  from the original game starts with nothing visited (VISITED shows an empty list until the places are seen
+  again).
+- **Care**: not during a battle or in a shop (the menu is only open outside them); leaving a dungeon by
+  FLY must reset what leaving on foot resets; a vehicle is left behind (`$C30E` = 0, as the game's Fly);
+  story-gated places (Air Castle before the Laerma nuts) must stay gated in ALL, or ALL is allowed to skip
+  the story. That last one is the user's call.
+- **Size**: about 250 lines of Z80 and the table; no new video memory (the game's letters).
+
+Open for the user: the story gating in ALL; whether one row per dungeon (first entrance) is enough; the
+entry's name (`FLY` or `WARP` / `TELEPORT` once full words are in).
