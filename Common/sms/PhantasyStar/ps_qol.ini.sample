@@ -4,12 +4,10 @@
 ; saves this file (the CONTROLS page lists all keys and pad buttons).
 
 ; MULTIPLIERS page
-exp_multiplier     = 1      ; battle EXP reward multiplier, 0..100 (0 = none; EXP still stops at the max_level maximum)
-meseta_multiplier  = 1      ; battle Meseta reward multiplier, 0..100 (0 = none; money still stops at max_meseta)
+exp_multiplier     = 1      ; battle EXP reward multiplier, 0..100 (0 = none; EXP still stops at 65535)
+meseta_multiplier  = 1      ; battle Meseta reward multiplier, 0..100 (0 = none; money still stops at 65535)
 damage_dealt       = 1      ; damage the party deals: 0, 1, 2, 4 or 8 (1 = original)
 damage_received    = 1      ; damage the party takes: same steps, 1 = original, 0 = invincible
-max_level          = 30     ; highest level: 30 (original) or 99 (stats grow to 255); not Korea
-max_meseta         = 65535  ; most meseta you can hold: 65535 (original) or 9999999; not Korea
 
 ; GAMEPLAY and DISPLAY pages
 encounter_percent  = 100    ; random encounter chance: 100 = original, 50 = half, 0 = none (up to 200)

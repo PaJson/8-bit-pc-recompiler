@@ -76,12 +76,8 @@ extern int      ps_items_hud_back(void);
 extern void     ps_items_hud_opened(void);
 extern int      g_ps_item_custom_names;
 
-/* MAX LEVEL 99 / MAX MESETA (ps_level.c) */
-extern void     ps_level_init(void);
-extern bool     ps_level_available(void);
-extern void     ps_level_set(bool level99, bool big_wallet);
+/* every earned level in one battle (ps_level.c) */
 extern int      ps_level_calc_exp(void);
-extern void     ps_wallet_topup(void);
 
 #define RAM_GAME_MODE 0xC202
 #define RAM_EXP       0xC2D0
@@ -118,10 +114,6 @@ static int s_walk_i = 0;                       /* walk speed: 0 = x1 (original),
 static int s_reveal_i = 0, s_secrets_i = 1;    /* dungeon map: explored / whole floor; secrets hidden / shown */
 static int s_freepay_i = 0;                    /* UNLIMITED MESETA: off / on (ps_pay) */
 static bool s_plus;                            /* the ROM is Phantasy Star Plus (rom_is_plus) */
-static int s_lv99_i = 0, s_wallet_i = 0;       /* MAX LEVEL 30 / 99, MAX MESETA 65535 / 9999999 */
-static const char *const k_level_names[]  = { "30 (ORIGINAL)", "99" };
-static const char *const k_wallet_names[] = { "65535", "9999999" };
-static void on_limits_changed(void) { ps_level_set(!s_plus && s_lv99_i, s_wallet_i != 0); }
 static int s_panel_i = 0;                      /* widescreen side panel (party, meseta, map) off / on */
 static int s_hover_i = 0;                      /* hovercraft also drives on land: off / on */
 static int s_diag_i = 0;                       /* DIAGONAL WALKING: off / on */
@@ -161,26 +153,24 @@ static const char *s_ini_path = "ps_qol.ini";
    per save slot), so the overlay does not offer the PC versions of these (one place per option): they
    stay at the original game's values here, and their ini lines are kept as they are for the other PS
    builds. Most of their hooks are not found in the Plus ROM anyway (its code changed there); the text
-   box fix's are, so BUG FIXES is forced off. MAX LEVEL needs the level-up hook, which the ROM's own
-   level-up replaces: not offered either. */
+   box fix's are, so BUG FIXES is forced off. */
 static bool rom_is_plus(void)
 {
     size_t n = 0; const uint8_t *rom = glue_rom_image(&n);
     return rom && n >= 0x80000 + 19 && !memcmp(rom + 0x80000, "PHANTASY STAR PLUS", 19);   /* bank 32 ID block */
 }
 static const char *const k_plus_hidden[] = { "EXP", "MESETA", "DAMAGE DEALT", "DAMAGE RECEIVED", "ENCOUNTERS", "UNLIMITED MESETA",
-                                             "RUN AWAY", "WALK SPEED", "ORIGINAL BUG FIXES", "MAX LEVEL",
+                                             "RUN AWAY", "WALK SPEED", "ORIGINAL BUG FIXES",
                                              "HOVERCRAFT ON LAND", "DIAGONAL WALKING" };
-static bool opt_hidden(const char *label, bool hide_limits)
+static bool opt_hidden(const char *label)
 {
-    if (hide_limits && (!strcmp(label, "MAX LEVEL") || !strcmp(label, "MAX MESETA"))) return true;
     if (s_plus) for (size_t i = 0; i < sizeof k_plus_hidden / sizeof k_plus_hidden[0]; i++) if (!strcmp(label, k_plus_hidden[i])) return true;
     return false;
 }
-static int visible_opts(const HudOption *src, int n, HudOption *dst, bool hide_limits)
+static int visible_opts(const HudOption *src, int n, HudOption *dst)
 {
     int m = 0;
-    for (int i = 0; i < n; i++) if (!opt_hidden(src[i].label, hide_limits)) dst[m++] = src[i];
+    for (int i = 0; i < n; i++) if (!opt_hidden(src[i].label)) dst[m++] = src[i];
     return m;
 }
 
@@ -218,8 +208,6 @@ static void load_config(void)
         if (!strcmp(key, "exp_multiplier") && v >= 0) s_exp_i = nearest_mult(v);
         else if (!strcmp(key, "meseta_multiplier") && v >= 0) s_mes_i = nearest_mult(v);
         else if (!strcmp(key, "unlimited_meseta")) s_freepay_i = v != 0;
-        else if (!strcmp(key, "max_level")) s_lv99_i = v > 30;
-        else if (!strcmp(key, "max_meseta")) s_wallet_i = v > 65535;
         else if (!strcmp(key, "damage_dealt") && v >= 0) s_dealt_i = nearest_dmg(v);
         else if (!strcmp(key, "damage_received") && v >= 0) s_recv_i = nearest_dmg(v);
         else if (!strcmp(key, "automap")) s_map_i = v != 0;
@@ -259,8 +247,6 @@ static void save_config(void)
     fprintf(f, "exp_multiplier     = %-6u ; battle EXP reward multiplier (0..100, 0 = none)\n", (unsigned)s_exp_i);
     fprintf(f, "meseta_multiplier  = %-6u ; battle Meseta reward multiplier (0..100, 0 = none)\n", (unsigned)s_mes_i);
     fprintf(f, "unlimited_meseta   = %d      ; 1 = shops, healers and other fees take no meseta (what you have stays)\n", s_freepay_i);
-    fprintf(f, "max_level          = %d     ; highest level: 30 = original, 99 (EXP up to 1000000)\n", s_lv99_i ? 99 : 30);
-    fprintf(f, "max_meseta         = %-6d ; most meseta you can hold: 65535 = original, 9999999\n", s_wallet_i ? 9999999 : 65535);
     fprintf(f, "damage_dealt       = %-6g ; damage the party deals: 1 = original (0, 1, 2, 4, 8)\n", k_dmg_vals[s_dealt_i] / 100.0);
     fprintf(f, "damage_received    = %-6g ; damage the party takes: 1 = original, 0 = invincible\n", k_dmg_vals[s_recv_i] / 100.0);
     fprintf(f, "encounter_percent  = %d      ; random encounter chance: 100 = original, 50 = half, 0 = none\n", k_enc_vals[s_enc_i]);
@@ -468,16 +454,9 @@ int ps_run_away(void)
 /* [insn_hooks] every `ld hl,($C4E0) ; or a ; sbc hl,de` (8 sites: shops, healers, tolls, passport and the
    other fees), at the sbc, resume after it. UNLIMITED MESETA: no subtraction and no borrow, so the price
    check passes and the game stores the meseta you already had. Tools/sms/ps_find_hooks.py group "money". */
-static uint64_t s_pay_check;                   /* test (PS_PAY_LOG, Plus): frame at which to print the meseta */
 int ps_pay(void)
 {
-    ps_wallet_topup();                                /* MAX MESETA: fill the purse first (ps_level.c) */
-    if (s_plus && getenv("PS_PAY_LOG")) {             /* test: the ROM's FREE SHOPS decides */
-        fprintf(stderr, "[pay] frame %llu meseta %u, price %u, FREE SHOPS %s\n", (unsigned long long)glue_frame_count(),
-                (unsigned)(g_z80.h << 8 | g_z80.l), (unsigned)(g_z80.d << 8 | g_z80.e), (sms_read8(0xC4EB) & 0x40) ? "YES" : "NO");
-        s_pay_check = glue_frame_count() + 1;
-    }
-    if (!s_freepay_i || s_plus) return 0;             /* Plus: the hook is on its `call` (FREE SHOPS) */
+    if (!s_freepay_i || s_plus) return 0;
     if (getenv("PS_PAY_LOG")) fprintf(stderr, "[pay] meseta %u, price %u: kept\n",
                                       (unsigned)(g_z80.h << 8 | g_z80.l), (unsigned)(g_z80.d << 8 | g_z80.e));
     g_z80.f &= (uint8_t)~1;                          /* carry clear: `jr c` = can pay */
@@ -487,10 +466,6 @@ int ps_pay(void)
    RETREAT" text is on screen, $C267 still = the character who chose RUN, 4 only after the text) */
 static void run_log_frame(uint64_t frame)
 {
-    if (s_pay_check && frame >= s_pay_check) {
-        fprintf(stderr, "[pay]   -> meseta %u\n", (unsigned)(sms_read8(0xC4E0) | sms_read8(0xC4E1) << 8));
-        s_pay_check = 0;
-    }
     if (!s_run_check || frame < s_run_check) return;
     uint8_t c = sms_read8(0xC267);
     fprintf(stderr, "[run]   -> $C267 = %u (%s)\n", c, c == 5 ? "got away" : "blocked");
@@ -608,7 +583,7 @@ static bool has_item(uint8_t id)
  * character's level-up check (carry). With an EXP multiplier every character gets the full reward (up
  * to 65535) and its level-up check runs; an earlier version capped the whole party's reward at the
  * fullest member's headroom instead (user report 2026-11-14: Alis at 65535 -> everybody got x1).
- * The same place carries the level-up (ps_level.c: every level the EXP reaches, MAX LEVEL 99). */
+ * The same place carries the level-up (ps_level.c: every level the EXP reaches). */
 int ps_exp_add(void) { return ps_level_calc_exp(); }
 
 /* ---- battle auto attack: Y / key V = on, X / key C = off (only during a battle) ----
@@ -869,8 +844,6 @@ static const HudOption k_mult_opts[] = {
     { "MESETA",            k_mult_names, N_MULT, &s_mes_i, NULL, "Battle meseta. X1 is the original game." },
     { "DAMAGE DEALT",      k_dmg_names,  N_DMG,  &s_dealt_i, NULL, "Damage the party does." },
     { "DAMAGE RECEIVED",   k_dmg_names,  N_DMG,  &s_recv_i, NULL, "Damage the party takes." },
-    { "MAX LEVEL",         k_level_names,  2,    &s_lv99_i,   on_limits_changed, "99: levels 31-99 after the original ones." },
-    { "MAX MESETA",        k_wallet_names, 2,    &s_wallet_i, on_limits_changed, "How much meseta you can hold." },
 };
 static const HudOption k_opts[] = {          /* GAMEPLAY */
     { "ENCOUNTERS",        k_enc_names,  N_ENC,  &s_enc_i, on_enc_changed, "How often random battles start." },
@@ -1003,8 +976,6 @@ void ps_on_post_reset(void)
     init_names();
     load_config();
     build_sound_opts();
-    ps_level_init();
-    on_limits_changed();
     ps_automap_init();
     ps_worldmap_init();
     hover_init();
@@ -1016,8 +987,8 @@ void ps_on_post_reset(void)
     ps_fly_init();
     s_map_ctx = 0;
     static HudOption mult_vis[sizeof k_mult_opts / sizeof k_mult_opts[0]], opts_vis[sizeof k_opts / sizeof k_opts[0]];
-    int n_mult_vis = visible_opts(k_mult_opts, (int)(sizeof k_mult_opts / sizeof k_mult_opts[0]), mult_vis, !ps_level_available());
-    int n_opts_vis = visible_opts(k_opts, (int)(sizeof k_opts / sizeof k_opts[0]), opts_vis, false);
+    int n_mult_vis = visible_opts(k_mult_opts, (int)(sizeof k_mult_opts / sizeof k_mult_opts[0]), mult_vis);
+    int n_opts_vis = visible_opts(k_opts, (int)(sizeof k_opts / sizeof k_opts[0]), opts_vis);
     if (!pages_added) {
         hud_add_option_page("MULTIPLIERS", mult_vis, n_mult_vis);
         hud_add_page("ITEMS", ps_items_hud_draw, ps_items_hud_key);

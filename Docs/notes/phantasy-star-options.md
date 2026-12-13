@@ -37,22 +37,6 @@ comments in `ps_qol.ini.sample`. RAM / ROM facts are in `phantasy-star.md`, maps
   party attacks LABEL_121D + party attack magic, e.g. `$1EC6`) and LABEL_15C2 (enemy attacks LABEL_1579 /
   15B2 + enemy magic LABEL_1443 / 1505). Hook `ps_damage` (group "damage") does the add with the scaled
   damage (same flags; 0 = HP unchanged, carry set) and resumes at the `jr c`.
-- **MAX LEVEL** 30 / 99 (ini `max_level`) and **MAX MESETA** 65535 / 9999999 (ini `max_meseta`), both in
-  `ps_level.c`; not offered where its tables or printers are not found (Korea).
-  - Wider numbers: EXP bits 16-23 in `$C4E3-$C4E6`, a 24-bit Meseta reserve in `$C4E7-$C4E9` (saved with
-    the slot, zeroed by New Game). The purse `$C4E0` stays the game's: `ps_wallet_topup` (from `ps_pay`)
-    fills it before a price check, `ps_money_gain` banks what does not fit.
-  - Curve above level 30: EXP from T30 with the step T30 - T29, rising quadratically to 1,000,000 at 99,
-    where EXP stops (with the option off it stops at 65535, or at what a high-level save already has);
-    HP and MP linearly to 255; attack and defense to the base that gives 255 with the best equipment the
-    character can wear; spells of level 30. Stats are one byte, so 255 is the most.
-  - Hooks: "exp" `ps_exp_add` (the level-up; resume at its "level up" part), "level" `ps_level_stats`
-    (`UpdateCharStats`) and `ps_level_church` (EXP still needed), "wallet" `ps_money_gain`, "big numbers"
-    `ps_money_show` / `ps_num_exp` / `ps_num_done` (status rows with 6 or 7 digits).
-  - A level above 30 keeps its stats with the option off (no further levels). The ROM alone (an emulator)
-    reads another character's table for such a save, and shows only the purse part of the Meseta.
-  - Test env `PS_LEVEL_LOG=1`; `ps_scenario.py --boot 5200 --keys battle --level 30` with pokes of EXP and
-    `$C4E0` after the boot.
 
 ## Level-up (always on, `ps_level.c`)
 
@@ -64,7 +48,7 @@ moves IX to the next row and resumes 19 bytes back, at the sound and text (`ps_f
 resume offset counts from the hook). A save that already shows the wrapped number catches up after its next
 battle with EXP.
 The Plus ROM does the same itself (`hook_exp_overflow`, `hook_level_up`), so `ps_exp_add` is not found
-there and MAX LEVEL is not offered in Plus.
+there. Levels and money keep the original maximums (30, 65535). Test env `PS_LEVEL_LOG=1`.
 
 ## GAMEPLAY page
 
