@@ -117,13 +117,13 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
   stages 1-4 + `Games/sms/ps-plus`, PS all earned levels in one battle, Golvellius without its pre-release format readers, the stricter
   recompiler trampoline check. Not yet tried by the user in play: all of those.
 - Now (decided): common options pages for all four games, patched into the ROMs (`Docs/notes/options-spec.md`);
-  the PC overlay is for maps / stats. No raised level / money maximums (remove them from PS and MW).
-  Phantasy Star Plus first (`Patches/sms/PhantasyStar/`; stages 1-5 built: `OPTN` window, the common pages,
-  INFINITE LIFE / MAGIC, DIAGONAL WALKING, HOVERCRAFT ON LAND, not yet tried by the user; next TELEPORT,
-  AUTO BATTLE (discuss first), options from the title screen). Also decided: a font swap to Pristine Bold as an
-  ON / OFF option in every patched ROM (`phantasy-star.md` "Plans"; next the VRAM research). Then
-  Golvellius Plus, then research for MW and GAW. Open before a release: ship a Plus BPS (like
-  Golvellius Plus's `dist/`) or keep the profile out of the zip (its CRC32 changes with every patch build).
+  the PC overlay is for maps / stats. No raised level / money maximums (still to remove from PS and MW).
+  Built 2026-12-13, not yet tried by the user: Golvellius Plus on the four pages with settings per save slot;
+  Phantasy Star Plus stages 5-6 (INFINITE LIFE / MAGIC, DIAGONAL WALKING, HOVERCRAFT ON LAND, FONT NORMAL /
+  NEW in Pristine Bold capitals, player menu in full words). MW and GAW menus: research only
+  (`Patches/sms/MiracleWarriors/`, `GoldenAxeWarrior/`), first decide where each menu opens. Then: lowercase
+  and full words in every PS window (`Patches/sms/PhantasyStar/RESEARCH.md`), TELEPORT (researched there),
+  AUTO BATTLE (discuss first). Open before a release: ship a PS Plus BPS or keep the profile out of the zip.
 - Built, not yet tried by the user: Golvellius Plus map page, the screen at full size on button 1 (+ the
   game's progress patches in both pictures; `golvellius-plus.md` "Map on the Pause screen").
 - Not specifically tried by the user: MW unlimited money in a shop (nor in tests); Golvellius Plus save-slot

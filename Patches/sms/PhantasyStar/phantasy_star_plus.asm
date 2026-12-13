@@ -18,6 +18,10 @@
 ; Stage 5 (first part): INFINITE LIFE, INFINITE MAGIC, DIAGONAL WALKING, HOVERCRAFT ON LAND; a
 ;   wider window for the longer names.
 ;
+; Font and words: FONT on the EXTRAS page (NORMAL / NEW = Pristine Bold by DamienG,
+;   https://damieng.com/zx-origins, capitals and digits; built only when the font file is there), and the
+;   player menu in full words (STATS MAGIC ITEMS SEARCH SAVE OPTIONS).
+;
 ; Level-up (always on): a character gets every level the EXP reaches after a battle, not one, each with
 ;   its own "level up" text, and an EXP that stops at 65535 still has its level check.
 ;
@@ -118,7 +122,7 @@ SLOT 2 $8000 $4000
 .DEFINE OptByte2 $C4EC   ; bits 0-1 WALK SPEED (X1 / X2 / X4), 2 RUN AWAY, 3 BUG FIXES,
                          ; 4 INFINITE LIFE, 5 INFINITE MAGIC, 6 DIAGONAL WALKING, 7 HOVERCRAFT
 .DEFINE OptByte3 $C4ED   ; bits 0-3 EXPERIENCE, 4-7 MONEY
-                         ; $C4EE-$C4EF: free for the next stages
+.DEFINE OptByte4 $C4EE   ; bit 0 FONT = NEW; $C4EF: free
 .DEFINE MULT_X0    6     ; the stored values of X0 and X0.5 (DAMAGE OUT / IN)
 .DEFINE MULT_HALF  7
 .DEFINE REW_HALF   10    ; the stored value of X0.5 (EXPERIENCE / MONEY)
@@ -132,19 +136,20 @@ SLOT 2 $8000 $4000
 
 ; --- work RAM (RESEARCH.md "Work RAM") ------------------------------------------------------------
 ; $DE96-$DFFB is never used by the game: ours.
-.DEFINE MenuBuf  $DE96   ; what the player menu covers: 6 x 15 tiles = 180 bytes ($DE96-$DF49)
+.DEFINE MenuBuf  $DE96   ; what the player menu covers: 9 x 15 tiles = 270 bytes ($DE96-$DFA3)
 .DEFINE MENU_ROWS 13     ; 6 entries (15 with a seventh one)
-.DEFINE OptRow   $DF4A   ; the OPTIONS cursor's row on the page (OPT_PAGE = the PAGE row)
-.DEFINE OptBlink $DF4B   ; its blink counter
-.DEFINE RowBuf   $DF4C   ; one OPTIONS window row being built (52 bytes, $DF4C-$DF7F)
-.DEFINE RandomBattle $DF82 ; 1 while a random battle is set up (EXPERIENCE / MESETA apply), else 0
-.DEFINE HalfExp  $DF83   ; X0.5: the half (0 / 1) carried to the next reward
-.DEFINE HalfMeseta $DF84
-.DEFINE PageEnd  $DF85   ; while a page is drawn: the first option after it
-.DEFINE OptPage  $DF86   ; the page shown (0 ...)
-.DEFINE DiagTurn $DF87   ; DIAGONAL WALKING: flips at every step with two directions held
-.DEFINE DiagSide $DF88   ; 1 = this step goes sideways (the pad's up / down are dropped)
-                         ; $DF89-$DFFB: free
+.DEFINE MENU_W    9      ; tiles: the frame and 7 letters ("OPTIONS")
+.DEFINE OptRow   $DFB0   ; the OPTIONS cursor's row on the page (OPT_PAGE = the PAGE row)
+.DEFINE OptBlink $DFB1   ; its blink counter
+.DEFINE RowBuf   $DFB2   ; one OPTIONS window row being built (52 bytes, $DFB2-$DFE5)
+.DEFINE RandomBattle $DFE6 ; 1 while a random battle is set up (EXPERIENCE / MESETA apply), else 0
+.DEFINE HalfExp  $DFE7   ; X0.5: the half (0 / 1) carried to the next reward
+.DEFINE HalfMeseta $DFE8
+.DEFINE PageEnd  $DFE9   ; while a page is drawn: the first option after it
+.DEFINE OptPage  $DFEA   ; the page shown (0 ...)
+.DEFINE DiagTurn $DFEB   ; DIAGONAL WALKING: flips at every step with two directions held
+.DEFINE DiagSide $DFEC   ; 1 = this step goes sideways (the pad's up / down are dropped)
+                         ; $DFA4-$DFAF, $DFED-$DFFB: free
 ; Borrowed while the OPTIONS window is open: the buffers of the windows the other menu entries open
 ; (magic $DB74, items $DC04, character choice $DDA8), all closed again by then.
 .DEFINE OptBuf   $DB74   ; what the OPTIONS window covers: OPT_ROWS x 52 bytes (12 rows: $DB74-$DDE3;
@@ -165,9 +170,12 @@ SLOT 2 $8000 $4000
 .DEFINE FAR_TRAP     11              ; INFINITE LIFE: chest traps
 .DEFINE FAR_DIAG     12              ; DIAGONAL WALKING: a step starts
 .DEFINE FAR_FACE     13              ; DIAGONAL WALKING: the leader's facing
+.DEFINE FAR_FONT     14              ; FONT: the text screens load their letters
+.DEFINE LoadTiles    $03FA           ; LABEL_3FA: packed tiles HL -> VRAM DE
+.DEFINE GameFont     $BAD8           ; the game's font, bank 16
+.DEFINE FONT_TILES   44
 
 ; --- the OPTIONS window (name table at $3800, VRAM write address $7800 + row * 64 + column * 2) ----
-.DEFINE N_OPT     13                      ; options in this stage (PageStart: which page has which)
 .DEFINE OPT_PAGE  4                       ; option rows of the window: as many as the longest page has
 .DEFINE N_PAGE    4                       ; pages (a power of two: turning the page wraps with and)
 .DEFINE OPT_SPACING 2                     ; rows per option: the game's font fills its 8 pixels, so its
@@ -202,6 +210,13 @@ MAP "-" = $EA
 ; the moved code and data, and the tiles of the player-menu window with OPTN (generated from the
 ; user's ROM into the build folder): Moved_*, MenuPicture, FRAME_* tile defines
 .INCLUDE "moved.inc"
+
+.IFDEF HAS_FONT
+.DEFINE N_OPT     14                      ; options (PageStart: which page has which)
+.ELSE
+.DEFINE N_OPT     13
+.ENDIF
+.DEFINE OPT_FONT  13                      ; FONT's number in OptionTable
 
 ; =================================================================================================
 ; Hooks in the game's code (each the same length as what it replaces)
@@ -424,6 +439,27 @@ MAP "-" = $EA
 .SECTION "hook_hover_board" OVERWRITE
     call Stub_HoverBoard
 .ENDS
+
+; --- FONT: the five places that load the game's letters (ld hl,GameFont ; ld de,$5800 ; call LoadTiles),
+; each before a text screen. Far_Font loads ours and returns Z, or returns HL / DE for the game's own.
+.IFDEF HAS_FONT
+.MACRO FONT_HOOK ARGS at
+.ORGA at
+.SECTION "hook_font_\@" OVERWRITE
+    ld a, FAR_FONT
+    call Stub_Far
+    call nz, LoadTiles
+    nop
+.ENDS
+.ENDM
+.BANK 0 SLOT 0
+    FONT_HOOK $0664                       ; a game is loaded
+    FONT_HOOK $0F8C                       ; a dungeon
+    FONT_HOOK $3CBF                       ; menus, talk, battles
+.BANK 1 SLOT 1
+    FONT_HOOK $434B
+    FONT_HOOK $4684
+.ENDIF
 
 ; =================================================================================================
 ; Stubs in the freed room of bank 1 (fixed: they run whatever bank slot 2 holds)
@@ -824,8 +860,12 @@ Far_Call:
     jp z, Far_DiagStep
     cp FAR_FACE
     jp z, Far_DiagFace
-    ld de, $7842                     ; the window: row 1, column 1, 6 x MENU_ROWS tiles
-    ld bc, MENU_ROWS << 8 | $0C
+.IFDEF HAS_FONT
+    cp FAR_FONT
+    jp z, Far_Font
+.ENDIF
+    ld de, $7842                     ; the window: row 1, column 1, MENU_W x MENU_ROWS tiles
+    ld bc, MENU_ROWS << 8 | (MENU_W * 2)
     cp MENU_CLOSE
     jr z, @close
     cp MENU_REDRAW
@@ -1000,6 +1040,43 @@ Far_ChestTrap:
     cp $3D
     ret
 .ENDS
+
+.IFDEF HAS_FONT
+.SECTION "far_font" FREE
+Far_Font:
+    ld a, (OptByte4)
+    and $01
+    jr z, +
+    call LoadNewFont
+    xor a                            ; Z: nothing left to load
+    ret
++   ld hl, GameFont                  ; NZ: the game's own load (its bank is in slot 2 again by then)
+    ld de, $5800
+    or 1
+    ret
+
+LoadNewFont:                         ; our letters into the font's tiles $C0-$EB; keeps BC
+    push bc
+    ld hl, NewFont
+    ld de, $5800
+    ld b, FONT_TILES
+-   push bc
+    di
+    rst $08                          ; VRAM write address DE
+    ld bc, $20BE                     ; 32 bytes to the data port
+--  outi
+    jr nz, --                        ; 28 cycles a byte: safe with the display on
+    ei
+    ld bc, $0020
+    ex de, hl
+    add hl, bc
+    ex de, hl
+    pop bc
+    djnz -
+    pop bc
+    ret
+.ENDS
+.ENDIF
 
 ; DIAGONAL WALKING: Z = the step is as the game's (one direction held, or the up / down step's turn),
 ; NZ = try A = 6 (left) / 8 (right). Keeps HL.
@@ -1269,6 +1346,9 @@ OptionTable:                         ; page 1: multipliers
     OPTION TxtFixes,   OptByte2, 3, $01, 2, ValNoYes
     OPTION TxtDiag,    OptByte2, 6, $01, 2, ValNoYes
     OPTION TxtHover,   OptByte2, 7, $01, 2, ValNoYes
+.IFDEF HAS_FONT
+    OPTION TxtFont,    OptByte4, 0, $01, 2, ValFont
+.ENDIF
 
 PageStart:  .DB 0, 4, 7, 10, N_OPT   ; the first option of each page, and the end of the last one
 PageTitle:  .DW TxtMult, TxtTravel, TxtHelp, TxtExtras
@@ -1294,6 +1374,8 @@ TxtShops:   .ASC "FREE SHOPS        "
 TxtFixes:   .ASC "BUG FIXES         "
 TxtDiag:    .ASC "DIAGONAL WALKING  "
 TxtHover:   .ASC "HOVERCRAFT ON LAND"
+TxtFont:    .ASC "FONT              "
+ValFont:    .ASC "NORMAL", "   NEW"
 TxtPage:    .ASC "PAGE"                  ; the last row: PAGE ... n OF 4
 TxtOf:      .ASC "1 OF 4"                ; the 1 is replaced
 
@@ -1387,6 +1469,17 @@ OptionsMenu:
     ld a, (ix+6)
     dec a
 +   call SetValue
+.IFDEF HAS_FONT
+    push af
+    call SelOption
+    cp OPT_FONT
+    jr nz, +
+    pop af                           ; NEW shows at once; NORMAL from the next text screen (the game's
+    push af                          ; font is packed in bank 16, out of reach from here)
+    or a
+    call nz, LoadNewFont
++   pop af
+.ENDIF
     call DrawValue
     jp @loop
 @turn:                               ; on PAGE: left = the page before, else the next one
