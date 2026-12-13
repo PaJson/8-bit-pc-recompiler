@@ -113,7 +113,7 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
 
 - Latest release v0.6.2 (PS Retranslation: per-bank hooks). On `main`, unreleased: single .exe export, MAX LEVEL 99
   and higher money maximums (PS, MW), PS DAMAGE DEALT / RECEIVED steps X0 X1 X2 X4 X8, Phantasy Star Plus
-  stage 2 + `Games/sms/ps-plus`, Golvellius without its pre-release format readers, the stricter
+  stages 1-4 + `Games/sms/ps-plus`, PS all earned levels in one battle, Golvellius without its pre-release format readers, the stricter
   recompiler trampoline check. Not yet tried by the user in play: all of those.
 - Now (decided): common options pages for all four games, patched into the ROMs (`Docs/notes/options-spec.md`);
   the PC overlay is for maps / stats. No raised level / money maximums (remove them from PS and MW).

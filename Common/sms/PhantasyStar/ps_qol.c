@@ -80,7 +80,7 @@ extern int      g_ps_item_custom_names;
 extern void     ps_level_init(void);
 extern bool     ps_level_available(void);
 extern void     ps_level_set(bool level99, bool big_wallet);
-extern int      ps_level_calc_exp(bool multiplied);
+extern int      ps_level_calc_exp(void);
 extern void     ps_wallet_topup(void);
 
 #define RAM_GAME_MODE 0xC202
@@ -117,10 +117,11 @@ static int s_exp_i = 1, s_mes_i = 1, s_enc_i = 4, s_map_i = 0;   /* map side win
 static int s_walk_i = 0;                       /* walk speed: 0 = x1 (original), 1 = x2, 2 = x4 */
 static int s_reveal_i = 0, s_secrets_i = 1;    /* dungeon map: explored / whole floor; secrets hidden / shown */
 static int s_freepay_i = 0;                    /* UNLIMITED MESETA: off / on (ps_pay) */
+static bool s_plus;                            /* the ROM is Phantasy Star Plus (rom_is_plus) */
 static int s_lv99_i = 0, s_wallet_i = 0;       /* MAX LEVEL 30 / 99, MAX MESETA 65535 / 9999999 */
 static const char *const k_level_names[]  = { "30 (ORIGINAL)", "99" };
 static const char *const k_wallet_names[] = { "65535", "9999999" };
-static void on_limits_changed(void) { ps_level_set(s_lv99_i != 0, s_wallet_i != 0); }
+static void on_limits_changed(void) { ps_level_set(!s_plus && s_lv99_i, s_wallet_i != 0); }
 static int s_panel_i = 0;                      /* widescreen side panel (party, meseta, map) off / on */
 static int s_hover_i = 0;                      /* hovercraft also drives on land: off / on */
 static int s_diag_i = 0;                       /* DIAGONAL WALKING: off / on */
@@ -157,15 +158,15 @@ static const char *s_ini_path = "ps_qol.ini";
    per save slot), so the overlay does not offer the PC versions of these (one place per option): they
    stay at the original game's values here, and their ini lines are kept as they are for the other PS
    builds. Most of their hooks are not found in the Plus ROM anyway (its code changed there); the text
-   box fix's are, so BUG FIXES is forced off. */
-static bool s_plus;
+   box fix's are, so BUG FIXES is forced off. MAX LEVEL needs the level-up hook, which the ROM's own
+   level-up replaces: not offered either. */
 static bool rom_is_plus(void)
 {
     size_t n = 0; const uint8_t *rom = glue_rom_image(&n);
     return rom && n >= 0x80000 + 19 && !memcmp(rom + 0x80000, "PHANTASY STAR PLUS", 19);   /* bank 32 ID block */
 }
 static const char *const k_plus_hidden[] = { "EXP", "MESETA", "DAMAGE DEALT", "DAMAGE RECEIVED", "ENCOUNTERS", "UNLIMITED MESETA",
-                                             "RUN AWAY", "WALK SPEED", "ORIGINAL BUG FIXES" };
+                                             "RUN AWAY", "WALK SPEED", "ORIGINAL BUG FIXES", "MAX LEVEL" };
 static bool opt_hidden(const char *label, bool hide_limits)
 {
     if (hide_limits && (!strcmp(label, "MAX LEVEL") || !strcmp(label, "MAX MESETA"))) return true;
@@ -602,8 +603,8 @@ static bool has_item(uint8_t id)
  * character's level-up check (carry). With an EXP multiplier every character gets the full reward (up
  * to 65535) and its level-up check runs; an earlier version capped the whole party's reward at the
  * fullest member's headroom instead (user report 2026-11-14: Alis at 65535 -> everybody got x1).
- * The same place carries MAX LEVEL 99 (ps_level.c). At x1 without it the original code runs. */
-int ps_exp_add(void) { return ps_level_calc_exp(exp_mult() != 1); }
+ * The same place carries the level-up (ps_level.c: every level the EXP reaches, MAX LEVEL 99). */
+int ps_exp_add(void) { return ps_level_calc_exp(); }
 
 /* ---- battle auto attack: Y / key V = on, X / key C = off (only during a battle) ----
  * LABEL_100F runs a battle; each round it walks the party (LABEL_1074, $C267 = character) and for
@@ -1080,7 +1081,7 @@ void ps_on_frame_post(uint64_t frame)
     /* Battle rewards: scale once, right after the battle setup stored a new EXP value (16-bit,
      * clamped at 65535; AwardEXP shows it in the victory text and CalculateExp adds it to every
      * living member). The overflow of a character's EXP is handled per character by ps_exp_add.
-     * The game levels a character up at most once per battle (original behaviour, kept).
+     * A character gets every level the EXP reaches (ps_level.c).
      * Meseta: 16-bit; the game's add (LABEL_297A) clamps the money at 65535 itself. */
     if (exp_mult() != 1 || mes_mult() != 1) {
         uint16_t exp = (uint16_t)(sms_read8(RAM_EXP) | (sms_read8(RAM_EXP + 1) << 8));
