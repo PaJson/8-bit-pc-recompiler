@@ -178,14 +178,28 @@ stubs stay in bank 1 (they run every frame, without a bank switch); run away and
 `$687A` / `$6BCA` switch no banks, so bank-32 code may call them). Not taken over from the PC build: the
 text box fix (never visible in Rev A) and Myau's level-30 attack (a Japan / Korea table byte).
 
-Bank 1 room: stage 1 freed 471 bytes; the stubs of stages 2 and 3 leave 140 (`$4220-$42AB`) for stage 4.
+Bank 1 room: stage 1 freed 471 bytes; the stubs sit in it (`build/link_log.txt` lists what is where).
+
+## Level-up hooks (always on)
+
+`CalculateExp` (`$1754`, once per living character after a battle) adds the reward, stores it, returns on
+overflow and then checks only the next level (`ix` = its 8-byte row in bank 3, `+4` = EXP needed).
+
+| Where | Was | Now |
+| --- | --- | --- |
+| `$177F` | `ret c` after the EXP store | `nop`: EXP is already capped at 65535, the threshold test sets its own flags |
+| `$17A2` | `inc (iy+5)` after the "level up" text | `jp Stub_LevelUp`: `inc`, then if EXP reaches the next row (level 30 at most) IX moves to it and back to `$1792` (the game's sound and text, then this again), else on to `$17A5` |
+
+At `$17A5` the game's own spell check compares the last row reached with the known spells, so there is one
+spell text for all levels. The PC builds do the same in `ps_level.c`.
 
 ## What it means for the PC build
 
 The patched ROM is its own game in the launcher, as Golvellius Plus is (`Games/sms/ps-plus`). The overlay
 menu hides the options the ROM offers (one place per option): `ps_qol.c` recognizes the ID block in bank
 32 and keeps EXP, MESETA, UNLIMITED MESETA, ENCOUNTERS, DAMAGE DEALT / RECEIVED, RUN AWAY, WALK SPEED and
-ORIGINAL BUG FIXES at the original values (their ini lines are kept). Our PC hooks on changed bytes are not
+ORIGINAL BUG FIXES at the original values (their ini lines are kept), and MAX LEVEL too (its level-up hook
+is not found: the ROM has its own). Our PC hooks on changed bytes are not
 found by `Tools/sms/ps_find_hooks.py` and drop out of `game.toml` (walk speed, damage, run away, castle
 chest, ship church); `ps_pay`, which MAX MESETA still needs, hooks the new `call` instead (group "money
 (Plus)"). The text box fix's hooks are still found, so BUG FIXES is forced off for Plus.

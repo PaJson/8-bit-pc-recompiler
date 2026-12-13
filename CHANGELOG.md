@@ -9,6 +9,9 @@ Release for the tag `v<version>` (`.github/workflows/release.yml`); a release br
 - Export: press E (pad Start) on a game in the launcher to get a folder with the game as a single program,
   beside your ROM, saves and options. It runs without the launcher and can be moved anywhere.
 - Game programs no longer need `SDL2.dll` beside them.
+- Phantasy Star: a character now gets every level earned in a battle, not only one, each with its own
+  message, so with an EXP multiplier the church no longer shows a wrong, huge number. A character whose EXP
+  has reached 65535 still levels up.
 - Phantasy Star: MAX LEVEL 99 (EXP stops at 1,000,000 there; stats grow to 255) and MAX MESETA 9,999,999, on
   the MULTIPLIERS page. Both are off by default. Not in the Korean version.
 - Phantasy Star: DAMAGE DEALT and DAMAGE RECEIVED now have the steps X0, X1, X2, X4 and X8. If you had set

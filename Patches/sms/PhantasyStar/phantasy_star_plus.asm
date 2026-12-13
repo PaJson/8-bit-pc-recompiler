@@ -15,6 +15,9 @@
 ; Stage 4: the four pages and value lists all our games share (Docs/notes/options-spec.md): a title
 ;   in the top frame, a PAGE row (Left / Right turns the page), X0.5 and X6, MESETA is now MONEY.
 ;
+; Level-up (always on): a character gets every level the EXP reaches after a battle, not one, each with
+;   its own "level up" text, and an EXP that stops at 65535 still has its level check.
+;
 ; Memory: banks 0 and 1 are always in slots 0 / 1 ($0000-$7FFF), slot 2 ($8000-$BFFF) is switched
 ; by the game (register $FFFF, readable in the RAM mirror) and also shows the battery RAM when
 ; $FFFC bit 3 is set. Our code lives in the new banks (slot 2): code there must never switch slot 2
@@ -88,6 +91,9 @@ SLOT 2 $8000 $4000
 .DEFINE ShipProgress          $C504   ; 7 = the Luveno is finished
 .DEFINE LassicBeaten          $C516
 .DEFINE ITEM_TRANCARPET       $29
+.DEFINE MAX_LEVEL             30
+.DEFINE LevelUpText           $1792   ; CalculateExp: the sound, the "level up" text, inc (iy+5)
+.DEFINE LevelSpellCheck       $17A5   ; ... then the spell text if the row has more spells, and ret
 
 ; --- our settings, inside the save block ($C300-$C6FF is copied to / from the save slot) ----------
 ; $C4EA-$C4EF are never used by the game (RESEARCH.md: no reference in the ROM, no write in the
@@ -312,6 +318,21 @@ MAP "-" = $EA
     jp $19C5                         ; "... BLOCKS YOUR RETREAT."
 .ENDS
 
+; --- level-up: CalculateExp (LABEL_1754), once per living character after a battle ------------------
+; The original gives one level per battle, so with EXPERIENCE above X1 the EXP runs past the next
+; thresholds (the church then shows a wrapped number); and an EXP sum over 65535 is stored as 65535
+; and skips the level check (ret c), for good once the EXP is there.
+.BANK 0 SLOT 0
+.ORGA $177F                          ; after ld (iy+exp),hl: ret c
+.SECTION "hook_exp_overflow" OVERWRITE
+    nop
+.ENDS
+.ORGA $17A2                          ; inc (iy+level), after the "level up" text; bank 3 in slot 2
+.SECTION "hook_level_up" OVERWRITE
+    jp Stub_LevelUp                  ; on to LevelSpellCheck, or back to LevelUpText for one more level
+.ENDS
+.BANK 0 SLOT 0
+
 ; --- BUG FIXES ------------------------------------------------------------------------------------
 .ORGA $169A                          ; after a battle, before the chest: ld hl,(BattleMeseta)
 .SECTION "hook_battle_chest" OVERWRITE
@@ -372,6 +393,28 @@ Stub_Far:
     pop af
     pop bc
     ret
+.ENDS
+
+; Every level the EXP reaches, after its "level up" text (for inc (iy+5)): IY = the character (+3 EXP,
+; +5 level), IX = the row of the level table (bank 3, 8 bytes per level, +4 = the EXP it needs) for the
+; level just gained. While the EXP reaches the next row too: back to the game's text for one more level.
+; Then the game checks the last row for new spells (one text). A, F and DE are free here.
+.SECTION "stub_level_up" FREE
+Stub_LevelUp:
+    inc (iy+5)
+    ld a, (iy+5)
+    cp MAX_LEVEL
+    jp nc, LevelSpellCheck
+    ld a, (iy+4)                     ; EXP against the next row's
+    cp (ix+13)
+    jp c, LevelSpellCheck
+    jr nz, +
+    ld a, (iy+3)
+    cp (ix+12)
+    jp c, LevelSpellCheck
++   ld de, 8
+    add ix, de
+    jp LevelUpText
 .ENDS
 
 ; BUG FIXES: the Air Castle chest, for ld hl,(BattleMeseta)

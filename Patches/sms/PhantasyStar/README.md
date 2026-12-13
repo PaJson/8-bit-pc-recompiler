@@ -43,6 +43,11 @@ BUG FIXES (both found by the PS retranslation, PSRP; our own code):
 The PC builds' third fix, the text box line count, is never visible in this version of the game, so the
 patch leaves it out.
 
+Levels (always on, no option): a character gets every level the experience reaches after a battle, not only
+one as in the original, with a "level up" message for each and at most one about new spells. So the church no
+longer shows a wrapped number after a large reward, and a character at 65535 experience still levels up (the
+original skips the check then). A save that shows the wrong number catches up after its next battle.
+
 This folder holds only our own source (`phantasy_star_plus.asm`). No ROM data is stored here: the
 patch is always built from your own ROM. Research: [RESEARCH.md](RESEARCH.md).
 

@@ -23,7 +23,7 @@ comments in `ps_qol.ini.sample`. RAM / ROM facts are in `phantasy-star.md`, maps
 - **EXP** x0..x100 (ini `exp_multiplier`): the reward `$C2D0` is scaled at battle setup (clamped to 16
   bits). `CalculateExp` returns on 16-bit overflow BEFORE the level check (`ret c`), so hook `ps_exp_add`
   (group "exp": `ld hl,(CurrentBattle_EXPReward) ; add hl,de`, resume at the store) adds with saturation at
-  65535 and no carry: every character gets the full reward and its level check runs. x1 = original code.
+  65535 and no carry: every character gets the full reward and its level check runs (at x1 too).
 - **MESETA** x0..x100 (ini `meseta_multiplier`): reward `$C2DD` (16-bit). `$C2DF` is the chest ITEM, not
   part of the money. The money add clamps at 65535 itself (`LABEL_297A`).
 - **UNLIMITED MESETA** (GAMEPLAY, ini `unlimited_meseta`): every purchase and fee is `ld hl,($C4E0) ; or a ;
@@ -45,7 +45,7 @@ comments in `ps_qol.ini.sample`. RAM / ROM facts are in `phantasy-star.md`, maps
   - Curve above level 30: EXP from T30 with the step T30 - T29, rising quadratically to 1,000,000 at 99,
     where EXP stops (with the option off it stops at 65535, or at what a high-level save already has);
     HP and MP linearly to 255; attack and defense to the base that gives 255 with the best equipment the
-    character can wear; spells of level 30; one level per battle. Stats are one byte, so 255 is the most.
+    character can wear; spells of level 30. Stats are one byte, so 255 is the most.
   - Hooks: "exp" `ps_exp_add` (the level-up; resume at its "level up" part), "level" `ps_level_stats`
     (`UpdateCharStats`) and `ps_level_church` (EXP still needed), "wallet" `ps_money_gain`, "big numbers"
     `ps_money_show` / `ps_num_exp` / `ps_num_done` (status rows with 6 or 7 digits).
@@ -53,6 +53,18 @@ comments in `ps_qol.ini.sample`. RAM / ROM facts are in `phantasy-star.md`, maps
     reads another character's table for such a save, and shows only the purse part of the Meseta.
   - Test env `PS_LEVEL_LOG=1`; `ps_scenario.py --boot 5200 --keys battle --level 30` with pokes of EXP and
     `$C4E0` after the boot.
+
+## Level-up (always on, `ps_level.c`)
+
+The original checks one level per character after a battle, so EXP above the next thresholds stays and the
+church's "you need N" (threshold - EXP, 16 bits) wraps; and an EXP sum over 65535 returns before the check.
+Now every level the EXP reaches is gained, each with its own "advanced a level" text, then at most one spell
+text for all of them: hook `ps_level_next` (group "exp") at the spell check `ld a,(ix+6)` after `inc level`
+moves IX to the next row and resumes 19 bytes back, at the sound and text (`ps_find_hooks.py`: an entry's
+resume offset counts from the hook). A save that already shows the wrapped number catches up after its next
+battle with EXP.
+The Plus ROM does the same itself (`hook_exp_overflow`, `hook_level_up`), so `ps_exp_add` is not found
+there and MAX LEVEL is not offered in Plus.
 
 ## GAMEPLAY page
 

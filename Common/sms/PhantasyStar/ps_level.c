@@ -11,7 +11,11 @@
  * Levels 1-30: the game's own thresholds and stats. Levels 31-99: EXP grows from the level-30 value
  * with the last original step (rising slowly) to 1,000,000 at level 99; HP, MP, attack and defense go
  * from their level-30 values in a straight line to what gives 255 at level 99 with the character's best
- * equipment. Spells are those of level 30. One level per battle, as in the original.
+ * equipment. Spells are those of level 30.
+ *
+ * Always on: a character gets every level the EXP reaches after a battle (the original gives one, so
+ * with an EXP multiplier the church showed a wrapped number), each with its own "level up" text. An EXP
+ * that stops at 65535 still has its level check. The Plus ROM does both itself.
  * A level above 30 keeps its stats also with the option off (the original code would read another
  * character's table).
  *
@@ -123,15 +127,16 @@ static int grow(int v30, int top, int level)
     return v30 + ((top - v30) * (level - 30) + 34) / 69;
 }
 
+static uint16_t level30_row(int c) { return (uint16_t)(0x8000 + ((s_table + 240 * c + 8 * 29) & 0x3FFF)); }
+
 /* ---- level-up: CalculateExp, at its `add hl,de` (reward + EXP low word) ----
    0 = the original code; 1 = a level-up (resume at its "level up" part); 2 = done, returned */
-int ps_level_calc_exp(bool multiplied)
+int ps_level_calc_exp(void)
 {
     int c = (g_z80.iy - RAM_STATS) / 16;
     if (c < 0 || c > 3) return 0;
     uint8_t level = sms_read8((uint16_t)(g_z80.iy + 5)), hi = sms_read8((uint16_t)(RAM_EXP_HI + c));
     bool wide = s_ok && (s_max99 || level > 30 || hi);
-    if (!wide && !multiplied) return 0;
     uint32_t sum = (uint32_t)z80_hl(&g_z80) + z80_de(&g_z80) + ((uint32_t)hi << 16);
     /* MAX LEVEL 99: EXP stops where level 99 is reached. Option off with a high-level save: nothing grows
        past what is there */
@@ -141,18 +146,32 @@ int ps_level_calc_exp(bool multiplied)
     wr16((uint16_t)(g_z80.iy + 3), (uint16_t)sum);
     if (wide) sms_write8((uint16_t)(RAM_EXP_HI + c), (uint8_t)(sum >> 16));
     int cap = s_ok && s_max99 ? 99 : 30;
-    bool up;
-    if (s_ok) up = level < cap && sum >= threshold(c, level + 1);
-    else up = level < cap && sum >= (uint32_t)(sms_read8((uint16_t)(g_z80.ix + 4)) | (sms_read8((uint16_t)(g_z80.ix + 5)) << 8));
+    bool up = level < cap && sum >= (s_ok ? threshold(c, level + 1) : (uint32_t)rd16((uint16_t)(g_z80.ix + 4)));
     if (lv_log()) fprintf(stderr, "[level] char %d level %u: exp %u%s\n", c, level, sum, up ? " -> level up" : "");
     if (up) {
         /* the code after `inc level` compares ix+6 / +7 with the known spells: past level 30 give it
            the level-30 row (nothing new to learn). The row is in bank 3, which that code maps in. */
-        if (level >= 30) g_z80.ix = (uint16_t)(0x8000 + ((s_table + 240 * c + 8 * 29) & 0x3FFF));
+        if (level >= 30) g_z80.ix = level30_row(c);
         return 1;
     }
     g_z80.sp = (uint16_t)(g_z80.sp + 2);           /* the routine's `ret` */
     return 2;
+}
+
+/* ---- the next level: CalculateExp, at the spell check after `inc level` (`ld a,(ix+6)`) ----
+   1 = the EXP reaches another level: back to the "level up" part (its text and `inc level` again), IX on
+   that level's row; 0 = on to the spell check, which then covers all the levels gained */
+int ps_level_next(void)
+{
+    int c = (g_z80.iy - RAM_STATS) / 16;
+    if (c < 0 || c > 3) return 0;
+    uint8_t level = sms_read8((uint16_t)(g_z80.iy + 5));
+    int cap = s_ok && s_max99 ? 99 : 30;
+    if (level >= cap || exp_get(c) < (s_ok ? threshold(c, level + 1) : (uint32_t)rd16((uint16_t)(g_z80.ix + 12)))) return 0;
+    if (level < 30) g_z80.ix = (uint16_t)(g_z80.ix + 8);
+    else g_z80.ix = level30_row(c);
+    if (lv_log()) fprintf(stderr, "[level] char %d level %u: on to %u\n", c, level, level + 1);
+    return 1;
 }
 
 /* ---- UpdateCharStats, at `ld a,(ix+0)`: the whole body for a level above 30 ---- */

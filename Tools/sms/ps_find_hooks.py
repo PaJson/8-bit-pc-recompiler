@@ -31,8 +31,12 @@ GROUPS = [
     # EXP multiplier, per character (ps_qol.c ps_exp_add): CalculateExp
     #   ld hl,(CurrentBattle_EXPReward) ; add hl,de ; jr nc,+ ; ld hl,$FFFF ; + ld (iy+exp),l ;
     #   ld (iy+exp+1),h ; ret c  -> hook the add (saturate without carry), resume at the store.
+    # ps_level_next (ps_level.c): every level the EXP reaches. At the spell check `ld a,(ix+6)` after
+    #   `inc level`; resume = the "level up" part (`ld a,$BA ; ld ($C004),a`), 19 bytes before the hook
+    #   (the last number of an entry is the resume offset from the hook).
     ("exp", [
         ("ps_exp_add", "2a d0 c2 19 30 03 21 ff ff fd 75 .. fd 74 .. d8 fd 7e .. fe 1e c8 7c dd 96 05 d8 20 .. 7d dd 96 04 d8 3e ba", 3, 31),
+        ("ps_level_next", "3e .. 32 04 c0 21 .. .. cd .. .. 21 ff ff 36 .. fd 34 05 dd 7e 06 fd be 0e", 19, -19),
     ]),
     # MAX LEVEL 99 / MAX MESETA (ps_level.c): UpdateCharStats at `ld a,(ix+0)` (2 = return), the church's
     # "EXP to the next level" at `ld a,(level)` (resume = `ld ($C2C5),hl`), LABEL_297A `add hl,de`
