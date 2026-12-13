@@ -32,13 +32,14 @@ their addresses carry over.
          +---------------------+
 ```
 
-Drawn with the game's own font and frame, 21 x 12 tiles. A blank row between the options, as in all of the
+(The sketch is narrower than the window: since stage 5 it is 27 x 12 tiles at column 1, over the player
+menu, with 18 characters for the name and 6 for the value.) Drawn with the game's own font and frame. A blank row between the options, as in all of the
 game's menus: the font fills the whole 8-pixel cell, so rows without a gap touch and are hard to read.
 Four pages (`PageStart`, `PageTitle`), at most 4 options on one; turning the page redraws the window one
 row per frame. The `PAGE` row is always the last, on shorter pages too, and Left / Right on it turns the
 page (as in Golvellius Plus). The font has no slash, hence `n OF 4`: tiles `$C0-$EB` are blank, digits,
-letters and `, ; . ! ? - "`. Room for longer row names (INFINITE MAGIC, HOVERCRAFT ON LAND): the label
-has 10 characters and the window could grow from 21 to 23 tiles (to the screen edge).
+letters and `, ; . ! ? - "`. The player menu is one row taller than the window: on opening, its last row
+gets the background back from the menu's own save (the game redraws the menu after the entry returns).
 
 ## How the player menu works (Rev A)
 
@@ -105,7 +106,7 @@ field:
 | --- | --- |
 | `$C4EA` | 0-5 free (stage 2 kept EXPERIENCE / MONEY here), 6-7 BATTLES (0 normal, 1 double, 2 none, 3 half) |
 | `$C4EB` | 0-2 DAMAGE OUT, 3-5 DAMAGE IN, 6 FREE SHOPS, 7 free |
-| `$C4EC` | 0-1 WALK SPEED (X1, X2, X4), 2 RUN AWAY, 3 BUG FIXES, 4-7 free |
+| `$C4EC` | 0-1 WALK SPEED (X1, X2, X4), 2 RUN AWAY, 3 BUG FIXES, 4 INFINITE LIFE, 5 INFINITE MAGIC, 6 DIAGONAL WALKING, 7 HOVERCRAFT ON LAND |
 | `$C4ED` | 0-3 EXPERIENCE, 4-7 MONEY |
 
 DAMAGE OUT / IN store 0-7 = X1, X2, X4, X6, X8, X10, X0, X0.5, EXPERIENCE / MONEY 0-10 = X1, X2, X4, X6,
@@ -117,11 +118,11 @@ X8, X10, X25, X50, X100, X0, X0.5: Right / Left step through them in that order,
 The window routines save what a window covers with `LABEL_3AA6` (VRAM to RAM). All their buffers lie in
 `$D700-$DE95`; `$DE96-$DFFB` is never used (no reference in the ROM, no write in the survey; `$DFFC-$DFFF`
 mirror the mapper registers). Stage 2 uses `$DE96-$DF49` for the player menu's background (6 x 15 tiles,
-room for a seventh entry), `$DF4A-$DF4B` for the OPTIONS cursor and `$DF4C-$DF75` for the window row being
-built; stage 3 `$DF76` for the "random battle" flag; stage 4 `$DF77` / `$DF78` for the half that X0.5
-experience / money carry to the next battle (not saved) and `$DF79-$DF7A` for the page; `$DF7B-$DFFB` are
-free. While the OPTIONS window is open it borrows `$DB74-$DD6B` for its background (12 rows; up to 16
-rows fit before `$DE14`), the
+room for a seventh entry), `$DF4A-$DF4B` for the OPTIONS cursor, `$DF4C-$DF81` for the window row being
+built, `$DF82` for the "random battle" flag, `$DF83` / `$DF84` for the half that X0.5 experience / money
+carry to the next battle (not saved), `$DF85-$DF86` for the page and `$DF87-$DF88` for DIAGONAL WALKING;
+`$DF89-$DFFB` are free. While the OPTIONS window is open it borrows `$DB74-$DDFB` for its background (12
+rows of 27 tiles; it must end before `$DE14`, so a 13th row does not fit), the
 buffers of the windows the other entries open (magic list, items, character choice): they are closed
 again before the menu takes the next choice, and the dialogue box that can stay open under the menu uses
 `$DA18-$DB73`. During map play only the boot clear writes there (write watches on `$DB80`, `$DC80`,
@@ -193,13 +194,33 @@ overflow and then checks only the next level (`ix` = its 8-byte row in bank 3, `
 At `$17A5` the game's own spell check compares the last row reached with the known spells, so there is one
 spell text for all levels. The PC builds do the same in `ps_level.c`.
 
+## Stage 5 hooks (Rev A addresses)
+
+| Where | Was | Now |
+| --- | --- | --- |
+| `$1268`, `$15C2` (the damage stub) | DAMAGE IN | a party target with INFINITE LIFE takes none |
+| `$151A` | enemy petrification: `ld a,(Odin) ... jp z,$1305` (14 bytes) | `call` = the Mirror Shield's test or INFINITE LIFE; then `jp z,$1305 ; jp $1528` |
+| `$2902` | opened chest: `ld a,($C80F) ; cp $3D` | `call` = no trap with INFINITE LIFE |
+| `$79E2` | lava / gas: `ld b,0 ; ld a,3` (C = damage each) | `call ; nop` = C = 0 with INFINITE LIFE (the flash stays) |
+| `$1B8E` | end of LABEL_1B87: the character's MP - the spell's cost | `jp Stub_Far`: INFINITE MAGIC returns the MP, carry as before |
+| `$715E` | step start: `ld a,(Ctrl_1_held)` | `call` = DIAGONAL WALKING (every other step sideways, if `$74E4` says free) |
+| `$5B0E` | leader's facing: `ld a,(Ctrl_1_held) ; and $0F` | `call` = the same direction as the step |
+| `$7532`, `$753B` | hovercraft's probe points: `call $7764` | `call` = a tile free on foot does not block |
+| `$22FD` | ItemUse_Hovercraft: `call $76C1` (water next to the party) | `call` = else the Land Rover's search `$7656` |
+
+The stubs that call the game's map routines stay in bank 1 (LABEL_7764 puts bank 3 in slot 2); the rest
+runs in bank 32 through `Stub_Far`. **Bank 1 is nearly full: 7 bytes left** (4 at `$40C1`, 3 at `$42A9`).
+A further stub there needs more room moved out first. `Stub_Far` passes A, the routine number, in C, so a
+routine that needs the caller's C cannot run behind it.
+
 ## What it means for the PC build
 
 The patched ROM is its own game in the launcher, as Golvellius Plus is (`Games/sms/ps-plus`). The overlay
 menu hides the options the ROM offers (one place per option): `ps_qol.c` recognizes the ID block in bank
 32 and keeps EXP, MESETA, UNLIMITED MESETA, ENCOUNTERS, DAMAGE DEALT / RECEIVED, RUN AWAY, WALK SPEED and
 ORIGINAL BUG FIXES at the original values (their ini lines are kept), and MAX LEVEL too (its level-up hook
-is not found: the ROM has its own). Our PC hooks on changed bytes are not
+is not found: the ROM has its own), DIAGONAL WALKING and HOVERCRAFT ON LAND. The quick hovercraft (Y / V)
+reads the ROM's setting; `ps_hover_pass` / `ps_hover_board` still match and return at once for Plus. Our PC hooks on changed bytes are not
 found by `Tools/sms/ps_find_hooks.py` and drop out of `game.toml` (walk speed, damage, run away, castle
 chest, ship church); `ps_pay`, which MAX MESETA still needs, hooks the new `call` instead (group "money
 (Plus)"). The text box fix's hooks are still found, so BUG FIXES is forced off for Plus.
