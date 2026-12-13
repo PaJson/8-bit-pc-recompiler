@@ -110,7 +110,7 @@ field:
 
 DAMAGE OUT / IN store 0-7 = X1, X2, X4, X6, X8, X10, X0, X0.5, EXPERIENCE / MONEY 0-10 = X1, X2, X4, X6,
 X8, X10, X25, X50, X100, X0, X0.5: Right / Left step through them in that order, so 0 stays the original.
-`$C4EE` bit 0 is FONT, bit 1 AUTO UNLOCK DOORS; `$C4EF` is free.
+`$C4EE` bits 0-1 are FONT, bit 2 AUTO UNLOCK DOORS; `$C4EF` is free.
 
 ## Work RAM
 
@@ -356,7 +356,7 @@ The script is plain ASCII in banks 2, 3 and 12, with control codes `$5B-$65` and
 
 ### ON / OFF
 
-- Setting: `FONT` = ORIGINAL / NEW / NEW Aa, two free bits in `$C4EE`, per save slot like the others.
+- Setting: `FONT` = DEFAULT / PRISTINE / PRISTINE Aa, two free bits in `$C4EE`, per save slot like the others.
   It belongs on the EXTRAS page, which has a free row.
 - At the five load sites our loader unpacks the game's font or ours into `$0C0-$0EB`, and in mixed mode
   the lowercase into the free tiles. Changing the option reloads the tiles at once, a few per frame.
@@ -374,13 +374,13 @@ buffers all widen) and the save list.
 
 ### Built (stage 6)
 
-FONT = NORMAL / NEW (`$C4EE` bit 0) on the EXTRAS page. The build tool turns the user's `.ch8` into 44 tiles
-(background color 1, letter color 2) in bank 32 (`NewFont`); without the file the row and hooks are left
+FONT = DEFAULT / PRISTINE / POLARIS (`$C4EE` bits 0-1; Polaris is the font PSRP uses) on the EXTRAS page. The build tool turns the user's `.ch8` into 44 tiles
+(background color 1, letter color 2) in bank 32 (`NewFont1`, `NewFont2`); without the file the row and hooks are left
 out (`HAS_FONT`). It also copies the game's own packed font from the user's ROM into bank 32
 (`GameFontCopy`). Each of the five load sites (`ld hl ; ld de ; call LABEL_3FA`, 9 bytes) is now `ld
 a,FAR_FONT ; call Stub_Far ; call nz,LABEL_3FA`: `Far_Font` writes ours and returns Z, or returns the game's
-HL / DE, so no fixed-bank bytes are needed. A change in the OPTIONS window shows at once: NEW writes our tiles,
-NORMAL unpacks `GameFontCopy` with the game's loader (`LABEL_3FA`: bank 0, switches no banks, safe with
+HL / DE, so no fixed-bank bytes are needed. A change in the OPTIONS window shows at once: PRISTINE writes our tiles,
+DEFAULT unpacks `GameFontCopy` with the game's loader (`LABEL_3FA`: bank 0, switches no banks, safe with
 the display on).
 
 Player menu in full words: the window is 9 x 13 tiles (`MENU_W`, picture made by the build tool), its
@@ -390,7 +390,7 @@ background buffer `$DEB4-$DF9D`, our variables `$DFB0-$DFEC`. The OPTIONS window
 
 1. Decode the script and dictionary (tool), count sentence starts and dictionary cases, list the names.
 2. Font loader and `FONT` (capitals only): built (above).
-3. Lowercase tiles, the character table and the recased script: `NEW Aa`.
+3. Lowercase tiles, the character table and the recased script: `PRISTINE Aa`.
 4. Full words, window by window.
 
 ## TELEPORT (researched 2026-12-13, not built)

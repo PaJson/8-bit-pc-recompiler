@@ -26,7 +26,7 @@ game still use its short words. OPTIONS opens a window in the middle of the scre
 | 4 | DIAGONAL WALKING | NO, YES | two directions held walk a staircase of whole cells (original: up / down first) |
 | 4 | HOVERCRAFT ON LAND | NO, YES | the Hovercraft also drives on land; board it anywhere (get out to enter a town) |
 | 4 | AUTO UNLOCK DOORS | NO, YES | a button facing a locked door opens it with the DUNGNKEY or MIRCLKEY you carry (magic doors: MIRCLKEY) |
-| 4 | FONT | NORMAL, NEW | NEW: the game's text in Pristine Bold, capitals and digits (see below) |
+| 4 | FONT | DEFAULT, PRISTINE, POLARIS | the game's text in Pristine Bold or Polaris, capitals and digits (see below) |
 
 INFINITE LIFE and MAGIC keep what the party has: they do not heal or refill.
 
@@ -92,6 +92,6 @@ FIXES, DIAGONAL WALKING, HOVERCRAFT ON LAND, AUTO UNLOCK DOORS); they stay at th
 | 3 | Second OPTIONS page; walk speed, run away, bug fixes; EXPERIENCE / MESETA up to X100, random battles only | built |
 | 4 | The common options pages (`Docs/notes/options-spec.md`): the rows of stages 2 and 3 on four pages, the common values, a PAGE row | built |
 | 5 | INFINITE LIFE / MAGIC, DIAGONAL WALKING, HOVERCRAFT ON LAND, the wider window | built |
-| 6 | FONT (NORMAL / NEW capitals); the player menu in full words | built |
+| 6 | FONT (DEFAULT / PRISTINE capitals); the player menu in full words | built |
 | 7 | TELEPORT, AUTO BATTLE; options from the title screen; upper and lower case; full words everywhere | not started (research: RESEARCH.md) |
 | Later | In-game map | prepared for, see RESEARCH.md |

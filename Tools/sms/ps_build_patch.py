@@ -9,6 +9,9 @@ the ROM into build/moved.inc with its absolute addresses turned into labels (MOV
 code is in the repository. Then:
   - checks: 1 MB, header checksum (the BIOS rule), lists every changed range in the original 512 KB
   - writes Patches/sms/PhantasyStar/build/Phantasy Star Plus.ips and .bps and verifies both
+  - with the new font at hand: the .bps and a player's readme to Patches/sms/PhantasyStar/dist/ (COMMITTED:
+    the release ships them). The .bps stores no game data (moved and copied game bytes are copies from the
+    source ROM); the .ips would, so it stays in build/.
   - writes the patched ROM to ROMs/sms/Patched/ (not with --no-rom)
 """
 import sys, os, re, shutil
@@ -72,8 +75,54 @@ def moved_inc(src):
 # blank, SRCH, blank, SAVE, frame) becomes 6 x 13 with a blank row and OPTN before the bottom frame.
 MENU_PIC = 27 * 0x4000 + 0x3B8B
 WORDS = ['STATS', 'MAGIC', 'ITEMS', 'SEARCH', 'SAVE', 'OPTIONS']      # the player menu, 7 letters at most
-FONT_FILE = os.path.join(ROOT, 'Fonts', 'zx-origins', 'pristine', 'Pristine Bold.ch8')
+FONT_FILES = [os.path.join(ROOT, 'Fonts', 'zx-origins', d, f + '.ch8')     # FONT's values after DEFAULT
+              for d, f in (('pristine', 'Pristine Bold'), ('polaris', 'Polaris'))]
 FONT_CHARS = ' 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ,;.!?-"'              # the game's font tiles $C0-$EB
+
+
+README = """PHANTASY STAR PLUS
+==================
+
+A patch for "Phantasy Star" (Sega Master System): an OPTIONS window inside the game. Every option starts
+at the original game's behavior, and saves from the original game load.
+
+Base ROM:   Phantasy Star (USA, Europe) (Rev A).sms
+            512 KB, CRC32 %(crc_src)08X (No-Intro). Use the original, unpatched ROM.
+Result:     1 MB, CRC32 %(crc_dst)08X, header checksum $%(sum)04X (valid for the real BIOS).
+
+Apply "Phantasy Star Plus.bps" with any BPS patcher (for example Flips). It refuses a wrong base ROM.
+
+Needs battery-backed cartridge RAM (every emulator has it; on hardware a flash cart or board with 1 MB
+ROM, the Sega mapper and battery RAM).
+
+WHAT IS NEW
+-----------
+The player menu is in full words (STATS MAGIC ITEMS SEARCH SAVE OPTIONS). OPTIONS has four pages; the
+last row is < PAGE >: left / right there turns the page. Button 2 or right = next value, left = the value
+before, button 1 closes. Each save slot keeps its own settings.
+  MULTIPLIERS
+    EXPERIENCE, MONEY     rewards of random battles: X0, X0.5, X1 .. X10, X25, X50, X100
+    DAMAGE OUT, DAMAGE IN X0, X0.5, X1 .. X10
+  TRAVEL
+    WALK SPEED            X1, X2, X4 (vehicles X2 at most)
+    BATTLES               how often random battles start: NORMAL, DOUBLE, NONE, HALF
+    RUN AWAY              ALWAYS: RUN always gets away, except from the five bosses
+  HELPERS
+    INFINITE LIFE, INFINITE MAGIC
+    FREE SHOPS            shops, healers and other fees take no meseta
+  EXTRAS
+    BUG FIXES             two soft locks of the original game (the Air Castle, the ship)
+    DIAGONAL WALKING      two directions held walk a staircase of cells
+    HOVERCRAFT ON LAND    the hovercraft also drives on land
+    AUTO UNLOCK DOORS     a button facing a locked door opens it with the DUNGNKEY or MIRCLKEY you carry
+    FONT                  PRISTINE or POLARIS: the game's text in another font (capitals and digits)
+
+Always: a character gets every level earned in a battle, not only one.
+
+CREDITS
+-------
+Pristine and Polaris fonts by DamienG https://damieng.com/zx-origins
+"""
 
 
 def font_tiles(ch8):
@@ -101,13 +150,16 @@ def packed_size(data, o):
 def font_inc(src):
     """NewFont and a copy of the game's font (to switch back at once), when the user's copy of the new
     font is there (Fonts/ is not committed)"""
-    if not os.path.isfile(FONT_FILE):
-        print('NOTE: %s is not there: built without the FONT option' % os.path.relpath(FONT_FILE, ROOT))
+    missing = [f for f in FONT_FILES if not os.path.isfile(f)]
+    if missing:
+        print('NOTE: %s not there: built without the FONT option' % ', '.join(os.path.relpath(f, ROOT) for f in missing))
         return ''
-    data = font_tiles(open(FONT_FILE, 'rb').read())
-    out = ['.DEFINE HAS_FONT 1', '.BANK 32 SLOT 2', '.SECTION "new_font" FREE', 'NewFont:']
-    out += ['    .DB ' + ','.join('$%02X' % v for v in data[i:i + 16]) for i in range(0, len(data), 16)]
-    out.append('.ENDS')
+    out = ['.DEFINE HAS_FONT 1']
+    for n, f in enumerate(FONT_FILES, 1):
+        data = font_tiles(open(f, 'rb').read())
+        out += ['.BANK 32 SLOT 2', '.SECTION "new_font_%d" FREE' % n, 'NewFont%d:' % n]
+        out += ['    .DB ' + ','.join('$%02X' % v for v in data[i:i + 16]) for i in range(0, len(data), 16)]
+        out.append('.ENDS')
     data = src[GAME_FONT:GAME_FONT + packed_size(src, GAME_FONT)]
     out += ['.BANK 32 SLOT 2', '.SECTION "game_font_copy" FREE', 'GameFontCopy:']
     out += ['    .DB ' + ','.join('$%02X' % v for v in data[i:i + 16]) for i in range(0, len(data), 16)]
@@ -203,6 +255,13 @@ def main(argv):
     if apply_patch.apply_bps(bps, src, False) != dst: raise SystemExit('BPS check failed')
     print('%s: %d bytes, .bps: %d bytes (both re-applied = the linked ROM)' % (os.path.relpath(pi, ROOT), len(ips), len(bps)))
     print('patched ROM: CRC32 %08X' % crc(dst))
+    if all(os.path.isfile(f) for f in FONT_FILES):
+        dist = os.path.join(SRC_DIR, 'dist')
+        os.makedirs(dist, exist_ok=True)
+        shutil.copyfile(pb, os.path.join(dist, NAME + '.bps'))
+        with open(os.path.join(dist, NAME + '.txt'), 'w', encoding='utf-8', newline='\r\n') as f:
+            f.write(README % {'crc_src': CRC_ORIG, 'crc_dst': crc(dst), 'sum': c})
+        print('wrote %s (.bps, .txt)' % os.path.relpath(dist, ROOT))
     # the game folder's ROM CRC32 (header comment; the runner refuses any other ROM)
     gt = os.path.join(ROOT, 'Games', 'sms', 'ps-plus', 'game.toml')
     if os.path.isfile(gt):

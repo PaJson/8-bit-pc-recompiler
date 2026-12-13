@@ -66,7 +66,7 @@ Save slots: AUTO + 5.
   - Game Over asks "SAVE THIS GAME?" under the password (you continue at the start house).
   - SAVE page: button 1 on a slot = LOAD / DELETE. A loaded game starts where it was saved.
   - Each slot shows its screen, play time, gold, power and crystals.
-OPTIONS: four pages; * marks the original game's value. The last row is PAGE: left / right there turns
+OPTIONS: four pages; * marks the original game's value. The last row is < PAGE >: left / right there turns
 the page. Every save slot keeps its own settings. Title screen -> OPTIONS sets what a new game starts
 with; OPTIONS opened from the Pause screen changes the game you are playing (save it to keep them).
   MULTIPLIERS
@@ -77,6 +77,7 @@ with; OPTIONS opened from the Pause screen changes the game you are playing (sav
     WALK SPEED            walking on the overworld: X1, X2, X4
   HELPERS
     INFINITE LIFE         nothing that touches you takes power
+    NO KNOCKBACK          a hit in a dungeon does not throw you back or lock the controls
     FREE SHOPS            shops, Randar and Enny take no gold
     KEEP MONEY ON DEATH   continuing no longer halves your gold
   EXTRAS
@@ -170,37 +171,51 @@ def make_ips(src, dst):
 
 
 def make_bps(src, dst):
-    """SourceRead where the bytes are unchanged at the same offset, TargetRead for the rest"""
+    """SourceRead where the bytes are unchanged at the same offset; SourceCopy for anything else that the
+    source ROM holds elsewhere (code or data a patch moved or copied), so that no game data is stored in the
+    patch; an overlapping TargetCopy for runs of one byte; TargetRead for what is left (our own bytes)."""
+    MIN = 6                                              # shortest SourceCopy worth its bytes
     def num(n):
         b = bytearray()
         while True:
             x = n & 0x7F; n >>= 7
             if n == 0: b.append(0x80 | x); return bytes(b)
             b.append(x); n -= 1
+    index = {}                                           # MIN bytes -> where the source holds them
+    for i in range(len(src) - MIN + 1):
+        at = index.setdefault(src[i:i + MIN], [])
+        if len(at) < 32: at.append(i)
     out = bytearray(b'BPS1') + num(len(src)) + num(len(dst)) + num(0)
-    dst_rel = 0
-    def changed(o, e):                                  # TargetRead, runs >= 16 as an overlapping TargetCopy
-        nonlocal out, dst_rel
-        k = o
-        while k < e:
-            r = k
-            while r < e and dst[r] == dst[k]: r += 1
-            if r - k >= 16:
-                if k + 1 > o: out += num((k + 1 - o - 1) << 2 | 1) + dst[o:k + 1]
-                d = k - dst_rel
-                out += num((r - k - 2) << 2 | 3) + num(abs(d) << 1 | (d < 0))
-                dst_rel = k + (r - k - 1)
-                o = k = r
-            else: k = r
-        if e > o: out += num((e - o - 1) << 2 | 1) + dst[o:e]
-    o = 0
-    while o < len(dst):
-        same = o < len(src) and src[o] == dst[o]
-        e = o
-        while e < len(dst) and (e < len(src) and src[e] == dst[e]) == same: e += 1
-        if same: out += num((e - o - 1) << 2)
-        else: changed(o, e)
-        o = e
+    src_rel = dst_rel = 0
+    lit = bytearray()
+    def flush():
+        nonlocal out, lit
+        if lit: out += num((len(lit) - 1) << 2 | 1) + lit; lit = bytearray()
+    o = 0; end = len(dst)
+    while o < end:
+        r = o
+        while r < len(src) and r < end and src[r] == dst[r]: r += 1
+        if r - o >= 4:
+            flush(); out += num((r - o - 1) << 2); o = r; continue
+        r = o + 1
+        while r < end and dst[r] == dst[o]: r += 1
+        if r - o >= 16:                                  # one literal byte, then copy it forward
+            lit.append(dst[o]); flush()
+            d = o - dst_rel
+            out += num((r - o - 2) << 2 | 3) + num(abs(d) << 1 | (d < 0))
+            dst_rel = o + (r - o - 1); o = r; continue
+        best = 0; best_at = 0
+        for i in index.get(dst[o:o + MIN], ()):
+            n = MIN
+            while i + n < len(src) and o + n < end and src[i + n] == dst[o + n]: n += 1
+            if n > best: best, best_at = n, i
+        if best >= MIN:
+            flush()
+            d = best_at - src_rel
+            out += num((best - 1) << 2 | 2) + num(abs(d) << 1 | (d < 0))
+            src_rel = best_at + best; o += best; continue
+        lit.append(dst[o]); o += 1
+    flush()
     out += crc(src).to_bytes(4, 'little') + crc(dst).to_bytes(4, 'little')
     out += crc(bytes(out)).to_bytes(4, 'little')
     return bytes(out)

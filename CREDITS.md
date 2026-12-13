@@ -64,3 +64,7 @@ options; everything is our own implementation.
 
 Emulicious and MasterlatorSDL as debuggers; FLIPS (Alcaro) to apply patches until our own
 `Tools/apply_patch.py` replaced it.
+
+## Fonts
+
+Phantasy Star Plus: Pristine and Polaris fonts by DamienG, <https://damieng.com/zx-origins>.

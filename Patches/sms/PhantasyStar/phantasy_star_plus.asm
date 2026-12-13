@@ -18,8 +18,8 @@
 ; Stage 5 (first part): INFINITE LIFE, INFINITE MAGIC, DIAGONAL WALKING, HOVERCRAFT ON LAND; a
 ;   wider window for the longer names.
 ;
-; Font and words: FONT on the EXTRAS page (NORMAL / NEW = Pristine Bold by DamienG,
-;   https://damieng.com/zx-origins, capitals and digits; built only when the font file is there), and the
+; Font and words: FONT on the EXTRAS page (DEFAULT / PRISTINE / POLARIS = Pristine Bold and Polaris by DamienG,
+;   https://damieng.com/zx-origins (PRISTINE), capitals and digits; built only when the font file is there), and the
 ;   player menu in full words (STATS MAGIC ITEMS SEARCH SAVE OPTIONS).
 ;
 ; AUTO UNLOCK DOORS (EXTRAS page): a button facing a locked door opens it with the key in the inventory,
@@ -128,8 +128,8 @@ SLOT 2 $8000 $4000
 .DEFINE OptByte2 $C4EC   ; bits 0-1 WALK SPEED (X1 / X2 / X4), 2 RUN AWAY, 3 BUG FIXES,
                          ; 4 INFINITE LIFE, 5 INFINITE MAGIC, 6 DIAGONAL WALKING, 7 HOVERCRAFT
 .DEFINE OptByte3 $C4ED   ; bits 0-3 EXPERIENCE, 4-7 MONEY
-.DEFINE OptByte4 $C4EE   ; bit 0 FONT = NEW, 1 AUTO UNLOCK DOORS; $C4EF: free
-.DEFINE OPT_DOORS $02    ; OptByte4: AUTO UNLOCK DOORS = YES
+.DEFINE OptByte4 $C4EE   ; bits 0-1 FONT (DEFAULT / PRISTINE / POLARIS), 2 AUTO UNLOCK DOORS; $C4EF: free
+.DEFINE OPT_DOORS $04    ; OptByte4: AUTO UNLOCK DOORS = YES
 .DEFINE MULT_X0    6     ; the stored values of X0 and X0.5 (DAMAGE OUT / IN)
 .DEFINE MULT_HALF  7
 .DEFINE REW_HALF   10    ; the stored value of X0.5 (EXPERIENCE / MONEY)
@@ -1069,8 +1069,10 @@ Far_ChestTrap:
 .SECTION "far_font" FREE
 Far_Font:
     ld a, (OptByte4)
-    and $01
+    and $03
     jr z, +
+    cp 3
+    jr z, +                          ; (not stored by the menu: the game's own)
     call LoadNewFont
     xor a                            ; Z: nothing left to load
     ret
@@ -1089,9 +1091,13 @@ ShowFont:                            ; A = FONT, chosen in the OPTIONS window; k
     pop bc
     ret
 
-LoadNewFont:                         ; our letters into the font's tiles $C0-$EB; keeps BC
+LoadNewFont:                         ; font A (1, 2) into the letters' tiles $C0-$EB; keeps BC
     push bc
-    ld hl, NewFont
+    ld hl, NewFont1
+    cp 2
+    jr nz, +
+    ld hl, NewFont2
++
     ld de, $5800
     ld b, FONT_TILES
 -   push bc
@@ -1399,12 +1405,16 @@ Far_ShipDone:
 .ENDS
 
 
-; one option: label (10 characters), settings byte, shift, mask, number of values, value texts
-; (OPT_VALUE characters each, by stored value)
-.MACRO OPTION ARGS label, byte, shift, mask, count, values
+; one option: label (18 characters, less when the values are wider than OPT_VALUE), settings byte, shift,
+; mask, number of values, value width, value texts (by stored value)
+.MACRO OPTION ARGS label, byte, shift, mask, count, values, width
     .DW label
     .DW byte
-    .DB shift, mask, count, 0
+    .IF NARGS == 7
+    .DB shift, mask, count, width
+    .ELSE
+    .DB shift, mask, count, OPT_VALUE
+    .ENDIF
     .DW values
 .ENDM
 .DEFINE OPT_SIZE 10
@@ -1427,9 +1437,9 @@ OptionTable:                         ; page 1: multipliers
     OPTION TxtFixes,   OptByte2, 3, $01, 2, ValNoYes
     OPTION TxtDiag,    OptByte2, 6, $01, 2, ValNoYes
     OPTION TxtHover,   OptByte2, 7, $01, 2, ValNoYes
-    OPTION TxtDoors,   OptByte4, 1, $01, 2, ValNoYes
+    OPTION TxtDoors,   OptByte4, 2, $01, 2, ValNoYes
 .IFDEF HAS_FONT
-    OPTION TxtFont,    OptByte4, 0, $01, 2, ValFont
+    OPTION TxtFont,    OptByte4, 0, $03, 3, ValFont, 8
 .ENDIF
 
 PageStart:  .DB 0, 4, 7, 10, N_OPT   ; the first option of each page, and the end of the last one
@@ -1458,7 +1468,7 @@ TxtFixes:   .ASC "BUG FIXES         "
 TxtDiag:    .ASC "DIAGONAL WALKING  "
 TxtHover:   .ASC "HOVERCRAFT ON LAND"
 TxtFont:    .ASC "FONT              "
-ValFont:    .ASC "NORMAL", "   NEW"
+ValFont:    .ASC " DEFAULT", "PRISTINE", " POLARIS"
 TxtPage:    .ASC "PAGE"                  ; the last row: < PAGE >
 TxtOf:      .ASC " 1 OF 4 "              ; in the bottom frame; the 1 is replaced
 
@@ -1784,13 +1794,15 @@ BuildOptionRow:
     inc hl
     ld e, (ix+0)
     ld d, (ix+1)
-    ld b, OPT_LABEL
+    ld a, OPT_W - 2
+    sub (ix+7)
+    ld b, a                          ; the name's room
     call PutText
     push hl
     call GetValue
     call ValueText                   ; DE = its text
     pop hl
-    ld b, OPT_VALUE
+    ld b, (ix+7)
     call PutText
     ld (hl), FRAME_R
     inc hl
@@ -1867,20 +1879,23 @@ SetValue:
     pop bc
     ret
 
-; DE = the text (OPT_VALUE characters) of value A of option IX
+; DE = the text ((ix+7) characters) of value A of option IX
 ValueText:
     push hl
-    ld l, a
-    ld h, 0
-    ld e, l
-    ld d, h
-    add hl, hl
-    add hl, de
-    add hl, hl                       ; x 6
-    ld e, (ix+8)
+    push bc
+    ld e, (ix+7)
+    ld d, 0
+    ld hl, 0
+    or a
+    jr z, +
+    ld b, a
+-   add hl, de
+    djnz -
++   ld e, (ix+8)
     ld d, (ix+9)
     add hl, de
     ex de, hl
+    pop bc
     pop hl
     ret
 
@@ -1890,13 +1905,17 @@ DrawValue:
     push de
     call SelRow
     call RowAddress
-    ld de, OPT_VALCOL * 2            ; the value's column in the window
+    ld a, OPT_W - 1                  ; the value's column in the window: against the right frame
+    sub (ix+7)
+    add a, a
+    ld e, a
+    ld d, 0
     add hl, de
     ex de, hl                        ; DE = VRAM
     pop hl                           ; HL = text
     di
     rst $08
-    ld b, OPT_VALUE
+    ld b, (ix+7)
 -   ld a, (hl)
     out ($BE), a
     inc hl
