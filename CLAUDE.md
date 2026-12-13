@@ -112,24 +112,25 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
 
 ## Current state (replace, don't append)
 
-- Latest release v0.6.2 (PS Retranslation: per-bank hooks). On `main`, unreleased: single .exe export, MAX LEVEL 99
-  and higher money maximums (PS, MW), PS DAMAGE DEALT / RECEIVED steps X0 X1 X2 X4 X8, Phantasy Star Plus
-  stages 1-4 + `Games/sms/ps-plus`, PS all earned levels in one battle, Golvellius without its pre-release format readers, the stricter
-  recompiler trampoline check. Not yet tried by the user in play: all of those.
-- Now (decided): common options pages for all four games, patched into the ROMs (`Docs/notes/options-spec.md`);
-  the PC overlay is for maps / stats. No raised level / money maximums (still to remove from PS and MW).
-  Built 2026-12-13, not yet tried by the user: Golvellius Plus on the four pages with settings per save slot;
-  Phantasy Star Plus stages 5-6 (INFINITE LIFE / MAGIC, DIAGONAL WALKING, HOVERCRAFT ON LAND, FONT NORMAL /
-  NEW in Pristine Bold capitals, player menu in full words). MW and GAW menus: research only
-  (`Patches/sms/MiracleWarriors/`, `GoldenAxeWarrior/`), first decide where each menu opens. Then: lowercase
-  and full words in every PS window (`Patches/sms/PhantasyStar/RESEARCH.md`), TELEPORT (researched there),
-  AUTO BATTLE (discuss first). Open before a release: ship a PS Plus BPS or keep the profile out of the zip.
-- Built, not yet tried by the user: Golvellius Plus map page, the screen at full size on button 1 (+ the
-  game's progress patches in both pictures; `golvellius-plus.md` "Map on the Pause screen").
+- Latest release v0.6.2. What is on `main` since then: `CHANGELOG.md` "Unreleased". No release or tag until the
+  user says so.
+- Decided: common options pages for all four games, patched into the ROMs (`Docs/notes/options-spec.md`); the PC
+  overlay is for maps / stats; no raised level / money maximums; vehicle quick-mount (X / Y) stays PC-only.
+  Original-game saves must always load in our patched ROMs.
+- Built: Golvellius Plus and Phantasy Star Plus with all their option pages; both `.bps` files ship in the release.
+- Next, in this order:
+  1. TELEPORT in PS Plus (`Patches/sms/PhantasyStar/RESEARCH.md`; ALL = every place, story or not).
+  2. PS item stacking (only used-up items, max 9 per row) and sorting, in the ROM.
+  3. AUTO BATTLE in PS Plus: attacks only, the player interrupts for anything else. MW: only if weaknesses make it
+     possible to pick the right character (research first).
+  4. MW menu (sixth main-menu entry) and GAW menu (Pause on the inventory screen).
+  5. PS lowercase and full words in every window (give the user the name list to check).
+- Built, not yet tried by the user in play: everything under "Unreleased", the Golvellius Plus map page and
+  full-size screen.
 - Not specifically tried by the user: MW unlimited money in a shop (nor in tests); Golvellius Plus save-slot
   preview; saving from Game Over (also not re-tested since the in-game OPTIONS entry); a patched game in the
   launcher's Build all queue; GAW CRYSTAL RETURN after a real boss fight (tested with a spawned heart).
 - All game profiles (Sonic too) stay in the release.
-- After that (user's plan): new profiles Ultima IV, Wonder Boy, Ys (ROMs are in `ROMs/sms/`; discuss each
-  before building). Later: MSYS2 MINGW64 -> UCRT64 (setup-msys2 deprecation
-  warning; dev PC, workflows, bundled compiler).
+- After that (user's plan): new profiles Ultima IV, Wonder Boy, Ys (ROMs are in `ROMs/sms/`; discuss each before
+  building). Later: MSYS2 MINGW64 -> UCRT64 (setup-msys2 deprecation warning; dev PC, workflows, bundled
+  compiler).
