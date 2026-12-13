@@ -22,7 +22,7 @@
 ;   https://damieng.com/zx-origins, capitals and digits; built only when the font file is there), and the
 ;   player menu in full words (STATS MAGIC ITEMS SEARCH SAVE OPTIONS).
 ;
-; AUTO UNLOCK DOORS (HELPERS page): a button facing a locked door opens it with the key in the inventory,
+; AUTO UNLOCK DOORS (EXTRAS page): a button facing a locked door opens it with the key in the inventory,
 ;   without the item menu (DUNGNKEY / MIRCLKEY: dungeon doors; MIRCLKEY: magic doors too).
 ;
 ; Level-up (always on): a character gets every level the EXP reaches after a battle, not one, each with
@@ -143,7 +143,8 @@ SLOT 2 $8000 $4000
 
 ; --- work RAM (RESEARCH.md "Work RAM") ------------------------------------------------------------
 ; $DE96-$DFFB is never used by the game: ours.
-.DEFINE MenuBuf  $DE96   ; what the player menu covers: 9 x 15 tiles = 270 bytes ($DE96-$DFA3)
+.DEFINE MenuBuf  $DEB4   ; what the player menu covers: 9 x 13 tiles = 234 bytes ($DEB4-$DF9D), behind
+                         ; the OPTIONS window's buffer (a seventh entry: 36 more, RESEARCH.md)
 .DEFINE MENU_ROWS 13     ; 6 entries (15 with a seventh one)
 .DEFINE MENU_W    9      ; tiles: the frame and 7 letters ("OPTIONS")
 .DEFINE OptRow   $DFB0   ; the OPTIONS cursor's row on the page (OPT_PAGE = the PAGE row)
@@ -160,8 +161,8 @@ SLOT 2 $8000 $4000
 ; Borrowed while the OPTIONS window is open: the buffers of the windows the other menu entries open
 ; (magic $DB74, items $DC04, character choice $DDA8, and from $DE14 the party / save windows), all closed
 ; again by then.
-.DEFINE OptBuf   $DB74   ; what the OPTIONS window covers: OPT_ROWS x 52 bytes (14 rows: $DB74-$DE4B;
-                         ; they must end before $DE96)
+.DEFINE OptBuf   $DB74   ; what the OPTIONS window covers: OPT_ROWS x 52 bytes (16 rows: $DB74-$DEB3;
+                         ; they must end before MenuBuf)
 
 ; the routines in bank 32 that the fixed banks call through Stub_Far (A = one of these)
 .DEFINE MENU_OPEN    0               ; LABEL_36DD: save the background, draw the window
@@ -185,7 +186,7 @@ SLOT 2 $8000 $4000
 .DEFINE FONT_TILES   44
 
 ; --- the OPTIONS window (name table at $3800, VRAM write address $7800 + row * 64 + column * 2) ----
-.DEFINE OPT_PAGE  4                       ; option rows of the window: as many as the longest page has
+.DEFINE OPT_PAGE  5                       ; option rows of the window: as many as the longest page has
 .DEFINE N_PAGE    4                       ; pages (a power of two: turning the page wraps with and)
 .DEFINE OPT_SPACING 2                     ; rows per option: the game's font fills its 8 pixels, so its
                                           ; menus leave a blank row between entries (1 = the mockup)
@@ -1422,16 +1423,16 @@ OptionTable:                         ; page 1: multipliers
     OPTION TxtLife,    OptByte2, 4, $01, 2, ValNoYes
     OPTION TxtMagic,   OptByte2, 5, $01, 2, ValNoYes
     OPTION TxtShops,   OptByte1, 6, $01, 2, ValNoYes
-    OPTION TxtDoors,   OptByte4, 1, $01, 2, ValNoYes
                                      ; page 4: extras
     OPTION TxtFixes,   OptByte2, 3, $01, 2, ValNoYes
     OPTION TxtDiag,    OptByte2, 6, $01, 2, ValNoYes
     OPTION TxtHover,   OptByte2, 7, $01, 2, ValNoYes
+    OPTION TxtDoors,   OptByte4, 1, $01, 2, ValNoYes
 .IFDEF HAS_FONT
     OPTION TxtFont,    OptByte4, 0, $01, 2, ValFont
 .ENDIF
 
-PageStart:  .DB 0, 4, 7, 11, N_OPT   ; the first option of each page, and the end of the last one
+PageStart:  .DB 0, 4, 7, 10, N_OPT   ; the first option of each page, and the end of the last one
 PageTitle:  .DW TxtMult, TxtTravel, TxtHelp, TxtExtras
 TxtMult:    .DB 13                  ; in the top frame: length, text
             .ASC " MULTIPLIERS "

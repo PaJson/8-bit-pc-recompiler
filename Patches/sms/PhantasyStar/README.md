@@ -22,10 +22,10 @@ game still use its short words. OPTIONS opens a window in the middle of the scre
 | 3 HELPERS | INFINITE LIFE | NO, YES | the party loses no HP: battles, lava, gas, chest traps; nobody is petrified |
 | 3 | INFINITE MAGIC | NO, YES | spells cost no MP (a spell still needs enough MP to be cast) |
 | 3 | FREE SHOPS | NO, YES | shops, healers and other fees take no meseta |
-| 3 | AUTO UNLOCK DOORS | NO, YES | a button facing a locked door opens it with the DUNGNKEY or MIRCLKEY you carry (magic doors: MIRCLKEY) |
 | 4 EXTRAS | BUG FIXES | NO, YES | two soft locks of the original game, below |
 | 4 | DIAGONAL WALKING | NO, YES | two directions held walk a staircase of whole cells (original: up / down first) |
 | 4 | HOVERCRAFT ON LAND | NO, YES | the Hovercraft also drives on land; board it anywhere (get out to enter a town) |
+| 4 | AUTO UNLOCK DOORS | NO, YES | a button facing a locked door opens it with the DUNGNKEY or MIRCLKEY you carry (magic doors: MIRCLKEY) |
 | 4 | FONT | NORMAL, NEW | NEW: the game's text in Pristine Bold, capitals and digits (see below) |
 
 INFINITE LIFE and MAGIC keep what the party has: they do not heal or refill.

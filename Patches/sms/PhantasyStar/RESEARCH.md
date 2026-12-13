@@ -31,10 +31,10 @@ their addresses carry over.
 +------+-------- 1 OF 4 --------+
 ```
 
-The window is 26 x 14 tiles, centered (columns 3-28) at rows 1-14, over the player menu's right side, with
+The window is 26 x 16 tiles, centered (columns 3-28) at rows 1-16, over the player menu's right side, with
 18 characters for the name and 6 for the value. Drawn with the game's own font and frame. A blank row
 inside the top and bottom of the frame and between options (the font fills the whole 8-pixel cell). Four
-pages (`PageStart`, `PageTitle`), at most 4 options on one; turning the page redraws the window one row per
+pages (`PageStart`, `PageTitle`), at most 5 options on one; turning the page redraws the window one row per
 frame. The last row is always `< PAGE >` (the menu cursor tile `$F0`, mirrored for `<`) with two blank rows
 above it, so it does not read as an option; it and `n OF 4` in the bottom frame are centered. Left / Right
 on the PAGE row turns the page. The font has no slash, hence `n OF 4`: tiles `$C0-$EB` are blank, digits,
@@ -116,12 +116,12 @@ X8, X10, X25, X50, X100, X0, X0.5: Right / Left step through them in that order,
 
 The window routines save what a window covers with `LABEL_3AA6` (VRAM to RAM). All their buffers lie in
 `$D700-$DE95`; `$DE96-$DFFB` is never used (no reference in the ROM, no write in the survey; `$DFFC-$DFFF`
-mirror the mapper registers). Stage 2 uses `$DE96-$DF49` for the player menu's background (6 x 15 tiles,
-room for a seventh entry), `$DF4A-$DF4B` for the OPTIONS cursor, `$DF4C-$DF7F` for the window row being
-built, `$DF82` for the "random battle" flag, `$DF83` / `$DF84` for the half that X0.5 experience / money
-carry to the next battle (not saved), `$DF85-$DF86` for the page and `$DF87-$DF88` for DIAGONAL WALKING;
-`$DF89-$DFFB` are free. While the OPTIONS window is open it borrows `$DB74-$DE4B` for its background (14
-rows of 26 tiles; it must end before `$DE96`), the buffers of the windows the other entries open (magic
+mirror the mapper registers). Ours: `$DEB4-$DF9D` the player menu's background (9 x 13 tiles; below it,
+`$DE96-$DEB3` belongs to the OPTIONS window's buffer), `$DFB0-$DFEC` the variables listed in the .asm
+(OPTIONS cursor and page, the window row being built, the random-battle flag, the X0.5 carries, DIAGONAL
+WALKING).
+While the OPTIONS window is open it borrows `$DB74-$DEB3` for its background (16
+rows of 26 tiles; it must end before the player menu's buffer at `$DEB4`), the buffers of the windows the other entries open (magic
 list, items, character choice, and from `$DE14` the party and save windows): they are closed again before
 the menu takes the next choice, and the dialogue box that can stay open under the menu uses `$DA18-$DB73`.
 During map play only the boot clear writes there (write watches on `$DB80`, `$DC80`,
@@ -133,7 +133,7 @@ During map play only the boot clear writes there (write watches on `$DB80`, `$DC
 | --- | --- | --- |
 | `$1BFB` | menu count 4 (5 entries) | 5 |
 | `$1C08` | `ld hl,PlayerMenu_OptionTbl` | our table at `$4034` (6 entries, a word kept for a seventh) |
-| `$36DD`, `$36EF`, `$36FB` | menu window open / redraw / close (11 rows, buffer `$D8A4`) | `ld a,n ; jp Stub_Far`: 13 rows from bank 32, buffer `$DE96` |
+| `$36DD`, `$36EF`, `$36FB` | menu window open / redraw / close (11 rows, buffer `$D8A4`) | `ld a,n ; jp Stub_Far`: 13 rows from bank 32, buffer `$DEB4` |
 | `$60BC`, `$60D3` | battle setup `ld ($C2DD),hl`, `ld ($C2D0),hl` | `call` = MESETA / EXPERIENCE |
 | `$5FA2` | `ld b,(hl) ; ld a,($C30E)` (planet chance) | `call ; nop` = BATTLES, before the vehicle quarter |
 | `$0F54` | `ld a,($C2E3) ; ld b,a` (dungeon chance) | `call ; nop` = BATTLES |
@@ -384,8 +384,7 @@ NORMAL unpacks `GameFontCopy` with the game's loader (`LABEL_3FA`: bank 0, switc
 the display on).
 
 Player menu in full words: the window is 9 x 13 tiles (`MENU_W`, picture made by the build tool), its
-background buffer `$DE96-$DFA3`, so our work RAM moved to `$DFB0-$DFEC`. The OPTIONS window covers the menu's
-right side. With a seventh entry the buffer is 270 bytes, as reserved.
+background buffer `$DEB4-$DF9D`, our variables `$DFB0-$DFEC`. The OPTIONS window covers the menu's right side.
 
 ### Plan
 
@@ -406,8 +405,10 @@ by planet, free of spell and items.
 - **How many places**: 19 towns and spaceports (Air Castle grounds counted apart) and about 30 dungeons by
   name; several dungeons have two entrances (one row each is enough). Palma has about 22 rows, Motavia 9,
   Dezoris 13.
-- **Menu room**: the player menu's table keeps a free seventh word at `$4040`, and the background buffer
-  `MenuBuf` was sized for 15 rows. So a seventh entry `FLY` fits (15 of the screen's 24 rows).
+- **Menu room**: the player menu's table keeps a free seventh word at `$4040`, and the screen has the rows
+  (15 of 24). RAM is the tight part: a seventh entry's buffer is 270 bytes (`$DEB4-$DFC1`) and would run
+  into the variables at `$DFB0`, with 3 bytes too few in all. Free some first (move the X0.5 carries and the
+  random-battle flag, or shrink the OPTIONS row buffer).
 - **List window**: the OPTN window's code (frame, title, rows, cursor) does it: title = planet, up to 8
   names per page, Left / Right turns pages and planets, button 2 flies. Names need about 20 characters
   (`LACONIAN SHIELD CAVE`), which the 26-wide window has.
