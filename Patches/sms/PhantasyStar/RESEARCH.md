@@ -18,27 +18,26 @@ their addresses carry over.
 ## The OPTIONS window
 
 ```text
-+------+ +---- MULTIPLIERS ----+
-| STAS | |                     |
-| MAGC | |>EXPERIENCE      X1  |
-| ITEM | |                     |
-| SRCH | | MONEY           X1  |
-| SAVE | |                     |
-| OPTN | | DAMAGE OUT      X1  |
-+------+ |                     |
-         | DAMAGE IN       X1  |
-         |                     |
-         | PAGE        1 OF 4  |
-         +---------------------+
++------+---- MULTIPLIERS -------+
+| STATS|                        |
+| MAGIC| >EXPERIENCE       X1   |
+| ...  |                        |
+|      |  MONEY            X1   |
+|      |  ...                   |
+|      |                        |
+|      |                        |
+|      |        < PAGE >        |
+|      |                        |
++------+-------- 1 OF 4 --------+
 ```
 
-(The sketch is narrower than the window and shows it beside the menu: since stage 5 it is 26 x 12 tiles
-at columns 6-31, against the right edge like the ITEM window, with 18 characters for the name and 6 for the
-value. It covers only the player menu's right frame.) Drawn with the game's own font and frame. A blank row between the options, as in all of the
-game's menus: the font fills the whole 8-pixel cell, so rows without a gap touch and are hard to read.
-Four pages (`PageStart`, `PageTitle`), at most 4 options on one; turning the page redraws the window one
-row per frame. The `PAGE` row is always the last, on shorter pages too, and Left / Right on it turns the
-page (as in Golvellius Plus). The font has no slash, hence `n OF 4`: tiles `$C0-$EB` are blank, digits,
+The window is 26 x 14 tiles, centered (columns 3-28) at rows 1-14, over the player menu's right side, with
+18 characters for the name and 6 for the value. Drawn with the game's own font and frame. A blank row
+inside the top and bottom of the frame and between options (the font fills the whole 8-pixel cell). Four
+pages (`PageStart`, `PageTitle`), at most 4 options on one; turning the page redraws the window one row per
+frame. The last row is always `< PAGE >` (the menu cursor tile `$F0`, mirrored for `<`) with two blank rows
+above it, so it does not read as an option; it and `n OF 4` in the bottom frame are centered. Left / Right
+on the PAGE row turns the page. The font has no slash, hence `n OF 4`: tiles `$C0-$EB` are blank, digits,
 letters and `, ; . ! ? - "`.
 
 ## How the player menu works (Rev A)
@@ -121,11 +120,11 @@ mirror the mapper registers). Stage 2 uses `$DE96-$DF49` for the player menu's b
 room for a seventh entry), `$DF4A-$DF4B` for the OPTIONS cursor, `$DF4C-$DF7F` for the window row being
 built, `$DF82` for the "random battle" flag, `$DF83` / `$DF84` for the half that X0.5 experience / money
 carry to the next battle (not saved), `$DF85-$DF86` for the page and `$DF87-$DF88` for DIAGONAL WALKING;
-`$DF89-$DFFB` are free. While the OPTIONS window is open it borrows `$DB74-$DDE3` for its background (12
-rows of 26 tiles; it must end before `$DE14`, so a 13th row does not fit), the
-buffers of the windows the other entries open (magic list, items, character choice): they are closed
-again before the menu takes the next choice, and the dialogue box that can stay open under the menu uses
-`$DA18-$DB73`. During map play only the boot clear writes there (write watches on `$DB80`, `$DC80`,
+`$DF89-$DFFB` are free. While the OPTIONS window is open it borrows `$DB74-$DE4B` for its background (14
+rows of 26 tiles; it must end before `$DE96`), the buffers of the windows the other entries open (magic
+list, items, character choice, and from `$DE14` the party and save windows): they are closed again before
+the menu takes the next choice, and the dialogue box that can stay open under the menu uses `$DA18-$DB73`.
+During map play only the boot clear writes there (write watches on `$DB80`, `$DC80`,
 `$DD40`, `$DDF0`).
 
 ## Stage 2 hooks (Rev A addresses)

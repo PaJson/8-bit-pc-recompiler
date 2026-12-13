@@ -21,9 +21,10 @@ and `PAGE` row for the rows it had before; what each game does today is in its o
 - Four pages, the same order and title in every game: MULTIPLIERS, TRAVEL, HELPERS, EXTRAS.
 - The last row of every page is `< PAGE >`; Left / Right on it turns the page. Up / Down moves only
   within the page.
-- At least one empty row above the `< PAGE >` row, so it is never read as an option.
-- `n OF m` is a footer: in the window's bottom frame (Phantasy Star), on the page's bottom line at the
-  right (Golvellius, whose pages fill the screen).
+- `< PAGE >` is centered, with a full empty row above it (more than the gap between two options), so it
+  is never read as an option.
+- `n OF m` is a footer: in the window's bottom frame, centered (Phantasy Star), on the page's bottom line
+  at the right (Golvellius, whose pages fill the screen).
 - The arrows are the game's menu cursor, mirrored for `<`.
 - A window is centered on the screen where the game allows it.
 - A row the game has no use for is hidden.

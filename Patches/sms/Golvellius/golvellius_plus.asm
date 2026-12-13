@@ -4203,7 +4203,7 @@ OptDrawPage:                     ; the title, rows 2-20: this page's options, th
     pop af
     jr @rows
 @page:
-    ld bc,3+256*20               ; "< PAGE >": the arrows are the cursor, the left one mirrored
+    ld bc,12+256*20              ; "< PAGE >" centered: the arrows are the cursor, the left one mirrored
     call NtAt
     ld a,(NtAttr)
     push af

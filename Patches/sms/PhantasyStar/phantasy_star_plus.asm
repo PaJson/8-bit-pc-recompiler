@@ -158,9 +158,10 @@ SLOT 2 $8000 $4000
 .DEFINE DiagSide $DFEC   ; 1 = this step goes sideways (the pad's up / down are dropped)
                          ; $DFA4-$DFAF, $DFED-$DFFB: free
 ; Borrowed while the OPTIONS window is open: the buffers of the windows the other menu entries open
-; (magic $DB74, items $DC04, character choice $DDA8), all closed again by then.
-.DEFINE OptBuf   $DB74   ; what the OPTIONS window covers: OPT_ROWS x 52 bytes (12 rows: $DB74-$DDE3;
-                         ; they must end before $DE14)
+; (magic $DB74, items $DC04, character choice $DDA8, and from $DE14 the party / save windows), all closed
+; again by then.
+.DEFINE OptBuf   $DB74   ; what the OPTIONS window covers: OPT_ROWS x 52 bytes (14 rows: $DB74-$DE4B;
+                         ; they must end before $DE96)
 
 ; the routines in bank 32 that the fixed banks call through Stub_Far (A = one of these)
 .DEFINE MENU_OPEN    0               ; LABEL_36DD: save the background, draw the window
@@ -188,15 +189,15 @@ SLOT 2 $8000 $4000
 .DEFINE N_PAGE    4                       ; pages (a power of two: turning the page wraps with and)
 .DEFINE OPT_SPACING 2                     ; rows per option: the game's font fills its 8 pixels, so its
                                           ; menus leave a blank row between entries (1 = the mockup)
-.DEFINE OPT_ROWS  (OPT_PAGE - 1) * OPT_SPACING + 6   ; + the frames, the PAGE row and a blank row
-                                                     ; below the title and above PAGE
+.DEFINE OPT_ROWS  (OPT_PAGE - 1) * OPT_SPACING + 8   ; + the frames, a blank row inside each of them,
+                                                     ; and the PAGE row under two blank rows
 .DEFINE OPT_LABEL 18                      ; "HOVERCRAFT ON LAND"
 .DEFINE OPT_VALUE 6                       ; "NORMAL"
 .DEFINE OPT_W     OPT_LABEL + OPT_VALUE + 2   ; + the frames (values are padded on the left)
 .DEFINE OPT_VALCOL OPT_LABEL + 1          ; the value's column in the window
 .DEFINE OPT_VRAM  $7800 + 1 * 64 + (32 - OPT_W) / 2 * 2  ; row 1, centered
 .DEFINE CURSOR    $F0                     ; the game's menu cursor tile (LABEL_2E62); it points right
-.DEFINE OPT_FOOT  OPT_W - 10              ; the column of " n OF m " in the bottom frame
+.DEFINE OPT_MID   (OPT_W - 8) / 2         ; the column of "< PAGE >" and of " n OF m " below it: centered
 
 ; text in the game's font (name table tile numbers, attribute $10)
 .ASCIITABLE
@@ -1653,21 +1654,25 @@ DrawPage:
 @pageRow:
     call BuildBlankRow
     call DrawRow
+    call BuildBlankRow
+    call DrawRow
     call BuildBlankRow               ; "< PAGE >": the arrows are the cursor, the left one mirrored
     push de
     ld de, TxtPage
-    ld hl, RowBuf + 4 * 2
+    ld hl, RowBuf + (OPT_MID + 2) * 2
     ld b, 4
     call PutText
-    ld hl, RowBuf + 2 * 2
+    ld hl, RowBuf + OPT_MID * 2
     ld (hl), CURSOR
     inc hl
     ld (hl), FRAME_ATTR_L | $02
-    ld hl, RowBuf + 9 * 2
+    ld hl, RowBuf + (OPT_MID + 7) * 2
     ld (hl), CURSOR
     inc hl
     ld (hl), FRAME_ATTR_L
     pop de
+    call DrawRow
+    call BuildBlankRow
     call DrawRow
     ld a, FRAME_BL
     ld b, FRAME_B
@@ -1676,12 +1681,12 @@ DrawPage:
     call BuildFrameRow
     push de
     ld de, TxtOf                     ; " n OF 4 " in the bottom frame
-    ld hl, RowBuf + OPT_FOOT * 2
+    ld hl, RowBuf + OPT_MID * 2
     ld b, 8
     call PutText
     ld a, (OptPage)
     add a, $C2                       ; the digit: "1" is tile $C2
-    ld (RowBuf + (OPT_FOOT + 1) * 2), a
+    ld (RowBuf + (OPT_MID + 1) * 2), a
     pop de
     call DrawRow
     ret
@@ -1905,8 +1910,11 @@ DrawValue:
 RowAddress:
 .IF OPT_SPACING == 2
     add a, a
+    cp OPT_PAGE * 2
+    jr nz, +
+    inc a                            ; the PAGE row: a blank row more above it
 .ENDIF
-    add a, 2                         ; below the top frame and its blank row
++   add a, 2                         ; below the top frame and its blank row
     ld l, a
     ld h, 0
     add hl, hl

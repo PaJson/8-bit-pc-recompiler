@@ -161,8 +161,8 @@ FIX, SWORD REACH, EASY CAVE ENTRY, CAVE DOWN SPEED, DINA'S PAYOUT). TELEPORT is 
 - Title -> OPTIONS, and while playing: Pause -> SAVE GAME -> OPTIONS (6th entry on row 20 under slot 5;
   Down from slot 5 / Up from slot 1 wrap to it; not on Game Over's SAVE GAME). Both share `OptBody` and
   `OptLoop` (`WaitPaused` instead of `WaitFrame` when `NtTileOfs` <> 0). Title on row 0, labels from column 3,
-  values from column 23, `*` (original) at column 31, `< PAGE >` on row 20 (the cursor's glyph, mirrored for
-  `<`), `n OF 4` on row 23 at column 25. Left / right on PAGE turns the page.
+  values from column 23, `*` (original) at column 31, `< PAGE >` centered on row 20 (the cursor's glyph,
+  mirrored for `<`), `n OF 4` on row 23 at column 25. Left / right on PAGE turns the page.
 - **Settings**: 4 bytes `OptB0-OptB3` (`$C0D1-$C0D4`; `OptB3` bit 0 = NO KNOCKBACK), every field 0 = original; described by `OptTable`
   (byte, shift, mask, count, value texts, label), read with `OptGet`, written with `OptPut`. `OptApply`
   clamps bad values and keeps `DinaBC` (`$C0D8`) and `OptKeepRam` (`$C0D7`) for the in-place patches.
