@@ -176,13 +176,11 @@ changes (the Switch EXP options are the emulator's):
 
 ## Plans (not built; discuss before building)
 
-- Font swap (user, 2026-12-13): in every ROM we patch, as an ON / OFF option (default: original font).
-  Picked: ZX Origins **Pristine Bold** for everything, capitals, lowercase, digits and punctuation, as
-  designed (7 rows, shared baseline; no mixing with the game's glyphs). Local copy
-  `Fonts/zx-origins/pristine/` (git-ignored; license in `Fonts/zx-origins/README.md`, credit "Pristine font
-  by DamienG https://damieng.com/zx-origins"). `HP` / `MP` in the status boxes are other tiles. Needs: ~26
-  free VRAM tiles for lowercase (not researched). The game's own text is all capitals, so mixed case there
-  means rewriting the script (with a spell check), a separate job from the font.
+- Font swap (user, 2026-12-13): in every ROM we patch, chosen as ORIGINAL / new capitals / new upper and
+  lowercase; full words in place of the 4 and 8 letter ones. Picked: ZX Origins **Pristine Bold**, all
+  glyphs as designed; local copy `Fonts/zx-origins/pristine/` (git-ignored; license in
+  `Fonts/zx-origins/README.md`, credit "Pristine font by DamienG https://damieng.com/zx-origins"). PS
+  research (tiles, load sites, casing, plan) and TELEPORT: `Patches/sms/PhantasyStar/RESEARCH.md`.
 - Multiple level-ups per battle (loop the level check in `CalculateExp`, keep the 65535 EXP / level-30
   caps); mainly useful with high EXP multipliers.
 - Widescreen overworld: render the surrounding screens from the ROM map data so the view is wider than
