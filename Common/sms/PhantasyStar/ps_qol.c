@@ -153,16 +153,19 @@ static int s_ff_i = 3;
 static const char *s_ini_path = "ps_qol.ini";
 
 /* Phantasy Star Plus (our ROM patch, Patches/sms/PhantasyStar): its OPTIONS window in the player menu
-   has EXPERIENCE, MESETA, FREE SHOPS, BATTLES and DAMAGE OUT / IN (kept per save slot), so the overlay
-   does not offer the PC versions of these (one place per option): they stay at the original game's
-   values here, and their ini lines are kept as they are for the other PS builds. */
+   has EXPERIENCE, MESETA, BATTLES, RUN AWAY, DAMAGE OUT / IN, WALK SPEED, FREE SHOPS and BUG FIXES (kept
+   per save slot), so the overlay does not offer the PC versions of these (one place per option): they
+   stay at the original game's values here, and their ini lines are kept as they are for the other PS
+   builds. Most of their hooks are not found in the Plus ROM anyway (its code changed there); the text
+   box fix's are, so BUG FIXES is forced off. */
 static bool s_plus;
 static bool rom_is_plus(void)
 {
     size_t n = 0; const uint8_t *rom = glue_rom_image(&n);
     return rom && n >= 0x80000 + 19 && !memcmp(rom + 0x80000, "PHANTASY STAR PLUS", 19);   /* bank 32 ID block */
 }
-static const char *const k_plus_hidden[] = { "EXP", "MESETA", "DAMAGE DEALT", "DAMAGE RECEIVED", "ENCOUNTERS", "UNLIMITED MESETA" };
+static const char *const k_plus_hidden[] = { "EXP", "MESETA", "DAMAGE DEALT", "DAMAGE RECEIVED", "ENCOUNTERS", "UNLIMITED MESETA",
+                                             "RUN AWAY", "WALK SPEED", "ORIGINAL BUG FIXES" };
 static bool opt_hidden(const char *label, bool hide_limits)
 {
     if (hide_limits && (!strcmp(label, "MAX LEVEL") || !strcmp(label, "MAX MESETA"))) return true;
@@ -178,7 +181,8 @@ static int visible_opts(const HudOption *src, int n, HudOption *dst, bool hide_l
 
 static unsigned exp_mult(void)  { return s_plus ? 1u : (unsigned)s_exp_i; }
 static unsigned mes_mult(void)  { return s_plus ? 1u : (unsigned)s_mes_i; }
-static unsigned walk_mult(void) { return 1u << s_walk_i; }      /* 1, 2, 4 */
+static unsigned walk_mult(void) { return s_plus ? 1u : 1u << s_walk_i; }      /* 1, 2, 4 */
+static bool     fixes_on(void)  { return !s_plus && s_fix_i; }
 static int    enc_pct(void)  { return s_plus ? 100 : k_enc_vals[s_enc_i]; }
 
 static int nearest_mult(double v){ int m = (int)(v + 0.5); return m < 0 ? 0 : m > N_MULT - 1 ? N_MULT - 1 : m; }
@@ -464,7 +468,7 @@ int ps_pay(void)
     ps_wallet_topup();                                /* MAX MESETA: fill the purse first (ps_level.c) */
     if (s_plus && getenv("PS_PAY_LOG")) {             /* test: the ROM's FREE SHOPS decides */
         fprintf(stderr, "[pay] frame %llu meseta %u, price %u, FREE SHOPS %s\n", (unsigned long long)glue_frame_count(),
-                (unsigned)(g_z80.h << 8 | g_z80.l), (unsigned)(g_z80.d << 8 | g_z80.e), (sms_read8(0xC4EA) & 0x10) ? "YES" : "NO");
+                (unsigned)(g_z80.h << 8 | g_z80.l), (unsigned)(g_z80.d << 8 | g_z80.e), (sms_read8(0xC4EB) & 0x40) ? "YES" : "NO");
         s_pay_check = glue_frame_count() + 1;
     }
     if (!s_freepay_i || s_plus) return 0;             /* Plus: the hook is on its `call` (FREE SHOPS) */
@@ -783,7 +787,7 @@ static void on_map_changed(void) { ps_automap_enable(s_map_i != 0); }
 static void on_panel_changed(void) { hud_set_panel_enabled(s_panel_i != 0); }
 static void on_view_changed(void) { ps_automap_set_view(s_reveal_i, s_secrets_i); }
 static void on_ff_changed(void) { hud_set_turbo_speed(k_ff_vals[s_ff_i]); }
-static void on_fix_changed(void) { ps_fixes_set(s_fix_i != 0); }
+static void on_fix_changed(void) { ps_fixes_set(fixes_on()); }
 static void on_panel_toggled(bool on) { s_panel_i = on; save_config(); }   /* pad R1 / F2 */
 
 static const char *const k_reveal_names[]  = { "EXPLORED", "WHOLE FLOOR" };
@@ -999,7 +1003,7 @@ void ps_on_post_reset(void)
     ps_worldmap_init();
     hover_init();
     diag_init();
-    ps_fixes_set(s_fix_i != 0);
+    ps_fixes_set(fixes_on());
     vehicle_init();
     battle_init();
     ps_items_init();
