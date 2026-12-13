@@ -36,8 +36,10 @@ only what every task needs.
 
 ## Rules for every task
 
-- **Never commit or push without the user's explicit go-ahead.** Engine first: commit + push in
-  `Recomp/smsggrecomp` (branch `sms-pc-recompiler`), then `git add Recomp/smsggrecomp` + commit here.
+- **Never commit or push without the user's explicit go-ahead.** Engine first: in `Recomp/smsggrecomp` a
+  branch + PR to `sms-pc-recompiler` (that repo is a fork: GitHub's "new PR" link targets mstan's upstream,
+  so give a compare link with `PaJson/smsggrecomp` as base); after the user merged it,
+  `git add Recomp/smsggrecomp` + commit here.
 - **`main` takes no direct pushes** (ruleset, no bypass): every change here, even a one-line doc fix,
   goes on a branch + PR; the user merges once the required status check `check` has passed. No force
   push, no deleting `main`. Tags are not covered.
@@ -109,13 +111,14 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
 ## Current state (replace, don't append)
 
 - Latest release v0.6.2 (PS Retranslation: per-bank hooks). On `main`, unreleased: single .exe export, MAX LEVEL 99
-  and higher money maximums (PS, MW). Not yet tried by the user in play: all of those.
+  and higher money maximums (PS, MW), PS DAMAGE DEALT / RECEIVED steps X0 X1 X2 X4 X8, Phantasy Star Plus
+  stage 2 + `Games/sms/ps-plus`, Golvellius without its pre-release format readers, the stricter
+  recompiler trampoline check. Not yet tried by the user in play: all of those.
 - Now (decided): the in-ROM OPTIONS menu for PS Rev A, all stages (`Patches/sms/PhantasyStar/`), settings
-  per save slot, with room left for an in-game map. Stage 1 (1 MB, stub room) merged; stage 2 (`OPTN`
-  window: EXPERIENCE, MESETA, FREE SHOPS, BATTLES, DAMAGE OUT / IN; multipliers X1 X2 X4 X8 X0) in a PR
-  from `feature/ps-plus-menu`, with `Games/sms/ps-plus`; not yet tried by the user. Open before a
-  release: ship a Plus BPS (like Golvellius Plus's `dist/`) or keep the profile out of the zip (its
-  CRC32 changes with every patch build). Stages 3 / 4: a second OPTIONS page.
+  per save slot, with room left for an in-game map. Stages 1 (1 MB, stub room) and 2 (`OPTN` window:
+  EXPERIENCE, MESETA, FREE SHOPS, BATTLES, DAMAGE OUT / IN; multipliers X1 X2 X4 X8 X0) merged. Next:
+  stages 3 / 4 on a second OPTIONS page. Open before a release: ship a Plus BPS (like Golvellius Plus's
+  `dist/`) or keep the profile out of the zip (its CRC32 changes with every patch build).
 - Not specifically tried by the user: MW unlimited money in a shop (nor in tests); Golvellius Plus save-slot
   preview; saving from Game Over (also not re-tested since the in-game OPTIONS entry); a patched game in the
   launcher's Build all queue; GAW CRYSTAL RETURN after a real boss fight (tested with a spawned heart).
