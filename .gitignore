@@ -78,3 +78,6 @@ Export/
 
 # Claude Code: personal settings and helper agents (not part of the project)
 .claude/
+
+# downloaded third-party fonts (free to use in games, not to be re-hosted)
+Fonts/

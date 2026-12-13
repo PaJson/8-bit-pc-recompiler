@@ -193,6 +193,9 @@ Code: `Common/sms/Golvellius/` (`gv_qol.c` options + hooks, `gv_map.c`, `gv_pane
 
 ## Plans and findings (not built)
 
+- Spell check of all the game's text (user, 2026-12-13; some time). Known: a hint says "DESPA CAVE" for
+  "DESPA'S CAVE" (the font has an apostrophe, `$5C`).
+- Font swap (Pristine Bold, ON / OFF) in Golvellius Plus too (`phantasy-star.md` "Plans").
 - **Cave backtracking** (Alianger's "cave scrolls left"): his patch rewrites 171 bytes of the side-view
   scroll code at `$28EB`, adds 327 bytes at `$7EA9` and clears bit 6 in ~30 bytes of the bank-5 cave tables
   (`$40 -> $00`, `$C0 -> $80`, e.g. `$14147..$15049`, likely a per-screen "no scroll back" flag). The engine
