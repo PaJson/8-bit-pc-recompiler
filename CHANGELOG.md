@@ -14,6 +14,8 @@ Release for the tag `v<version>` (`.github/workflows/release.yml`); a release br
   has reached 65535 still levels up.
 - Phantasy Star: DAMAGE DEALT and DAMAGE RECEIVED now have the steps X0, X1, X2, X4 and X8. If you had set
   one of them, check it again on the MULTIPLIERS page.
+- Phantasy Star: AUTO UNLOCK DOORS (off by default): a button facing a locked door opens it with the
+  DUNGNKEY or MIRCLKEY you carry, without the item menu.
 - Golvellius Plus: the OPTIONS page is now the four pages all our patched games share (MULTIPLIERS, TRAVEL,
   HELPERS, EXTRAS). New: INFINITE LIFE, FREE SHOPS, DINA'S PAYOUT, WALK SPEED X4, MONEY up to X100 and X0.5.
   Every save slot now keeps its own settings; the title screen's OPTIONS sets what a new game starts with.

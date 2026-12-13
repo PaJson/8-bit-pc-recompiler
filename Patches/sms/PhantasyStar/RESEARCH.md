@@ -111,7 +111,7 @@ field:
 
 DAMAGE OUT / IN store 0-7 = X1, X2, X4, X6, X8, X10, X0, X0.5, EXPERIENCE / MONEY 0-10 = X1, X2, X4, X6,
 X8, X10, X25, X50, X100, X0, X0.5: Right / Left step through them in that order, so 0 stays the original.
-`$C4EE-$C4EF` are free.
+`$C4EE` bit 0 is FONT, bit 1 AUTO UNLOCK DOORS; `$C4EF` is free.
 
 ## Work RAM
 
@@ -212,6 +212,21 @@ The stubs that call the game's map routines stay in bank 1 (LABEL_7764 puts bank
 runs in bank 32 through `Stub_Far`. **Bank 1 is nearly full: 7 bytes left** (4 at `$40C1`, 3 at `$42A9`).
 A further stub there needs more room moved out first. `Stub_Far` passes A, the routine number, in C, so a
 routine that needs the caller's C cannot run behind it.
+
+## AUTO UNLOCK DOORS (Rev A addresses)
+
+A button in a dungeon (`LABEL_6802`) opens the door in front only if it is an unlocked one (cell type 4 of
+`LABEL_6BCA`); at any other cell the player menu opens. Types 5 (dungeon key door) and 6 (magically sealed)
+are opened by the key items, which set `$C2D8` = 3 / 4 for the same open routine `$681B` (C = the door's
+picture; it does nothing at an open door, bit 7 of the cell). `ItemUse_MiracleKey` takes both types.
+
+| Where | Was | Now |
+| --- | --- | --- |
+| `$680A` | `call $6BCA ; cp $04 ; jr nz,menu ; ld c,$02`, then `call $681B` | `ld a,FAR_DOOR ; call Stub_Far ; jp nz,$6817 ; ld c,a` |
+
+`Far_Door` (bank 32) returns Z and A = 2 / 3 / 4: an unlocked door as before; with the option, a locked
+door when the inventory holds the key. The keys are not used up, as in the game. The PC builds do the same
+at the `cp $04` (`ps_door`, `$680D`).
 
 ## What it means for the PC build
 

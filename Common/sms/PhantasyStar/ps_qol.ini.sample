@@ -15,6 +15,7 @@ run_away           = 0      ; 1 = RUN in battle always gets away (not from the 5
 unlimited_meseta   = 0      ; 1 = shops, healers and other fees take no meseta (what you have stays)
 walk_speed         = 1      ; 1 = original, 2 or 4 = faster walking on maps (vehicles: x2 max); all builds except the 2.5 retranslations
 diagonal_walking   = 0      ; 1 = two directions held walk a staircase of whole cells (original: up / down first)
+auto_unlock_doors  = 0      ; 1 = a button facing a locked door opens it with the key you carry (no item menu)
 fly_list_all       = 0      ; FLY page: 0 = towns and dungeons visited in this save, 1 = every place (also script-only ones)
 fly_free           = 0      ; FLY page: 0 = the Fly spell's rules (8 MP, on a map), 1 = free, also from inside a dungeon
 fast_forward       = 4      ; speed while TAB / gamepad R2 is held: 0.5 (slow motion), 1, 2 or 4 (gamepad L2 is always x0.5)
