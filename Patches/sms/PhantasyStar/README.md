@@ -72,5 +72,5 @@ FIXES); they stay at the original values there.
 | 1 | ROM grows to 1 MB (banks 32-63 new), ID block at bank 32 `$8000` ("PHANTASY STAR PLUS"), the name-entry loader moves to bank 32 so banks 0 / 1 have room for stubs | built; plays as the original |
 | 2 | `OPTN` entry and window: experience, meseta, free shops, battles, damage | built |
 | 3 | Second OPTIONS page; walk speed, run away, bug fixes; EXPERIENCE / MESETA up to X100, random battles only | built |
-| 4 | Max level 99 and max meseta | not started |
+| 4 | The common options pages (`Docs/notes/options-spec.md`); replaces the max level / max meseta plan | not started |
 | Later | In-game map | prepared for, see RESEARCH.md |

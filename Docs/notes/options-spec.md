@@ -1,0 +1,104 @@
+# Common options: spec
+
+The target for all four main games, agreed on 2026-12-13. **Not built yet**: what each game does today
+is in its own note. Where this spec and older plans differ (PS Plus stage 4), this spec wins.
+
+## Direction
+
+- Options go into the games themselves as ROM patches, so they work in any emulator or on a console.
+  Golvellius Plus and Phantasy Star Plus exist; Miracle Warriors and Golden Axe Warrior need research.
+- The PC overlay is mainly for maps and stats. PC builds without a patch (the other 16 Phantasy Star
+  builds) keep the options in the overlay.
+- PC and ROM use the same row names, values and order.
+- No raised level or money maximums: PS and MW lose MAX LEVEL, MAX MESETA and MAX GUILDERS (never
+  released, so no converters).
+
+## Menu rules
+
+- Reachable before the game starts and while playing.
+- Settings are stored per save slot. The title screen sets what a new game starts with.
+- Every option starts at the original game's behavior.
+- Four pages, the same order and title in every game, shown as `PAGE n OF m`.
+- A row the game has no use for is hidden.
+- At most 7 rows on a page. A game that needs more gets a fifth page for its fixes; no cramming.
+- Each game uses its own font and its own confirm / back buttons.
+- Value order as in PS Plus: the original value first, then upward, the values below the original last,
+  so Right / Left wrap with the original between the two directions.
+
+## Values
+
+| Rows | Values (original: X1, NORMAL or off) |
+| --- | --- |
+| EXPERIENCE, MONEY, GUILDERS, FANGS, CHARACTER POINTS | X0, X0.5, X1, X2, X4, X6, X8, X10, X25, X50, X100 |
+| DAMAGE OUT, DAMAGE IN | X0, X0.5, X1, X2, X4, X6, X8, X10 |
+| WALK SPEED | X1, X2, X4 (no 1.5X) |
+| CAVE DOWN SPEED (Golvellius) | X1, X2 |
+| BATTLES | NONE, HALF, NORMAL, DOUBLE |
+| RUN AWAY | NORMAL, ALWAYS |
+| TELEPORT | OFF, VISITED, ALL |
+
+- **X0.5**: carry the half from one time to the next, so two rewards of 1 give 1. Where a single 0 would
+  look broken (a hit that does no damage), round up instead. Check each use for side effects.
+- Results stop at the game's own limits (for example 255).
+
+## Pages
+
+`x` = the game gets the row, `?` = check the game first, empty = hidden.
+
+| Page | Row | GAW | Golvellius | MW | PS |
+| --- | --- | :-: | :-: | :-: | :-: |
+| 1 Multipliers | EXPERIENCE | | | x | x |
+| | MONEY | x | x | | x |
+| | GUILDERS | | | x | |
+| | FANGS | | | x | |
+| | DAMAGE OUT | x | x | x | x |
+| | DAMAGE IN | x | x | x | x |
+| | CHARACTER POINTS | | | x | |
+| 2 Travel | WALK SPEED | x | x | x | x |
+| | BATTLES | | | x | x |
+| | RUN AWAY | | | x | x |
+| | TELEPORT | x | x | x | x |
+| 3 Helpers | INFINITE LIFE | x | x | x | x |
+| | INFINITE MAGIC | x | | ? | x |
+| | NO KNOCKBACK | x | ? | | |
+| | FREE SHOPS | x | x | x | x |
+| | FREE FANGS | | | x | |
+| | KEEP MONEY ON DEATH | x | x | ? | ? |
+
+Page 4 (game-unique rows and fixes):
+
+| Game | Rows |
+| --- | --- |
+| Golden Axe Warrior | sword width, crystal return |
+| Golvellius | text fixes, map fixes, sword hit fix, sword reach, easy cave entry, cave down speed, Dina's payout |
+| Miracle Warriors | auto battle |
+| Phantasy Star | bug fixes, auto battle, diagonal walking, hovercraft on land |
+
+- MONEY is horns (GAW), gold drops (Golvellius), meseta (PS). FREE SHOPS covers the same currencies.
+- MW keeps its two currencies apart: GUILDERS and FANGS instead of MONEY; FREE SHOPS (guilders) and FREE
+  FANGS.
+- DAMAGE IN X0 and INFINITE LIFE both stay: the latter also covers damage outside battles.
+
+## TELEPORT
+
+- VISITED / ALL: an in-game choice of places (towns, caves, dungeons), free of spell and items.
+- OFF: the original game (Phantasy Star's Fly spell unchanged).
+- Phantasy Star: an in-game list, grouped by planet. It replaces the overlay's FLY LIST and FLY COST. The
+  jumps are the ones `ps_fly.c` makes. It opens from its own `FLY` entry in the player menu, shown with
+  VISITED / ALL. Open: whether a seventh entry fits the menu, and where the visited places are saved.
+- Golvellius: the Plus map page can carry the choice. MW and GAW: decide after research.
+
+## To check before building
+
+- PS: how many rows its window can take.
+- Golvellius: walk speed X4 (too fast to the user's taste, kept for conformity; scrolling and EASY CAVE
+  ENTRY need tests). Does the hero get knocked back?
+- MW: is there a magic meter; what happens to money on death; do enemy strengths and weaknesses depend on
+  the character or on the weapon (decides how AUTO BATTLE picks).
+- PS: is there any money loss on death to switch off.
+- GAW: walk speed X2 / X4 is new.
+- MW and GAW ROMs: free space, save memory, where the menu opens.
+
+## Order
+
+Phantasy Star Plus first (its menu exists), then Golvellius Plus, then research for MW and GAW.
