@@ -18,8 +18,16 @@ beside the menu with four pages, the same in all our games (`Docs/notes/options-
 | 2 TRAVEL | WALK SPEED | X1, X2, X4 | faster walking on the planets and in towns (vehicles X2 at most) |
 | 2 | BATTLES | NORMAL, DOUBLE, NONE, HALF | how often random battles start (planets and dungeons) |
 | 2 | RUN AWAY | NORMAL, ALWAYS | ALWAYS: RUN always gets away, except from the five bosses the game never lets you flee |
-| 3 HELPERS | FREE SHOPS | NO, YES | shops, healers and other fees take no meseta |
+| 3 HELPERS | INFINITE LIFE | NO, YES | the party loses no HP: battles, lava, gas, chest traps; nobody is petrified |
+| 3 | INFINITE MAGIC | NO, YES | spells cost no MP (a spell still needs enough MP to be cast) |
+| 3 | FREE SHOPS | NO, YES | shops, healers and other fees take no meseta |
 | 4 EXTRAS | BUG FIXES | NO, YES | two soft locks of the original game, below |
+| 4 | DIAGONAL WALKING | NO, YES | two directions held walk a staircase of whole cells (original: up / down first) |
+| 4 | HOVERCRAFT ON LAND | NO, YES | the Hovercraft also drives on land; board it anywhere (get out to enter a town) |
+
+INFINITE LIFE and MAGIC keep what the party has: they do not heal or refill.
+
+The window covers the player menu while it is open.
 
 Up / Down picks a row of the page; the last row is `PAGE n OF 4`. Right or button 2 shows the next value
 (on `PAGE`: the next page), Left the one before, button 1 closes the window. Right goes up, Left goes down,
@@ -68,7 +76,7 @@ patch. Its `game.toml` is kept by hand: the `[jump_tables]` entry `0x4034` (the 
 menu table) and the `[insn_hooks]` from `python -I Tools/sms/ps_find_hooks.py --update
 Games/sms/ps-plus/game.toml`. The PC overlay menu does not offer the options the ROM has (EXP,
 MESETA, UNLIMITED MESETA, ENCOUNTERS, DAMAGE DEALT / RECEIVED, RUN AWAY, WALK SPEED, ORIGINAL BUG
-FIXES); they stay at the original values there.
+FIXES, DIAGONAL WALKING, HOVERCRAFT ON LAND, MAX LEVEL); they stay at the original values there.
 
 ## Status
 
@@ -78,5 +86,6 @@ FIXES); they stay at the original values there.
 | 2 | `OPTN` entry and window: experience, meseta, free shops, battles, damage | built |
 | 3 | Second OPTIONS page; walk speed, run away, bug fixes; EXPERIENCE / MESETA up to X100, random battles only | built |
 | 4 | The common options pages (`Docs/notes/options-spec.md`): the rows of stages 2 and 3 on four pages, the common values, a PAGE row | built |
-| 5 | The new rows: INFINITE LIFE / MAGIC, TELEPORT, AUTO BATTLE, DIAGONAL WALKING, HOVERCRAFT ON LAND; options from the title screen | not started |
+| 5 | INFINITE LIFE / MAGIC, DIAGONAL WALKING, HOVERCRAFT ON LAND, the wider window | built |
+| 6 | TELEPORT, AUTO BATTLE; options from the title screen | not started |
 | Later | In-game map | prepared for, see RESEARCH.md |

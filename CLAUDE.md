@@ -117,8 +117,9 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
   recompiler trampoline check. Not yet tried by the user in play: all of those.
 - Now (decided): common options pages for all four games, patched into the ROMs (`Docs/notes/options-spec.md`);
   the PC overlay is for maps / stats. No raised level / money maximums (remove them from PS and MW).
-  Phantasy Star Plus first (`Patches/sms/PhantasyStar/`; stages 1-4 built: `OPTN` window, the common pages
-  with the rows it had; next the new rows), then
+  Phantasy Star Plus first (`Patches/sms/PhantasyStar/`; stages 1-5 built: `OPTN` window, the common pages,
+  INFINITE LIFE / MAGIC, DIAGONAL WALKING, HOVERCRAFT ON LAND, not yet tried by the user; next TELEPORT,
+  AUTO BATTLE (discuss first), options from the title screen), then
   Golvellius Plus, then research for MW and GAW. Open before a release: ship a Plus BPS (like
   Golvellius Plus's `dist/`) or keep the profile out of the zip (its CRC32 changes with every patch build).
 - Built, not yet tried by the user: Golvellius Plus map page, the screen at full size on button 1 (+ the

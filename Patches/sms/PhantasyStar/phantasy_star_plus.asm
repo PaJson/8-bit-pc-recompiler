@@ -15,6 +15,9 @@
 ; Stage 4: the four pages and value lists all our games share (Docs/notes/options-spec.md): a title
 ;   in the top frame, a PAGE row (Left / Right turns the page), X0.5 and X6, MESETA is now MONEY.
 ;
+; Stage 5 (first part): INFINITE LIFE, INFINITE MAGIC, DIAGONAL WALKING, HOVERCRAFT ON LAND; a
+;   wider window for the longer names.
+;
 ; Level-up (always on): a character gets every level the EXP reaches after a battle, not one, each with
 ;   its own "level up" text, and an EXP that stops at 65535 still has its level check.
 ;
@@ -85,6 +88,7 @@ SLOT 2 $8000 $4000
 .DEFINE LastChurch            $C317   ; where Fly / a TranCarpet take the party (4 = Paseo)
 .DEFINE Alis                  $C400   ; character records, $10 bytes: +0 bit 0 alive, +2 MP,
 .DEFINE Myau                  $C410   ; +$0F map spells known
+.DEFINE Odin                  $C420
 .DEFINE Noah                  $C430
 .DEFINE Inventory             $C4C0
 .DEFINE InventoryCount        $C4E2
@@ -94,6 +98,14 @@ SLOT 2 $8000 $4000
 .DEFINE MAX_LEVEL             30
 .DEFINE LevelUpText           $1792   ; CalculateExp: the sound, the "level up" text, inc (iy+5)
 .DEFINE LevelSpellCheck       $17A5   ; ... then the spell text if the row has more spells, and ret
+.DEFINE PetrifyBlocked        $1305   ; the enemy's turn when the Mirror Shield stops a petrification
+.DEFINE PetrifyDoes           $1528   ; the petrification itself
+.DEFINE ChestTrap             $2950   ; the trap of a chest: an arrow (one) or a blast (all)
+.DEFINE PassTest              $74E4   ; can the party move? A = 2 up, 4 down, 6 left, 8 right; NZ = no
+.DEFINE RoverSearch           $7656   ; board a land vehicle: find land next to the party; Z = done
+.DEFINE WaterSearch           $76C1   ; board the hovercraft: find water next to the party; Z = done
+.DEFINE TileAttr              $7764   ; A = probe point -> the tile's attribute (bank 3 into slot 2)
+.DEFINE Ctrl_1_held           $C204
 
 ; --- our settings, inside the save block ($C300-$C6FF is copied to / from the save slot) ----------
 ; $C4EA-$C4EF are never used by the game (RESEARCH.md: no reference in the ROM, no write in the
@@ -103,7 +115,8 @@ SLOT 2 $8000 $4000
 .DEFINE OptByte0 $C4EA   ; bits 0-5 free (stage 2 kept EXPERIENCE / MESETA here), 6-7 BATTLES
                          ; (NORMAL / DOUBLE / NONE / HALF)
 .DEFINE OptByte1 $C4EB   ; bits 0-2 DAMAGE OUT, 3-5 DAMAGE IN, 6 FREE SHOPS, bit 7 free
-.DEFINE OptByte2 $C4EC   ; bits 0-1 WALK SPEED (X1 / X2 / X4), 2 RUN AWAY, 3 BUG FIXES, 4-7 free
+.DEFINE OptByte2 $C4EC   ; bits 0-1 WALK SPEED (X1 / X2 / X4), 2 RUN AWAY, 3 BUG FIXES,
+                         ; 4 INFINITE LIFE, 5 INFINITE MAGIC, 6 DIAGONAL WALKING, 7 HOVERCRAFT
 .DEFINE OptByte3 $C4ED   ; bits 0-3 EXPERIENCE, 4-7 MONEY
                          ; $C4EE-$C4EF: free for the next stages
 .DEFINE MULT_X0    6     ; the stored values of X0 and X0.5 (DAMAGE OUT / IN)
@@ -112,6 +125,10 @@ SLOT 2 $8000 $4000
 .DEFINE N_REWARD   11    ; EXPERIENCE / MONEY values
 .DEFINE OPT_RUN   $04    ; OptByte2: RUN AWAY = ALWAYS
 .DEFINE OPT_FIXES $08    ; OptByte2: BUG FIXES = YES
+.DEFINE OPT_LIFE  $10    ; OptByte2: INFINITE LIFE = YES
+.DEFINE OPT_MAGIC $20    ; OptByte2: INFINITE MAGIC = YES
+.DEFINE OPT_DIAG  $40    ; OptByte2: DIAGONAL WALKING = YES
+.DEFINE OPT_HOVER $80    ; OptByte2: HOVERCRAFT ON LAND = YES
 
 ; --- work RAM (RESEARCH.md "Work RAM") ------------------------------------------------------------
 ; $DE96-$DFFB is never used by the game: ours.
@@ -119,17 +136,19 @@ SLOT 2 $8000 $4000
 .DEFINE MENU_ROWS 13     ; 6 entries (15 with a seventh one)
 .DEFINE OptRow   $DF4A   ; the OPTIONS cursor's row on the page (OPT_PAGE = the PAGE row)
 .DEFINE OptBlink $DF4B   ; its blink counter
-.DEFINE RowBuf   $DF4C   ; one OPTIONS window row being built (42 bytes, $DF4C-$DF75)
-.DEFINE RandomBattle $DF76 ; 1 while a random battle is set up (EXPERIENCE / MESETA apply), else 0
-.DEFINE HalfExp  $DF77   ; X0.5: the half (0 / 1) carried to the next reward
-.DEFINE HalfMeseta $DF78
-.DEFINE PageEnd  $DF79   ; while a page is drawn: the first option after it
-.DEFINE OptPage  $DF7A   ; the page shown (0 ...)
-                         ; $DF7B-$DFFB: free
+.DEFINE RowBuf   $DF4C   ; one OPTIONS window row being built (54 bytes, $DF4C-$DF81)
+.DEFINE RandomBattle $DF82 ; 1 while a random battle is set up (EXPERIENCE / MESETA apply), else 0
+.DEFINE HalfExp  $DF83   ; X0.5: the half (0 / 1) carried to the next reward
+.DEFINE HalfMeseta $DF84
+.DEFINE PageEnd  $DF85   ; while a page is drawn: the first option after it
+.DEFINE OptPage  $DF86   ; the page shown (0 ...)
+.DEFINE DiagTurn $DF87   ; DIAGONAL WALKING: flips at every step with two directions held
+.DEFINE DiagSide $DF88   ; 1 = this step goes sideways (the pad's up / down are dropped)
+                         ; $DF89-$DFFB: free
 ; Borrowed while the OPTIONS window is open: the buffers of the windows the other menu entries open
 ; (magic $DB74, items $DC04, character choice $DDA8), all closed again by then.
-.DEFINE OptBuf   $DB74   ; what the OPTIONS window covers: OPT_ROWS x 42 bytes (12 rows: $DB74-$DD6B;
-                         ; up to 16 rows end before $DE14)
+.DEFINE OptBuf   $DB74   ; what the OPTIONS window covers: OPT_ROWS x 54 bytes (12 rows: $DB74-$DDFB;
+                         ; they must end before $DE14)
 
 ; the routines in bank 32 that the fixed banks call through Stub_Far (A = one of these)
 .DEFINE MENU_OPEN    0               ; LABEL_36DD: save the background, draw the window
@@ -141,17 +160,25 @@ SLOT 2 $8000 $4000
 .DEFINE FAR_SHIP     6               ; BUG FIXES: the ship
 .DEFINE FAR_EXP      7               ; EXPERIENCE
 .DEFINE FAR_MESETA   8               ; MESETA
+.DEFINE FAR_PETRIFY  9               ; INFINITE LIFE: petrification
+.DEFINE FAR_MAGIC    10              ; INFINITE MAGIC: the cost of a spell
+.DEFINE FAR_TRAP     11              ; INFINITE LIFE: chest traps
+.DEFINE FAR_DIAG     12              ; DIAGONAL WALKING: a step starts
+.DEFINE FAR_FACE     13              ; DIAGONAL WALKING: the leader's facing
 
 ; --- the OPTIONS window (name table at $3800, VRAM write address $7800 + row * 64 + column * 2) ----
-.DEFINE N_OPT     9                       ; options in this stage (PageStart: which page has which)
+.DEFINE N_OPT     13                      ; options in this stage (PageStart: which page has which)
 .DEFINE OPT_PAGE  4                       ; option rows of the window: as many as the longest page has
 .DEFINE N_PAGE    4                       ; pages (a power of two: turning the page wraps with and)
 .DEFINE OPT_SPACING 2                     ; rows per option: the game's font fills its 8 pixels, so its
                                           ; menus leave a blank row between entries (1 = the mockup)
 .DEFINE OPT_ROWS  (OPT_PAGE - 1) * OPT_SPACING + 6   ; + the frames, the PAGE row and a blank row
                                                      ; below the title and above PAGE
-.DEFINE OPT_W     21                      ; tiles: frame, 10 label, 2 gap, 7 value, frame
-.DEFINE OPT_VRAM  $7800 + 1 * 64 + 9 * 2  ; row 1, column 9 (the player menu is at columns 1-6)
+.DEFINE OPT_LABEL 18                      ; "HOVERCRAFT ON LAND"
+.DEFINE OPT_VALUE 6                       ; "NORMAL"
+.DEFINE OPT_W     OPT_LABEL + OPT_VALUE + 3   ; + the frames and a gap
+.DEFINE OPT_VALCOL OPT_LABEL + 2          ; the value's column in the window
+.DEFINE OPT_VRAM  $7800 + 1 * 64 + 1 * 2  ; row 1, column 1: over the player menu while it is open
 .DEFINE CURSOR    $F0                     ; the game's menu cursor tile (LABEL_2E62)
 
 ; text in the game's font (name table tile numbers, attribute $10)
@@ -169,7 +196,7 @@ MAP "-" = $EA
 .SECTION "id_block" FORCE
     .DB "PHANTASY STAR PLUS", 0
     .DB 1                           ; format
-    .DB 4                           ; level = the stage built
+    .DB 5                           ; level = the stage built
 .ENDS
 
 ; the moved code and data, and the tiles of the player-menu window with OPTN (generated from the
@@ -345,6 +372,59 @@ MAP "-" = $EA
     call Stub_Far
 .ENDS
 
+; --- INFINITE LIFE / MAGIC: with DAMAGE IN's place (Far_Damage), the other ways HP and MP go -----
+.BANK 0 SLOT 0
+.ORGA $151A                          ; an enemy's petrification (Medusa): ld a,(Odin) ... jp z,$1305
+.SECTION "hook_petrify" OVERWRITE
+    ld a, FAR_PETRIFY
+    call Stub_Far                    ; Z = stopped, the enemy attacks instead
+    jp z, PetrifyBlocked
+    jp PetrifyDoes
+.ENDS
+.ORGA $1B8E                          ; LABEL_1B87: ld a,(character) ... ld a,(de) ; sub (hl) ; ret
+.SECTION "hook_spell_cost" OVERWRITE
+    ld a, FAR_MAGIC
+    jp Stub_Far                      ; DE = the character's MP, A = the MP after the spell, carry = no
+.ENDS
+.ORGA $2902                          ; an opened chest: ld a,($C80F) ; cp $3D ; call nz,ChestTrap
+.SECTION "hook_chest_trap" OVERWRITE
+    ld a, FAR_TRAP
+    call Stub_Far                    ; Z = no trap
+    call nz, ChestTrap
+.ENDS
+.BANK 1 SLOT 1
+.ORGA $79E2                          ; lava and gas: ld b,0 ; ld a,3 (C = the damage)
+.SECTION "hook_field_damage" OVERWRITE
+    call Stub_FieldDamage
+    nop
+.ENDS
+
+; --- DIAGONAL WALKING: the pad bits of the step that starts, and the leader's facing ----------------
+.ORGA $715E                          ; ld a,(Ctrl_1_held), before and $0F ; or $80 ; ld c,a
+.SECTION "hook_diag_step" OVERWRITE
+    call Stub_DiagStep
+.ENDS
+.ORGA $5B0E                          ; LABEL_5AFC: ld a,(Ctrl_1_held) ; and $0F
+.SECTION "hook_diag_face" OVERWRITE
+    ld a, FAR_FACE
+    call Stub_Far
+.ENDS
+
+; --- HOVERCRAFT ON LAND: what blocks it, and boarding it -------------------------------------------
+.ORGA $7532                          ; LABEL_74E4, the hovercraft's two probe points: call TileAttr,
+.SECTION "hook_hover_probe_1" OVERWRITE  ; then and $0A
+    call Stub_HoverAttr
+.ENDS
+.ORGA $753B
+.SECTION "hook_hover_probe_2" OVERWRITE
+    call Stub_HoverAttr
+.ENDS
+.BANK 0 SLOT 0
+.ORGA $22FD                          ; ItemUse_Hovercraft: call WaterSearch
+.SECTION "hook_hover_board" OVERWRITE
+    call Stub_HoverBoard
+.ENDS
+
 ; =================================================================================================
 ; Stubs in the freed room of bank 1 (fixed: they run whatever bank slot 2 holds)
 ; =================================================================================================
@@ -415,6 +495,77 @@ Stub_LevelUp:
 +   ld de, 8
     add ix, de
     jp LevelUpText
+.ENDS
+
+; INFINITE LIFE, lava and gas: for ld b,0 ; ld a,3, with C = the damage each character takes
+.SECTION "stub_field_damage" FREE
+Stub_FieldDamage:
+    ld a, (OptByte2)
+    and OPT_LIFE
+    jr z, +
+    ld c, 0
++   ld b, 0
+    ld a, 3
+    ret
+.ENDS
+
+; DIAGONAL WALKING, for ld a,(Ctrl_1_held) at the start of a step (here in bank 1: PassTest reads the
+; map through slot 2). The game moves up / down when that bit is set and the way is free, else
+; sideways; with two directions held every other step goes sideways, if the game's own test says that
+; way is free: a staircase of whole cells.
+.SECTION "stub_diag_step" FREE
+Stub_DiagStep:
+    ld a, FAR_DIAG
+    call Stub_Far                    ; Z = no sideways step to try, else A = 6 (left) / 8 (right)
+    jr z, +
+    push bc
+    ld b, a
+    ld a, ($FFFF)
+    ld c, a
+    ld a, b
+    call PassTest                    ; NZ = blocked: up / down now, sideways the next time
+    ld a, c
+    ld ($FFFF), a
+    pop bc
+    ld a, 1
+    jr z, ++
+    xor a
+    ld (DiagTurn), a
+    jr +
+++  ld (DiagSide), a
++   ld a, (DiagSide)
+    or a
+    ld a, (Ctrl_1_held)
+    ret z
+    and $FC                          ; left / right only
+    ret
+.ENDS
+
+; HOVERCRAFT ON LAND. Stub_HoverAttr, for call TileAttr before the hovercraft's and $0A (bits 1, 3:
+; land, town): with the option a tile that is free on foot (bit 0 clear) does not block it either.
+; Stub_HoverBoard, for call WaterSearch: where there is no water next to the party, the option boards
+; it on land, as the Land Rover.
+.SECTION "stub_hover" FREE
+Stub_HoverAttr:
+    call TileAttr
+    ld b, a
+    ld a, (OptByte2)
+    and OPT_HOVER
+    jr z, +
+    bit 0, b
+    jr nz, +
+    ld b, 0
++   ld a, b
+    ret
+
+Stub_HoverBoard:
+    call WaterSearch
+    ret z
+    ld a, (OptByte2)
+    and OPT_HOVER
+    jp nz, RoverSearch
+    or 1
+    ret
 .ENDS
 
 ; BUG FIXES: the Air Castle chest, for ld hl,(BattleMeseta)
@@ -663,6 +814,16 @@ Far_Call:
     jp z, Far_StoreMeseta
     cp MENU_OPTIONS
     jp z, OptionsMenu
+    cp FAR_PETRIFY
+    jp z, Far_Petrify
+    cp FAR_MAGIC
+    jp z, Far_SpellCost
+    cp FAR_TRAP
+    jp z, Far_ChestTrap
+    cp FAR_DIAG
+    jp z, Far_DiagStep
+    cp FAR_FACE
+    jp z, Far_DiagFace
     ld de, $7842                     ; the window: row 1, column 1, 6 x MENU_ROWS tiles
     ld bc, MENU_ROWS << 8 | $0C
     cp MENU_CLOSE
@@ -728,7 +889,10 @@ Far_Damage:
     ld a, b                          ; an enemy: DAMAGE OUT
     jr @have
 @in:
-    ld a, b                          ; the party: DAMAGE IN
+    ld a, (OptByte2)                 ; the party: INFINITE LIFE, else DAMAGE IN
+    and OPT_LIFE
+    jr nz, @none
+    ld a, b
     rrca
     rrca
     rrca
@@ -784,6 +948,106 @@ Far_Damage:
 
 DamageFactors:                       ; by stored value, below X0
     .DB 1, 2, 4, 6, 8, 10
+.ENDS
+
+; INFINITE LIFE, petrification: Z = stopped, as by Odin's Mirror Shield (the game's own test)
+.SECTION "far_infinite" FREE
+Far_Petrify:
+    ld a, (OptByte2)
+    and OPT_LIFE
+    jr z, +
+    xor a
+    ret
++   ld a, (Odin)
+    or a
+    jr z, +
+    ld a, (Odin + $0C)               ; his shield
+    cp $1F                           ; the Mirror Shield
+    ret
++   or 1
+    ret
+
+; INFINITE MAGIC: DE = the character's MP, A = MP - cost with the carry of the subtraction, as the
+; end of LABEL_1B87; YES: A = MP (the caller stores it), carry still set when the MP is too low.
+; HL = the spell's cost.
+Far_SpellCost:
+    ld a, ($C267)                    ; the character
+    add a, a
+    add a, a
+    add a, a
+    add a, a
+    ld de, Alis + 2
+    add a, e
+    ld e, a
+    ld a, (OptByte2)
+    and OPT_MAGIC
+    jr nz, +
+    ld a, (de)
+    sub (hl)
+    ret
++   ld a, (de)
+    cp (hl)
+    ret
+
+; INFINITE LIFE, a chest: Z = no trap ($3D = none, as the game's own test)
+Far_ChestTrap:
+    ld a, (OptByte2)
+    and OPT_LIFE
+    jr z, +
+    xor a
+    ret
++   ld a, ($C80F)
+    cp $3D
+    ret
+.ENDS
+
+; DIAGONAL WALKING: Z = the step is as the game's (one direction held, or the up / down step's turn),
+; NZ = try A = 6 (left) / 8 (right). Keeps HL.
+.SECTION "far_diagonal" FREE
+Far_DiagStep:
+    xor a
+    ld (DiagSide), a
+    ld a, (OptByte2)
+    and OPT_DIAG
+    jr z, @off
+    ld a, (Ctrl_1_held)
+    and $03
+    jr z, @off
+    ld a, (Ctrl_1_held)
+    and $0C
+    jr z, @off
+    ld a, (DiagTurn)
+    xor 1
+    ld (DiagTurn), a
+    ret z
+    ld a, (Ctrl_1_held)
+    and $04                          ; left
+    ld a, 6
+    jr nz, +
+    ld a, 8
++   or a
+    ret
+@off:
+    xor a
+    ld (DiagTurn), a
+    ret
+
+; for ld a,(Ctrl_1_held) ; and $0F: on a sideways step with two directions still held, the leader
+; faces sideways
+Far_DiagFace:
+    ld a, (DiagSide)
+    or a
+    jr z, @pad
+    ld a, (Ctrl_1_held)
+    and $03
+    jr z, @pad
+    ld a, (Ctrl_1_held)
+    and $0C
+    ret nz
+@pad:
+    ld a, (Ctrl_1_held)
+    and $0F
+    ret
 .ENDS
 
 ; EXPERIENCE and MONEY x1 / 2 / 4 / 6 / 8 / 10 / 25 / 50 / 100 (65535 at most, as the game's own
@@ -978,7 +1242,7 @@ Far_ShipDone:
 
 
 ; one option: label (10 characters), settings byte, shift, mask, number of values, value texts
-; (7 characters each, by stored value)
+; (OPT_VALUE characters each, by stored value)
 .MACRO OPTION ARGS label, byte, shift, mask, count, values
     .DW label
     .DW byte
@@ -998,11 +1262,15 @@ OptionTable:                         ; page 1: multipliers
     OPTION TxtBattles, OptByte0, 6, $03, 4, ValBattles
     OPTION TxtRun,     OptByte2, 2, $01, 2, ValRun
                                      ; page 3: helpers
+    OPTION TxtLife,    OptByte2, 4, $01, 2, ValNoYes
+    OPTION TxtMagic,   OptByte2, 5, $01, 2, ValNoYes
     OPTION TxtShops,   OptByte1, 6, $01, 2, ValNoYes
                                      ; page 4: extras
     OPTION TxtFixes,   OptByte2, 3, $01, 2, ValNoYes
+    OPTION TxtDiag,    OptByte2, 6, $01, 2, ValNoYes
+    OPTION TxtHover,   OptByte2, 7, $01, 2, ValNoYes
 
-PageStart:  .DB 0, 4, 7, 8, N_OPT   ; the first option of each page, and the end of the last one
+PageStart:  .DB 0, 4, 7, 10, N_OPT   ; the first option of each page, and the end of the last one
 PageTitle:  .DW TxtMult, TxtTravel, TxtHelp, TxtExtras
 TxtMult:    .DB 13                  ; in the top frame: length, text
             .ASC " MULTIPLIERS "
@@ -1013,28 +1281,31 @@ TxtHelp:    .DB 9
 TxtExtras:  .DB 8
             .ASC " EXTRAS "
 
-TxtExp:     .ASC "EXPERIENCE"
-TxtMoney:   .ASC "MONEY     "
-TxtBattles: .ASC "BATTLES   "
-TxtRun:     .ASC "RUN AWAY  "
-TxtDmgOut:  .ASC "DAMAGE OUT"
-TxtDmgIn:   .ASC "DAMAGE IN "
-TxtWalk:    .ASC "WALK SPEED"
-TxtShops:   .ASC "FREE SHOPS"
-TxtFixes:   .ASC "BUG FIXES "
+TxtExp:     .ASC "EXPERIENCE        "
+TxtMoney:   .ASC "MONEY             "
+TxtBattles: .ASC "BATTLES           "
+TxtRun:     .ASC "RUN AWAY          "
+TxtDmgOut:  .ASC "DAMAGE OUT        "
+TxtDmgIn:   .ASC "DAMAGE IN         "
+TxtWalk:    .ASC "WALK SPEED        "
+TxtLife:    .ASC "INFINITE LIFE     "
+TxtMagic:   .ASC "INFINITE MAGIC    "
+TxtShops:   .ASC "FREE SHOPS        "
+TxtFixes:   .ASC "BUG FIXES         "
+TxtDiag:    .ASC "DIAGONAL WALKING  "
+TxtHover:   .ASC "HOVERCRAFT ON LAND"
 TxtPage:    .ASC "PAGE"                  ; the last row: PAGE ... n OF 4
-TxtOf:      .ASC " 1 OF 4"               ; the 1 is replaced
+TxtOf:      .ASC "1 OF 4"                ; the 1 is replaced
 
 ; the original first, then upward, the values below it last: Right goes up, Left goes down, and the
 ; list wraps round, so the original sits between the two directions
-ValMult:    .ASC "     X1", "     X2", "     X4", "     X6", "     X8", "    X10", "     X0"
-            .ASC "   X0.5"
-ValReward:  .ASC "     X1", "     X2", "     X4", "     X6", "     X8", "    X10", "    X25", "    X50"
-            .ASC "   X100", "     X0", "   X0.5"
-ValNoYes:   .ASC "     NO", "    YES"
-ValBattles: .ASC " NORMAL", " DOUBLE", "   NONE", "   HALF"
-ValRun:     .ASC " NORMAL", " ALWAYS"
-ValWalk:    .ASC "     X1", "     X2", "     X4"
+ValMult:    .ASC "    X1", "    X2", "    X4", "    X6", "    X8", "   X10", "    X0", "  X0.5"
+ValReward:  .ASC "    X1", "    X2", "    X4", "    X6", "    X8", "   X10", "   X25", "   X50"
+            .ASC "  X100", "    X0", "  X0.5"
+ValNoYes:   .ASC "    NO", "   YES"
+ValBattles: .ASC "NORMAL", "DOUBLE", "  NONE", "  HALF"
+ValRun:     .ASC "NORMAL", "ALWAYS"
+ValWalk:    .ASC "    X1", "    X2", "    X4"
 .ENDS
 
 .SECTION "options_menu" FREE
@@ -1049,6 +1320,12 @@ OptionsMenu:
     ld (OptBlink), a
     ld de, OPT_VRAM                  ; draw it one row per frame, as the game's windows open
     call DrawPage
+    ; the player menu is one row taller than our window: put the background (saved with the menu) back
+    ; on its last row; the game draws the menu again when we return
+    ld hl, MenuBuf + (MENU_ROWS - 1) * $0C
+    ld de, $7842 + (MENU_ROWS - 1) * 64
+    ld bc, 1 << 8 | $0C
+    call CopyToVramAnimated
 
 @loop:
     ld a, $08
@@ -1216,12 +1493,12 @@ DrawPage:
     ld b, 4
     call PutText
     ld de, TxtOf
-    ld hl, RowBuf + 13 * 2           ; in the value column
-    ld b, 7
+    ld hl, RowBuf + OPT_VALCOL * 2   ; in the value column
+    ld b, OPT_VALUE
     call PutText
     ld a, (OptPage)
     add a, $C2                       ; the digit: "1" is tile $C2
-    ld (RowBuf + 14 * 2), a
+    ld (RowBuf + OPT_VALCOL * 2), a
     pop de
     call DrawRow
     ld a, FRAME_BL
@@ -1324,19 +1601,17 @@ BuildOptionRow:
     inc hl
     ld e, (ix+0)
     ld d, (ix+1)
-    ld b, 10
+    ld b, OPT_LABEL
     call PutText
-    ld b, 2
--   ld (hl), $C0
+    ld (hl), $C0                     ; the gap
     inc hl
     ld (hl), $10
     inc hl
-    djnz -
     push hl
     call GetValue
     call ValueText                   ; DE = its text
     pop hl
-    ld b, 7
+    ld b, OPT_VALUE
     call PutText
     ld (hl), FRAME_R
     inc hl
@@ -1413,7 +1688,7 @@ SetValue:
     pop bc
     ret
 
-; DE = the 7-character text of value A of option IX
+; DE = the text (OPT_VALUE characters) of value A of option IX
 ValueText:
     push hl
     ld l, a
@@ -1421,10 +1696,8 @@ ValueText:
     ld e, l
     ld d, h
     add hl, hl
-    add hl, hl
-    add hl, hl
-    or a
-    sbc hl, de                       ; x 7
+    add hl, de
+    add hl, hl                       ; x 6
     ld e, (ix+8)
     ld d, (ix+9)
     add hl, de
@@ -1438,13 +1711,13 @@ DrawValue:
     push de
     call SelRow
     call RowAddress
-    ld de, 13 * 2                    ; the value starts at column 13 of the window
+    ld de, OPT_VALCOL * 2            ; the value's column in the window
     add hl, de
     ex de, hl                        ; DE = VRAM
     pop hl                           ; HL = text
     di
     rst $08
-    ld b, 7
+    ld b, OPT_VALUE
 -   ld a, (hl)
     out ($BE), a
     inc hl

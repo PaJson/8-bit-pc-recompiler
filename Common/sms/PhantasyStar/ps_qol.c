@@ -125,6 +125,9 @@ static void on_limits_changed(void) { ps_level_set(!s_plus && s_lv99_i, s_wallet
 static int s_panel_i = 0;                      /* widescreen side panel (party, meseta, map) off / on */
 static int s_hover_i = 0;                      /* hovercraft also drives on land: off / on */
 static int s_diag_i = 0;                       /* DIAGONAL WALKING: off / on */
+/* the Plus ROM has both in its own options (per save slot; $C4EC bit 7 = HOVERCRAFT ON LAND) */
+static bool hover_on(void) { return s_plus ? (sms_read8(0xC4EC) & 0x80) != 0 : s_hover_i != 0; }
+static bool diag_on(void)  { return !s_plus && s_diag_i; }
 static int s_fix_i = 0;                        /* ORIGINAL BUG FIXES: off / on (ps_fixes.c) */
 static int s_run_i = 0;                        /* RUN AWAY: original / always (not the 5 bosses), ps_run_away */
 static const char *const k_run_names[] = { "ORIGINAL", "ALWAYS (NOT BOSSES)" };
@@ -166,7 +169,8 @@ static bool rom_is_plus(void)
     return rom && n >= 0x80000 + 19 && !memcmp(rom + 0x80000, "PHANTASY STAR PLUS", 19);   /* bank 32 ID block */
 }
 static const char *const k_plus_hidden[] = { "EXP", "MESETA", "DAMAGE DEALT", "DAMAGE RECEIVED", "ENCOUNTERS", "UNLIMITED MESETA",
-                                             "RUN AWAY", "WALK SPEED", "ORIGINAL BUG FIXES", "MAX LEVEL" };
+                                             "RUN AWAY", "WALK SPEED", "ORIGINAL BUG FIXES", "MAX LEVEL",
+                                             "HOVERCRAFT ON LAND", "DIAGONAL WALKING" };
 static bool opt_hidden(const char *label, bool hide_limits)
 {
     if (hide_limits && (!strcmp(label, "MAX LEVEL") || !strcmp(label, "MAX MESETA"))) return true;
@@ -433,7 +437,8 @@ static void hover_init(void)
     long r = find_rom("01 00 04 c5 06 00 21 .. .. 09 eb 1a cd .. .. e6 0d");
     if (d < 0 || b < 0 || r < 0) return;
     unsigned t = rom[r + 7] | (rom[r + 8] << 8);
-    if (t >= 0x8000 || rom[d + 14] != rom[r + 13] || rom[d + 15] != rom[r + 14]) return;
+    /* Plus: its `call`s in the hovercraft branch and in ItemUse_Hovercraft go to its own stubs */
+    if (t >= 0x8000 || (!s_plus && (rom[d + 14] != rom[r + 13] || rom[d + 15] != rom[r + 14]))) return;
     s_rover_fn = (uint16_t)r;
     s_attr_fn = (uint16_t)(rom[d + 14] | (rom[d + 15] << 8));
     s_it_addr = (uint16_t)(rom[b + 11] | (rom[b + 12] << 8));
@@ -494,7 +499,7 @@ static void run_log_frame(uint64_t frame)
 
 int ps_hover_pass(void)
 {
-    if (!s_hover_i) return 0;
+    if (s_plus || !s_hover_i) return 0;              /* Plus: the ROM's own stub */
     {   static int log = -1; if (log < 0) log = getenv("PS_HOVER_LOG") != NULL;   /* test */
         if (log) fprintf(stderr, "[hover] pass: attr %02X\n", g_z80.a); }
     g_z80.a = z80_and8(&g_z80, g_z80.a, (g_z80.a & 1) ? 0x0A : 0x00);
@@ -527,7 +532,7 @@ int ps_diag_step(void)
 {
     uint8_t held = sms_read8(0xC204) & 0x0F, v = held & 3, h = held & 0x0C;
     s_diag_mask = 0x0F;
-    if (!s_diag_i || !s_pass_fn || !v || !h) { s_diag_turn = 0; return 0; }
+    if (!diag_on() || !s_pass_fn || !v || !h) { s_diag_turn = 0; return 0; }
     s_diag_turn ^= 1;
     if (s_diag_turn) {                                       /* sideways this step, if the way is free */
         Z80State keep = g_z80;
@@ -552,7 +557,7 @@ int ps_diag_face(void)
 
 int ps_hover_board(void)
 {
-    if (!s_hover_i || !s_attr_fn || !sms_read8(s_it_addr)) return 0;     /* the game refuses anyway */
+    if (s_plus || !s_hover_i || !s_attr_fn || !sms_read8(s_it_addr)) return 0;     /* the game refuses anyway */
     uint16_t bc = z80_bc(&g_z80), de = z80_de(&g_z80), hl = z80_hl(&g_z80);
     int how = game_call(s_water_fn) ? 1 : game_call(s_rover_fn) ? 2 : 0;   /* water next to the party / land */
     {   static int log = -1; if (log < 0) log = getenv("PS_HOVER_LOG") != NULL;   /* test */
@@ -760,7 +765,7 @@ int ps_vehicle_go(void)
     else {
         sms_write8(0xC2D7, sms_read8(0xC810));             /* LABEL_B41: facing direction (LABEL_7732 uses it) */
         if (out) ok = game_call(want == 8 ? s_exit_fn : s_rover_fn);
-        else if (want == 8) ok = game_call(s_water_fn) || (s_hover_i && game_call(s_rover_fn));
+        else if (want == 8) ok = game_call(s_water_fn) || (hover_on() && game_call(s_rover_fn));
         else ok = game_call(s_rover_fn);
         if (!ok) why = out ? "no place to get out" : "no place to get in";
     }
