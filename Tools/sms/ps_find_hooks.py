@@ -81,6 +81,12 @@ GROUPS = [
         ("ps_diag_step", "36 00 3a 04 c2 e6 0f f6 80", 2, 3),
         ("ps_diag_face", "3a 04 c2 e6 0f 28 .. 2e ff 0f 2c d2", 0, 3),
     ]),
+    # AUTO UNLOCK DOORS (ps_qol.c ps_door): a button in a dungeon: ld a,(Ctrl_1_pressed) ; and $30 ; ret z ;
+    #   ld b,1 ; call (cell ahead) ; cp 4 ; jr nz,menu ; ld c,2 ; call open ; ret z ; call menu ; ret
+    #   -> hook the `cp 4` (Rev A $680D), resume = `call open` with C = the door's picture.
+    ("doors", [
+        ("ps_door", "3a .. .. e6 30 c8 06 01 cd .. .. fe 04 20 06 0e 02 cd .. .. c8 cd .. .. c9", 11, 6),
+    ]),
     # FLY page (ps_fly.c): the end of GameMode_Map, where the game opens the player menu:
     #   ld a,(Ctrl_1_held) ; and $30 ; ret z ; ld a,($C265) ; or a ; ret nz ; xor a ;
     #   LABEL_B41: ld ($C29D),a ; ld hl,Game_mode ; ld (hl),$0C   -> hook the load, resume = `ret z`

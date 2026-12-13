@@ -71,6 +71,7 @@ and `PAGE` row for the rows it had before; what each game does today is in its o
 | | FREE SHOPS | x | x | x | x |
 | | FREE FANGS | | | x | |
 | | KEEP MONEY ON DEATH | x | x | ? | ? |
+| | AUTO UNLOCK DOORS | | | | x |
 
 Page 4 (game-unique rows and fixes):
 

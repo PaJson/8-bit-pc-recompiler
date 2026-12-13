@@ -31,6 +31,10 @@ comments in `ps_qol.ini.sample`. RAM / ROM facts are in `phantasy-star.md`, maps
   an `all8` pattern in `ps_find_hooks.py`) at each `sbc`: no subtraction, carry clear, so the check passes
   and the old amount is stored again. Test env `PS_PAY_LOG=1`; test with `ps_scenario.py --npc` runs and a
   poke of `$C4E0` to 0 (fees 280 / 400 / 1000 are paid in `--npc 104:130` / `130:156`).
+- **AUTO UNLOCK DOORS** (ini `auto_unlock_doors`): a button facing a locked door opens it with the key in the
+  inventory (DUNGNKEY `$2D` / MIRCLKEY `$3E`; magic doors MIRCLKEY only). Hook `ps_door` (group "doors") at
+  the `cp $04` behind the cell in front (Rev A `$680D`), resume = `call open` with C = 3 / 4, as the key items.
+  PS Plus has its own (`Patches/sms/PhantasyStar/RESEARCH.md`). Test env `PS_DOOR_LOG=1`.
 - **DAMAGE DEALT / RECEIVED** x0, x1, x2, x4, x8 (ini `damage_dealt`, `damage_received`; the steps of PS
   Plus's DAMAGE OUT / IN): HP is lowered in
   exactly two places, both `add a,(ix+1)` with A = 256 - damage, ix = the target: LABEL_125E (Rev A `$1268`;

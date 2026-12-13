@@ -22,6 +22,7 @@ game still use its short words. OPTIONS opens a window in the middle of the scre
 | 3 HELPERS | INFINITE LIFE | NO, YES | the party loses no HP: battles, lava, gas, chest traps; nobody is petrified |
 | 3 | INFINITE MAGIC | NO, YES | spells cost no MP (a spell still needs enough MP to be cast) |
 | 3 | FREE SHOPS | NO, YES | shops, healers and other fees take no meseta |
+| 3 | AUTO UNLOCK DOORS | NO, YES | a button facing a locked door opens it with the DUNGNKEY or MIRCLKEY you carry (magic doors: MIRCLKEY) |
 | 4 EXTRAS | BUG FIXES | NO, YES | two soft locks of the original game, below |
 | 4 | DIAGONAL WALKING | NO, YES | two directions held walk a staircase of whole cells (original: up / down first) |
 | 4 | HOVERCRAFT ON LAND | NO, YES | the Hovercraft also drives on land; board it anywhere (get out to enter a town) |
@@ -80,7 +81,7 @@ patch. Its `game.toml` is kept by hand: the `[jump_tables]` entry `0x4034` (the 
 menu table) and the `[insn_hooks]` from `python -I Tools/sms/ps_find_hooks.py --update
 Games/sms/ps-plus/game.toml`. The PC overlay menu does not offer the options the ROM has (EXP,
 MESETA, UNLIMITED MESETA, ENCOUNTERS, DAMAGE DEALT / RECEIVED, RUN AWAY, WALK SPEED, ORIGINAL BUG
-FIXES, DIAGONAL WALKING, HOVERCRAFT ON LAND); they stay at the original values there.
+FIXES, DIAGONAL WALKING, HOVERCRAFT ON LAND, AUTO UNLOCK DOORS); they stay at the original values there.
 
 ## Status
 

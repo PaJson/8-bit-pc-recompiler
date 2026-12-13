@@ -117,6 +117,7 @@ static bool s_plus;                            /* the ROM is Phantasy Star Plus 
 static int s_panel_i = 0;                      /* widescreen side panel (party, meseta, map) off / on */
 static int s_hover_i = 0;                      /* hovercraft also drives on land: off / on */
 static int s_diag_i = 0;                       /* DIAGONAL WALKING: off / on */
+static int s_doors_i = 0;                      /* AUTO UNLOCK DOORS: off / on (ps_door) */
 /* the Plus ROM has both in its own options (per save slot; $C4EC bit 7 = HOVERCRAFT ON LAND) */
 static bool hover_on(void) { return s_plus ? (sms_read8(0xC4EC) & 0x80) != 0 : s_hover_i != 0; }
 static bool diag_on(void)  { return !s_plus && s_diag_i; }
@@ -161,7 +162,7 @@ static bool rom_is_plus(void)
 }
 static const char *const k_plus_hidden[] = { "EXP", "MESETA", "DAMAGE DEALT", "DAMAGE RECEIVED", "ENCOUNTERS", "UNLIMITED MESETA",
                                              "RUN AWAY", "WALK SPEED", "ORIGINAL BUG FIXES",
-                                             "HOVERCRAFT ON LAND", "DIAGONAL WALKING" };
+                                             "HOVERCRAFT ON LAND", "DIAGONAL WALKING", "AUTO UNLOCK DOORS" };
 static bool opt_hidden(const char *label)
 {
     if (s_plus) for (size_t i = 0; i < sizeof k_plus_hidden / sizeof k_plus_hidden[0]; i++) if (!strcmp(label, k_plus_hidden[i])) return true;
@@ -218,6 +219,7 @@ static void load_config(void)
         else if (!strcmp(key, "side_panel")) s_panel_i = v != 0;
         else if (!strcmp(key, "hovercraft_land")) s_hover_i = v != 0;
         else if (!strcmp(key, "diagonal_walking")) s_diag_i = v != 0;
+        else if (!strcmp(key, "auto_unlock_doors")) s_doors_i = v != 0;
         else if (!strcmp(key, "fly_list_all")) s_flyall_i = v != 0;
         else if (!strcmp(key, "fly_free")) s_flyfree_i = v != 0;
         else if (!strcmp(key, "bug_fixes")) s_fix_i = v != 0;
@@ -259,6 +261,7 @@ static void save_config(void)
     fprintf(f, "side_panel         = %d      ; widescreen window with a side panel: party, meseta, map (like SEGA AGES)\n", s_panel_i);
     fprintf(f, "hovercraft_land    = %d      ; 1 = the hovercraft also drives on land like the Land Rover (board it anywhere)\n", s_hover_i);
     fprintf(f, "diagonal_walking   = %d      ; 1 = two directions held walk a staircase of whole cells (original: up / down first)\n", s_diag_i);
+    fprintf(f, "auto_unlock_doors  = %d      ; 1 = a button facing a locked door opens it with the key you carry (no item menu)\n", s_doors_i);
     fprintf(f, "fly_list_all       = %d      ; FLY page: 0 = towns and dungeons visited in this save, 1 = every place (also script-only ones)\n", s_flyall_i);
     fprintf(f, "fly_free           = %d      ; FLY page: 0 = the Fly spell's rules (8 MP, on a map), 1 = free, also from inside a dungeon\n", s_flyfree_i);
     fprintf(f, "bug_fixes          = %d      ; 1 = fix bugs of the original game: text box line count, Air Castle and ship soft locks, Myau's level-30 attack (Japan / Korea)\n", s_fix_i);
@@ -450,6 +453,24 @@ int ps_run_away(void)
         s_run_check = glue_frame_count() + 1;
     }
     return go;
+}
+/* [insn_hooks] a button in a dungeon, at the `cp $04` behind the cell in front (A = its type: 4 unlocked door,
+   5 dungeon key door, 6 magically sealed door). AUTO UNLOCK DOORS: with the key in the inventory the door
+   opens as with the key item (C = 3 / 4, what ItemUse_DungeonKey / _MiracleKey set), without the menu; the
+   keys are not used up, as in the game. Tools/sms/ps_find_hooks.py group "doors"; resume = `call open`. */
+int ps_door(void)
+{
+    uint8_t type = g_z80.a;
+    if (!s_doors_i || s_plus || (type != 5 && type != 6)) return 0;
+    for (int i = 0, n = sms_read8(0xC4E2); i < n && i < 24; i++) {
+        uint8_t item = sms_read8((uint16_t)(0xC4C0 + i));
+        if (item == 0x3E || (type == 5 && item == 0x2D)) {      /* MIRCLKEY; DUNGNKEY */
+            if (getenv("PS_DOOR_LOG")) fprintf(stderr, "[door] type %u opened with item %02X\n", type, item);
+            g_z80.c = type == 5 ? 3 : 4;
+            return 1;
+        }
+    }
+    return 0;
 }
 /* [insn_hooks] every `ld hl,($C4E0) ; or a ; sbc hl,de` (8 sites: shops, healers, tolls, passport and the
    other fees), at the sbc, resume after it. UNLIMITED MESETA: no subtraction and no borrow, so the price
@@ -851,6 +872,7 @@ static const HudOption k_opts[] = {          /* GAMEPLAY */
     { "WALK SPEED",        k_walk_names, 3,      &s_walk_i, NULL, "Faster walking on the maps (vehicles: X2 at most)." },
     { "HOVERCRAFT ON LAND", k_onoff,     2,      &s_hover_i, NULL, "The Hovercraft also drives on land." },
     { "DIAGONAL WALKING",   k_onoff,     2,      &s_diag_i,  NULL, "Hold two directions to walk a staircase of cells." },
+    { "AUTO UNLOCK DOORS",  k_onoff,     2,      &s_doors_i, NULL, "A button opens a locked door with your key." },
     { "FLY LIST",          k_flylist_names, 2,   &s_flyall_i, NULL, "Places on the FLY page: visited ones or all." },
     { "FLY COST",          k_flycost_names, 2,   &s_flyfree_i, NULL, "Free: no MP, also from inside a dungeon." },
     { "ORIGINAL BUG FIXES", k_onoff,     2,      &s_fix_i,   on_fix_changed, "Fixes text box, soft lock and level 30 bugs." },

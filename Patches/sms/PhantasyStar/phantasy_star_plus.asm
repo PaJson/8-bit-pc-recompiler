@@ -22,6 +22,9 @@
 ;   https://damieng.com/zx-origins, capitals and digits; built only when the font file is there), and the
 ;   player menu in full words (STATS MAGIC ITEMS SEARCH SAVE OPTIONS).
 ;
+; AUTO UNLOCK DOORS (HELPERS page): a button facing a locked door opens it with the key in the inventory,
+;   without the item menu (DUNGNKEY / MIRCLKEY: dungeon doors; MIRCLKEY: magic doors too).
+;
 ; Level-up (always on): a character gets every level the EXP reaches after a battle, not one, each with
 ;   its own "level up" text, and an EXP that stops at 65535 still has its level check.
 ;
@@ -89,6 +92,9 @@ SLOT 2 $8000 $4000
 .DEFINE MapNumber             $C309   ; $17 = the Air Castle
 .DEFINE DungeonNumber         $C30D   ; $35-$39 = the Air Castle's floors
 .DEFINE VehicleType           $C30E
+.DEFINE CellAhead             $6BCA   ; B = 1: A = the type of the dungeon cell in front (bank 0 / 1 only)
+.DEFINE ITEM_DUNGEONKEY       $2D
+.DEFINE ITEM_MIRACLEKEY       $3E
 .DEFINE LastChurch            $C317   ; where Fly / a TranCarpet take the party (4 = Paseo)
 .DEFINE Alis                  $C400   ; character records, $10 bytes: +0 bit 0 alive, +2 MP,
 .DEFINE Myau                  $C410   ; +$0F map spells known
@@ -122,7 +128,8 @@ SLOT 2 $8000 $4000
 .DEFINE OptByte2 $C4EC   ; bits 0-1 WALK SPEED (X1 / X2 / X4), 2 RUN AWAY, 3 BUG FIXES,
                          ; 4 INFINITE LIFE, 5 INFINITE MAGIC, 6 DIAGONAL WALKING, 7 HOVERCRAFT
 .DEFINE OptByte3 $C4ED   ; bits 0-3 EXPERIENCE, 4-7 MONEY
-.DEFINE OptByte4 $C4EE   ; bit 0 FONT = NEW; $C4EF: free
+.DEFINE OptByte4 $C4EE   ; bit 0 FONT = NEW, 1 AUTO UNLOCK DOORS; $C4EF: free
+.DEFINE OPT_DOORS $02    ; OptByte4: AUTO UNLOCK DOORS = YES
 .DEFINE MULT_X0    6     ; the stored values of X0 and X0.5 (DAMAGE OUT / IN)
 .DEFINE MULT_HALF  7
 .DEFINE REW_HALF   10    ; the stored value of X0.5 (EXPERIENCE / MONEY)
@@ -171,6 +178,7 @@ SLOT 2 $8000 $4000
 .DEFINE FAR_DIAG     12              ; DIAGONAL WALKING: a step starts
 .DEFINE FAR_FACE     13              ; DIAGONAL WALKING: the leader's facing
 .DEFINE FAR_FONT     14              ; FONT: the text screens load their letters
+.DEFINE FAR_DOOR     15              ; AUTO UNLOCK DOORS: a button in a dungeon
 .DEFINE LoadTiles    $03FA           ; LABEL_3FA: packed tiles HL -> VRAM DE
 .DEFINE GameFont     $BAD8           ; the game's font, bank 16
 .DEFINE FONT_TILES   44
@@ -213,11 +221,11 @@ MAP "-" = $EA
 .INCLUDE "moved.inc"
 
 .IFDEF HAS_FONT
-.DEFINE N_OPT     14                      ; options (PageStart: which page has which)
+.DEFINE N_OPT     15                      ; options (PageStart: which page has which)
 .ELSE
-.DEFINE N_OPT     13
+.DEFINE N_OPT     14
 .ENDIF
-.DEFINE OPT_FONT  13                      ; FONT's number in OptionTable
+.DEFINE OPT_FONT  14                      ; FONT's number in OptionTable
 
 ; =================================================================================================
 ; Hooks in the game's code (each the same length as what it replaces)
@@ -439,6 +447,17 @@ MAP "-" = $EA
 .ORGA $22FD                          ; ItemUse_Hovercraft: call WaterSearch
 .SECTION "hook_hover_board" OVERWRITE
     call Stub_HoverBoard
+.ENDS
+
+; --- AUTO UNLOCK DOORS: a button in a dungeon: ld b,1 ; call CellAhead ; cp 4 ; jr nz,menu ; ld c,2 ;
+; call open ($681B) ; ret z ; call the player menu. Far_Door returns Z and the door's picture for `open`.
+.BANK 1 SLOT 1
+.ORGA $680A                          ; call $6BCA ; cp $04 ; jr nz,$6817 ; ld c,$02
+.SECTION "hook_door" OVERWRITE
+    ld a, FAR_DOOR
+    call Stub_Far
+    jp nz, $6817                     ; nothing to open: the player menu
+    ld c, a                          ; then the game's own call $681B
 .ENDS
 
 ; --- FONT: the five places that load the game's letters (ld hl,GameFont ; ld de,$5800 ; call LoadTiles),
@@ -861,6 +880,8 @@ Far_Call:
     jp z, Far_DiagStep
     cp FAR_FACE
     jp z, Far_DiagFace
+    cp FAR_DOOR
+    jp z, Far_Door
 .IFDEF HAS_FONT
     cp FAR_FONT
     jp z, Far_Font
@@ -1246,6 +1267,53 @@ Far_RunAway:
     ret
 .ENDS
 
+; AUTO UNLOCK DOORS: Z = open the door ahead, A = what the game's open routine takes (2 = unlocked, as the
+; original; 3 = dungeon key door, 4 = magically sealed door, as the key items set $C2D8); NZ = no door to
+; open. The keys are not used up, as in the game.
+.SECTION "far_door" FREE
+Far_Door:
+    ld b, 1
+    call CellAhead                   ; (switches no banks)
+    ld b, 2
+    cp 4
+    jr z, @open
+    ld c, a
+    ld a, (OptByte4)
+    and OPT_DOORS
+    jr z, @no
+    ld a, c
+    ld d, ITEM_DUNGEONKEY            ; D, E = the keys that open this door
+    ld e, ITEM_MIRACLEKEY
+    ld b, 3
+    cp 5
+    jr z, @keys
+    ld d, ITEM_MIRACLEKEY
+    ld b, 4
+    cp 6
+    jr nz, @no
+@keys:
+    ld a, (InventoryCount)
+    or a
+    jr z, @no
+    ld c, a
+    ld hl, Inventory
+-   ld a, (hl)
+    cp d
+    jr z, @open
+    cp e
+    jr z, @open
+    inc hl
+    dec c
+    jr nz, -
+@no:
+    or 1
+    ret
+@open:
+    ld a, b
+    cp a                             ; Z
+    ret
+.ENDS
+
 ; BUG FIXES, both found by the PS retranslation (PSRP) and redone here.
 ; The Air Castle: leaving it needs the Laerma nuts with Myau alive, else Alis's Fly, Noah's Rise or a
 ; TranCarpet, and there is no inn up there. If none of them is left, the chest of the Lassic battle,
@@ -1353,6 +1421,7 @@ OptionTable:                         ; page 1: multipliers
     OPTION TxtLife,    OptByte2, 4, $01, 2, ValNoYes
     OPTION TxtMagic,   OptByte2, 5, $01, 2, ValNoYes
     OPTION TxtShops,   OptByte1, 6, $01, 2, ValNoYes
+    OPTION TxtDoors,   OptByte4, 1, $01, 2, ValNoYes
                                      ; page 4: extras
     OPTION TxtFixes,   OptByte2, 3, $01, 2, ValNoYes
     OPTION TxtDiag,    OptByte2, 6, $01, 2, ValNoYes
@@ -1361,7 +1430,7 @@ OptionTable:                         ; page 1: multipliers
     OPTION TxtFont,    OptByte4, 0, $01, 2, ValFont
 .ENDIF
 
-PageStart:  .DB 0, 4, 7, 10, N_OPT   ; the first option of each page, and the end of the last one
+PageStart:  .DB 0, 4, 7, 11, N_OPT   ; the first option of each page, and the end of the last one
 PageTitle:  .DW TxtMult, TxtTravel, TxtHelp, TxtExtras
 TxtMult:    .DB 13                  ; in the top frame: length, text
             .ASC " MULTIPLIERS "
@@ -1382,6 +1451,7 @@ TxtWalk:    .ASC "WALK SPEED        "
 TxtLife:    .ASC "INFINITE LIFE     "
 TxtMagic:   .ASC "INFINITE MAGIC    "
 TxtShops:   .ASC "FREE SHOPS        "
+TxtDoors:   .ASC "AUTO UNLOCK DOORS "
 TxtFixes:   .ASC "BUG FIXES         "
 TxtDiag:    .ASC "DIAGONAL WALKING  "
 TxtHover:   .ASC "HOVERCRAFT ON LAND"
