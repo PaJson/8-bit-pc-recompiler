@@ -7,7 +7,7 @@ starts at the original game's behavior.
 ## The OPTIONS window
 
 The player menu (button 2 on a map or in a dungeon) has a sixth entry, `OPTN`. It opens a window
-beside the menu with four pages, the same in all our games (`Docs/notes/options-spec.md`):
+against the right edge of the screen with four pages, the same in all our games (`Docs/notes/options-spec.md`):
 
 | Page | Option | Values (first = original) | What it does |
 | --- | --- | --- | --- |
@@ -26,8 +26,6 @@ beside the menu with four pages, the same in all our games (`Docs/notes/options-
 | 4 | HOVERCRAFT ON LAND | NO, YES | the Hovercraft also drives on land; board it anywhere (get out to enter a town) |
 
 INFINITE LIFE and MAGIC keep what the party has: they do not heal or refill.
-
-The window covers the player menu while it is open.
 
 Up / Down picks a row of the page; the last row is `PAGE n OF 4`. Right or button 2 shows the next value
 (on `PAGE`: the next page), Left the one before, button 1 closes the window. Right goes up, Left goes down,

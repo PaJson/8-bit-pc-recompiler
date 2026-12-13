@@ -136,7 +136,7 @@ SLOT 2 $8000 $4000
 .DEFINE MENU_ROWS 13     ; 6 entries (15 with a seventh one)
 .DEFINE OptRow   $DF4A   ; the OPTIONS cursor's row on the page (OPT_PAGE = the PAGE row)
 .DEFINE OptBlink $DF4B   ; its blink counter
-.DEFINE RowBuf   $DF4C   ; one OPTIONS window row being built (54 bytes, $DF4C-$DF81)
+.DEFINE RowBuf   $DF4C   ; one OPTIONS window row being built (52 bytes, $DF4C-$DF7F)
 .DEFINE RandomBattle $DF82 ; 1 while a random battle is set up (EXPERIENCE / MESETA apply), else 0
 .DEFINE HalfExp  $DF83   ; X0.5: the half (0 / 1) carried to the next reward
 .DEFINE HalfMeseta $DF84
@@ -147,7 +147,7 @@ SLOT 2 $8000 $4000
                          ; $DF89-$DFFB: free
 ; Borrowed while the OPTIONS window is open: the buffers of the windows the other menu entries open
 ; (magic $DB74, items $DC04, character choice $DDA8), all closed again by then.
-.DEFINE OptBuf   $DB74   ; what the OPTIONS window covers: OPT_ROWS x 54 bytes (12 rows: $DB74-$DDFB;
+.DEFINE OptBuf   $DB74   ; what the OPTIONS window covers: OPT_ROWS x 52 bytes (12 rows: $DB74-$DDE3;
                          ; they must end before $DE14)
 
 ; the routines in bank 32 that the fixed banks call through Stub_Far (A = one of these)
@@ -176,9 +176,9 @@ SLOT 2 $8000 $4000
                                                      ; below the title and above PAGE
 .DEFINE OPT_LABEL 18                      ; "HOVERCRAFT ON LAND"
 .DEFINE OPT_VALUE 6                       ; "NORMAL"
-.DEFINE OPT_W     OPT_LABEL + OPT_VALUE + 3   ; + the frames and a gap
-.DEFINE OPT_VALCOL OPT_LABEL + 2          ; the value's column in the window
-.DEFINE OPT_VRAM  $7800 + 1 * 64 + 1 * 2  ; row 1, column 1: over the player menu while it is open
+.DEFINE OPT_W     OPT_LABEL + OPT_VALUE + 2   ; + the frames (values are padded on the left)
+.DEFINE OPT_VALCOL OPT_LABEL + 1          ; the value's column in the window
+.DEFINE OPT_VRAM  $7800 + 1 * 64 + (32 - OPT_W) * 2  ; row 1, against the right edge (as the ITEM window)
 .DEFINE CURSOR    $F0                     ; the game's menu cursor tile (LABEL_2E62)
 
 ; text in the game's font (name table tile numbers, attribute $10)
@@ -1320,12 +1320,6 @@ OptionsMenu:
     ld (OptBlink), a
     ld de, OPT_VRAM                  ; draw it one row per frame, as the game's windows open
     call DrawPage
-    ; the player menu is one row taller than our window: put the background (saved with the menu) back
-    ; on its last row; the game draws the menu again when we return
-    ld hl, MenuBuf + (MENU_ROWS - 1) * $0C
-    ld de, $7842 + (MENU_ROWS - 1) * 64
-    ld bc, 1 << 8 | $0C
-    call CopyToVramAnimated
 
 @loop:
     ld a, $08
@@ -1590,7 +1584,7 @@ BuildBlankRow:
     ld (hl), FRAME_ATTR_R
     ret
 
-; RowBuf = option A's row: frame, label, gap, value, frame
+; RowBuf = option A's row: frame, label, value, frame
 BuildOptionRow:
     push af
     call OptionDesc
@@ -1603,10 +1597,6 @@ BuildOptionRow:
     ld d, (ix+1)
     ld b, OPT_LABEL
     call PutText
-    ld (hl), $C0                     ; the gap
-    inc hl
-    ld (hl), $10
-    inc hl
     push hl
     call GetValue
     call ValueText                   ; DE = its text

@@ -32,14 +32,14 @@ their addresses carry over.
          +---------------------+
 ```
 
-(The sketch is narrower than the window: since stage 5 it is 27 x 12 tiles at column 1, over the player
-menu, with 18 characters for the name and 6 for the value.) Drawn with the game's own font and frame. A blank row between the options, as in all of the
+(The sketch is narrower than the window and shows it beside the menu: since stage 5 it is 26 x 12 tiles
+at columns 6-31, against the right edge like the ITEM window, with 18 characters for the name and 6 for the
+value. It covers only the player menu's right frame.) Drawn with the game's own font and frame. A blank row between the options, as in all of the
 game's menus: the font fills the whole 8-pixel cell, so rows without a gap touch and are hard to read.
 Four pages (`PageStart`, `PageTitle`), at most 4 options on one; turning the page redraws the window one
 row per frame. The `PAGE` row is always the last, on shorter pages too, and Left / Right on it turns the
 page (as in Golvellius Plus). The font has no slash, hence `n OF 4`: tiles `$C0-$EB` are blank, digits,
-letters and `, ; . ! ? - "`. The player menu is one row taller than the window: on opening, its last row
-gets the background back from the menu's own save (the game redraws the menu after the entry returns).
+letters and `, ; . ! ? - "`.
 
 ## How the player menu works (Rev A)
 
@@ -118,11 +118,11 @@ X8, X10, X25, X50, X100, X0, X0.5: Right / Left step through them in that order,
 The window routines save what a window covers with `LABEL_3AA6` (VRAM to RAM). All their buffers lie in
 `$D700-$DE95`; `$DE96-$DFFB` is never used (no reference in the ROM, no write in the survey; `$DFFC-$DFFF`
 mirror the mapper registers). Stage 2 uses `$DE96-$DF49` for the player menu's background (6 x 15 tiles,
-room for a seventh entry), `$DF4A-$DF4B` for the OPTIONS cursor, `$DF4C-$DF81` for the window row being
+room for a seventh entry), `$DF4A-$DF4B` for the OPTIONS cursor, `$DF4C-$DF7F` for the window row being
 built, `$DF82` for the "random battle" flag, `$DF83` / `$DF84` for the half that X0.5 experience / money
 carry to the next battle (not saved), `$DF85-$DF86` for the page and `$DF87-$DF88` for DIAGONAL WALKING;
-`$DF89-$DFFB` are free. While the OPTIONS window is open it borrows `$DB74-$DDFB` for its background (12
-rows of 27 tiles; it must end before `$DE14`, so a 13th row does not fit), the
+`$DF89-$DFFB` are free. While the OPTIONS window is open it borrows `$DB74-$DDE3` for its background (12
+rows of 26 tiles; it must end before `$DE14`, so a 13th row does not fit), the
 buffers of the windows the other entries open (magic list, items, character choice): they are closed
 again before the menu takes the next choice, and the dialogue box that can stay open under the menu uses
 `$DA18-$DB73`. During map play only the boot clear writes there (write watches on `$DB80`, `$DC80`,

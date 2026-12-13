@@ -75,6 +75,7 @@ Python scripts: `python -I`.
 | `Tools/` shared, `Tools/<platform>/` game-specific | scripts; `Tools/test_input/rand{1,2,3}.txt` soak inputs |
 | `ThirdParty/` | files passed on unchanged (PSRP 2.6.1 zips) |
 | `Images/` | app art at top level (committed); `Images/<platform>/` = user's art (never commit) |
+| `Fonts/` | downloaded 8x8 fonts for the ROM patches (git-ignored, never re-host) |
 | `Release/` | output of `Tools/make_release.py` (git-ignored) |
 
 Paths from a game folder: ROM `../../../ROMs/sms/<file>`, engine `../../../Recomp/smsggrecomp`.
@@ -119,7 +120,8 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
   the PC overlay is for maps / stats. No raised level / money maximums (remove them from PS and MW).
   Phantasy Star Plus first (`Patches/sms/PhantasyStar/`; stages 1-5 built: `OPTN` window, the common pages,
   INFINITE LIFE / MAGIC, DIAGONAL WALKING, HOVERCRAFT ON LAND, not yet tried by the user; next TELEPORT,
-  AUTO BATTLE (discuss first), options from the title screen), then
+  AUTO BATTLE (discuss first), options from the title screen). Also decided: a font swap to Pristine Bold as an
+  ON / OFF option in every patched ROM (`phantasy-star.md` "Plans"; next the VRAM research). Then
   Golvellius Plus, then research for MW and GAW. Open before a release: ship a Plus BPS (like
   Golvellius Plus's `dist/`) or keep the profile out of the zip (its CRC32 changes with every patch build).
 - Built, not yet tried by the user: Golvellius Plus map page, the screen at full size on button 1 (+ the
