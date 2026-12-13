@@ -4,8 +4,8 @@
 ; saves this file (the CONTROLS page lists all keys and pad buttons).
 
 ; MULTIPLIERS page
-exp_multiplier     = 1      ; battle EXP reward multiplier, 0..100 (0 = none; capped so no character overflows 65535 EXP)
-meseta_multiplier  = 1      ; battle Meseta reward multiplier, 0..100 (0 = none; money still tops out at 65535)
+exp_multiplier     = 1      ; battle EXP reward multiplier, 0..100 (0 = none; EXP still stops at the max_level maximum)
+meseta_multiplier  = 1      ; battle Meseta reward multiplier, 0..100 (0 = none; money still stops at max_meseta)
 damage_dealt       = 1      ; damage the party deals: 0, 1, 2, 4 or 8 (1 = original)
 damage_received    = 1      ; damage the party takes: same steps, 1 = original, 0 = invincible
 max_level          = 30     ; highest level: 30 (original) or 99 (stats grow to 255); not Korea
@@ -13,8 +13,12 @@ max_meseta         = 65535  ; most meseta you can hold: 65535 (original) or 9999
 
 ; GAMEPLAY and DISPLAY pages
 encounter_percent  = 100    ; random encounter chance: 100 = original, 50 = half, 0 = none (up to 200)
+run_away           = 0      ; 1 = RUN in battle always gets away (not from the 5 bosses the game never lets you flee)
 unlimited_meseta   = 0      ; 1 = shops, healers and other fees take no meseta (what you have stays)
 walk_speed         = 1      ; 1 = original, 2 or 4 = faster walking on maps (vehicles: x2 max); all builds except the 2.5 retranslations
+diagonal_walking   = 0      ; 1 = two directions held walk a staircase of whole cells (original: up / down first)
+fly_list_all       = 0      ; FLY page: 0 = towns and dungeons visited in this save, 1 = every place (also script-only ones)
+fly_free           = 0      ; FLY page: 0 = the Fly spell's rules (8 MP, on a map), 1 = free, also from inside a dungeon
 fast_forward       = 4      ; speed while TAB / gamepad R2 is held: 0.5 (slow motion), 1, 2 or 4 (gamepad L2 is always x0.5)
 side_panel         = 0      ; 1 = widescreen window with a side panel: party, meseta, map (like SEGA AGES; also gamepad R1 / F2)
 map_reveal         = 0      ; dungeon map: 0 = explored cells only, 1 = the whole floor
