@@ -87,7 +87,7 @@ in every case.
 | RUN AWAY | ORIGINAL / ALWAYS | known | small |
 | BUG FIXES | NO / YES | known (`ps_fixes.c`) | medium |
 | WALK SPEED | X1 / X2 / X4 | known (6 places); vehicles stay at X2 at most | medium |
-| MAX LEVEL 99, MAX MESETA | as in the PC build | known (`ps_level.c`) | large: the curve becomes tables (about 830 bytes), the status window needs 7 digits |
+| MAX LEVEL 99, MAX MESETA | dropped: the original maximums stay (`options-spec.md`) | | |
 
 Not possible or not worth it in the ROM: volume (no such control on the hardware), sound chip (Rev A has no
 FM driver), fast forward, side panel and maps (a map page is a separate, larger project), the item reorder
@@ -218,19 +218,18 @@ routine that needs the caller's C cannot run behind it.
 The patched ROM is its own game in the launcher, as Golvellius Plus is (`Games/sms/ps-plus`). The overlay
 menu hides the options the ROM offers (one place per option): `ps_qol.c` recognizes the ID block in bank
 32 and keeps EXP, MESETA, UNLIMITED MESETA, ENCOUNTERS, DAMAGE DEALT / RECEIVED, RUN AWAY, WALK SPEED and
-ORIGINAL BUG FIXES at the original values (their ini lines are kept), and MAX LEVEL too (its level-up hook
-is not found: the ROM has its own), DIAGONAL WALKING and HOVERCRAFT ON LAND. The quick hovercraft (Y / V)
-reads the ROM's setting; `ps_hover_pass` / `ps_hover_board` still match and return at once for Plus. Our PC hooks on changed bytes are not
-found by `Tools/sms/ps_find_hooks.py` and drop out of `game.toml` (walk speed, damage, run away, castle
-chest, ship church); `ps_pay`, which MAX MESETA still needs, hooks the new `call` instead (group "money
-(Plus)"). The text box fix's hooks are still found, so BUG FIXES is forced off for Plus.
+ORIGINAL BUG FIXES at the original values (their ini lines are kept), and DIAGONAL WALKING and HOVERCRAFT
+ON LAND too. The quick hovercraft (Y / V) reads the ROM's setting; `ps_hover_pass` / `ps_hover_board` still
+match and return at once for Plus. Our PC hooks on changed bytes are not found by
+`Tools/sms/ps_find_hooks.py` and drop out of `game.toml` (walk speed, damage, run away, castle chest, ship
+church, unlimited meseta). The text box fix's hooks are still found, so BUG FIXES is forced off for Plus.
 
 ## Suggested stages
 
 1. Expand to 1 MB, free room in banks 0 / 1, boot it (PC build and another emulator).
 2. The `OPTN` entry and the window, with EXPERIENCE, MESETA, FREE SHOPS, BATTLES and DAMAGE.
 3. WALK SPEED, RUN AWAY, BUG FIXES.
-4. MAX LEVEL 99 and MAX MESETA, if wanted at all in the ROM.
+4. Stage 4 became the common option pages; MAX LEVEL 99 and MAX MESETA were dropped.
 
 Each stage is playable and testable on its own.
 
@@ -363,10 +362,12 @@ buffers all widen) and the save list.
 
 FONT = NORMAL / NEW (`$C4EE` bit 0) on the EXTRAS page. The build tool turns the user's `.ch8` into 44 tiles
 (background color 1, letter color 2) in bank 32 (`NewFont`); without the file the row and hooks are left
-out (`HAS_FONT`). Each of the five load sites (`ld hl ; ld de ; call LABEL_3FA`, 9 bytes) is now `ld
+out (`HAS_FONT`). It also copies the game's own packed font from the user's ROM into bank 32
+(`GameFontCopy`). Each of the five load sites (`ld hl ; ld de ; call LABEL_3FA`, 9 bytes) is now `ld
 a,FAR_FONT ; call Stub_Far ; call nz,LABEL_3FA`: `Far_Font` writes ours and returns Z, or returns the game's
-HL / DE, so no fixed-bank bytes are needed. Choosing NEW writes the tiles at once; NORMAL waits for the next
-load (the game's font is packed in bank 16, which bank-32 code cannot reach).
+HL / DE, so no fixed-bank bytes are needed. A change in the OPTIONS window shows at once: NEW writes our tiles,
+NORMAL unpacks `GameFontCopy` with the game's loader (`LABEL_3FA`: bank 0, switches no banks, safe with
+the display on).
 
 Player menu in full words: the window is 9 x 13 tiles (`MENU_W`, picture made by the build tool), its
 background buffer `$DE96-$DFA3`, so our work RAM moved to `$DFB0-$DFEC`. The OPTIONS window covers the menu's

@@ -8,8 +8,7 @@ starts at the original game's behavior.
 
 The player menu (button 2 on a map or in a dungeon) is in full words: STATS, MAGIC, ITEMS, SEARCH, SAVE and
 a sixth entry, OPTIONS (the game's own menu says STAS, MAGC, ITEM, SRCH, SAVE). The other windows of the
-game still use its short words. OPTIONS opens a window
-against the right edge of the screen with four pages, the same in all our games (`Docs/notes/options-spec.md`):
+game still use its short words. OPTIONS opens a window in the middle of the screen with four pages, the same in all our games (`Docs/notes/options-spec.md`):
 
 | Page | Option | Values (first = original) | What it does |
 | --- | --- | --- | --- |
@@ -30,8 +29,8 @@ against the right edge of the screen with four pages, the same in all our games 
 
 INFINITE LIFE and MAGIC keep what the party has: they do not heal or refill.
 
-Up / Down picks a row of the page; the last row is `PAGE n OF 4`. Right or button 2 shows the next value
-(on `PAGE`: the next page), Left the one before, button 1 closes the window. Right goes up, Left goes down,
+Up / Down picks a row of the page; the last row is `< PAGE >`, and `n OF 4` stands in the window's bottom
+frame. Right or button 2 shows the next value (on `< PAGE >`: the next page), Left the one before, button 1 closes the window. Right goes up, Left goes down,
 and the lists wrap round, so the original value always sits between the two directions. X0.5 experience
 and money carry the half to the next battle; half damage is rounded up, so a hit still hurts.
 Each save slot keeps its own settings (SAVE stores them with the game); a New Game starts with the
@@ -41,8 +40,7 @@ EXPERIENCE and MESETA change only random battles. The set battles keep the game'
 battles (Dr. Mad, Saccubus, Lassic, Dark Falz, Tarzimal, Shadow, the Gold Dragon, the robot cops ...)
 and the dungeons' fixed encounters (Medusa, Titan, the dragons and the monsters that guard things).
 
-FONT: NEW shows at once; NORMAL comes back with the next text screen (close the menu and open it again).
-The title screen and the name-entry screen keep the game's letters. The row is there only when the font file
+FONT: a change shows at once. The title screen and the name-entry screen keep the game's letters. The row is there only when the font file
 was at hand at build time: `Fonts/zx-origins/pristine/Pristine Bold.ch8`, your own download from
 <https://damieng.com/zx-origins> (not in this repository). Pristine font by DamienG.
 
@@ -82,7 +80,7 @@ patch. Its `game.toml` is kept by hand: the `[jump_tables]` entry `0x4034` (the 
 menu table) and the `[insn_hooks]` from `python -I Tools/sms/ps_find_hooks.py --update
 Games/sms/ps-plus/game.toml`. The PC overlay menu does not offer the options the ROM has (EXP,
 MESETA, UNLIMITED MESETA, ENCOUNTERS, DAMAGE DEALT / RECEIVED, RUN AWAY, WALK SPEED, ORIGINAL BUG
-FIXES, DIAGONAL WALKING, HOVERCRAFT ON LAND, MAX LEVEL); they stay at the original values there.
+FIXES, DIAGONAL WALKING, HOVERCRAFT ON LAND); they stay at the original values there.
 
 ## Status
 
