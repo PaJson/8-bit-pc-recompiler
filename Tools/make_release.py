@@ -146,9 +146,10 @@ A game on its own (Export)
   moved anywhere. It holds your ROM: it is for your own use, do not pass it on. Saves made there stay there
   (exporting again replaces the program and the ROM, never saves or options already in the folder).
 
-Patched games (translations, Golvellius Plus)
+Patched games (translations, Golvellius Plus, Phantasy Star Plus)
   They need the original ROM and the patch file in ROMs\\sms\\Patches\\. Included:
   - Golvellius Plus, our own patch (needs the original "Golvellius - Valley of Doom" ROM).
+  - Phantasy Star Plus, our own patch (needs "Phantasy Star (USA, Europe) (Rev A)", CRC32 00BEF1D7).
   - Phantasy Star Retranslation 2.6.1 by SMS Power! in 7 languages, the zips exactly as released
     (needs the first Japanese "Phantasy Star" ROM, CRC32 6605D36A; the Japanese Rev 1 does not work).
     Terms (their README.md): free of charge, distributed together in original condition, no
@@ -308,9 +309,10 @@ def main():
         f.write("tomlc99, the license text at the start of toml.c:\n\n" + toml_c[i:j].rstrip() + "\n")
 
     # 4. patches the launcher can apply
-    gp_src = os.path.join(ROOT, "Patches", "sms", "Golvellius", "dist")
-    for f in os.listdir(gp_src):
-        cp(os.path.join(gp_src, f), os.path.join(rel, "ROMs", "sms", "Patches", "Golvellius Plus", f))
+    for game, patch in (("Golvellius", "Golvellius Plus"), ("PhantasyStar", "Phantasy Star Plus")):
+        src = os.path.join(ROOT, "Patches", "sms", game, "dist")
+        for f in os.listdir(src):
+            cp(os.path.join(src, f), os.path.join(rel, "ROMs", "sms", "Patches", patch, f))
     tp = os.path.join(ROOT, "ThirdParty", "sms", "Patches")
     for dp, _, files in os.walk(tp):
         for f in files:

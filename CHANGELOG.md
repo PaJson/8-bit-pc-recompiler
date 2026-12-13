@@ -14,6 +14,10 @@ Release for the tag `v<version>` (`.github/workflows/release.yml`); a release br
   has reached 65535 still levels up.
 - Phantasy Star: DAMAGE DEALT and DAMAGE RECEIVED now have the steps X0, X1, X2, X4 and X8. If you had set
   one of them, check it again on the MULTIPLIERS page.
+- New: Phantasy Star Plus, our own patch for "Phantasy Star (USA, Europe) (Rev A)": an OPTIONS window inside
+  the game (the same four pages as Golvellius Plus), full words in the player menu, two optional fonts, and
+  every earned level in one battle. Saves from the original game load. The patch file is in ROMs\sms\Patches\
+  and also works in emulators and on flash carts.
 - Phantasy Star: AUTO UNLOCK DOORS (off by default): a button facing a locked door opens it with the
   DUNGNKEY or MIRCLKEY you carry, without the item menu.
 - Golvellius Plus: the OPTIONS page is now the four pages all our patched games share (MULTIPLIERS, TRAVEL,

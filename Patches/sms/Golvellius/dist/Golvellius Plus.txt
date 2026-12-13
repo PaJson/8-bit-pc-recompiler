@@ -28,7 +28,7 @@ Save slots: AUTO + 5.
   - Game Over asks "SAVE THIS GAME?" under the password (you continue at the start house).
   - SAVE page: button 1 on a slot = LOAD / DELETE. A loaded game starts where it was saved.
   - Each slot shows its screen, play time, gold, power and crystals.
-OPTIONS: four pages; * marks the original game's value. The last row is PAGE: left / right there turns
+OPTIONS: four pages; * marks the original game's value. The last row is < PAGE >: left / right there turns
 the page. Every save slot keeps its own settings. Title screen -> OPTIONS sets what a new game starts
 with; OPTIONS opened from the Pause screen changes the game you are playing (save it to keep them).
   MULTIPLIERS
@@ -39,6 +39,7 @@ with; OPTIONS opened from the Pause screen changes the game you are playing (sav
     WALK SPEED            walking on the overworld: X1, X2, X4
   HELPERS
     INFINITE LIFE         nothing that touches you takes power
+    NO KNOCKBACK          a hit in a dungeon does not throw you back or lock the controls
     FREE SHOPS            shops, Randar and Enny take no gold
     KEEP MONEY ON DEATH   continuing no longer halves your gold
   EXTRAS
