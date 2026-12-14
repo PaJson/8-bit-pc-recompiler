@@ -174,8 +174,10 @@ reveal and sound).
 - **Title:** PAUSE (`$6D26`) opens OPTIONS (font loaded with `$28D4`); "PAUSE: OPTIONS" is written at `$6D1F`
   in the title's own letters (below). The values go to battery RAM `$1A00` (12 bytes + check) and are
   copied into the game by New Game (`$02AE`).
-- **Sound around it:** the font load runs some 18 frames with interrupts off, so the sound driver stands still and a
-  sound's current step is held: our cursor sound starts after the load and the noise channel is muted before it.
+- **Sound around it:** the title's OPTIONS stops the sound driver for some 17 frames going in (font load with
+  interrupts off) and 44 coming out (title redraw), and the chips would hold the current tone: `Silence` mutes
+  the four PSG channels (and releases the FM keys) just before both; the driver writes the volumes again when it
+  runs. Our cursor sound starts after the load. The in-game Pause menu stalls only about a frame.
   Closing OPTIONS draws the title again; its music call (`$6D15`, `$29A0`) is skipped then (stub at `$002D`, flag
   `$DE5F`), so the music goes on. "Choose" uses the cursor sound `$2A06`: `$2A0C` is a battle effect (noise).
 - **GAME (NORMAL / PLUS):** byte 12 of the settings (`$C4FC`), the first row of the title's OPTIONS only

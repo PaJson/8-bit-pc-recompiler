@@ -1908,9 +1908,8 @@ TitleLoopH:                      ; -> C = OPTIONS was shown
     ld (Attr),a
     call TitleLoad
     call WaitVbl
-    di                           ; some 18 frames without the sound driver:
-    ld a,$FF                     ; a drum of the title music would be held, so the noise channel is off
-    out ($7F),a
+    di                           ; some 18 frames without the sound driver
+    call Silence
     call DispOff
     call ClearScreen
     call FontStub
@@ -1933,9 +1932,40 @@ TitleLoopH:                      ; -> C = OPTIONS was shown
     ld (PadNew),a
     inc a
     ld (TitleBack),a
-    ld a,$FF                     ; the title loads without the sound driver: the noise channel off, so
-    out ($7F),a                  ; that no drum is held
+    call Silence                 ; the title is loaded without the sound driver (some 44 frames)
     scf
+    ret
+
+; Our screens are loaded with interrupts off: the sound driver stands still and the chips would hold what
+; they play. All PSG channels off, and the FM unit's keys released; the driver writes the volumes again
+; when it runs.
+Silence:
+    ld a,$9F
+    out ($7F),a
+    ld a,$BF
+    out ($7F),a
+    ld a,$DF
+    out ($7F),a
+    ld a,$FF
+    out ($7F),a
+    ld a,($DD00)                 ; the driver's chip: 1 = FM
+    or a
+    ret z
+    ld bc,$0620                  ; 6 channels from register $20 (key on)
+-:  ld a,c
+    out ($F0),a
+    push hl
+    pop hl
+    xor a
+    out ($F1),a
+    push hl
+    pop hl
+    push hl
+    pop hl
+    push hl
+    pop hl
+    inc c
+    djnz -
     ret
 
 ; "PAUSE: OPTIONS" under START / CONTINUE, with our own few letters (the title has its own tiles)
