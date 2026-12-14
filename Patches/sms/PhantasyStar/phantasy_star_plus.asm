@@ -205,9 +205,11 @@ SLOT 2 $8000 $4000
 .DEFINE ViewIds  $DFD0   ; the item list as shown: a copy of the inventory, sorted when SORT is on
                          ; ($DFD0-$DFE7)
 .DEFINE PauseReq $DFE8   ; 1 = the next player menu is the Pause menu
-.DEFINE PauseMenu $DFE9  ; 1 while the Pause menu is open: PAUSE then only asks it to close
+.DEFINE PauseMenu $DFE9  ; not 0: PAUSE is only noted in PauseReq. 1 = the Pause menu is open (PAUSE
+                         ; closes it), 2 = a battle with AUTO BATTLE on (PAUSE starts it)
 .DEFINE PauseRow $DFEA   ; its cursor
-.DEFINE AutoOff  $DFEB   ; AUTO BATTLE: not 0 = the player took over (until the next battle)
+.DEFINE AutoOff  $DFEB   ; AUTO BATTLE: 0 = the party attacks by itself (PAUSE; until a button or
+                         ; the next battle)
 .DEFINE AutoMenu $DFEC   ; 1 = the battle menu was drawn and waits: the frame interrupt answers it
                          ; $DFED-$DFFB: free
 .DEFINE StatsBuf $D8A4   ; the STATS boxes: what rows 0-17 showed (1152 bytes, $D8A4-$DD23; the buffers of
@@ -2830,6 +2832,7 @@ Far_Warp:
 ; --- the Pause menu --------------------------------------------------------------------------------
 .SECTION "far_pause" FREE
 Far_DungeonButton:                   ; Z = no button: the dungeon goes on
+    call BattleOver
     ld a, (PauseReq)
     or a
     jr z, +
@@ -3327,15 +3330,42 @@ Far_BattleBegin:
     dec hl
     djnz -
     xor a
-    ld (AutoOff), a
     ld (AutoMenu), a
+    inc a
+    ld (AutoOff), a                  ; every battle starts by hand
+    ld a, (OptByte1)
+    and $80
+    ret z                            ; off: PAUSE is the game's own pause
+    xor a
+    ld (PauseReq), a
+    ld a, 2
+    ld (PauseMenu), a
+    ret
+
+; a map / dungeon frame: the battle is over
+BattleOver:
+    ld a, (PauseMenu)
+    cp 2
+    ret nz
+    xor a
+    ld (PauseMenu), a
+    ld (PauseReq), a
     ret
 
 ; From the frame interrupt: the pad, AUTO BATTLE, the menu cursor. The battle menu (cursor at $7882, 4 entries) is answered before
 ; its cursor is drawn: entry 0 = ATTACK, "button 2 pressed".
 Far_Pad:
     call ReadPad
-    call AutoOn
+    ld a, (PauseMenu)
+    cp 2
+    jr nz, +
+    ld a, (PauseReq)                 ; PAUSE in the battle: start
+    or a
+    jr z, +
+    xor a
+    ld (PauseReq), a
+    ld (AutoOff), a
++   call AutoOn
     jr z, @cursor
     ld a, (AutoMenu)
     or a
@@ -3606,6 +3636,7 @@ Far_MenuCount:
 ; the party's screen from the camera) and the dungeon it enters ($C30D floor, $C30C cell)
 .SECTION "far_seen" FREE
 Far_SeenMap:
+    call BattleOver
     ld a, (PauseReq)                 ; PAUSE: once the step has ended, as if a button were held, so the
     or a                             ; game opens its menu the usual way
     jr z, +

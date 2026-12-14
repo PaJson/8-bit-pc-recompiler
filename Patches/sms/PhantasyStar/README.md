@@ -23,7 +23,7 @@ game still use its short words. OPTIONS opens a window in the middle of the scre
 | 3 HELPERS | INFINITE LIFE | NO, YES | the party loses no HP: battles, lava, gas, chest traps; nobody is petrified |
 | 3 | INFINITE MAGIC | NO, YES | spells cost no MP (a spell still needs enough MP to be cast) |
 | 3 | FREE SHOPS | NO, YES | shops, healers and other fees take no meseta |
-| 4 EXTRAS | AUTO BATTLE | NO, YES | the party attacks by itself (below) |
+| 4 EXTRAS | AUTO BATTLE | NO, YES | PAUSE in a battle: the party attacks by itself (below) |
 | 4 | DIAGONAL WALKING | NO, YES | two directions held walk a staircase of whole cells (original: up / down first) |
 | 4 | HOVERCRAFT ON LAND | NO, YES | the Hovercraft also drives on land; board it anywhere (get out to enter a town) |
 | 4 | AUTO UNLOCK DOORS | NO, YES | a button facing a locked door opens it with the DUNGNKEY or MIRCLKEY you carry (magic doors: MIRCLKEY) |
@@ -52,10 +52,11 @@ lists all 50, also places the story has not opened yet, which can put the story 
 SPECIAL, ALL also has the Credits Dungeon, the one walked through during the ending: it was never meant to be
 played, so the usual spell and item are your way out, with nothing added to it. The Fly spell is unchanged.
 
-AUTO BATTLE: with YES every battle starts by itself: each character attacks, without the command window.
-Button 1 or 2, held or just pressed, at any time in the battle takes over until the next battle: the menu is
-back at the next character's turn. Magic, items, talking and running are chosen that way, or by holding a
-button as the battle starts. Messages that wait for a button still wait (that press also takes over).
+AUTO BATTLE: with YES, PAUSE (START on a controller) in a battle makes the party attack by itself: each
+character attacks, without the command window. Every battle starts by hand. Button 1 or 2, held or just
+pressed, takes over again: the menu is back at the next character's turn, and another PAUSE starts it again.
+Messages that wait for a button still wait (that press also takes over). With YES, PAUSE no longer pauses the
+game during a battle; with NO it does, as before.
 
 ## The Pause menu
 
