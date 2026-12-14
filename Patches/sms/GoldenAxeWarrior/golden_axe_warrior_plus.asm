@@ -8,11 +8,13 @@
 ; RESEARCH.md.
 ;
 ; Title: "(C) PLUS 2026" below "(C) SEGA 1991"; the NEW GAME / LOAD DATA box gets OPTIONS: GAME
-; (NORMAL = the game as released, PLUS) and SET DEFAULTS. A new game takes the title's GAME, a save
-; keeps its own (one without, such as an original save, takes the title's).
+; (NORMAL = the game as released, PLUS), WALK SPEED (X1, X2, X4) and SET DEFAULTS. A new game takes
+; the title's settings, a save keeps its own (one without any, such as an original save, takes the
+; title's). With PLUS, WALK SPEED is also in the pause box's OPTIONS.
 ;
-; Memory: GamePlus = $C0CB, in the saved block ($C0B0-$C2FF), never named by the game. Battery RAM
-; $9F00 = the title's GAME, $9F01 = its check byte (GAME xor $A5); the game's saves end below $92D6.
+; Memory: WalkSpeed = $C0CA and GamePlus = $C0CB, in the saved block ($C0B0-$C2FF), never named by
+; the game. Battery RAM $9F00 = the title's settings (bit 0 GAME, bits 1-2 WALK SPEED), $9F01 = its
+; check byte (xor $A5); the game's saves end below $92D6.
 
 .MEMORYMAP
     DEFAULTSLOT 0
@@ -28,7 +30,7 @@
 
 .BACKGROUND "background.sms"     ; written by gaw_build_patch.py into the build folder
 .UNBACKGROUND $40000 $7FFFF      ; banks 16-31: free for our sections
-.UNBACKGROUND $07B33 $07BFF      ; bank 1: part of the original $00 padding before the header
+.UNBACKGROUND $07B33 $07CFF      ; bank 1: part of the original $00 padding before the header
 
 ; The original header values (checksum range aside), size code $1 = 512 KB.
 .SMSHEADER
@@ -59,6 +61,8 @@
 .DEFINE State       $C01D
 .DEFINE LastSlot    $C036        ; 0 = no saved game
 .DEFINE GamePlus    $C0CB
+.DEFINE WalkSpeed   $C0CA        ; 0 = X1 (the game's), 1 = X2, 2 = X4
+.DEFINE WalkStep    $C069        ; the game's: where this step's velocities are (4 bytes a direction)
 .DEFINE SramTitle   $9F00
 .DEFINE OwnColour   $0982        ; the title menu's cursor (name table word)
 .DEFINE Inside      $18FF        ; an empty cell inside a box
@@ -78,6 +82,7 @@
 
 .ASCIITABLE
 MAP "A" TO "Z" = $D0
+MAP "0" TO "9" = $F0
 MAP "-" = $FE
 MAP " " = $FF
 MAP "?" = $ED
@@ -179,7 +184,7 @@ TitleExitLoad:                   ; LOAD DATA: the slot menu
     ld a,3
     ld ($FFFF),a
     jp $1571
-ReadTitle:                       ; -> A = the title's GAME (0 NORMAL, also when none is kept)
+ReadTitle:                       ; -> A = the title's settings (0 = NORMAL, also when none is kept)
     push bc
     call SramOn
     ld a,(SramTitle)
@@ -193,10 +198,10 @@ ReadTitle:                       ; -> A = the title's GAME (0 NORMAL, also when 
     ld a,0
     jr nz,+
     ld a,b
-    and 1
+    and 7
 +:  pop bc
     ret
-WriteTitle:                      ; A = GAME
+WriteTitle:                      ; A = the settings
     push bc
     ld b,a
     call SramOn
@@ -210,17 +215,88 @@ WriteTitle:                      ; A = GAME
 Hook_NewGame:
     call $1C97
     push af
-    call ReadTitle
-    ld (GamePlus),a
+    call ApplyTitle
     pop af
     ret
-Hook_Loaded:                     ; a save without GAME takes the title's
+Hook_Loaded:                     ; a save without settings takes the title's
     call SramOff
     ld a,(GamePlus)
     or a
     ret nz
+    jp ApplyTitle
+.ENDS
+
+; =============================================================================================
+; WALK SPEED. A step is 8 pixels: the hero's +4 = its frames (by terrain, $33DB / $3441), then 4
+; velocities (8.8, a direction each). Faster = half or a quarter of the frames (rounded up) with the
+; velocities for that count, so a step stays 8 pixels and he stays on the grid doors need.
+.BANK 0 SLOT 0
+.ORGA $32F7                      ; was ld a,(hl) / ld (ix+4),a / inc hl / ld ($C069),hl
+.SECTION "hook_walk" OVERWRITE
+    call Hook_Walk
+    nop
+    nop
+    nop
+    nop
+    nop
+.ENDS
+
+.BANK 1 SLOT 1
+.ORGA $7C00
+.SECTION "gawplus_walk" FORCE
+Hook_Walk:                       ; HL = the terrain's row; D (the direction) is kept
+    ld a,(WalkSpeed)
+    or a
+    jr z,@game
+    ld b,a
+    ld a,(GamePlus)
+    or a
+    jr z,@game
+    ld a,(hl)
+-:  inc a
+    srl a
+    djnz -
+    ld (ix+4),a
+    dec a
+    add a,a
+    add a,a
+    add a,a
+    add a,a
+    ld c,a
+    ld b,0
+    ld hl,WalkTab
+    add hl,bc
+    ld (WalkStep),hl
+    ret
+@game:
+    ld a,(hl)
+    ld (ix+4),a
+    inc hl
+    ld (WalkStep),hl
+    ret
+; up, down, left, right (Y word, X word) for a step of 1 .. 6 frames
+.MACRO VELOCITIES ARGS DOWN, UP
+    .dw UP, 0, DOWN, 0, 0, UP, 0, DOWN
+.ENDM
+WalkTab:
+    VELOCITIES 2048, $10000-2048
+    VELOCITIES 1024, $10000-1024
+    VELOCITIES 683,  $10000-682
+    VELOCITIES 512,  $10000-512
+    VELOCITIES 410,  $10000-409
+    VELOCITIES 342,  $10000-341
+ApplyTitle:                      ; the title's settings into the game (NORMAL: all off)
+    push bc
     call ReadTitle
+    ld b,a
+    and 1
     ld (GamePlus),a
+    jr z,+
+    ld a,b
+    srl a
+    and 3
++:  ld (WalkSpeed),a
+    pop bc
     ret
 .ENDS
 
@@ -284,14 +360,97 @@ PauseLoop:                       ; until PAUSE or button 1
     ld a,(PadNew)
     bit 4,a
     ret nz
+    bit 5,a                      ; button 2: choose (MAP does nothing yet)
+    jr nz,@choose
     and $0F                      ; any direction: the other entry
     jr z,-
     ld a,b
     xor 1
     ld b,a
-    call Cursor
+--: call Cursor
     call ShowTiles
     jr -
+@choose:
+    ld a,b
+    or a
+    jr z,-
+    ld a,$AB
+    ld (Sound),a
+    ; OPTIONS: WALK SPEED in the box; left / right / button 2 change it, button 1 goes back
+    call PauseSpeed
+---:call WaitVbl
+    ld a,(PauseNew)
+    or a
+    ret nz
+    ld a,(PadNew)
+    ld e,a
+    bit 4,e
+    jr nz,@back
+    and $2C
+    jr z,---
+    ld a,(WalkSpeed)
+    bit 2,e
+    jr nz,@left
+    inc a
+    cp 3
+    jr c,+
+    xor a
+    jr +
+@left:
+    dec a
+    cp $FF
+    jr nz,+
+    ld a,2
++:  ld (WalkSpeed),a
+    ld a,$95
+    ld (Sound),a
+    call PauseSpeed
+    jr ---
+@back:
+    ld a,$AB
+    ld (Sound),a
+    call PauseClear
+    call PauseDraw
+    ld b,1
+    jr --
+
+PauseSpeed:                      ; the box with the WALK SPEED line
+    call PauseClear
+    ld hl,StrOptions
+    ld de,Shadow+ROW_TITLE*64+12*2
+    call PutText
+    ld hl,StrWalk
+    ld de,Shadow+ROW_MENU*64+9*2
+    call PutText
+    ld a,(WalkSpeed)
+    call SpeedName
+    ld de,Shadow+ROW_MENU*64+21*2
+    call PutText
+    jp ShowTiles
+
+PauseClear:                      ; rows 20 and 22 of the box, columns 7-24
+    ld hl,Shadow+ROW_TITLE*64+7*2
+    call @row
+    ld hl,Shadow+ROW_MENU*64+7*2
+@row:
+    ld c,18
+-:  ld (hl),T_SPACE
+    inc hl
+    ld (hl),T_ATTR
+    inc hl
+    dec c
+    jr nz,-
+    ret
+
+SpeedName:                       ; A = 0-2 -> HL = "X1" / "X2" / "X4"
+    ld hl,StrX1
+    or a
+    ret z
+    ld hl,StrX2
+    dec a
+    ret z
+    ld hl,StrX4
+    ret
 
 ; ---- the title picture's tag -----------------------------------------------------------------
 ; "(C) PLUS 2026" in the letters of "(C) SEGA 1991": 8 tiles in color 8 (yellow once the picture has its
@@ -419,8 +578,9 @@ MenuCursor:                      ; the cursor before entry B, empty before the o
     ret
 
 ; ---- the title's OPTIONS ---------------------------------------------------------------------
-; B = the row (0 GAME, 1 SET DEFAULTS), C = GAME. Left / right / button 2 change GAME, button 1
-; goes back to the title menu, SET DEFAULTS (button 2) or PAUSE asks first.
+; B = the row (0 GAME, 1 WALK SPEED, 2 SET DEFAULTS), C = the settings (as at $9F00). Left / right /
+; button 2 change a row, button 1 goes back to the title menu, SET DEFAULTS (button 2) or PAUSE asks
+; first. A speed other than X1 makes the game PLUS (else it would not apply).
 OptionsPage:
     call FadeOut                 ; (the palette goes black with it)
     call ClearRows
@@ -435,39 +595,72 @@ OptionsPage:
     call WaitShow
     ld a,(PauseNew)
     or a
-    jr nz,AskDefaults
+    jp nz,AskDefaults
     ld a,(PadNew)
     ld e,a
     bit 4,e
     jr nz,@back
     bit 0,e
     jr z,@notup
-    ld b,0
+    ld a,b
+    or a
+    jr z,@loop
+    dec b
     jr @moved
 @notup:
     bit 1,e
     jr z,@notdown
-    ld b,1
+    ld a,b
+    cp 2
+    jr z,@loop
+    inc b
 @moved:
     ld a,$95
     ld (Sound),a
     call OptDraw
     jr @loop
 @notdown:
-    ld a,b
-    or a
-    jr nz,@defaults
     ld a,e
     and $2C                      ; left, right, button 2
     jr z,@loop
+    ld a,b
+    cp 2
+    jr z,@defaults
+    or a
+    jr nz,@speed
     ld a,c
     xor 1
+    ld c,a
+    jr @moved
+@speed:
+    ld a,c
+    srl a
+    bit 2,e
+    jr nz,@left
+    inc a
+    cp 3
+    jr c,+
+    xor a
+    jr +
+@left:
+    dec a
+    cp $FF
+    jr nz,+
+    ld a,2
++:  or a
+    jr z,+
+    add a,a
+    or 1                         ; PLUS
+    ld c,a
+    jr @moved
++:  ld a,c
+    and 1
     ld c,a
     jr @moved
 @defaults:
     bit 5,e
     jr z,@loop
-    jr AskDefaults
+    jp AskDefaults
 @back:
     ld a,$AB
     ld (Sound),a
@@ -476,7 +669,8 @@ OptionsPage:
     call ClearRows
     jp TitleExitMenu
 
-; NO / YES, NO first. YES: every option but GAME back to the original game's (no other option yet).
+; NO / YES, NO first (button 2 chooses; button 1 or PAUSE = no). YES: every option but GAME back to
+; the original game's.
 AskDefaults:
     ld a,$AB
     ld (Sound),a
@@ -499,10 +693,12 @@ AskDefaults:
     call WaitShow
     ld a,(PauseNew)
     or a
-    jr nz,@done
+    jr nz,@no
     ld a,(PadNew)
     ld e,a
-    and $30
+    bit 4,e
+    jr nz,@no
+    bit 5,e
     jr nz,@done
     ld a,e
     and 3
@@ -514,11 +710,19 @@ AskDefaults:
     ld (Sound),a
     call AskCursor
     jr @loop
+@no:
+    ld b,0
 @done:
     ld a,$AB
     ld (Sound),a
+    ld e,b                       ; 1 = YES
     pop bc
-    call OptDraw
+    bit 0,e
+    jr z,+
+    ld a,c
+    and 1
+    ld c,a
++:  call OptDraw
     jp OptionsPage@loop
 
 AskCursor:                       ; before NO (B = 0) or YES
@@ -532,7 +736,7 @@ AskCursor:                       ; before NO (B = 0) or YES
     ld (Shadow+12*64+13*2),de
     ret
 
-OptDraw:                         ; the window; B = row, C = GAME
+OptDraw:                         ; the window; B = row, C = the settings
     push bc
     ld de,Shadow+8*64+5*2
     ld bc,$1607
@@ -543,25 +747,42 @@ OptDraw:                         ; the window; B = row, C = GAME
     ld hl,StrGame
     ld de,Shadow+OPT_ROW*64+8*2
     call PutText
-    ld hl,StrDefaults
+    ld hl,StrWalk
     ld de,Shadow+(OPT_ROW+1)*64+8*2
+    call PutText
+    ld hl,StrDefaults
+    ld de,Shadow+(OPT_ROW+2)*64+8*2
     call PutText
     pop bc
     ld hl,StrNormal
-    ld a,c
-    or a
+    bit 0,c
     jr z,+
     ld hl,StrPlus
-+:  ld de,Shadow+OPT_ROW*64+18*2
++:  ld de,Shadow+OPT_ROW*64+19*2
     call PutText
-    ld hl,OwnColour
-    ld de,Inside
+    ld a,c
+    srl a
+    call SpeedName
+    ld de,Shadow+(OPT_ROW+1)*64+19*2
+    call PutText
+    ld hl,Shadow+OPT_ROW*64+6*2  ; the cursor before row B
+    push bc
+    ld c,0
+-:  ld de,Inside
     ld a,b
-    or a
-    jr z,+
-    ex de,hl
-+:  ld (Shadow+OPT_ROW*64+6*2),hl
-    ld (Shadow+(OPT_ROW+1)*64+6*2),de
+    cp c
+    jr nz,+
+    ld de,OwnColour
++:  ld (hl),e
+    inc hl
+    ld (hl),d
+    ld de,63
+    add hl,de
+    inc c
+    ld a,c
+    cp 3
+    jr c,-
+    pop bc
     ret
 
 ClearRows:                       ; the shadow's rows 8-15 empty (the windows' rows)
@@ -589,6 +810,10 @@ StrLoadData: TEXT "LOAD DATA"
 StrGame:    TEXT "GAME"
 StrNormal:  TEXT "NORMAL"
 StrPlus:    TEXT "PLUS"
+StrWalk:    TEXT "WALK SPEED"
+StrX1:      TEXT "X1"
+StrX2:      TEXT "X2"
+StrX4:      TEXT "X4"
 StrDefaults: TEXT "SET DEFAULTS"
 StrAsk:     TEXT "SET DEFAULTS?"
 StrNo:      TEXT "NO"

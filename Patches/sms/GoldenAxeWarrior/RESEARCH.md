@@ -48,7 +48,7 @@ The pages and values: `Docs/notes/options-spec.md`.
 | --- | --- | --- |
 | MONEY (horns) | `$28F0`, `$295C` | cap 255 |
 | DAMAGE OUT / IN | `$277B` (IX = `$C300` = the hero) | one place |
-| WALK SPEED | not found yet | new |
+| WALK SPEED | `$32F7` | built: `golden-axe-warrior.md` |
 | INFINITE LIFE | the same damage place; the PC build also refills each frame | |
 | INFINITE MAGIC | `$30CE`, `$4FCA`, `$4FEB` | three stores |
 | NO KNOCKBACK | `$386A` | keeps the grid snap |

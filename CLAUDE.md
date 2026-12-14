@@ -121,13 +121,13 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
   option pages and a Pause menu; PS Plus also TELEPORT, item sorting, AUTO BATTLE (PAUSE starts it) and FULL WORDS
   (item / enemy names, wider windows), and a start screen OPTIONS entry with GAME = NORMAL (the released game,
   default) / PLUS, `<NEXT>` in the item list with PLUS, FONT = LOWERCASE (messages and names). Miracle Warriors Plus: Pause menu with STATS and OPTIONS (title screen:
-  Pause = OPTIONS). Golden Axe Warrior Plus: start screen with OPTIONS (GAME, SET DEFAULTS); with PLUS, MAP and OPTIONS in the pause
-  box, both still empty. PAUSE in OPTIONS
+  Pause = OPTIONS). Golden Axe Warrior Plus: start screen with OPTIONS (GAME, WALK SPEED, SET
+  DEFAULTS); with PLUS, MAP (still empty) and OPTIONS (WALK SPEED) in the pause box. PAUSE in OPTIONS
   asks SET DEFAULTS? (GV, PS, MW). All are 512 KB or more: room for in-ROM maps.
 - With every option off a patched game should look and play as released (user, 2026-12-14).
 - Next, in this order:
-  1. GAW Plus OPTIONS rows, before its MAP (user, 2026-12-14; `Patches/sms/GoldenAxeWarrior/RESEARCH.md`,
-     "Decided"). WALK SPEED: find the walking code and try it.
+  1. GAW Plus: the other OPTIONS rows, before its MAP (user, 2026-12-14;
+     `Patches/sms/GoldenAxeWarrior/RESEARCH.md`, "Decided"). WALK SPEED is built; the rest have known hooks.
   2. PS Plus start-screen PSG / FM (FM: our own patcher ships with the .bps; US ROM plus optionally the
      Japanese one), maybe a sound test; PS "add item" (ROM and PC).
   - PS item stacking: the user is undecided; do not build it without a yes.

@@ -198,27 +198,40 @@ Settings: `gaw_qol.ini` in the game folder or `$GAW_QOL_INI`. Every default = th
 `Patches/sms/GoldenAxeWarrior/golden_axe_warrior_plus.asm`, built by `python -I Tools/sms/gaw_build_patch.py`
 (512 KB, `.bps` / `.ips` in `dist/`), PC build `Games/sms/golden-axe-warrior-plus` (same hooks and options as
 the plain build: keep the two `game.toml` files in step). Code in bank 16 (offset 0 = "GOLDEN AXE WARRIOR PLUS"),
-stubs in bank 1 `$7B33-$7BFF` (the `$00` padding before the header).
+stubs in bank 1 `$7B33-$7CFF` (the `$00` padding before the header).
 
-- **GAME (NORMAL / PLUS):** `$C0CB`, in the saved block and never named by the game. Title value: battery RAM
-  `$9F00` + check byte (GAME xor `$A5`). New Game (`$2463`) takes it; a loaded save (`$1601`) with 0 takes it too.
-  NORMAL: the pause screen is the game's own. Saves of the original game load, and ours load in it.
+- **Settings:** GAME (NORMAL / PLUS) `$C0CB`, WALK SPEED `$C0CA` (0 / 1 / 2 = X1 / X2 / X4), both in the saved
+  block and never named by the game. Title value: battery RAM `$9F00` (bit 0 GAME, bits 1-2 speed) + check byte
+  (xor `$A5`). New Game (`$2463`) takes it; a loaded save (`$1601`) with both 0 takes it too. NORMAL: everything
+  off, the pause screen is the game's own. Saves of the original game load, and ours load in it.
+- **WALK SPEED:** a step is 8 pixels. The hero's update sets it up at `$32EA-$32FE`: a row by terrain (`$C041`,
+  17 bytes) of `$33DB` (`$3441` when `$C0EE`): frames (4-12), then 4 bytes per direction (Y, X velocity, 8.8).
+  `$33C8` copies the direction's 4 bytes to +`$14`; the object update (`$26E5`) adds them while +4 counts down and
+  clears the fractions at 0. Hook at `$32F7` (`Hook_Walk`, bank 1): X2 / X4 halve / quarter the frames (rounded
+  up) and point `$C069` at our velocities for that count (`WalkTab`: up and left round down, down and right up),
+  so a step is still 8 pixels and the hero stays on the grid doors need. X4 is about 2.5 times as fast (the
+  rounding).
 - **Title picture** (`$14C3`): "(C) PLUS 2026" in name-table shadow row 23, columns 21-30, under "(C) SEGA
   1991": 8 tiles at 256+`$A0` (no title phase uses them; the logo has `$140`-`$17D`) in the line's own lettering,
   BG color 8 (black on the silhouette, yellow once the picture has its colors); pixel row 0 empty.
 - **Title menu** (`$1509-$1570` replaced, state 0): NEW GAME / LOAD DATA / OPTIONS; the box `$0877`, the shadow
   copy `$0914` / `$20F5`, fades `$0B53` / `$0AA4`. The BG palette is black there: the window's colors are the
   sprite palette (`$1DEB`), needed again before a fade in. Menu font: A = tile `$D0`, "?" = `$ED`.
-- **Title OPTIONS:** GAME and SET DEFAULTS (button 2 changes, button 1 goes back; PAUSE also asks). The rows of
-  `options-spec.md` are still to be built; `ClearRows` empties shadow rows 8-15 before going back (`$14ED`).
+- **Title OPTIONS:** GAME, WALK SPEED (another speed than X1 also sets PLUS) and SET DEFAULTS (button 2 changes,
+  button 1 goes back; PAUSE also asks). The other rows of `options-spec.md` are still to be built; `ClearRows`
+  empties shadow rows 8-15 before going back (`$14ED`). Text font: A = `$D0`, 0 = `$F0`.
 - **Pause** (PLUS): the pause screen is main state 2 (`$00F4`: load the font to tiles `$D0-$FF` `$638D`, print
   "- PAUSE -" `$0812`, show `$229C`, wait for Pause `$010B`, restore `$6384`). Pause itself: NMI sets `$C01C` =
   `$14`, the frame interrupt makes it a button in `$C022 / $C023`. The name table has a shadow at `$D600` (64 bytes
   a row; the box = rows 20-22). Hooks: `$00F7` (the box with MAP / OPTIONS) and `$010B` (the loop; a direction
-  moves the sword `$EE`, button 1 or Pause leaves, button 2 does nothing yet).
+  moves the sword `$EE`, button 1 or Pause leaves; button 2 on OPTIONS shows WALK SPEED in the box: left / right
+  / button 2 change it, button 1 goes back). MAP does nothing yet.
 - **Tested** (2026-12-14, PC build): title, menu and OPTIONS by screenshot; the setting kept across restarts; an
   original save under NORMAL (plain pause) and PLUS; a PLUS save stays PLUS under a NORMAL title; New Game;
-  lockstep `rand1-3` 30,000 frames final SAME (skip `DF00-DFFF`).
+  lockstep `rand1-3` 30,000 frames final SAME (skip `DF00-DFFF`). WALK SPEED: distances at X1 / X2 / X4, title
+  and pause pages; at X4 the `gaw_suite.sh` routes (a copy with this slug and pokes `C0CB=01`, `C0CA=02`): 20
+  scenarios, no misses / stack warnings, the hero on the 8 pixel grid whenever standing in state `$0C`, final SAME
+  except `s_1F8` (the known drift). Not tried by playing: entrances and doors at X2 / X4.
 
 ## Plans
 
