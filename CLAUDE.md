@@ -118,16 +118,18 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
   overlay is for maps / stats; no raised level / money maximums; vehicle quick-mount (X / Y) stays PC-only.
   Original-game saves must always load in our patched ROMs.
 - Built: Golvellius Plus and Phantasy Star Plus with all their option pages; both `.bps` files ship in the release.
+- Built in PS Plus since: TELEPORT, item sorting, full words in the menus, the Pause menu (STATS, OPTIONS).
+  Golvellius Plus: the Pause menu (STATS, SAVE, MAP, OPTIONS).
 - Next, in this order:
-  1. PS item stacking (only used-up items, max 9 per row): the user is undecided; do not build it without a yes.
-     (Sorting is built.)
-  2. AUTO BATTLE in PS Plus: attacks only, the player interrupts for anything else. MW: only if weaknesses make it
-     possible to pick the right character (research first).
-  3. MW menu (sixth main-menu entry) and GAW menu (Pause on the inventory screen).
-  4. PS lowercase and full words in every window (give the user the name list to check).
-  5. PS Plus options on the start screen (FONT, PSG / FM, maybe a sound test). FM: copied from the user's
-     Japanese ROM into the patched ROM (assumed; the user may decide to ship it in the patch).
-  6. PS "add item" into a blank row (ROM and PC), including items the game never gives.
+  1. The Pause menu in Miracle Warriors and Golden Axe Warrior (`options-spec.md`; their first ROM patches:
+     discuss the steps first).
+  2. AUTO BATTLE in PS Plus: attacks only, the player interrupts for anything else (the PC build's Y auto
+     attack shows the hook places). MW: only if weaknesses make it possible to pick the right character.
+  3. PS lowercase and full words in item and monster names (give the user the name list to check).
+  4. PS Plus options on the start screen (FONT, PSG / FM, maybe a sound test). FM: our own patcher ships with the
+     .bps; it takes the US ROM and optionally the Japanese one, and without the latter there is no FM.
+  5. PS "add item" into a blank row (ROM and PC), including items the game never gives.
+  - PS item stacking: the user is undecided; do not build it without a yes.
 - Built, not yet tried by the user in play: everything under "Unreleased", the Golvellius Plus map page and
   full-size screen.
 - Not specifically tried by the user: MW unlimited money in a shop (nor in tests); Golvellius Plus save-slot
