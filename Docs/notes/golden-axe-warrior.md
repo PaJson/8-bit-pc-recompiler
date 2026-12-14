@@ -197,19 +197,32 @@ Settings: `gaw_qol.ini` in the game folder or `$GAW_QOL_INI`. Every default = th
 
 `Patches/sms/GoldenAxeWarrior/golden_axe_warrior_plus.asm`, built by `python -I Tools/sms/gaw_build_patch.py`
 (512 KB, `.bps` / `.ips` in `dist/`), PC build `Games/sms/golden-axe-warrior-plus` (same hooks and options as
-the plain build: keep the two `game.toml` files in step). The pause screen is main state 2 (`$00F4`: load the
-font to tiles `$D0-$FF` `$638D`, print "- PAUSE -" `$0812`, show `$229C`, wait for Pause `$010B`, restore
-`$6384`). Pause itself: NMI sets `$C01C` = `$14`, the frame interrupt makes it a button in `$C022 / $C023`.
-The name table has a shadow at `$D600` (64 bytes a row; the box = rows 20-22). Our hooks: `$00F7` (the box
-with MAP / OPTIONS) and `$010B` (the loop; a direction moves the sword `$EE`, button 1 or Pause leaves,
-button 2 does nothing yet). Code in bank 16 (offset 0 = "GOLDEN AXE WARRIOR PLUS"), stubs at `$7B33-$7B4F`;
-no RAM of its own. Tested: screenshots; lockstep with Pause presses (final SAME, skip `DF00-DFFF`); without
-them the RAM / VRAM hashes equal the original ROM's over 3 x 30,000 frames.
+the plain build: keep the two `game.toml` files in step). Code in bank 16 (offset 0 = "GOLDEN AXE WARRIOR PLUS"),
+stubs in bank 1 `$7B33-$7BFF` (the `$00` padding before the header).
+
+- **GAME (NORMAL / PLUS):** `$C0CB`, in the saved block and never named by the game. Title value: battery RAM
+  `$9F00` + check byte (GAME xor `$A5`). New Game (`$2463`) takes it; a loaded save (`$1601`) with 0 takes it too.
+  NORMAL: the pause screen is the game's own. Saves of the original game load, and ours load in it.
+- **Title picture** (`$14C3`): "(C) PLUS 2026" in name-table shadow row 23, columns 21-30, under "(C) SEGA
+  1991": 8 tiles at 256+`$40` in BG color 1 (black on the silhouette, gold once the picture has its colors).
+- **Title menu** (`$1509-$1570` replaced, state 0): NEW GAME / LOAD DATA / OPTIONS; the box `$0877`, the shadow
+  copy `$0914` / `$20F5`, fades `$0B53` / `$0AA4`. The BG palette is black there: the window's colors are the
+  sprite palette (`$1DEB`), needed again before a fade in. Menu font: A = tile `$D0`, "?" = `$ED`.
+- **Title OPTIONS:** GAME and SET DEFAULTS (button 2 changes, button 1 goes back; PAUSE also asks). The rows of
+  `options-spec.md` are still to be built; `ClearRows` empties shadow rows 8-15 before going back (`$14ED`).
+- **Pause** (PLUS): the pause screen is main state 2 (`$00F4`: load the font to tiles `$D0-$FF` `$638D`, print
+  "- PAUSE -" `$0812`, show `$229C`, wait for Pause `$010B`, restore `$6384`). Pause itself: NMI sets `$C01C` =
+  `$14`, the frame interrupt makes it a button in `$C022 / $C023`. The name table has a shadow at `$D600` (64 bytes
+  a row; the box = rows 20-22). Hooks: `$00F7` (the box with MAP / OPTIONS) and `$010B` (the loop; a direction
+  moves the sword `$EE`, button 1 or Pause leaves, button 2 does nothing yet).
+- **Tested** (2026-12-14, PC build): title, menu and OPTIONS by screenshot; the setting kept across restarts; an
+  original save under NORMAL (plain pause) and PLUS; a PLUS save stays PLUS under a NORMAL title; New Game;
+  lockstep `rand1-3` 30,000 frames final SAME (skip `DF00-DFFF`).
 
 ## Plans
 
-- In Golden Axe Warrior Plus: MAP (the world and labyrinth maps in the ROM; older saves start blank) and
-  OPTIONS (RESEARCH.md has the hook places).
+- In Golden Axe Warrior Plus: MAP (the world and labyrinth maps in the ROM; older saves start blank) and the
+  OPTIONS rows, on the title's page and behind the pause box's OPTIONS (RESEARCH.md has the hook places).
 
 - Played by the user (fine, 2026-12-11), before INFINITE LIFE / MAGIC and the MAP zoom were added.
 - Ideas not built: continent names (Firewood, Nendoria, Altorulia: their borders are not in the data).

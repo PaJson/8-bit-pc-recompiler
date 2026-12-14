@@ -25,8 +25,8 @@ SIZE = 0x80000
 README = """GOLDEN AXE WARRIOR PLUS
 =======================
 
-A patch for "Golden Axe Warrior" (Sega Master System). So far it only adds a menu to the pause box:
-MAP and OPTIONS. The two entries do nothing yet.
+A patch for "Golden Axe Warrior" (Sega Master System). So far it adds a start screen setting, GAME =
+NORMAL / PLUS, and with PLUS a menu in the pause box: MAP and OPTIONS. Those two entries do nothing yet.
 
 Base ROM:   Golden Axe Warrior (USA, Europe, Brazil) (En).sms
             256 KB, CRC32 %(crc_src)08X (No-Intro). Use the original, unpatched ROM.
@@ -35,8 +35,12 @@ Result:     512 KB, CRC32 %(crc_dst)08X, header checksum $%(sum)04X (valid for t
 Apply "Golden Axe Warrior Plus.bps" (it refuses a wrong base ROM) or "Golden Axe Warrior Plus.ips"
 with any IPS / BPS patcher (for example Flips). Saves of the original game load.
 
-PAUSE (START on a controller) pauses as before; the box now also shows MAP and OPTIONS. A direction
-moves the sword between them. PAUSE or button 1 goes back to the game.
+The title menu has a third entry, OPTIONS: GAME and SET DEFAULTS. Button 2 = change, button 1 = back.
+  NORMAL (the default) is the game as released.
+  PLUS: PAUSE (START on a controller) pauses as before and the box also shows MAP and OPTIONS. A direction
+  moves the sword between them; PAUSE or button 1 goes back to the game.
+A new game takes the setting; a saved game keeps its own (a save without one, for example one from the
+original game, takes the title screen's).
 """
 
 

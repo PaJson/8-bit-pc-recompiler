@@ -1,6 +1,9 @@
 # Golden Axe Warrior - research for an in-ROM OPTIONS menu
 
-The pause menu is built (2026-12-14, `golden_axe_warrior_plus.asm`); the OPTIONS rows and the map are not.
+The pause menu and the start screen (GAME = NORMAL / PLUS, title OPTIONS) are built (2026-12-14,
+`golden_axe_warrior_plus.asm`); the OPTIONS rows and the map are not. Facts found for the start screen are in
+`Docs/notes/golden-axe-warrior.md`; more settings can take the saved bytes `$C0C5-$C0CD` (no instruction names
+them; `$C0CB` is used).
 First pass, 2026-12-13. ROM facts and the PC build's hooks: `Docs/notes/golden-axe-warrior.md`.
 The pages and values: `Docs/notes/options-spec.md`.
 

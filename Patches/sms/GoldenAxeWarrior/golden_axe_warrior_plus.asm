@@ -2,9 +2,17 @@
 ; Built by Tools/sms/gaw_build_patch.py from the user's ROM (No-Intro CRC32 C7DED988), padded to
 ; 512 KB and used as the background image: only what is written here changes.
 ;
-; What it adds: the game's pause box gets a menu (MAP, OPTIONS). The entries do nothing yet: the
-; menu and the room for them (banks 16-31) are the first step. ROM facts:
-; Docs/notes/golden-axe-warrior.md and RESEARCH.md.
+; What it adds: a start screen with GAME = NORMAL / PLUS, and with PLUS the game's pause box gets a
+; menu (MAP, OPTIONS). The entries do nothing yet: the menu, the title's OPTIONS page and the room
+; for the rest (banks 16-31) are the first step. ROM facts: Docs/notes/golden-axe-warrior.md and
+; RESEARCH.md.
+;
+; Title: "(C) PLUS 2026" below "(C) SEGA 1991"; the NEW GAME / LOAD DATA box gets OPTIONS: GAME
+; (NORMAL = the game as released, PLUS) and SET DEFAULTS. A new game takes the title's GAME, a save
+; keeps its own (one without, such as an original save, takes the title's).
+;
+; Memory: GamePlus = $C0CB, in the saved block ($C0B0-$C2FF), never named by the game. Battery RAM
+; $9F00 = the title's GAME, $9F01 = its check byte (GAME xor $A5); the game's saves end below $92D6.
 
 .MEMORYMAP
     DEFAULTSLOT 0
@@ -20,7 +28,7 @@
 
 .BACKGROUND "background.sms"     ; written by gaw_build_patch.py into the build folder
 .UNBACKGROUND $40000 $7FFFF      ; banks 16-31: free for our sections
-.UNBACKGROUND $07B33 $07B4F      ; bank 1: part of the original $00 padding before the header
+.UNBACKGROUND $07B33 $07BFF      ; bank 1: part of the original $00 padding before the header
 
 ; The original header values (checksum range aside), size code $1 = 512 KB.
 .SMSHEADER
@@ -38,6 +46,24 @@
 .DEFINE PadNew      $C021        ; bits: 0 up, 1 down, 2 left, 3 right, 4 button 1, 5 button 2
 .DEFINE PauseNew    $C023        ; not 0 = PAUSE was just pressed
 .DEFINE Shadow      $D600        ; name table shadow, 64 bytes a row
+.DEFINE PrintText   $0812        ; HL = text, DE = where in the shadow (maps bank 3 in slot 2!)
+.DEFINE DrawBox     $0877        ; DE = its corner in the shadow, B = width, C = height
+.DEFINE CopyShadow  $0914        ; the shadow -> the screen (display off)
+.DEFINE WaitShow    $20F5        ; wait one frame, then the shadow -> the screen (keeps every register)
+.DEFINE FadeIn      $0AA4
+.DEFINE FadeOut     $0B53        ; ... and the screen is cleared
+.DEFINE MenuPalette $1DEB        ; the sprite palette (the menu's colors) into the fade's target
+.DEFINE SramOn      $0444        ; the battery RAM over slot 2 (interrupts off)
+.DEFINE SramOff     $043A        ; ... and off (interrupts on)
+.DEFINE Sound       $DE08
+.DEFINE State       $C01D
+.DEFINE LastSlot    $C036        ; 0 = no saved game
+.DEFINE GamePlus    $C0CB
+.DEFINE SramTitle   $9F00
+.DEFINE OwnColour   $0982        ; the title menu's cursor (name table word)
+.DEFINE Inside      $18FF        ; an empty cell inside a box
+.DEFINE Outside     $01FA        ; an empty cell of the black screen
+.DEFINE TagTile     $40          ; 256 + $40 ..: 8 tiles the title picture does not use
 
 ; the pause box: the game has loaded its font at tiles $D0-$FF (A = $D0, '-' = $FE, space = $FF)
 .DEFINE T_SPACE     $FF
@@ -54,6 +80,7 @@
 MAP "A" TO "Z" = $D0
 MAP "-" = $FE
 MAP " " = $FF
+MAP "?" = $ED
 .ENDA
 
 ; =============================================================================================
@@ -81,19 +108,120 @@ MAP " " = $FF
     nop
 .ENDS
 
+.ORGA $14C3                      ; title picture, before it is shown: was ld hl,$D600
+.SECTION "hook_title_tag" OVERWRITE
+    call Hook_TitleTag
+.ENDS
+.BANK 0 SLOT 0
+.ORGA $1509                      ; NEW GAME / LOAD DATA: the box, its text and its loop, to $1570
+.SECTION "hook_title_menu" OVERWRITE
+    jp Hook_TitleMenu
+.ENDS
+.ORGA $1601                      ; a save was loaded into $C0B0: was call $043A (battery RAM off)
+.SECTION "hook_loaded" OVERWRITE
+    call Hook_Loaded
+.ENDS
+.ORGA $2463                      ; New Game: was call $1C97
+.SECTION "hook_new_game" OVERWRITE
+    call Hook_NewGame
+.ENDS
+
 ; =============================================================================================
 ; stubs (bank 1). The box's code runs from bank 16; the game maps its own banks again itself.
 .BANK 1 SLOT 1
 .ORGA $7B33
 .SECTION "gawplus_stubs" FORCE
 Hook_PauseDraw:
-    ld a,16
+    ld a,(GamePlus)
+    or a
+    jr nz,+
+    ld hl,$012D                  ; NORMAL: the game's "- PAUSE -"
+    ld de,$DB58
+    jp PrintText
++:  ld a,16
     ld ($FFFF),a
     jp PauseDraw
 Hook_PauseLoop:
-    ld a,16
+    ld a,(GamePlus)
+    or a
+    jr nz,+
+-:  call WaitVbl                 ; NORMAL: until PAUSE, as the game
+    ld a,(PauseNew)
+    or a
+    jr z,-
+    ret
++:  ld a,16
     ld ($FFFF),a
     jp PauseLoop
+Hook_TitleTag:
+    ld a,16
+    ld ($FFFF),a
+    call TagDraw
+    ld a,7                       ; the title's bank again (its palette)
+    ld ($FFFF),a
+    ld hl,$D600
+    ret
+Hook_TitleMenu:
+    ld a,16
+    ld ($FFFF),a
+    jp TitleMenu
+TitleExitNew:                    ; NEW GAME: the name entry
+    ld a,3                       ; (as the game left it)
+    ld ($FFFF),a
+    ld a,$12
+    ld (State),a
+    ret
+TitleExitMenu:                   ; back from OPTIONS: the title menu from its start
+    ld a,3
+    ld ($FFFF),a
+    jp $14ED
+TitleExitLoad:                   ; LOAD DATA: the slot menu
+    ld a,3
+    ld ($FFFF),a
+    jp $1571
+ReadTitle:                       ; -> A = the title's GAME (0 NORMAL, also when none is kept)
+    push bc
+    call SramOn
+    ld a,(SramTitle)
+    ld b,a
+    ld a,(SramTitle+1)
+    ld c,a
+    call SramOff
+    ld a,b
+    xor $A5
+    cp c
+    ld a,0
+    jr nz,+
+    ld a,b
+    and 1
++:  pop bc
+    ret
+WriteTitle:                      ; A = GAME
+    push bc
+    ld b,a
+    call SramOn
+    ld a,b
+    ld (SramTitle),a
+    xor $A5
+    ld (SramTitle+1),a
+    call SramOff
+    pop bc
+    ret
+Hook_NewGame:
+    call $1C97
+    push af
+    call ReadTitle
+    ld (GamePlus),a
+    pop af
+    ret
+Hook_Loaded:                     ; a save without GAME takes the title's
+    call SramOff
+    ld a,(GamePlus)
+    or a
+    ret nz
+    call ReadTitle
+    ld (GamePlus),a
+    ret
 .ENDS
 
 ; =============================================================================================
@@ -165,6 +293,289 @@ PauseLoop:                       ; until PAUSE or button 1
     call ShowTiles
     jr PauseLoop
 
+; ---- the title picture's tag -----------------------------------------------------------------
+; 8 tiles in color 1 (gold once the picture has its colors) on color 0, and row 23 of the shadow
+; (screen row 23, under "(C) SEGA 1991"), columns 21-30
+TagDraw:
+    di
+    ld a,<(TagTile*32+$2000)     ; VRAM write at tile 256 + TagTile
+    out ($BF),a
+    ld a,>(TagTile*32+$2000)|$40
+    out ($BF),a
+    ld hl,TagGlyphs
+    ld b,8*8
+-:  ld a,(hl)
+    inc hl
+    out ($BE),a                  ; plane 0 = color 1
+    push af
+    pop af
+    xor a
+    out ($BE),a
+    push af
+    pop af
+    out ($BE),a
+    push af
+    pop af
+    out ($BE),a
+    push af
+    pop af
+    djnz -
+    ei
+    ld hl,TagRow
+    ld de,Shadow+23*64+21*2
+    ld bc,10*2
+    ldir
+    ret
+TagRow:                          ; (C) P L U S _ 2 0 2 6
+    .db TagTile,1, TagTile+1,1, TagTile+2,1, TagTile+3,1, TagTile+4,1, 0,0
+    .db TagTile+5,1, TagTile+6,1, TagTile+5,1, TagTile+7,1
+TagGlyphs:
+    .db $3C,$42,$9D,$A1,$9D,$42,$3C,$00
+    .db $FC,$C6,$C6,$FC,$C0,$C0,$C0,$00
+    .db $C0,$C0,$C0,$C0,$C0,$C0,$FE,$00
+    .db $C6,$C6,$C6,$C6,$C6,$C6,$7C,$00
+    .db $7C,$C6,$C0,$7C,$06,$C6,$7C,$00
+    .db $3C,$66,$06,$1C,$30,$60,$7E,$00
+    .db $3C,$66,$66,$66,$66,$66,$3C,$00
+    .db $3C,$66,$60,$7C,$66,$66,$3C,$00
+
+; ---- the title menu: NEW GAME / LOAD DATA / OPTIONS ------------------------------------------
+.DEFINE MENU_ROW    10
+.DEFINE OPT_ROW     11           ; OPTIONS page: GAME; SET DEFAULTS below it
+TitleMenu:
+    ld de,Shadow+9*64+9*2
+    ld bc,$0E05
+    call DrawBox
+    ld hl,StrNewGame
+    ld de,Shadow+MENU_ROW*64+12*2
+    call PutText
+    ld hl,StrLoadData
+    ld de,Shadow+(MENU_ROW+1)*64+12*2
+    call PutText
+    ld hl,StrOptions
+    ld de,Shadow+(MENU_ROW+2)*64+12*2
+    call PutText
+    ld a,(LastSlot)              ; the cursor on LOAD DATA when there is a saved game, as the game
+    or a
+    ld b,0
+    jr z,+
+    inc b
++:  call MenuCursor
+    call CopyShadow
+    call FadeIn
+@loop:
+    call WaitShow
+    ld a,(PadNew)
+    ld c,a
+    and $30
+    jr nz,@chosen
+    bit 0,c
+    jr z,@notup
+    ld a,b
+    or a
+    jr z,@loop
+    dec b
+    jr @moved
+@notup:
+    bit 1,c
+    jr z,@loop
+    ld a,b
+    cp 2
+    jr z,@loop
+    inc b
+@moved:
+    ld a,$95
+    ld (Sound),a
+    call MenuCursor
+    jr @loop
+@chosen:
+    ld a,$AB
+    ld (Sound),a
+    ld a,b
+    or a
+    jp z,TitleExitNew
+    dec a
+    jp z,TitleExitLoad
+    jp OptionsPage
+
+MenuCursor:                      ; the cursor before entry B, empty before the others
+    ld hl,Shadow+MENU_ROW*64+11*2
+    ld c,0
+-:  ld de,Inside
+    ld a,b
+    cp c
+    jr nz,+
+    ld de,OwnColour
++:  ld (hl),e
+    inc hl
+    ld (hl),d
+    ld de,63
+    add hl,de
+    inc c
+    ld a,c
+    cp 3
+    jr c,-
+    ret
+
+; ---- the title's OPTIONS ---------------------------------------------------------------------
+; B = the row (0 GAME, 1 SET DEFAULTS), C = GAME. Left / right / button 2 change GAME, button 1
+; goes back to the title menu, SET DEFAULTS (button 2) or PAUSE asks first.
+OptionsPage:
+    call FadeOut                 ; (the palette goes black with it)
+    call ClearRows
+    call MenuPalette             ; the colors of the window and its text, for the fade in
+    call ReadTitle
+    ld c,a
+    ld b,0
+    call OptDraw
+    call CopyShadow
+    call FadeIn
+@loop:
+    call WaitShow
+    ld a,(PauseNew)
+    or a
+    jr nz,AskDefaults
+    ld a,(PadNew)
+    ld e,a
+    bit 4,e
+    jr nz,@back
+    bit 0,e
+    jr z,@notup
+    ld b,0
+    jr @moved
+@notup:
+    bit 1,e
+    jr z,@notdown
+    ld b,1
+@moved:
+    ld a,$95
+    ld (Sound),a
+    call OptDraw
+    jr @loop
+@notdown:
+    ld a,b
+    or a
+    jr nz,@defaults
+    ld a,e
+    and $2C                      ; left, right, button 2
+    jr z,@loop
+    ld a,c
+    xor 1
+    ld c,a
+    jr @moved
+@defaults:
+    bit 5,e
+    jr z,@loop
+    jr AskDefaults
+@back:
+    ld a,$AB
+    ld (Sound),a
+    ld a,c
+    call WriteTitle
+    call ClearRows
+    jp TitleExitMenu
+
+; NO / YES, NO first. YES: every option but GAME back to the original game's (no other option yet).
+AskDefaults:
+    ld a,$AB
+    ld (Sound),a
+    push bc
+    ld de,Shadow+8*64+5*2
+    ld bc,$1607
+    call DrawBox
+    ld hl,StrAsk
+    ld de,Shadow+9*64+10*2
+    call PutText
+    ld hl,StrNo
+    ld de,Shadow+11*64+15*2
+    call PutText
+    ld hl,StrYes
+    ld de,Shadow+12*64+15*2
+    call PutText
+    ld b,0                       ; NO
+    call AskCursor
+@loop:
+    call WaitShow
+    ld a,(PauseNew)
+    or a
+    jr nz,@done
+    ld a,(PadNew)
+    ld e,a
+    and $30
+    jr nz,@done
+    ld a,e
+    and 3
+    jr z,@loop
+    ld a,b
+    xor 1
+    ld b,a
+    ld a,$95
+    ld (Sound),a
+    call AskCursor
+    jr @loop
+@done:
+    ld a,$AB
+    ld (Sound),a
+    pop bc
+    call OptDraw
+    jp OptionsPage@loop
+
+AskCursor:                       ; before NO (B = 0) or YES
+    ld hl,OwnColour
+    ld de,Inside
+    ld a,b
+    or a
+    jr z,+
+    ex de,hl
++:  ld (Shadow+11*64+13*2),hl
+    ld (Shadow+12*64+13*2),de
+    ret
+
+OptDraw:                         ; the window; B = row, C = GAME
+    push bc
+    ld de,Shadow+8*64+5*2
+    ld bc,$1607
+    call DrawBox
+    ld hl,StrOptions
+    ld de,Shadow+9*64+12*2
+    call PutText
+    ld hl,StrGame
+    ld de,Shadow+OPT_ROW*64+8*2
+    call PutText
+    ld hl,StrDefaults
+    ld de,Shadow+(OPT_ROW+1)*64+8*2
+    call PutText
+    pop bc
+    ld hl,StrNormal
+    ld a,c
+    or a
+    jr z,+
+    ld hl,StrPlus
++:  ld de,Shadow+OPT_ROW*64+18*2
+    call PutText
+    ld hl,OwnColour
+    ld de,Inside
+    ld a,b
+    or a
+    jr z,+
+    ex de,hl
++:  ld (Shadow+OPT_ROW*64+6*2),hl
+    ld (Shadow+(OPT_ROW+1)*64+6*2),de
+    ret
+
+ClearRows:                       ; the shadow's rows 8-15 empty (the windows' rows)
+    ld hl,Shadow+8*64
+    ld bc,8*32
+-:  ld (hl),<Outside
+    inc hl
+    ld (hl),>Outside
+    inc hl
+    dec bc
+    ld a,b
+    or c
+    jr nz,-
+    ret
+
 .MACRO TEXT
     .asc \1
     .db 0
@@ -172,4 +583,13 @@ PauseLoop:                       ; until PAUSE or button 1
 StrPause:   TEXT "- PAUSE -"
 StrMap:     TEXT "MAP"
 StrOptions: TEXT "OPTIONS"
+StrNewGame: TEXT "NEW GAME"
+StrLoadData: TEXT "LOAD DATA"
+StrGame:    TEXT "GAME"
+StrNormal:  TEXT "NORMAL"
+StrPlus:    TEXT "PLUS"
+StrDefaults: TEXT "SET DEFAULTS"
+StrAsk:     TEXT "SET DEFAULTS?"
+StrNo:      TEXT "NO"
+StrYes:     TEXT "YES"
 .ENDS

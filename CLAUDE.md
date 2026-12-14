@@ -121,17 +121,18 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
   option pages and a Pause menu; PS Plus also TELEPORT, item sorting, AUTO BATTLE (PAUSE starts it) and FULL WORDS
   (item / enemy names, wider windows), and a start screen OPTIONS entry with GAME = NORMAL (the released game,
   default) / PLUS, `<NEXT>` in the item list with PLUS, FONT = LOWERCASE (messages and names). Miracle Warriors Plus: Pause menu with STATS and OPTIONS (title screen:
-  Pause = OPTIONS). Golden Axe Warrior Plus: MAP and OPTIONS in the pause box, both still empty. PAUSE in OPTIONS
+  Pause = OPTIONS). Golden Axe Warrior Plus: start screen with OPTIONS (GAME, SET DEFAULTS); with PLUS, MAP and OPTIONS in the pause
+  box, both still empty. PAUSE in OPTIONS
   asks SET DEFAULTS? (GV, PS, MW). All are 512 KB or more: room for in-ROM maps.
 - With every option off a patched game should look and play as released (user, 2026-12-14).
 - Next, in this order:
-  1. The start screen (NORMAL / PLUS, `(C) PLUS 2026`, SET DEFAULTS row) is built for PS, GV and MW Plus. GAW Plus
-     has no options yet: ask whether it comes now (GAME only) or with GAW's OPTIONS.
+  1. GAW Plus OPTIONS rows (its start screen, like PS / GV / MW Plus, is built): the open points are walk speed,
+     teleport and MAP vs OPTIONS first; ask.
   2. PS Plus start-screen PSG / FM (FM: our own patcher ships with the .bps; US ROM plus optionally the
      Japanese one), maybe a sound test; PS "add item" (ROM and PC).
   - PS item stacking: the user is undecided; do not build it without a yes.
   - MW AUTO BATTLE: only if enemy weaknesses make it possible to pick the right character.
-- Later: in-ROM maps (MW, GAW, PS); GAW Plus OPTIONS.
+- Later: in-ROM maps (MW, GAW, PS).
 - Built, not yet tried by the user in play: everything under "Unreleased", the Golvellius Plus map page and
   full-size screen.
 - Not specifically tried by the user: MW unlimited money in a shop (nor in tests); MW Plus FREE SHOPS / FANGS,
