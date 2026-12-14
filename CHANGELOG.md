@@ -30,6 +30,9 @@ Release for the tag `v<version>` (`.github/workflows/release.yml`); a release br
   (our features: the Pause menu, AUTO save, SAVE THIS GAME? at Game Over). A save keeps its own settings; one
   without any takes the title screen's. The title also reads (C) PLUS 2026. SET DEFAULTS is now the last row of
   EXTRAS. After updating, set GAME to PLUS once.
+- Miracle Warriors Plus: the same GAME = NORMAL (default) / PLUS as the first row of the title screen's OPTIONS
+  (PAUSE there); NORMAL has no Pause menu and no option on. The title also reads (C) PLUS 2026, and SET DEFAULTS
+  is now the last row of HELPERS. After updating, set the title screen's options again.
 - New: Golden Axe Warrior Plus, our own patch for "Golden Axe Warrior": the pause box also shows MAP and
   OPTIONS. They do nothing yet. The PC build keeps all its options.
 - New: Miracle Warriors Plus, our own patch for "Miracle Warriors - Seal of the Dark Lord". PAUSE (START on a

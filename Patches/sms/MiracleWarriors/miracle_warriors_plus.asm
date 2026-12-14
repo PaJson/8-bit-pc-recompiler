@@ -5,6 +5,10 @@
 ; What it adds: PAUSE opens our menu (STATS, OPTIONS) on the overworld, in towns and in caverns,
 ; and OPTIONS on the title screen. ROM facts: Docs/notes/miracle-warriors.md and RESEARCH.md.
 ;
+; GAME (NORMAL / PLUS) is the first row of the title's OPTIONS. NORMAL is the game as released: every setting
+; off and no Pause menu. A new game takes the title's settings; a save keeps its own (one with none takes the
+; title's). "(C) PLUS 2026" is on the title screen.
+;
 ; Layout: hook sites in the game jump to small stubs in free bytes of banks 0 and 1; the code is in
 ; bank 16 (slot 2). The game's own slot-2 bank is kept in SavedBank while a hook runs.
 
@@ -86,7 +90,9 @@ MAP "?" = $3F
 .DEFINE OPT_LIFE    9
 .DEFINE OPT_SHOPS   10
 .DEFINE OPT_FREEF   11
-.DEFINE OPT_BYTES   12
+.DEFINE OPT_GAME    12           ; 0 NORMAL, 1 PLUS (the last byte: SET DEFAULTS keeps it)
+.DEFINE OPT_BYTES   13
+.DEFINE OPT_DEFAULTS $FF         ; the SET DEFAULTS row (no byte, no value)
 
 ; ---- our work RAM (unused by the game; the boot code clears it) ----
 .DEFINE PauseReq    $DE40        ; 1 = PAUSE was pressed
@@ -102,11 +108,13 @@ MAP "?" = $3F
 .DEFINE NtPos       $DE4C        ; 2: next name table address
 .DEFINE Halves      $DE4E        ; X0.5: bit 0 EXP, 1 guilders, 2 fangs, 3 character points
 .DEFINE TitleOk     $DE4F        ; 1 = TitleOpts was read from the battery RAM
-.DEFINE TitleOpts   $DE50        ; 12: what a new game starts with
-.DEFINE TitleSum    $DE5C        ; its check byte (must follow TitleOpts)
-.DEFINE Count       $DE5D
+.DEFINE TitleOpts   $DE50        ; 13: what a new game starts with
+.DEFINE TitleSum    $DE5D        ; its check byte (must follow TitleOpts)
+.DEFINE Count       $DE5E
 .DEFINE SpriteSave  $DE60        ; 64: the sprites' Y bytes ($C900) as they were when the menu opened
 .DEFINE TitleTiles  $01B4        ; our glyphs on the title screen: VRAM $3680
+.DEFINE TagTiles    $01F0        ; "(C) PLUS 2026": 8 tiles over name table rows 24-27 (not shown; the title has
+.DEFINE TAG_COLOR   13           ; no other free tiles), in gold
 .DEFINE SramTitle   $9A00        ; battery RAM $1A00 (the game's saves end at $19FF)
 
 ; =============================================================================================
@@ -310,6 +318,10 @@ SramCopy:                        ; LDIR with the battery RAM in slot 2 (interrup
 .SECTION "hook_title_loop" OVERWRITE
     call Hook_TitleLoop
 .ENDS
+.ORGA $6FA4                      ; a save was loaded into $C400-$C8FF: was call $29B8
+.SECTION "hook_loaded" OVERWRITE
+    call Hook_Loaded
+.ENDS
 .BANK 0 SLOT 0
 .ORGA $02AE                      ; New Game: was ld hl,$0558
 .SECTION "hook_new_game" OVERWRITE
@@ -453,6 +465,11 @@ Hook_NewGame:
     call Leave16
     ld hl,$0558
     ret
+Hook_Loaded:
+    call Enter16
+    call LoadedH
+    call Leave16
+    jp $29B8
 Hook_TitleHint:
     call Enter16
     call TitleHintH
@@ -844,15 +861,51 @@ TitleLoad:                       ; once after power-on
     inc hl
     djnz -
     ret
-NewGameH:
-    push bc
-    push de
-    push hl
+TitleToGame:                     ; the title's settings -> the game's: all 0 for NORMAL
     call TitleLoad
+    ld a,(TitleOpts+OPT_GAME)
+    cp 1
+    jr nz,+
     ld hl,TitleOpts
     ld de,Options
     ld bc,OPT_BYTES
     ldir
+    ret
++:  ld hl,Options
+    ld b,OPT_BYTES
+-:  ld (hl),0
+    inc hl
+    djnz -
+    ret
+LoadedH:                         ; a save with no setting at all (an original or a NORMAL one) takes the
+    push af                      ; title's; else it keeps its own and is PLUS
+    push bc
+    push de
+    push hl
+    ld hl,Options
+    ld b,OPT_BYTES
+    xor a
+-:  or (hl)
+    inc hl
+    djnz -
+    or a
+    jr nz,+
+    call TitleToGame
+    jr ++
++:  ld a,1
+    ld (Options+OPT_GAME),a
+++: xor a
+    ld (Halves),a
+    pop hl
+    pop de
+    pop bc
+    pop af
+    ret
+NewGameH:
+    push bc
+    push de
+    push hl
+    call TitleToGame
     xor a
     ld (Halves),a
     pop hl
@@ -1014,6 +1067,9 @@ PauseCheck:                      ; every frame of the walking loops
     sub (hl)
     cp 30                        ; an old press (made in a menu or a battle) is dropped
     ret nc
+    ld a,(Options+OPT_GAME)
+    cp 1
+    ret nz                       ; NORMAL: the game ignores Pause
     push ix
     push iy
     call PauseMenu
@@ -1341,6 +1397,23 @@ PutName:
 ; page: title, rows; a row: label, option, value list
 .DEFINE PAGES  3
 PageTable:   .dw Page1, Page2, Page3
+Page1T:                          ; the title's first page: GAME, then as Page1
+    .db 7
+    .dw StrMultipliers
+    .db OPT_GAME
+    .dw StrGame, ValGame
+    .db OPT_EXP
+    .dw StrExperience, ValMult
+    .db OPT_GUILD
+    .dw StrGuilders, ValMult
+    .db OPT_FANGS
+    .dw StrFangs, ValMult
+    .db OPT_OUT
+    .dw StrDamageOut, ValDmg
+    .db OPT_IN
+    .dw StrDamageIn, ValDmg
+    .db OPT_POINTS
+    .dw StrPoints, ValMult
 Page1:
     .db 6
     .dw StrMultipliers
@@ -1366,7 +1439,7 @@ Page2:
     .db OPT_RUN
     .dw StrRun, ValRun
 Page3:
-    .db 3
+    .db 4
     .dw StrHelpers
     .db OPT_LIFE
     .dw StrLife, ValOnOff
@@ -1374,6 +1447,8 @@ Page3:
     .dw StrShops, ValOnOff
     .db OPT_FREEF
     .dw StrFreeFangs, ValOnOff
+    .db OPT_DEFAULTS
+    .dw StrDefaults, ValOnOff
 
 ; value lists: count, then 6-character names
 ValMult:
@@ -1394,10 +1469,13 @@ ValRun:
 ValOnOff:
     .db 2
     .asc "OFF   ON    "
+ValGame:
+    .db 2
+    .asc "NORMALPLUS  "
 
 .DEFINE OPT_COL     4            ; the cursor's column; the name follows
 .DEFINE VAL_COL     22
-.DEFINE PAGE_ROW    18
+.DEFINE PAGE_ROW    19
 
 OptionsScreen:
     xor a
@@ -1457,7 +1535,14 @@ OptChange:
     cp b
     jr z,OptTurn
     call RowRecord               ; IY = the row
-    call OptAddr                 ; HL = its byte
+    ld a,(iy+0)
+    cp OPT_DEFAULTS
+    jr nz,+
+    ld a,(PadNew)                ; SET DEFAULTS: button 2 asks
+    bit 5,a
+    jp nz,AskDefaults
+    jp OptLoop
++:  call OptAddr                 ; HL = its byte
     ld e,(iy+3)
     ld d,(iy+4)                  ; DE = value list
     ld a,(de)
@@ -1476,6 +1561,24 @@ OptChange:
     xor a
 +:  ld (hl),a
     call OptValue
+    ld a,(OptPtr)                ; the title: another row than GAME makes the game PLUS (else it would not
+    cp <TitleOpts                ; apply)
+    jp nz,OptLoop
+    ld a,(iy+0)
+    cp OPT_GAME
+    jp z,OptLoop
+    ld a,(TitleOpts+OPT_GAME)
+    cp 1
+    jp z,OptLoop
+    ld a,1
+    ld (TitleOpts+OPT_GAME),a
+    ld a,(Page)
+    or a
+    jp nz,OptLoop
+    push iy
+    xor a                        ; the GAME row shows it at once
+    call OptValueA
+    pop iy
     jp OptLoop
 OptTurn:
     ld a,(Page)
@@ -1503,8 +1606,8 @@ AskDefaults:
     di
     call DispOff
     ei
-    ld bc,$0102
-    ld de,$1C15
+    ld bc,$0002
+    ld de,$1C17
     call Box
     ld bc,7*256+9
     call NtAt
@@ -1548,7 +1651,7 @@ AskDefaults:
     or a
     jr z,@no
     ld hl,(OptPtr)
-    ld b,OPT_BYTES
+    ld b,OPT_GAME                ; (GAME stays as it is)
     xor a
 -:  ld (hl),a
     inc hl
@@ -1575,7 +1678,14 @@ AskCursor:                       ; tile A before the choice in (Row)
 
 PageBase:                        ; -> HL = the page's record
     ld a,(Page)
-    add a,a
+    or a
+    jr nz,+
+    ld a,(OptPtr)
+    cp <TitleOpts
+    ld hl,Page1T                 ; the title: GAME first
+    ret z
+    xor a
++:  add a,a
     ld e,a
     ld d,0
     ld hl,PageTable
@@ -1621,9 +1731,9 @@ OptAddr:                         ; IY = row -> HL = its setting
     ld hl,(OptPtr)
     add hl,de
     ret
-RowNumber:                       ; A = row -> B = its screen row (5, 7, ...)
+RowNumber:                       ; A = row -> B = its screen row (4, 6, ...)
     add a,a
-    add a,5
+    add a,4
     ld b,a
     ret
 
@@ -1633,6 +1743,11 @@ OptValueA:
     push af
     call RowRecord
     pop af
+    ld b,a
+    ld a,(iy+0)
+    cp OPT_DEFAULTS
+    ret z
+    ld a,b
     call RowNumber
     ld c,VAL_COL
     call NtAt
@@ -1665,8 +1780,8 @@ OptDraw:
     di
     call DispOff
     ei
-    ld bc,$0102                  ; the window: row 1, column 2, 28 x 21
-    ld de,$1C15
+    ld bc,$0002                  ; the window: row 0, column 2, 28 x 23
+    ld de,$1C17
     call Box
     call PageBase
     inc hl
@@ -1674,7 +1789,7 @@ OptDraw:
     inc hl
     ld d,(hl)                    ; DE = the title
     ex de,hl
-    ld bc,$0300
+    ld bc,$0200
     call Centre
     call PageRows
     ld b,a
@@ -1710,12 +1825,8 @@ OptDraw:
     call PutText
     ld a,T_CURSOR
     call PutChar
-    ld bc,19*256+7
-    call NtAt
-    ld hl,StrHint
-    call PutText
     ; n OF 3 in the bottom frame
-    ld bc,$1500+13
+    ld bc,$1600+13
     call NtAt
     ld a,(Page)
     add a,$47
@@ -1841,21 +1952,39 @@ TitleHintH:
     push af
     pop af
     djnz -
-    ; name table: row 19, centred
-    ld de,$7800+19*64+9*2
+    ; the tag's glyphs, in gold
+    ld de,$4000+TagTiles*32
     call SetVram
-    ld hl,HintTiles
-    ld b,14
+    ld hl,TagGlyphs
+    ld b,8*8
 -:  ld a,(hl)
     inc hl
+    ld c,a
+    ld d,TAG_COLOR
+    ld e,4                       ; the four planes
+--: xor a
+    rrc d
+    jr nc,+
+    ld a,c
++:  out ($BE),a
+    push af
+    pop af
+    dec e
+    jr nz,--
+    djnz -
+    ; name table: row 19, "PAUSE: OPTIONS" from column 2, the tag from column 19
+    ld de,$7800+19*64+2*2
+    call SetVram
+    ld hl,HintRow
+    ld b,28
+-:  ld a,(hl)
+    inc hl
+    ld c,1
     cp $FF
-    jr z,+
-    add a,<TitleTiles
-    ld c,>TitleTiles
-    jr ++
-+:  xor a
+    jr nz,+
+    xor a
     ld c,0
-++: out ($BE),a
++:  out ($BE),a
     push af
     pop af
     ld a,c
@@ -1867,8 +1996,21 @@ TitleHintH:
     pop de
     pop bc
     ret
+.DEFINE HG <TitleTiles
+.DEFINE TG <TagTiles
+HintRow:     .db HG+0, HG+1, HG+2, HG+3, HG+4, HG+9, $FF, HG+5, HG+0, HG+6, HG+7, HG+5, HG+8, HG+3
+             .db $FF, $FF, $FF
+             .db TG+0, $FF, TG+1, TG+2, TG+3, TG+4, $FF, TG+5, TG+6, TG+5, TG+7
+TagGlyphs:                       ; (C), P, L, U, S, 2, 0, 6
+    .db $3C,$42,$9D,$A1,$9D,$42,$3C,$00
+    .db $7C,$66,$66,$7C,$60,$60,$60,$00
+    .db $60,$60,$60,$60,$60,$60,$7E,$00
+    .db $66,$66,$66,$66,$66,$66,$3C,$00
+    .db $3C,$66,$60,$3C,$06,$66,$3C,$00
+    .db $3C,$66,$06,$1C,$30,$60,$7E,$00
+    .db $3C,$66,$66,$66,$66,$66,$3C,$00
+    .db $3C,$66,$60,$7C,$66,$66,$3C,$00
 ; letters P A U S E O T I N and a colon
-HintTiles:   .db 0, 1, 2, 3, 4, 9, $FF, 5, 0, 6, 7, 5, 8, 3
 Glyphs:
     .db $7C,$66,$66,$7C,$60,$60,$60,$00      ; P
     .db $18,$3C,$66,$66,$7E,$66,$66,$00      ; A
@@ -1896,7 +2038,8 @@ StrExp:         TEXT "EXP  "
 StrNext:        TEXT "NEXT "
 StrMax:         TEXT "MAX"
 StrPage:        TEXT " PAGE "
-StrHint:        TEXT "PAUSE FOR DEFAULTS"
+StrGame:        TEXT "GAME"
+StrDefaults:    TEXT "SET DEFAULTS"
 StrAsk:         TEXT "SET DEFAULTS?"
 StrNo:          TEXT "NO"
 StrYes:         TEXT "YES"
