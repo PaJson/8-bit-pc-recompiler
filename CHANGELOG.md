@@ -6,75 +6,78 @@ Release for the tag `v<version>` (`.github/workflows/release.yml`); a release br
 
 ## Unreleased
 
-- Phantasy Star Plus: FONT has a fourth value, LOWERCASE: the story, messages and the names in lists and battles
-  in capitals and small letters (Pristine). Menus and save names stay in capitals.
-- Phantasy Star Plus: the title screen has OPTIONS, the settings for a new game, kept also after power off. Its
-  first row, GAME, is NORMAL (the game as released, the default) or PLUS (our features). A save keeps its own
-  settings; a save from the original game takes the title screen's, so it can be played with PLUS. The title
-  also reads (C) PLUS 2026.
-- Phantasy Star Plus: with GAME = NORMAL the player menu, the item box, PAUSE and level-ups are the original
-  game's; the OPTN and SORT entries, the Pause menu and every-level level-ups belong to PLUS.
-- Phantasy Star Plus: with GAME = PLUS the item list's NEXT row has arrows: Left / Right turn its pages (as in
-  the original game).
-- Phantasy Star Plus: SET DEFAULTS is now the last row of the OPTIONS window (PAUSE still works there too); the
-  hint line is gone and the PAGE row is tidier.
-- Golvellius Plus, Phantasy Star Plus, Miracle Warriors Plus: PAUSE (START) in OPTIONS asks SET DEFAULTS?; YES puts
-  every option back to the original game's.
-- Phantasy Star Plus: AUTO BATTLE (EXTRAS page, off by default): PAUSE (START) in a battle makes the party
-  attack by itself; button 1 or 2 takes over again.
-- Phantasy Star Plus: FULL WORDS (TEXT page, off by default): item and enemy names spelled out (LACONIAN
-  SHIELD, GREAT SCORPION), wider windows, MESETA in the item list, and a wider message box whose lines break
-  where the game's do (a line with a long name grows, up to 25 letters). The full words in the player,
-  item, battle and spell menus belong to it too, so with it off they are the game's own again.
-- Golvellius Plus: the title screen's OPTIONS starts with GAME, NORMAL (the game as released, the default) or PLUS
-  (our features: the Pause menu, AUTO save, SAVE THIS GAME? at Game Over). A save keeps its own settings; one
-  without any takes the title screen's. The title also reads (C) PLUS 2026. SET DEFAULTS is now the last row of
-  EXTRAS. After updating, set GAME to PLUS once.
-- Miracle Warriors Plus: the same GAME = NORMAL (default) / PLUS as the first row of the title screen's OPTIONS
-  (PAUSE there); NORMAL has no Pause menu and no option on. The title also reads (C) PLUS 2026, and SET DEFAULTS
-  is now the last row of HELPERS. After updating, set the title screen's options again.
-- New: Golden Axe Warrior Plus, our own patch for "Golden Axe Warrior": the title menu has OPTIONS, with GAME =
-  NORMAL (the game as released, the default) or PLUS, and the title reads (C) PLUS 2026. Pages for MONEY and
-  damage multipliers, WALK SPEED, infinite life and magic, no knockback, free shops, keep money on death, sword
-  width and crystal return; with PLUS, PAUSE opens the same pages while playing (MAP does nothing yet). The PC
-  build of the patched game keeps the map, teleport, display and sound options.
-- New: Miracle Warriors Plus, our own patch for "Miracle Warriors - Seal of the Dark Lord". PAUSE (START on a
-  controller) on the map, in a town or in a cavern opens a menu: STATS (a box for each character: level, HP,
-  EXP and the EXP left to the next level) and OPTIONS (multipliers, walk speed, battles, run away, infinite
-  life, free shops and fangs). PAUSE on the title screen sets the options of a new game. Saves from the
-  original game load.
-- Export: press E (pad Start) on a game in the launcher to get a folder with the game as a single program,
-  beside your ROM, saves and options. It runs without the launcher and can be moved anywhere.
+Options inside the games themselves: Phantasy Star, Miracle Warriors and Golden Axe Warrior each get a Plus
+version (our own patch), and Golvellius Plus grows a lot. The patched games also work in emulators and on flash
+carts; the patch files are in `ROMs\sms\Patches\`.
+
+### In all four Plus games
+
+- The title screen has OPTIONS, the settings for a new game, with GAME = NORMAL or PLUS. NORMAL (the default) is
+  the game as released; PLUS turns on our features. The title also reads (C) PLUS 2026.
+- Four option pages: MULTIPLIERS, TRAVEL, HELPERS and EXTRAS. Every option starts as the original game.
+- With PLUS you can change them while you play, from the menu PAUSE (START on a controller) opens.
+- Every saved game keeps its own settings. Saves from the original game load and take the title screen's.
+- SET DEFAULTS (a row on the pages, or PAUSE while in them) puts every option back to the original game's.
+
+### Phantasy Star Plus (new)
+
+For "Phantasy Star (USA, Europe) (Rev A)".
+
+- Multipliers for experience, money and damage; walk speed; fewer, more or no battles; RUN AWAY always.
+- TELEPORT: a FLY entry in the player menu takes you to towns, caves and dungeons, without spell or item.
+- Infinite life and magic, free shops, auto battle, diagonal walking, the hovercraft on land, locked doors that
+  open with the key you carry, and fixes for two places where the original game can get stuck.
+- PAUSE opens STATS (level, HP, MP and EXP to the next level for each character) and OPTIONS.
+- Items can be sorted by type or name.
+- FONT: two other fonts, one of them also in capitals and small letters. FULL WORDS: item, enemy, spell and
+  command names spelled out, in wider windows.
+- A character gets every level earned in a battle at once.
+
+### Golvellius Plus
+
+- PAUSE on the overworld opens a menu: STATS, SAVE, MAP and OPTIONS.
+- MAP: press button 1 once more on a screen's page to see that screen at full size.
+- New options: infinite life, no knockback in dungeons, free shops, Dina's payout, walk speed X4, and money from
+  X0.5 to X100.
+- Before you play on: set GAME to PLUS and choose your options again on the title screen. Your saves load.
+
+### Miracle Warriors Plus (new)
+
+For "Miracle Warriors - Seal of the Dark Lord".
+
+- PAUSE on the map, in a town or in a cavern opens STATS (level, HP and EXP to the next level for each
+  character) and OPTIONS. On the title screen PAUSE opens OPTIONS.
+- Multipliers for experience, guilders, fangs, character points and damage; walk speed; fewer, more or no
+  battles; RUN AWAY always; infinite life; free shops and fangs.
+
+### Golden Axe Warrior Plus (new)
+
+For "Golden Axe Warrior".
+
+- Multipliers for money (horns) and damage; walk speed (X4 is about two and a half times as fast).
+- Infinite life and magic, no knockback, free shops, keep your money when you die, a wider sword swing, and
+  CRYSTAL RETURN (back to the labyrinth's first room when you take its crystal).
+- PAUSE shows MAP and OPTIONS in the box. MAP does nothing yet; the PC build's own maps and teleport are still
+  there.
+
+### Phantasy Star (every build, PC options)
+
+- A character gets every level earned in a battle, each with its own message, so with an EXP multiplier the
+  church no longer shows a wrong, huge number. A character whose EXP has reached 65535 still levels up.
+- DAMAGE DEALT and DAMAGE RECEIVED now have the steps X0, X1, X2, X4 and X8. If you had set one of them, check
+  it again on the MULTIPLIERS page.
+- AUTO UNLOCK DOORS (off by default): a button facing a locked door opens it with the key you carry.
+
+### Launcher
+
+- Export: press E (pad Start) on a game to get a folder with that game as a single program, beside your ROM,
+  saves and options. It runs without the launcher and can be moved anywhere.
 - Game programs no longer need `SDL2.dll` beside them.
-- Phantasy Star: a character now gets every level earned in a battle, not only one, each with its own
-  message, so with an EXP multiplier the church no longer shows a wrong, huge number. A character whose EXP
-  has reached 65535 still levels up.
-- Phantasy Star: DAMAGE DEALT and DAMAGE RECEIVED now have the steps X0, X1, X2, X4 and X8. If you had set
-  one of them, check it again on the MULTIPLIERS page.
-- New: Phantasy Star Plus, our own patch for "Phantasy Star (USA, Europe) (Rev A)": an OPTIONS window inside
-  the game (the same four pages as Golvellius Plus), full words in the player menu, two optional fonts, and
-  every earned level in one battle. Saves from the original game load. The patch file is in ROMs\sms\Patches\
-  and also works in emulators and on flash carts.
-- Phantasy Star Plus: TELEPORT (TRAVEL page: OFF, VISITED, ALL): a FLY entry in the player menu lists the
-  towns, caves and dungeons by planet and takes you there, without spell or item. Saves from before start with
-  an empty VISITED list. ALL also lists places the story has not opened yet, and the Credits Dungeon.
-- Phantasy Star Plus: item sorting. The box for a chosen item has a SORT entry (TYPE: key items first; NAME;
-  OFF). Only the list is sorted, not the inventory. The box spells USE, EQUIP, DROP in full.
-- Phantasy Star Plus: the battle menu and the spell lists are in full words (ATTACK, MAGIC, THUNDER, PROTECT,
-  TELEPATHY, TERROR).
-- Phantasy Star Plus: PAUSE (START on a controller) on a map or in a dungeon opens a menu: STATS (a box for
-  each character: level, HP, MP, EXP and the EXP left to the next level) and OPTIONS. PAUSE again goes back
-  to the game. In battles and talks it pauses as before.
-- Golvellius Plus: PAUSE on the overworld opens a menu: STATS (the inventory screen), SAVE, MAP, OPTIONS.
-  PAUSE leaves it from anywhere. It replaces "1:SAVE  2:MAP" under the inventory screen.
-- Phantasy Star: AUTO UNLOCK DOORS (off by default): a button facing a locked door opens it with the
-  DUNGNKEY or MIRCLKEY you carry, without the item menu.
-- Golvellius Plus: the OPTIONS page is now the four pages all our patched games share (MULTIPLIERS, TRAVEL,
-  HELPERS, EXTRAS). New: INFINITE LIFE, FREE SHOPS, DINA'S PAYOUT, WALK SPEED X4, MONEY up to X100 and X0.5.
-  Every save slot now keeps its own settings; the title screen's OPTIONS sets what a new game starts with.
-  Settings you had before are back at the original values: set them once again.
-- Golvellius Plus: NO KNOCKBACK (HELPERS page): a hit in a dungeon no longer throws you back or locks the
-  controls. Every page now ends with a `< PAGE >` row and its number at the bottom.
+
+### Upgrading
+
+Unzip over your old folder; ROMs, saves and settings stay. Play Golvellius Plus and the launcher makes its new
+patched ROM and builds it again. Press R (pad Y) on your other games to rebuild them with these changes.
 
 ## v0.6.2
 
