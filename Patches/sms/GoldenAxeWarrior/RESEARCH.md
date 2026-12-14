@@ -7,6 +7,16 @@ them; `$C0CB` is used).
 First pass, 2026-12-13. ROM facts and the PC build's hooks: `Docs/notes/golden-axe-warrior.md`.
 The pages and values: `Docs/notes/options-spec.md`.
 
+## Decided (user, 2026-12-14)
+
+- The OPTIONS rows come before the in-ROM MAP. Rows: `options-spec.md` (the GAW column + sword width and crystal
+  return).
+- **WALK SPEED:** look into it. Try X2 / X4 once the hero's step code is found; drop the row only if it cannot be made
+  reliable (doors and entrances need X and Y both multiples of 8, `golden-axe-warrior.md` "Hit reaction").
+- **TELEPORT:** a list of places (towns and labyrinths), opened from its own TELEPORT entry in the pause box when the
+  option is VISITED or ALL; it does not wait for the MAP. VISITED needs saved bits: about 19 places = 3 bytes of the
+  free `$C0C5-$C0CD`. Destinations and arrival spots: the PC build's (`gaw_map.c`, "Teleport" in the notes).
+
 ## Room
 
 - 256 KB (CRC32 `C7DED988`), no FM. Bank 1 has 1,213 bytes of `$00` at `$7B33`, up to the header: enough for
