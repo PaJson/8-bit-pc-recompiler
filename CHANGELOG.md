@@ -12,6 +12,8 @@ Release for the tag `v<version>` (`.github/workflows/release.yml`); a release br
   also reads (C) PLUS 2026.
 - Phantasy Star Plus: with GAME = NORMAL the player menu, the item box, PAUSE and level-ups are the original
   game's; the OPTN and SORT entries, the Pause menu and every-level level-ups belong to PLUS.
+- Phantasy Star Plus: with GAME = PLUS the item list's NEXT row has arrows: Left / Right turn its pages (as in
+  the original game).
 - Phantasy Star Plus: SET DEFAULTS is now the last row of the OPTIONS window (PAUSE still works there too); the
   hint line is gone and the PAGE row is tidier.
 - Golvellius Plus, Phantasy Star Plus, Miracle Warriors Plus: PAUSE (START) in OPTIONS asks SET DEFAULTS?; YES puts

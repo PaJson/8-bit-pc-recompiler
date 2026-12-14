@@ -432,6 +432,8 @@ A SORT entry in the box for a chosen item; `$C4EF` bits 2-3 = 0 (OFF), 1 (TYPE),
   CheckOptionSelect after it has zeroed the cursor).
 - With more than 8 items, row 0 of the list is the page turn, and left / right turn pages: no button is free
   for sorting, hence the menu entry.
+- With GAME = PLUS that row is drawn `<NEXT>`, centered (arrow tile `$0FF`): each `NameListPage*` picture holds
+  a second pair of rows (`ps_build_patch.py`), which `Far_ListDraw` picks and loads the tile for.
 
 ## Full words in the battle menu and spell lists
 

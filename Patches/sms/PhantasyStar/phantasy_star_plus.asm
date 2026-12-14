@@ -371,6 +371,30 @@ MAP "-" = $EA
 MAP "?" = $E9
 .ENDA
 
+; a small triangle, pointing right, into tile ARROW_TILE, in the font's colors (a routine in each
+; bank that needs it)
+.MACRO ARROW_LOAD
+    push bc
+    push de
+    push hl
+    ld de, $4000 | (ARROW_TILE * 32)
+    ld hl, @tile
+    ld b, 32
+    di
+    rst $08
+    ld c, $BE
+-   outi
+    jr nz, -                         ; (28 cycles a byte: safe with the display on)
+    ei
+    pop hl
+    pop de
+    pop bc
+    ret
+@tile:
+    .DB $FF, $00, $00, $00,  $BF, $40, $00, $00,  $9F, $60, $00, $00,  $8F, $70, $00, $00
+    .DB $9F, $60, $00, $00,  $BF, $40, $00, $00,  $FF, $00, $00, $00,  $FF, $00, $00, $00
+.ENDM
+
 .BANK 32 SLOT 2
 .ORG $0000
 .SECTION "id_block" FORCE
@@ -2675,27 +2699,9 @@ PageCount:
     pop bc
     ret
 
-; the PAGE row's arrow (a small triangle, pointing right) into tile ARROW_TILE, in the font's colors
+; the PAGE row's arrow, loaded here (bank 32); the item list's NEXT row loads it in bank 33
 LoadArrow:
-    push bc
-    push de
-    push hl
-    ld de, $4000 | (ARROW_TILE * 32)
-    ld hl, ArrowTile
-    ld b, 32
-    di
-    rst $08
-    ld c, $BE
--   outi
-    jr nz, -                         ; (28 cycles a byte: safe with the display on)
-    ei
-    pop hl
-    pop de
-    pop bc
-    ret
-ArrowTile:
-    .DB $FF, $00, $00, $00,  $BF, $40, $00, $00,  $9F, $60, $00, $00,  $8F, $70, $00, $00
-    .DB $9F, $60, $00, $00,  $BF, $40, $00, $00,  $FF, $00, $00, $00,  $FF, $00, $00, $00
+    ARROW_LOAD
 
 ; the start screen: another option than GAME makes the game PLUS (else it would not apply); the GAME row
 ; on the first page shows it at once
@@ -4505,6 +4511,18 @@ Far_ListDraw:                        ; LABEL_352D (the list opens, or turns a pa
     cp 9
     jr c, +
     LHL L_PAGE
+    ld a, (OptByte0)
+    rrca
+    jr nc, @page
+    call LoadListArrow               ; PLUS: the picture's second pair of rows, NEXT between arrows
+    ld a, (ix+L_LISTB)
+    add a, a
+    add a, l
+    ld l, a
+    adc a, h
+    sub l
+    ld h, a
+@page:
     ld b, 2
     ld c, (ix+L_LISTB)
     call CopyToVramAnimated
@@ -4521,6 +4539,9 @@ Far_ListDraw:                        ; LABEL_352D (the list opens, or turns a pa
     djnz -
     LHL L_BOTTOM
     jp ListRow1
+
+LoadListArrow:
+    ARROW_LOAD
 
 Far_ListClose:
     ld hl, ListSave
