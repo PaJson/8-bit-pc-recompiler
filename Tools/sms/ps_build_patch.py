@@ -327,12 +327,21 @@ def names_inc(src):
     for row in (msg[0], top, shop_top):
         if row[0] != 0xF1: raise SystemExit('name windows: unexpected tiles')
     blank = bytes([0xC0, 0x10])
-    pictures = [('NameMsgShort', msg), ('NameListTopShort', [top]), ('NameListPageShort', page),
+    wide_page = [window_row(r, 15, blank) for r in page]
+
+    def arrows(rows):                # PLUS: NEXT between our arrows ($0FF, the left one mirrored), centered
+        r = rows[1]
+        inner = len(r) // 2 - 2
+        col = (inner - 6) // 2
+        cells = blank * col + bytes([0xFF, 0x12]) + r[2:10] + bytes([0xFF, 0x10]) + blank * (inner - 6 - col)
+        return [rows[0], r[:2] + cells + r[-2:]]
+
+    pictures = [('NameMsgShort', msg), ('NameListTopShort', [top]), ('NameListPageShort', page + arrows(page)),
                 ('NameListBottomShort', [bottom]), ('NameShopTopShort', [shop_top]),
                 ('NameShopBottomShort', [shop_bottom]),
                 ('NameMsgBox', [window_row(r, 25) for r in msg]),
                 ('NameListTop', [window_row(top, 15)]),
-                ('NameListPage', [window_row(r, 15, blank) for r in page]),
+                ('NameListPage', wide_page + arrows(wide_page)),
                 ('NameListBottom', [window_row(bottom, 15)]),
                 ('NameShopTop', [window_row(shop_top, 21)]),
                 ('NameShopBottom', [window_row(shop_bottom, 21)])]

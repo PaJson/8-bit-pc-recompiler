@@ -88,6 +88,11 @@ With GAME = PLUS, PAUSE (START on a controller) on a map or in a dungeon opens a
 Button 1 closes the menu; PAUSE closes it from anywhere inside it. In battles, talks and on the ship PAUSE pauses
 the game as before.
 
+## The item list's pages
+
+With more than 8 items the game's list has a NEXT row, and Left / Right turn the page too. With GAME = PLUS
+the row reads `<NEXT>`, centered, with the OPTIONS window's arrows, to show that.
+
 ## Full words
 
 FULL WORDS = NO shows the game's own words and window sizes. With YES:
