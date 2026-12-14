@@ -71,6 +71,8 @@ come with the project:
   Needs the original "Golvellius - Valley of Doom" ROM.
 - **Miracle Warriors Plus** (our own patch): `Patches/sms/MiracleWarriors/dist/` (source in
   `Patches/sms/MiracleWarriors/`). Needs the original "Miracle Warriors" ROM.
+- **Golden Axe Warrior Plus** (our own patch, so far only the pause menu): `Patches/sms/GoldenAxeWarrior/dist/`.
+  Needs the original "Golden Axe Warrior" ROM.
 
 Put the patch files into `ROMs/sms/Patches/` (the zips as they are, any subfolder) and the original ROM into
 `ROMs/sms/`. The launcher then lists the patched game; the first time you play it, the launcher finds the
@@ -81,7 +83,7 @@ Without the launcher (developing): `sh Tools/sms/regen_patched.sh` (PSRP English
 `sh Tools/sms/regen_patched_langs.sh` (the other languages) make the patched ROMs and regenerate their game
 folders; they expect the zips in `ROMs/sms/Patches/Phantasy Star/Retranslation 2.6.1 (PSRP, SMS Power)/`.
 `python -I Tools/sms/gv_build_patch.py` rebuilds Golvellius Plus from its source and writes the patched ROM
-(`mw_build_patch.py`, `ps_build_patch.py`: the other two).
+(`mw_build_patch.py`, `gaw_build_patch.py`, `ps_build_patch.py`: the others).
 
 ## Making a release
 
