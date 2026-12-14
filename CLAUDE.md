@@ -127,12 +127,14 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
 - With every option off a patched game should look and play as released (user, 2026-12-14).
 - Next, in this order:
   1. PS Plus start-screen PSG / FM (FM: our own patcher ships with the .bps; US ROM plus optionally the
-     Japanese one), maybe a sound test; PS "add item" (ROM and PC).
+     Japanese one), maybe a sound test; PS "add item" (ROM and PC). Ask before building: the patcher's form
+     (HTML page, launcher step or both; it changes the release) and what "add item" offers and where.
   - PS item stacking: the user is undecided; do not build it without a yes.
   - MW AUTO BATTLE: only if enemy weaknesses make it possible to pick the right character.
 - Later: in-ROM maps (MW, PS).
 - Built, not yet tried by the user in play: everything under "Unreleased", the Golvellius Plus map page and
-  full-size screen. The user is play testing (findings -> fix, PR); PR #99-#102 are such fixes.
+  full-size screen. The user is play testing (findings -> fix, PR); PR #99-#107 are such fixes and features. The
+  test checklist is a page the user ticks (link in the memory note).
 - Not specifically tried by the user: MW unlimited money in a shop (nor in tests); MW Plus FREE SHOPS / FANGS,
   RUN AWAY and a real cavern (nor in tests); PS Plus FULL WORDS when selling in a shop (nor in tests);
   Golvellius Plus save-slot preview; saving from Game Over (also not re-tested since the in-game OPTIONS entry); a
