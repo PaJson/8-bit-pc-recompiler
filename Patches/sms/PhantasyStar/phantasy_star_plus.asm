@@ -300,13 +300,20 @@ SLOT 2 $8000 $4000
 .DEFINE FAR_NEW_GAME     55          ; the start screen's settings into a New Game ...
 .DEFINE FAR_LOADED       56          ; ... and into a loaded save with every option byte 0
 .DEFINE FAR_TITLE_DRAW   57          ; the start screen: the OPTIONS entry and our line under it
+.DEFINE FAR_CHAR       59              ; a character of the game's text (FONT)
+.DEFINE FAR_SAVE_LIST  60              ; the save slots' window
+.DEFINE FAR_APPLY      61              ; the start screen's settings, already for the intro
 .DEFINE FAR_TITLE_MENU   58          ; START / CONTINUE / OPTIONS (bank 32: the OPTIONS window)
 .DEFINE FadeOut2         $7B05
 .DEFINE ClearNames       $035A       ; LABEL_35A: the name table all 0
 .DEFINE FrameTilesVram   $7E00       ; the frames' and cursor's tiles ($1F0-)
 .DEFINE ItemBoxOpen      $3759       ; LABEL_3759: the game's USE / EQP / DRP box ...
 .DEFINE ItemBoxClose     $376B       ; ... and its close
-.DEFINE ARROW_TILE       $FF         ; our PAGE arrows (free while text is up; RESEARCH.md "Font swap")
+.DEFINE ARROW_TILE       $19F        ; our arrows: no enemy's art reaches it (RESEARCH.md "Font swap")
+.DEFINE CharCode         $DFF8       ; the character being drawn, its source's bank
+.DEFINE CharBank         $DFF9
+.DEFINE CapState         $DFFA       ; LOWERCASE: bit 0 a sentence starts, bit 1 a word starts
+.DEFINE LastSrc          $DEA6       ; ... where the last character came from (2 bytes)
 .DEFINE SetVramWrite     $0008       ; rst $08: DE = the VRAM write address
 .DEFINE NameTiles        $7D17       ; 2 tiles a character from $20: the row above, the letter
 .DEFINE Money            $C4E0
@@ -377,7 +384,7 @@ MAP "?" = $E9
     push bc
     push de
     push hl
-    ld de, $4000 | (ARROW_TILE * 32)
+    ld de, $4000 + ARROW_TILE * 32
     ld hl, @tile
     ld b, 32
     di
@@ -974,6 +981,10 @@ NameMsgEnd:
     nop
     nop
 .ENDS
+.ORGA $062B                          ; a New Game: call $42AC, the intro
+.SECTION "hook_intro" OVERWRITE
+    call Stub_Intro
+.ENDS
 .ORGA $062E                          ; LABEL_5E8's end (New Game): ld hl,Game_mode ; ld (hl),8 ; ret
 .SECTION "hook_new_game" OVERWRITE
     ld a, FAR_NEW_GAME
@@ -1093,6 +1104,38 @@ NameMsgEnd:
 .BANK 1 SLOT 1
     FONT_HOOK $434B
     FONT_HOOK $4684
+
+; the game draws its text a character at a time (LABEL_33D6): ours writes its two tiles, then on at $340B
+.BANK 0 SLOT 0
+.ORGA $33D6
+.SECTION "hook_char" OVERWRITE
+    di
+    push bc
+    push de
+    ld a, ($FFFF)
+    ld (CharBank), a
+    ld a, (hl)
+    ld (CharCode), a
+    ld a, FAR_CHAR
+    call Stub_Far
+    jp $340B
+Stub_LowerFont:                      ; from bank 32: the LOWERCASE tiles, which are in bank 33
+    ld a, :LoadLowerFont
+    ld ($FFFF), a
+    call LoadLowerFont
+    ld a, :Far_Font
+    ld ($FFFF), a
+    ret
+    .DSB 18, $00
+.ENDS
+.ORGA $39B1                          ; the save slots' window (a picture in the cartridge RAM), 22 bytes
+.SECTION "hook_save_list" OVERWRITE
+    ld a, FAR_SAVE_LIST
+    call Stub_Far
+    jr @drawn
+    .DSB 15, $00
+@drawn:
+.ENDS
 .ENDIF
 
 ; =================================================================================================
@@ -1135,9 +1178,9 @@ Stub_SeenDungeon:
 Stub_LoadNameEntry:
     ld a, ($FFFF)
     push af
-    ld a, :Moved_LoadNameEntry
+    ld a, :Far_NameEntry
     ld ($FFFF), a
-    call Moved_LoadNameEntry
+    call Far_NameEntry
     pop af
     ld ($FFFF), a
     jp FadeInScreen
@@ -1155,6 +1198,12 @@ PlayerMenuTable:
 
 ; A routine in bank 32: A = MENU_* / FAR_* -> Far_Call. Returns the routine's A and flags; BC kept.
 ; (The player menu window, now 6 x 13 tiles, the OPTIONS window, RUN AWAY, BUG FIXES.)
+.SECTION "stub_intro" FREE            ; the intro's text already in the chosen FONT
+Stub_Intro:
+    ld a, FAR_APPLY
+    call Stub_Far
+    jp $42AC
+.ENDS
 .SECTION "stub_far" FREE
 Stub_Options:
     ld a, MENU_OPTIONS
@@ -1809,14 +1858,28 @@ Far_ChestTrap:
     ret
 .ENDS
 
+.SECTION "far_name_entry" FREE         ; the name screen shows capitals, J ; " too: under LOWERCASE their
+Far_NameEntry:                        ; tiles hold small letters, so it gets Pristine's capitals
+    call Moved_LoadNameEntry
+.IFDEF HAS_FONT
+    ld a, (OptByte4)
+    and $03
+    cp 3
+    ret nz
+    ld a, 1
+    jp ShowFont
+.ELSE
+    ret
+.ENDIF
+.ENDS
 .IFDEF HAS_FONT
 .SECTION "far_font" FREE
 Far_Font:
+    ld a, 3                          ; a text screen: a sentence starts
+    ld (CapState), a
     ld a, (OptByte4)
     and $03
     jr z, +
-    cp 3
-    jr z, +                          ; (not stored by the menu: the game's own)
     call LoadNewFont
     xor a                            ; Z: nothing left to load
     ret
@@ -1835,15 +1898,17 @@ ShowFont:                            ; A = FONT, chosen in the OPTIONS window; k
     pop bc
     ret
 
-LoadNewFont:                         ; font A (1, 2) into the letters' tiles $C0-$EB; keeps BC
-    push bc
+LoadNewFont:                         ; font A: 1, 2 into the letters' tiles $C0-$EB; 3 also into $EC-$FF
+    cp 3
+    jp z, Stub_LowerFont
+    push bc                          ; (keeps BC)
+    ld b, FONT_TILES
     ld hl, NewFont1
     cp 2
     jr nz, +
     ld hl, NewFont2
 +
     ld de, $5800
-    ld b, FONT_TILES
 -   push bc
     di
     rst $08                          ; VRAM write address DE
@@ -2187,7 +2252,7 @@ OptionTable:                         ; page 1: GAME (on the start screen), multi
     OPTION TxtFixes,   OptByte2, 3, $01, 2, ValNoYes
                                      ; page 5: text
 .IFDEF HAS_FONT
-    OPTION TxtFont,    OptByte4, 0, $03, 3, ValFont, 8
+    OPTION TxtFont,    OptByte4, 0, $03, 4, ValFont, 9
 .ENDIF
     OPTION TxtWords,   OptByte5, 4, $01, 2, ValNoYes
     OPTION TxtDefaults, OptByte0, 1, $01, 1, ValBlank    ; button 2: "SET DEFAULTS?" (no value of its own)
@@ -2241,7 +2306,7 @@ TxtDefaults: .ASC "SET DEFAULTS      "
 ValGame:    .ASC "NORMAL", "  PLUS"
 ValBlank:   .ASC "      "
 ValTeleport: .ASC "     OFF", " VISITED", "     ALL"
-ValFont:    .ASC " DEFAULT", "PRISTINE", " POLARIS"
+ValFont:    .ASC "  DEFAULT", " PRISTINE", "  POLARIS", "LOWERCASE"
 TxtPage:    .ASC "PAGE"                  ; the last row: <PAGE>
 .DEFINE DEF_COL  (OPT_W - 14) / 2       ; (whole cells: WLA does not round)
 TxtAsk:     .ASC "SET DEFAULTS?"
@@ -2584,13 +2649,13 @@ BottomRows:
     ld b, 4
     call PutText
     ld hl, RowBuf + PAGE_COL * 2
-    ld (hl), ARROW_TILE
+    ld (hl), ARROW_TILE & $FF
     inc hl
-    ld (hl), $10 | $02
+    ld (hl), $11 | $02
     ld hl, RowBuf + (PAGE_COL + 5) * 2
-    ld (hl), ARROW_TILE
+    ld (hl), ARROW_TILE & $FF
     inc hl
-    ld (hl), $10
+    ld (hl), $11
     pop de
     call DrawRow
     call BuildBlankRow
@@ -4153,6 +4218,8 @@ MsgRows:                             ; -> B rows, C bytes, DE = the box
     ret
 
 Far_MsgOpen:
+    ld a, 3                          ; LOWERCASE: a message starts a sentence
+    ld (CapState), a
     push hl                          ; the message
     call MsgRows
     ld hl, MsgBuf
@@ -4340,6 +4407,13 @@ NameRecord:                          ; HL = a name table, A = the id -> HL = its
 ; B characters of the name at HL (blanks after its end) in tile row C (0 above, 1 the letters) to the
 ; VRAM address already set; A, B, HL, flags
 PutName:
+.IFDEF HAS_FONT
+    ld a, (OptByte4)
+    and $03
+    cp 3
+    jp z, PutNameLower
+.ENDIF
+PutNameCaps:
     ld a, (hl)
     cp $65
     jr z, @blank
@@ -4366,7 +4440,7 @@ PutName:
     out ($BE), a
     push af
     pop af
-    djnz PutName
+    djnz PutNameCaps
     ret
 
 PutWord:                             ; HL = a name-table word -> VRAM
@@ -5139,10 +5213,377 @@ Far_TitleMenu:
     ret
 .ENDS
 
+; --- LOWERCASE (FONT = 3) ------------------------------------------------------------------------
+; The script is in capitals. A letter is drawn as a capital when a sentence starts (CapState, kept as the
+; text is drawn), when the script's byte is marked in CapMap (names, the word I: banks 2, 3, 12), or, for
+; a name put into the text from elsewhere, when a word starts. Otherwise the small letter.
+.IFDEF HAS_FONT
+.BANK 33 SLOT 2
+.SECTION "far_lowercase" FREE
+LoadLowerFont:                       ; the 64 tiles $C0-$FF; keeps BC
+    push bc
+    ld hl, LowerFont
+    ld de, $5800
+    ld b, 64
+-   push bc
+    di
+    rst SetVramWrite
+    ld bc, $20BE
+--  outi
+    jr nz, --                        ; (28 cycles a byte: safe with the display on)
+    ei
+    ld bc, $0020
+    ex de, hl
+    add hl, bc
+    ex de, hl
+    pop bc
+    djnz -
+    pop bc
+    ret
+
+; LABEL_33D6's two tiles: the character CharCode, from HL; DE = VRAM; interrupts off. Keeps HL.
+Far_Char:
+    push hl
+    push de
+    ld a, (CharCode)
+    sub $20
+    add a, a
+    ld e, a
+    ld d, 0
+    push hl
+    ld hl, NameTiles
+    add hl, de
+    ld b, (hl)                       ; the row above
+    inc hl
+    ld c, (hl)                       ; the letter
+    pop hl
+    ld a, (OptByte4)
+    and $03
+    cp 3
+    jr z, @lower
+    ld l, c
+    ld h, $10
+    push hl
+    ld l, b
+    push hl
+    jr @write
+@lower:
+    call LowerLetter                 ; HL = the letter row's word
+    push hl
+    ld a, b
+    call TileWord
+    push hl
+@write:
+    pop bc                           ; the upper word
+    pop hl                           ; the letter word
+    pop de
+    push hl
+    ld h, b
+    ld l, c
+    rst SetVramWrite
+    call PutWord
+    call NextRow
+    rst SetVramWrite
+    pop hl
+    call PutWord
+    pop hl
+    ret
+
+; HL = the source, C = the game's tile of the letter row -> HL = the name-table word; keeps BC
+LowerLetter:
+    ld a, (CharCode)
+    sub 'A'
+    cp 26
+    jr nc, @other
+    call IsCapital
+    ld (LastSrc), hl
+    ld a, (CapState)                 ; (keeps the carry)
+    ld a, 0
+    ld (CapState), a
+    jr c, @asIs
+    ld a, (CharCode)
+    sub 'A'
+    add a, a
+    ld e, a
+    ld d, 0
+    ld hl, LowerWords
+    add hl, de
+    ld a, (hl)
+    inc hl
+    ld h, (hl)
+    ld l, a
+    bit 0, h                         ; tile $1xx: one of the extra ones (j)
+    ret z
+    jp LoadExtra
+@other:
+    ld (LastSrc), hl
+    ld a, (CharCode)
+    cp '.'
+    jr z, @sentence
+    cp '!'
+    jr z, @sentence
+    cp '?'
+    jr z, @sentence
+    cp ' '
+    jr z, @word
+    sub '0'
+    cp 10
+    jr nc, @asIs                     ; quotes, commas ...: as before
+    xor a
+    ld (CapState), a
+    jr @asIs
+@sentence:
+    ld a, 3
+    ld (CapState), a
+    jr @asIs
+@word:
+    ld a, (CapState)
+    or 2
+    ld (CapState), a
+@asIs:
+    ld a, c
+    jp TileWord
+
+; HL = the source of a letter -> carry = a capital; keeps BC, HL
+IsCapital:
+    ld a, (CapState)
+    rrca
+    ret c                            ; a sentence starts
+    ld a, h
+    cp $80
+    jr c, @name
+    cp $C0
+    jr nc, @name
+    ld de, CapMap
+    ld a, (CharBank)
+    cp 2
+    jr z, +
+    ld de, CapMap + $800
+    cp 3
+    jr z, +
+    ld de, CapMap + $1000
+    cp 12
+    jr nz, @no
++   push hl
+    ld a, h
+    and $3F
+    ld h, a
+    srl h
+    rr l
+    srl h
+    rr l
+    srl h
+    rr l
+    add hl, de
+    ld d, (hl)
+    pop hl
+    ld a, l
+    and 7
+    inc a
+    ld e, a
+    ld a, d
+-   rrca                             ; bit (address & 7) -> carry
+    dec e
+    jr nz, -
+    ret
+@name:                               ; a character, item or enemy name: each word
+    ld a, (CapState)
+    and 2
+    jr nz, @yes
+    push hl
+    ld de, (LastSrc)
+    inc de
+    or a
+    sbc hl, de
+    pop hl
+    jr nz, @yes                      ; not the character after the last one: a name starts
+@no:
+    or a
+    ret
+@yes:
+    scf
+    ret
+
+; A = a tile of the game's font -> HL = its word here: J ; " live in the extra tiles; keeps BC, DE
+TileWord:
+    ld l, $A0
+    cp $D4
+    jr z, LoadExtra1
+    ld l, $A2
+    cp $E6
+    jr z, LoadExtra1
+    ld l, $A3
+    cp $EB
+    jr z, LoadExtra1
+    ld l, a
+    ld h, $10
+    ret
+LoadExtra1:
+    ld h, $11
+; HL = the word of an extra tile ($11A0-$11A3): its 32 bytes into VRAM (interrupts off); keeps all but A
+LoadExtra:
+    push bc
+    push de
+    push hl
+    ld a, l
+    sub $A0
+    rrca
+    rrca
+    rrca                             ; x 32
+    ld e, a
+    ld d, 0
+    ld hl, OverFont
+    add hl, de
+    ld de, $4000 + $1A0 * 32
+    add a, e
+    ld e, a
+    rst SetVramWrite
+    ld bc, $20BE
+-   outi
+    jr nz, -                         ; (28 cycles a byte: safe with the display on)
+    pop hl
+    pop de
+    pop bc
+    ret
+
+; PutName in LOWERCASE: a capital at the start of each word. B, C, HL as PutName's; keeps DE
+PutNameLower:
+    ld a, (CapState)                 ; the message's: a list drawn between two sentences keeps it
+    push af
+    ld a, 2
+    ld (CapState), a
+@next:
+    ld a, (hl)
+    cp $65
+    jr z, @blank
+    inc hl
+    jr +
+@blank:
+    ld a, $20
++   push hl
+    push de
+    ld d, a                          ; D = the character
+    sub $20
+    add a, a
+    add a, c
+    ld e, a
+    push de
+    ld d, 0
+    ld hl, NameTiles
+    add hl, de
+    ld a, (hl)                       ; the game's tile
+    pop de
+    ld l, a
+    ld h, $10
+    bit 0, c
+    jr z, @put                       ; the row above: as the game's
+    ld a, d
+    sub 'A'
+    cp 26
+    jr nc, @put
+    ld e, a
+    ld a, (CapState)
+    and 2
+    jr nz, @put
+    ld a, e
+    add a, a
+    ld e, a
+    ld a, d                          ; (the character, for the state below)
+    ld d, 0
+    ld hl, LowerWords
+    add hl, de
+    ld d, a
+    ld a, (hl)
+    inc hl
+    ld h, (hl)
+    ld l, a
+@put:
+    call PutWord
+    ld a, d
+    cp ' '
+    ld a, 2
+    jr z, +
+    ld a, d
+    cp '.'
+    ld a, 2
+    jr z, +
+    xor a
++   ld (CapState), a
+    pop de
+    pop hl
+    djnz @next
+    pop af
+    ld (CapState), a
+    ret
+
+; the save slots' window (LABEL_39B1): as the game's, then a J in a name from its own tile
+Far_SaveList:
+    ld hl, $8100
+    ld de, $786E
+    ld bc, $0C12
+    call SramLoad
+    ld a, (OptByte4)
+    and $03
+    cp 3
+    ret nz
+    ld hl, $8100
+    ld de, $786E
+    ld b, 12
+@row:
+    push bc
+    push hl
+    push de
+    ld de, StatRow
+    ld bc, 18
+    call SramCopy
+    pop de
+    push de
+    ld hl, StatRow
+    ld b, 9
+@cell:
+    ld a, (hl)
+    inc hl
+    cp $D4
+    jr nz, @skip
+    ld a, (hl)
+    cp $10
+    jr nz, @skip
+    push hl
+    di
+    ld hl, $11A0
+    call LoadExtra
+    rst SetVramWrite
+    call PutWord
+    ei
+    pop hl
+@skip:
+    inc hl
+    inc de
+    inc de
+    djnz @cell
+    pop de
+    call NextRow
+    pop hl
+    ld bc, 18
+    add hl, bc
+    pop bc
+    djnz @row
+    ret
+.ENDS
+.ENDIF
+
 ; --- bank 33: the rest (from NameDispatch: FAR_SCALE and up) ---------------------------------------
 .BANK 33 SLOT 2
 .SECTION "far_late" FREE
 LateDispatch:
+.IFDEF HAS_FONT
+    cp FAR_CHAR
+    jp z, Far_Char
+    cp FAR_SAVE_LIST
+    jp z, Far_SaveList
+.ENDIF
+    cp FAR_APPLY
+    jp z, TitleToGame
     cp FAR_SCALE
     jr z, Far_Scale
     cp FAR_EXP_CAP

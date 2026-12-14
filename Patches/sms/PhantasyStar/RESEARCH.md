@@ -301,7 +301,7 @@ Other ways:
 
 In every case an original save stays valid: the slots keep their layout.
 
-## Font swap (researched 2026-12-13; capitals built, lowercase not)
+## Font swap (capitals and lowercase built)
 
 The user's wish: ORIGINAL, the new font in capitals, or the new font in capitals and lowercase (Pristine
 Bold by DamienG), with full words in place of the 4 and 8 letter ones.
@@ -339,20 +339,26 @@ font loaded, plus the map data:
   one more. Open choice for that one: draw the digit `0` with the capital `O` tile (recommended), or give up
   capital `Z` (`ZE`, `ZEM`, `ZIS` in the Dezorians' speech).
 
-### Upper and lower case
+### Upper and lower case (FONT = LOWERCASE, `$C4EE` bits 0-1 = 3)
 
-The script is plain ASCII in banks 2, 3 and 12, with control codes `$5B-$65` and a word dictionary from
-`$80` up. So lowercase cannot be ASCII `$61-$7A` (it collides with the controls). Plan:
+The script stays as it is, in capitals; the case is chosen as each character is drawn, so the patch holds none
+of SEGA's text.
 
-- Lowercase codes `$01-$1A` (nothing in the parser uses them; to be proven on every text path).
-- The build tool rewrites the user's own script in place, same length, from **our** rules: a capital at a
-  sentence start, for `I`, and for the words in our list of names (people, places, planets). Item, enemy and
-  character names get a capital on each word. Dictionary words that are names are capitals in the
-  dictionary; other dictionary words that begin a sentence need a second, capital entry or the letter spelled
-  out (to be counted when decoding).
-- ORIGINAL and CAPS draw the lowercase codes with the capital tiles, so one script serves all three.
-- The repository holds only the rules and the name list. A distributed BPS would contain the rewritten
-  letters, which is the script in another form: decide this with the open question of shipping a BPS at all.
+- **The draw:** every message character goes through `LABEL_33D6` (messages, full-screen story text, dictionary
+  words, inserted names). `$33D6-$340A` now calls `Far_Char` (bank 33) and falls on into `$340B`.
+- **A capital** where a sentence starts (`CapState`, set when a message opens and after `. ! ?`), where the
+  script byte is marked in `CapMap` (1 bit per byte of banks 2, 3, 12: proper nouns and the word I, found by
+  `ps_build_patch.py`'s name lists), or, for a name from elsewhere (character, item, enemy), at each word.
+  Lists (`PutName`) use title case and leave `CapState` as it was.
+- **Tiles:** `$C0-$FF` hold the blank, digits, capitals but `J`, `, . ! ? -` and 23 small letters (`$D4`, `$E6`,
+  `$EB` = the `J ; "` tiles, and `$EC-$FF`); `d` and `q` are `b` and `p` mirrored. `J j ; "` are loaded into
+  `$1A0-$1A3` when one is drawn: they occur only outside battle, where nothing shows those tiles. Capital `X`
+  and `Q` cannot move: the menu pictures use them.
+- Our arrow tile is `$19F` (enemy art ends at `$19E`, Lassic).
+- **Ready-made pictures that use font tiles:** the save slots' window (in battery RAM; `Far_SaveList` draws a
+  `J` from `$1A0`) and the name-entry keyboard (`Far_NameEntry` loads Pristine's capitals). The credits load
+  their own letters.
+- The intro plays before the New Game code: `Stub_Intro` applies the title screen's settings first.
 
 ### ON / OFF
 
@@ -374,7 +380,7 @@ buffers all widen) and the save list.
 
 ### Built (stage 6)
 
-FONT = DEFAULT / PRISTINE / POLARIS (`$C4EE` bits 0-1; Polaris is the font PSRP uses) on the EXTRAS page. The build tool turns the user's `.ch8` into 44 tiles
+FONT = DEFAULT / PRISTINE / POLARIS / LOWERCASE (`$C4EE` bits 0-1; Polaris is the font PSRP uses) on the TEXT page. The build tool turns the user's `.ch8` into 44 tiles
 (background color 1, letter color 2) in bank 32 (`NewFont1`, `NewFont2`); without the file the row and hooks are left
 out (`HAS_FONT`). It also copies the game's own packed font from the user's ROM into bank 32
 (`GameFontCopy`). Each of the five load sites (`ld hl ; ld de ; call LABEL_3FA`, 9 bytes) is now `ld
@@ -385,13 +391,6 @@ the display on).
 
 Player menu in full words: the window is 9 x 13 tiles (`MENU_W`, picture made by the build tool), its
 background buffer `$DEB4-$DF9D`, our variables `$DFB0-$DFEC`. The OPTIONS window covers the menu's right side.
-
-### Plan
-
-1. Decode the script and dictionary (tool), count sentence starts and dictionary cases, list the names.
-2. Font loader and `FONT` (capitals only): built (above).
-3. Lowercase tiles, the character table and the recased script: `PRISTINE Aa`.
-4. Full words, window by window.
 
 ## TELEPORT
 
@@ -432,7 +431,7 @@ A SORT entry in the box for a chosen item; `$C4EF` bits 2-3 = 0 (OFF), 1 (TYPE),
   CheckOptionSelect after it has zeroed the cursor).
 - With more than 8 items, row 0 of the list is the page turn, and left / right turn pages: no button is free
   for sorting, hence the menu entry.
-- With GAME = PLUS that row is drawn `<NEXT>`, centered (arrow tile `$0FF`): each `NameListPage*` picture holds
+- With GAME = PLUS that row is drawn `<NEXT>`, centered (arrow tile `$19F`): each `NameListPage*` picture holds
   a second pair of rows (`ps_build_patch.py`), which `Far_ListDraw` picks and loads the tile for.
 
 ## Full words in the battle menu and spell lists
@@ -543,7 +542,7 @@ already follows its own option bit, and NORMAL has them all 0.
 - **Far IDs 53 and up** (`FAR_SCALE` ... `FAR_TITLE_DRAW`) go to bank 33 through `NameDispatch` -> `LateDispatch`;
   `FAR_TITLE_MENU` is tested first in `Far_Call` (bank 32: it needs `OptionsMenu`).
 - **The OPTIONS window** now: no hint line; SET DEFAULTS is the last row of the last page (button 2 asks; PAUSE
-  still does too); `<PAGE>` uses our arrow tile `$0FF` (a 3 x 5 triangle, the left one mirrored; loaded by
+  still does too); `<PAGE>` uses our arrow tile `$19F` (a 3 x 5 triangle, the left one mirrored; loaded by
   `BottomRows`: free while text is up, see "Font swap"), and `n OF m` starts one column further right, so both
   are centered. SET DEFAULTS keeps GAME.
 - **Tested**: NORMAL against PS Plus PLUS on the same input (menu, item box, PAUSE, one level vs. 19, 65535 EXP

@@ -138,7 +138,9 @@ game's (GAME stays as it is).
     AUTO UNLOCK DOORS     a button facing a locked door opens it with the DUNGNKEY or MIRCLKEY you carry
     BUG FIXES             two soft locks of the original game (the Air Castle, the ship)
   TEXT
-    FONT                  PRISTINE or POLARIS: the game's text in another font (capitals and digits)
+    FONT                  PRISTINE or POLARIS: the game's text in another font (capitals and digits).
+                          LOWERCASE: Pristine with capitals and small letters, in the messages, the names
+                          in lists and in battle; the menus and save names stay in capitals
     FULL WORDS            names spelled out (LACONIAN SHIELD, GREAT SCORPION, ATTACK, MAGIC ...), with wider
                           windows and up to 25 letters a line in the message box
     SET DEFAULTS          button 2: every option back to the original game's
@@ -172,6 +174,68 @@ def packed_size(data, o):
     return o - start
 
 
+# FONT = LOWERCASE (the first font in capitals and small letters). The 64 tiles $C0-$FF hold the blank, the
+# digits, the capitals except J, ", . ! ? -" and 23 small letters; d and q are b and p mirrored. J j ; " are
+# loaded into tiles $1A0-$1A3 when one is drawn (all four only occur outside battle). RESEARCH.md "Font swap".
+LOWER_SLOTS = [0xD4, 0xE6, 0xEB] + list(range(0xEC, 0x100))     # J's, ;'s, "'s tiles and the free ones
+LOWER_CHARS = 'abcefghiklmnoprstuvwxyz'
+OVER_CHARS = 'Jj;"'
+OVER_TILE = 0x1A0
+# proper nouns of the script: their first letter is a capital wherever they stand (sentence starts are
+# found while the text is drawn). Short ones need a non-letter before them; a line break of the game's can
+# swallow a space ("FORHAPSBY"), so the long ones do not.
+NAMES_LONG = ('HAPSBY MOTAVIA DEZORIS DEZORIAN PALMA ALGOL CAMINEET PAROLIT GOTHIC CASBA SOPIA PASEO SKURE BORTEVO '
+              'MAHARU LAERMA LACONIA LUVENO LASSIC MEDUSA TAJIM GUARON NEKISE OSSALE TRIADA SABRUS CABRUS ALTIPLANO '
+              'DRASGOW PERSEUS AEROPRISM SEBRUS').split()
+NAMES_SHORT = 'ALIS MYAU ODIN NOAH NERO ALEX MIKI SCION EPPI LOAR ABION UZO BAYA MALAY NAULA SEGA DAMOR FRAD TERRI ESPAR SUELO CORONA'.split()
+CAP_BANKS = (2, 3, 12)
+
+
+def cap_map(src):
+    """a bit for every byte of the script banks: a capital stands here (names, the word I)"""
+    out = bytearray()
+    for bank in CAP_BANKS:
+        d = src[bank * 0x4000:(bank + 1) * 0x4000]
+        bits = bytearray(0x800)
+        def letter(i): return 0 <= i < len(d) and 0x41 <= d[i] <= 0x5A
+        hits = []
+        for name in NAMES_LONG + NAMES_SHORT:
+            for m in re.finditer(re.escape(name.encode()), d):
+                if name in NAMES_LONG or not letter(m.start() - 1): hits.append(m.start())
+        hits += [m.start() for m in re.finditer(rb"(?<![A-Z])I(?=[ @])|(?<![A-Z])O(?=\.K\.)|(?<=O\.)K(?=\.)|(?<![A-Z])D(?=R\.)", d)]
+        for i in hits: bits[i >> 3] |= 1 << (i & 7)
+        out += bits
+    return bytes(out)
+
+
+def db(label, bank, data):
+    out = ['.BANK %d SLOT 2' % bank, '.SECTION "%s" FREE' % label, '%s:' % label]
+    out += ['    .DB ' + ','.join('$%02X' % v for v in data[i:i + 16]) for i in range(0, len(data), 16)]
+    return out + ['.ENDS']
+
+
+def lower_inc(src, ch8):
+    """the LOWERCASE font's tiles, its small letters' name-table words and the capital map"""
+    def glyph(c): return b''.join(bytes([~row & 0xFF, row, 0, 0]) for row in ch8[(ord(c) - 32) * 8:(ord(c) - 31) * 8])
+    for n in ITEM_NAMES + ENEMY_NAMES:     # the lists never load the extra tiles
+        assert not any(w[0] == 'J' or 'j' in w[1:].lower() for w in n.split()) and ';' not in n and '"' not in n, n
+    block = {0xC0 + i: glyph(c) for i, c in enumerate(FONT_CHARS)}
+    assert len(LOWER_SLOTS) == len(LOWER_CHARS) == 23
+    word = {}
+    for tile, c in zip(LOWER_SLOTS, LOWER_CHARS):
+        block[tile] = glyph(c)
+        word[c] = tile | 0x1000
+    word['d'] = word['b'] | 0x0200         # mirrored
+    word['q'] = word['p'] | 0x0200
+    word['j'] = OVER_TILE + 1 & 0xFF | 0x1100
+    words = bytearray()
+    for c in 'abcdefghijklmnopqrstuvwxyz':
+        words += bytes([word[c] & 0xFF, word[c] >> 8])
+    return (db('LowerFont', 33, b''.join(block[t] for t in range(0xC0, 0x100)))
+            + db('OverFont', 33, b''.join(glyph(c) for c in OVER_CHARS))
+            + db('LowerWords', 33, bytes(words)) + db('CapMap', 33, cap_map(src)))
+
+
 def font_inc(src):
     """copies of the game's font and frames (packed, bank 32: for the start screen's OPTIONS, and to switch
     the font back at once); NewFont when the user's copy of the new font is there (Fonts/ is not committed)"""
@@ -191,6 +255,7 @@ def font_inc(src):
         out += ['.BANK 32 SLOT 2', '.SECTION "new_font_%d" FREE' % n, 'NewFont%d:' % n]
         out += ['    .DB ' + ','.join('$%02X' % v for v in data[i:i + 16]) for i in range(0, len(data), 16)]
         out.append('.ENDS')
+    out += lower_inc(src, open(FONT_FILES[0], 'rb').read())
     return '\n'.join(out) + '\n'
 
 
@@ -329,11 +394,11 @@ def names_inc(src):
     blank = bytes([0xC0, 0x10])
     wide_page = [window_row(r, 15, blank) for r in page]
 
-    def arrows(rows):                # PLUS: NEXT between our arrows ($0FF, the left one mirrored), centered
+    def arrows(rows):                # PLUS: NEXT between our arrows ($19F, the left one mirrored), centered
         r = rows[1]
         inner = len(r) // 2 - 2
         col = (inner - 6) // 2
-        cells = blank * col + bytes([0xFF, 0x12]) + r[2:10] + bytes([0xFF, 0x10]) + blank * (inner - 6 - col)
+        cells = blank * col + bytes([0x9F, 0x13]) + r[2:10] + bytes([0x9F, 0x11]) + blank * (inner - 6 - col)
         return [rows[0], r[:2] + cells + r[-2:]]
 
     pictures = [('NameMsgShort', msg), ('NameListTopShort', [top]), ('NameListPageShort', page + arrows(page)),

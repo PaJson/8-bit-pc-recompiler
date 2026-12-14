@@ -120,12 +120,13 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
 - Built: four Plus patches, all shipped in the release. Golvellius Plus and Phantasy Star Plus have all their
   option pages and a Pause menu; PS Plus also TELEPORT, item sorting, AUTO BATTLE (PAUSE starts it) and FULL WORDS
   (item / enemy names, wider windows), and a start screen OPTIONS entry with GAME = NORMAL (the released game,
-  default) / PLUS, `<NEXT>` in the item list with PLUS. Miracle Warriors Plus: Pause menu with STATS and OPTIONS (title screen:
+  default) / PLUS, `<NEXT>` in the item list with PLUS, FONT = LOWERCASE (messages and names). Miracle Warriors Plus: Pause menu with STATS and OPTIONS (title screen:
   Pause = OPTIONS). Golden Axe Warrior Plus: MAP and OPTIONS in the pause box, both still empty. PAUSE in OPTIONS
   asks SET DEFAULTS? (GV, PS, MW). All are 512 KB or more: room for in-ROM maps.
 - With every option off a patched game should look and play as released (user, 2026-12-14).
 - Next, in this order:
-  1. PS lowercase.
+  1. Fix a PS Plus window leftover: after some STATS / equipment sequences (seen with random input on map
+     1) a block of an old window stays on screen; the original game does not do this.
   2. Maybe the same start screen (NORMAL / PLUS, `(C) PLUS` line, SET DEFAULTS row) for GV / MW / GAW Plus: ask.
   3. PS Plus start-screen PSG / FM (FM: our own patcher ships with the .bps; US ROM plus optionally the
      Japanese one), maybe a sound test; PS "add item" (ROM and PC).
