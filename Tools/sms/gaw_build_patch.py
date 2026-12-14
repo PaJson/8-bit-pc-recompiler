@@ -25,8 +25,7 @@ SIZE = 0x80000
 README = """GOLDEN AXE WARRIOR PLUS
 =======================
 
-A patch for "Golden Axe Warrior" (Sega Master System). So far it adds a start screen setting, GAME =
-NORMAL / PLUS, and with PLUS a menu in the pause box: MAP and OPTIONS. Those two entries do nothing yet.
+A patch for "Golden Axe Warrior" (Sega Master System): the original game plus options of its own.
 
 Base ROM:   Golden Axe Warrior (USA, Europe, Brazil) (En).sms
             256 KB, CRC32 %(crc_src)08X (No-Intro). Use the original, unpatched ROM.
@@ -35,12 +34,18 @@ Result:     512 KB, CRC32 %(crc_dst)08X, header checksum $%(sum)04X (valid for t
 Apply "Golden Axe Warrior Plus.bps" (it refuses a wrong base ROM) or "Golden Axe Warrior Plus.ips"
 with any IPS / BPS patcher (for example Flips). Saves of the original game load.
 
-The title menu has a third entry, OPTIONS: GAME and SET DEFAULTS. Button 2 = change, button 1 = back.
-  NORMAL (the default) is the game as released.
-  PLUS: PAUSE (START on a controller) pauses as before and the box also shows MAP and OPTIONS. A direction
-  moves the sword between them; PAUSE or button 1 goes back to the game.
-A new game takes the setting; a saved game keeps its own (a save without one, for example one from the
-original game, takes the title screen's).
+The title menu has a third entry, OPTIONS. Button 2 or left / right = change, button 1 = back; on - PAGE -
+left / right turn the page; PAUSE (START on a controller) asks SET DEFAULTS.
+  GAME = NORMAL (the default): the game as released.
+  GAME = PLUS: PAUSE pauses as before and the box also shows MAP and OPTIONS. A direction moves the sword
+  between them, button 2 opens OPTIONS; PAUSE or button 1 goes back to the game. MAP does nothing yet.
+Pages:
+  MULTIPLIERS  MONEY (horns), DAMAGE OUT, DAMAGE IN
+  TRAVEL       WALK SPEED (X1, X2, X4)
+  HELPERS      INFINITE LIFE, INFINITE MAGIC, NO KNOCKBACK, FREE SHOPS, KEEP MONEY ON DEATH, SET DEFAULTS
+  EXTRAS       SWORD WIDTH (4 or 8 pixels more on each side), CRYSTAL RETURN (back to the labyrinth's start)
+Every option starts as the original game. A new game takes the title screen's settings; a saved game keeps its
+own (a save without one, for example one from the original game, takes the title screen's).
 """
 
 

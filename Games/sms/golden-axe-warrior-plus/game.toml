@@ -3,7 +3,7 @@
 # Copied from Games/sms/golden-axe-warrior (same code addresses and hooks: the patch only changes the pause
 # screen; keep the two files' hooks and tables the same).
 
-# ROM CRC32 C8B61847 (the patched ROM; written by Tools/sms/gaw_build_patch.py)
+# ROM CRC32 FC7B23F3 (the patched ROM; written by Tools/sms/gaw_build_patch.py)
 
 [game]
 output_prefix = "goldenaxewarrior_plus"
@@ -29,11 +29,13 @@ on_frame_post = "gaw_on_frame_post"   # gaw_qol.c: maps (gaw_map.c), music / sou
 # (INFINITE MAGIC); $23B1 / $23B9 / $23C1 / $23CA = the attack box's edges in the hit test (SWORD WIDTH); $61D9 ..
 # $7AA6 = price checks and $61EB .. $A3FA = where horns are taken (UNLIMITED HORNS); $386A = the hero's push when hit
 # (KNOCKBACK); $2AA8 = the crystal is taken; $2502 = after the room scripts (CRYSTAL RETURN, MAP TELEPORT)
+# QoL hooks (gaw_qol.c / gaw_map.c): the map and its teleport. The options the plain build hooks here are
+# done by the ROM itself.
 [insn_hooks]
-addr   = [0x28F0, 0x295C, 0x262B, 0x277B, 0x742A, 0x15F9, 0x2440, 0x7744, 0x30CE, 0x4FCA, 0x4FEB, 0x23B1, 0x23B9, 0x23C1, 0x23CA, 0x61D9, 0x74AE, 0x6879, 0x7A7B, 0x7AA6, 0x61EB, 0x2F8D, 0x6514, 0x686A, 0xA3FA, 0x386A, 0x2AA8, 0x2502]
-func   = ["gaw_horn1", "gaw_horn5", "gaw_death_horns", "gaw_damage", "gaw_map_saved", "gaw_map_loaded", "gaw_map_new_game", "gaw_menu", "gaw_magic", "gaw_magic", "gaw_magic", "gaw_sword_left", "gaw_sword_right", "gaw_sword_top", "gaw_sword_bottom", "gaw_price", "gaw_price", "gaw_price", "gaw_price", "gaw_price", "gaw_pay", "gaw_pay", "gaw_pay", "gaw_pay_step", "gaw_pay", "gaw_knock_push", "gaw_crystal", "gaw_room_tick"]
-resume = [0x28F6, 0x2962, 0x2638, 0x277B, 0x742A, 0x15F9, 0x2440, 0x7744, 0x30D1, 0x4FCD, 0x4FEE, 0x23B1, 0x23B9, 0x23C1, 0x23CA, 0x61D9, 0x74AE, 0x6879, 0x7A7B, 0x7AA6, 0x61EC, 0x2F90, 0x6517, 0x686D, 0xA3FD, 0x386D, 0x2AA8, 0x2502]
-bank   = [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 2, -1, -1, -1]
+addr   = [0x742A, 0x15F9, 0x2440, 0x7744, 0x2502]
+func   = ["gaw_map_saved", "gaw_map_loaded", "gaw_map_new_game", "gaw_menu", "gaw_room_tick"]
+resume = [0x742A, 0x15F9, 0x2440, 0x7744, 0x2502]
+bank   = [-1, -1, -1, -1, -1]
 
 [mapper]
 kind = "sega"   # frame regs $FFFC-$FFFF; reset banks 0/1/2; first 1KB fixed
