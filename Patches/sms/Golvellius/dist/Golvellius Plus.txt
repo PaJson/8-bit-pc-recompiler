@@ -70,7 +70,8 @@ THE MAP (the Pause menu's MAP): every screen you have seen, in its area's colour
 Winkle's, white with a black centre = a dungeon), your screen blinks. Button 1 on a square: a picture of
 that screen (half size, drawn from your ROM) and what is there (the cave's person, item and price,
 BOUGHT, the advice text; only for caves you have entered).
-Arrows on that page jump to the next screen you have seen. Pause on the map = straight back to the
+Button 1 once more: that screen at full size (button 1 or 2 = back).
+Arrows on either page jump to the next screen you have seen. Pause on the map = straight back to the
 game. The map is saved with each save slot.
 
 Passwords work as before (passwords from the original game too).
