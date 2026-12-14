@@ -80,6 +80,8 @@ SLOT 2 $8000 $4000
 .DEFINE PlayerMenu_Item       $2168
 .DEFINE PlayerMenu_Search     $2839
 .DEFINE ItemActionTbl         $21FB   ; USE, EQUIP, DROP
+.DEFINE DrawFromBank27        $3A57   ; LABEL_3A57: as CopyToVramAnimated, the source in bank 27
+.DEFINE DrawFromBank27Now     $3A83   ; LABEL_3A83: the same without the frame waits
 .DEFINE GetPtrAndJump         $00E6
 .DEFINE CloseItemList         $3656
 .DEFINE CheckOptionSelect     $2D51
@@ -190,6 +192,7 @@ SLOT 2 $8000 $4000
 .DEFINE MENU_ROWS 13     ; 6 entries
 .DEFINE MENU_ROWS_FLY 15 ; with FLY
 .DEFINE MENU_W    9      ; tiles: the frame and 7 letters ("OPTIONS")
+.DEFINE MENU_W_SHORT 6   ; FULL WORDS off: the game's width
 .DEFINE OptRow   $DFC2   ; the window cursor's row on the page (OPT_PAGE = the PAGE row)
 .DEFINE OptBlink $DFC3   ; its blink counter
 .DEFINE RandomBattle $DFC4 ; 1 while a random battle is set up (EXPERIENCE / MESETA apply), else 0
@@ -263,6 +266,47 @@ SLOT 2 $8000 $4000
 .DEFINE FAR_PAD          32          ; AUTO BATTLE: the frame interrupt's pad read and menu cursor
 .DEFINE FAR_BATTLE_BEGIN 33          ; ... and a battle starts
 .DEFINE FAR_WALK_ANIM    34          ; WALK SPEED: the followers' animation (moved here: room in bank 1)
+.DEFINE FAR_MSG_OPEN     35          ; full names: the message box, 24 letters a line ...
+.DEFINE FAR_MSG_CLEAR    36
+.DEFINE FAR_MSG_SCROLL   37
+.DEFINE FAR_MSG_CLOSE    38
+.DEFINE FAR_ENEMY_NAME   39          ; ... a name inside a message (HL = its text, A = the most letters)
+.DEFINE FAR_ITEM_NAME    40
+.DEFINE FAR_LIST_DRAW    41          ; ... the item list
+.DEFINE FAR_LIST_CLOSE   42
+.DEFINE FAR_EQUIP        43          ; ... what a character wears (E = the character)
+.DEFINE FAR_EQUIP_CLOSE  44
+.DEFINE FAR_SHOP_SAVE    45          ; ... the shop's list
+.DEFINE FAR_SHOP_TOP     46
+.DEFINE FAR_SHOP_ROW     47          ; (B = the item, D = the tile row)
+.DEFINE FAR_SHOP_BOTTOM  48
+.DEFINE FAR_SHOP_CLOSE   49
+.DEFINE FAR_FOE_SAVE     50          ; ... the enemy's name in a battle
+.DEFINE FAR_FOE_DRAW     51
+.DEFINE FAR_FOE_CLOSE    52
+.DEFINE SetVramWrite     $0008       ; rst $08: DE = the VRAM write address
+.DEFINE NameTiles        $7D17       ; 2 tiles a character from $20: the row above, the letter
+.DEFINE Money            $C4E0
+.DEFINE EnemyId          $C2E6
+.DEFINE NameBuf          $DE96       ; a name inside a message (16 bytes; OptBuf's end: OPTIONS is closed)
+; The wider windows' backgrounds do not fit in work RAM: they go to the cartridge RAM the game leaves free
+; ($9800 and up: its save slots end at $97FF), through SramSave / SramLoad in the fixed bank.
+.DEFINE ListSave         $9800       ; 21 rows x 34
+.DEFINE EquipSave        $9AE0       ; 8 rows x 34
+.DEFINE ShopSave         $9C00       ; 8 rows x 44
+.DEFINE FoeSave          $9D80       ; 4 rows x 32
+.DEFINE LIST_ROWS        21
+.DEFINE EQUIP_ROWS       8
+.DEFINE SHOP_ROWS        8
+.DEFINE MSG_ROWS         6
+.DEFINE MSG_W            24
+.DEFINE NAME_LEN         15
+.DEFINE WORDS_BIT        $10         ; OptByte5: FULL WORDS. Clear = the game's own words and window sizes
+.DEFINE MenuShownW       $DFEE       ; the bytes per row of the player menu on screen
+.DEFINE MsgBuf           $DA18       ; what the message box covers: 312 bytes ($DA18-$DB4F)
+.DEFINE FOE_VRAM         $7800 + 8 * 2
+.DEFINE FOE_BYTES        32          ; columns 8-23
+.DEFINE FOE_END          24          ; the box's right edge (the enemies' HP starts there)
 .DEFINE ReadPad          $0339
 .DEFINE CursorFrame      $2E62
 .DEFINE BATTLE_BYTES 16              ; 8 tiles, 11 rows
@@ -314,9 +358,9 @@ MAP "-" = $EA
 .INCLUDE "moved.inc"
 
 .IFDEF HAS_FONT
-.DEFINE N_OPT     17                      ; options (PageStart: which page has which)
+.DEFINE N_OPT     18                      ; options (PageStart: which page has which)
 .ELSE
-.DEFINE N_OPT     16
+.DEFINE N_OPT     17
 .ENDIF
 .DEFINE OPT_FONT  15                      ; FONT's number in OptionTable
 
@@ -524,9 +568,205 @@ Stub_FrameEnd:                       ; a button down = AUTO BATTLE is taken over
     .DSB 5, $00
 @draw:
 .ENDS
-.ORGA $354D                          ; LABEL_352D: ld hl,Inventory
-.SECTION "hook_item_draw" OVERWRITE
-    ld hl, ViewIds
+.ORGA $34FC                          ; LABEL_34D5: the list's cursor (the wider list's first column)
+.SECTION "hook_item_cursor" OVERWRITE
+    call Stub_ListCursor
+.ENDS
+
+; --- full names: the item list, the equipment, the shop, the message box, the enemy --------------
+.ORGA $352D                          ; LABEL_352D: draw the list (LABEL_356B, its rows, has no caller left)
+.SECTION "hook_list_draw" OVERWRITE
+    ld a, FAR_LIST_DRAW
+    jp Stub_Far
+.ENDS
+.ORGA $3540                          ; the freed room of LABEL_352D / _356B
+.SECTION "stub_sram" OVERWRITE       ; HL = cartridge RAM, DE = VRAM, B rows of C bytes
+SramSave:
+    ld a, $08
+    ld ($FFFC), a
+    call CopyFromVram
+    jr SramDone
+SramLoad:
+    ld a, $08
+    ld ($FFFC), a
+    call CopyToVramAnimated
+SramDone:
+    ld a, $80
+    ld ($FFFC), a
+    ret
+NameCall:                            ; from Far_Call (bank 32): on to bank 33; Stub_Far puts the bank back
+    ld a, :NameDispatch
+    ld ($FFFF), a
+    ld a, c
+    jp NameDispatch
+; the constants that depend on FULL WORDS: the message's two lines, the two list cursors
+Stub_Line1:
+    ld de, $7CCE
+    ld bc, $1200
+    ld a, (OptByte5)
+    and WORDS_BIT
+    ret z
+    ld de, $7800 + 19 * 64 + 4 * 2
+    ld b, MSG_W
+    ret
+Stub_Line2:
+    ld de, $7D4E
+    ld bc, $1201
+    ld a, (OptByte5)
+    and WORDS_BIT
+    ret z
+    ld de, $7800 + 21 * 64 + 4 * 2
+    ld b, MSG_W
+    ret
+Stub_ListCursor:
+    ld hl, $796C
+    ld a, (OptByte5)
+    and WORDS_BIT
+    ret z
+    ld l, $5E
+    ret
+Stub_ShopCursor:
+    ld hl, $788C
+    ld a, (OptByte5)
+    and WORDS_BIT
+    ret z
+    ld l, $80
+    ret
+.ENDS
+.ORGA $3656                          ; CloseItemList
+.SECTION "hook_list_close" OVERWRITE
+    ld a, FAR_LIST_CLOSE
+    jp Stub_Far
+.ENDS
+.ORGA $3707                          ; LABEL_3707: A = the character, kept
+.SECTION "hook_equip" OVERWRITE
+    ld e, a
+    ld a, FAR_EQUIP
+    call Stub_Far
+    ld hl, $FFFF                     ; (the game leaves bank 2 here)
+    ld (hl), $02
+    ret
+.ENDS
+.ORGA $374D
+.SECTION "hook_equip_close" OVERWRITE
+    ld a, FAR_EQUIP_CLOSE
+    jp Stub_Far
+.ENDS
+.ORGA $38CD
+.SECTION "hook_shop_save" OVERWRITE
+    ld a, FAR_SHOP_SAVE
+    jp Stub_Far
+.ENDS
+.ORGA $38D9
+.SECTION "hook_shop_top" OVERWRITE
+    ld a, FAR_SHOP_TOP
+    call Stub_Far
+    jr @name_skip1
+    .DSB 5, $00
+@name_skip1:
+.ENDS
+.ORGA $3919
+.SECTION "hook_shop_bottom" OVERWRITE
+    ld a, FAR_SHOP_BOTTOM
+    call Stub_Far
+    .DSB 4, $00
+.ENDS
+.ORGA $3922
+.SECTION "hook_shop_cursor" OVERWRITE
+    call Stub_ShopCursor
+.ENDS
+.ORGA $393E                          ; a shop row, after rst $08 (HL = the item), C = the tile row
+.SECTION "hook_shop_row" OVERWRITE
+    ld d, c                          ; (DE is on the stack)
+    ld a, (hl)
+    or a
+    jr nz, +
+    ld c, a                          ; no item: no price either
++   ld b, a
+    ld a, FAR_SHOP_ROW
+    call Stub_Far
+    jr @name_end2
+    .DSB $3975 - $393E - 14, $00
+@name_end2:
+.ENDS
+.ORGA $3999
+.SECTION "hook_shop_close" OVERWRITE
+    ld a, FAR_SHOP_CLOSE
+    jp Stub_Far
+.ENDS
+.ORGA $31E1                          ; a message opens: save, draw the box (18 bytes)
+.SECTION "hook_msg_open" OVERWRITE
+    ld a, FAR_MSG_OPEN
+    call Stub_Far
+    jr @name_skip3
+    .DSB 11, $00
+@name_skip3:
+.ENDS
+.ORGA $31F4                          ; the text's first line: ld de,$7CCE ; ld bc,$1200
+.SECTION "hook_msg_line1" OVERWRITE
+    call Stub_Line1
+    nop
+    nop
+    nop
+.ENDS
+.ORGA $3220                          ; code $5F: the box again, empty
+.SECTION "hook_msg_clear" OVERWRITE
+    ld a, FAR_MSG_CLEAR
+    call Stub_Far
+    jr @name_skip4
+    .DSB 5, $00
+@name_skip4:
+.ENDS
+.ORGA $323A                          ; the second line: ld de,$7D4E ; ld bc,$1201
+.SECTION "hook_msg_line2" OVERWRITE
+    call Stub_Line2
+    nop
+    nop
+    nop
+.ENDS
+.ORGA $3267                          ; ld hl,CurrentBattle_EnemyName ; ld a,8
+.SECTION "hook_msg_enemy" OVERWRITE
+    ld a, FAR_ENEMY_NAME
+    call Stub_Far
+.ENDS
+.ORGA $3279                          ; ld a,(CurrentItem) ... ld a,8 (17 bytes)
+.SECTION "hook_msg_item" OVERWRITE
+    ld a, FAR_ITEM_NAME
+    call Stub_Far
+    jr @name_skip5
+    .DSB 10, $00
+@name_skip5:
+.ENDS
+.ORGA $3439                          ; LABEL_3439: scroll (twice per new line)
+.SECTION "hook_msg_scroll" OVERWRITE
+    ld a, FAR_MSG_SCROLL
+    jp Stub_Far
+.ENDS
+.ORGA $346C                          ; LABEL_3464, when a box is open
+.SECTION "hook_msg_close" OVERWRITE
+    ld a, FAR_MSG_CLOSE
+    jp Stub_Far
+.ENDS
+.ORGA $30ED                          ; save under the enemy's name and HP (24 bytes)
+.SECTION "hook_foe_save" OVERWRITE
+    ld a, FAR_FOE_SAVE
+    call Stub_Far
+    jr @name_skip6
+    .DSB 17, $00
+@name_skip6:
+.ENDS
+.ORGA $3105                          ; LABEL_3105: the name's window (34 bytes)
+.SECTION "hook_foe_draw" OVERWRITE
+    ld a, FAR_FOE_DRAW
+    call Stub_Far
+    jr @name_skip7
+    .DSB 27, $00
+@name_skip7:
+.ENDS
+.ORGA $31AF                          ; LABEL_319E's end: restore under the name
+.SECTION "hook_foe_close" OVERWRITE
+    ld a, FAR_FOE_CLOSE
+    jp Stub_Far
 .ENDS
 
 ; --- TELEPORT: the jump, and the two places where a visit is noted -----------------------------
@@ -1157,6 +1397,8 @@ Stub_Pay:
 Far_Call:
     cp FAR_PAD                       ; (every frame: first)
     jp z, Far_Pad
+    cp FAR_MSG_OPEN                  ; full names: bank 33
+    jp nc, NameCall
     cp FAR_BATTLE_BEGIN
     jp z, Far_BattleBegin
     cp FAR_WALK_ANIM
@@ -1228,6 +1470,8 @@ Far_Call:
     call MenuHeight                  ; open: B = rows, HL = picture
     ld a, b
     ld (MenuShown), a
+    ld a, c
+    ld (MenuShownW), a
     push hl
     call SaveUnderMenu               ; one row per frame, as the game's windows
     pop hl
@@ -1236,13 +1480,19 @@ Far_Call:
     ret
 @redraw:
     call MenuHeight
+    ld a, (MenuShownW)
+    cp c
+    jr nz, @resize
     ld a, (MenuShown)
     cp b
     jr z, +
-    push bc                          ; TELEPORT was switched: put the old background back, save the
-    push hl                          ; new size
+@resize:
+    push bc                          ; TELEPORT or FULL WORDS was switched: put the old background back,
+    push hl                          ; save the new size
+    ld a, (MenuShownW)
+    ld c, a
+    ld a, (MenuShown)
     ld b, a
-    ld c, MENU_W * 2
     ld hl, MenuBuf
     ld de, $7842
     call CopyToVramNow
@@ -1250,6 +1500,8 @@ Far_Call:
     pop bc
     ld a, b
     ld (MenuShown), a
+    ld a, c
+    ld (MenuShownW), a
     push bc
     push hl
     call SaveUnderMenu
@@ -1260,15 +1512,28 @@ Far_Call:
 @close:
     xor a                            ; (a PAUSE during the player menu is spent)
     ld (PauseReq), a
+    ld a, (MenuShownW)
+    ld c, a
     ld a, (MenuShown)
     ld b, a
-    ld c, MENU_W * 2
     ld hl, MenuBuf
     ld de, $7842
     call CopyToVramAnimated
     ret
 
 MenuHeight:                          ; B = the menu's rows, C = its bytes per row, HL = its picture
+    ld a, (OptByte5)
+    and WORDS_BIT
+    jr nz, @full
+    ld bc, MENU_ROWS << 8 | (MENU_W_SHORT * 2)
+    ld hl, MenuPictureShort
+    ld a, (OptByte5)
+    and $03
+    ret z
+    ld b, MENU_ROWS_FLY
+    ld hl, MenuPictureFlyShort
+    ret
+@full:
     ld bc, MENU_ROWS << 8 | (MENU_W * 2)
     ld hl, MenuPicture
     ld a, (OptByte5)
@@ -1816,16 +2081,17 @@ OptionTable:                         ; page 1: multipliers
     OPTION TxtDiag,    OptByte2, 6, $01, 2, ValNoYes
     OPTION TxtHover,   OptByte2, 7, $01, 2, ValNoYes
     OPTION TxtDoors,   OptByte4, 2, $01, 2, ValNoYes
+    OPTION TxtFixes,   OptByte2, 3, $01, 2, ValNoYes
+                                     ; page 5: text
 .IFDEF HAS_FONT
     OPTION TxtFont,    OptByte4, 0, $03, 3, ValFont, 8
 .ENDIF
-                                     ; page 5: fixes
-    OPTION TxtFixes,   OptByte2, 3, $01, 2, ValNoYes
+    OPTION TxtWords,   OptByte5, 4, $01, 2, ValNoYes
 
-PageStart:  .DB 0, 4, 8, 11, N_OPT - 1, N_OPT   ; the first option of each page, and the end of the last
-PageTitle:  .DW TxtMult, TxtTravel, TxtHelp, TxtExtras, TxtFixPage
-TxtFixPage: .DB 7
-            .ASC " FIXES "
+PageStart:  .DB 0, 4, 8, 11, 16, N_OPT   ; the first option of each page, and the end of the last
+PageTitle:  .DW TxtMult, TxtTravel, TxtHelp, TxtExtras, TxtTextPage
+TxtTextPage: .DB 6
+            .ASC " TEXT "
 TxtMult:    .DB 13                  ; in the top frame: length, text
             .ASC " MULTIPLIERS "
 TxtTravel:  .DB 8
@@ -1863,6 +2129,7 @@ TxtAuto:    .ASC "AUTO BATTLE       "
 TxtDiag:    .ASC "DIAGONAL WALKING  "
 TxtHover:   .ASC "HOVERCRAFT ON LAND"
 TxtFont:    .ASC "FONT              "
+TxtWords:   .ASC "FULL WORDS        "
 TxtTeleport: .ASC "TELEPORT          "
 ValTeleport: .ASC "     OFF", " VISITED", "     ALL"
 ValFont:    .ASC " DEFAULT", "PRISTINE", " POLARIS"
@@ -2857,6 +3124,8 @@ Far_MenuEnter:
     ld (PauseRow), a
     inc a
     ld (PauseMenu), a
+    ld a, MENU_W * 2
+    ld (MenuShownW), a
     ld a, PAUSE_ROWS
     ld (MenuShown), a                ; the game's close path puts this much back
     ld b, a
@@ -3272,9 +3541,15 @@ Far_BattleOpen:                      ; (the player menu's buffer: that menu is n
     call CopyFromVram
     call AutoOn                      ; (saved all the same: the close puts it back)
     ret nz
-    ld bc, BATTLE_ROWS << 8 | BATTLE_BYTES
-    ld hl, BattleMenuPic
     ld de, $7842
+    ld a, (OptByte5)
+    and WORDS_BIT
+    jr nz, +
+    ld bc, BATTLE_ROWS << 8 | 12
+    ld hl, OrigBattlePic
+    jp DrawFromBank27
++   ld bc, BATTLE_ROWS << 8 | BATTLE_BYTES
+    ld hl, BattleMenuPic
     call CopyToVramAnimated
     ret
 Far_BattleDraw:                      ; before each character's choice
@@ -3282,9 +3557,15 @@ Far_BattleDraw:                      ; before each character's choice
     ld (AutoMenu), a
     call AutoOn                      ; no command window while the party attacks by itself
     ret nz
-    ld bc, BATTLE_ROWS << 8 | BATTLE_BYTES
-    ld hl, BattleMenuPic
     ld de, $7842
+    ld a, (OptByte5)
+    and WORDS_BIT
+    jr nz, +
+    ld bc, BATTLE_ROWS << 8 | 12
+    ld hl, OrigBattlePic
+    jp DrawFromBank27Now
++   ld bc, BATTLE_ROWS << 8 | BATTLE_BYTES
+    ld hl, BattleMenuPic
     call CopyToVramNow
     ret
 
@@ -3412,39 +3693,61 @@ Far_SpellOpen:                       ; E = the list, B = how many spells it has
     add a, a
     inc a
     ld b, a                          ; B = rows from the list: the frame and two a spell
+    ld a, (OptByte5)
+    and WORDS_BIT
     ld hl, SpellPics
-    ld a, e
+    ld c, SPELL_BYTES
+    jr nz, +
+    ld hl, OrigSpellPics
+    ld c, 12
++   ld a, e
     or a
     jr z, +
-    ld de, SPELL_ROWS * SPELL_BYTES
+    push bc
+    push af                          ; the list
+    ld b, SPELL_ROWS                 ; DE = a list's bytes: SPELL_ROWS rows of C
+    ld de, 0
+-   ld a, e
+    add a, c
+    ld e, a
+    jr nc, ++
+    inc d
+++  djnz -
+    pop af
 -   add hl, de
     dec a
     jr nz, -
+    pop bc
 +   push bc
-    ld c, SPELL_BYTES
     ld de, SPELL_VRAM
-    call CopyToVramAnimated          ; DE: past the rows drawn
+    call DrawSpellRows               ; DE: past the rows drawn
     pop bc
     ld a, SPELL_ROWS
     sub b
     ret z
-    ld c, a                          ; C = rows left
-    ld hl, SpellBlank
-    push de
-    ld de, SPELL_BYTES
--   add hl, de
-    djnz -
-    pop de
-    ld b, c
-    ld c, SPELL_BYTES
-    call CopyToVramAnimated
-    ret
+    ld b, a                          ; B = rows left
+    ld a, (OptByte5)
+    and WORDS_BIT
+    ld hl, SpellBlank + SPELL_BYTES  ; a blank row (the picture's second)
+    jr nz, +
+    ld hl, OrigSpellBlank + 12
++   jr DrawSpellRows
 @empty:
-    ld bc, SPELL_ROWS << 8 | SPELL_BYTES
-    ld hl, SpellBlank
     ld de, SPELL_VRAM
+    ld a, (OptByte5)
+    and WORDS_BIT
+    ld hl, SpellBlank
+    ld bc, SPELL_ROWS << 8 | SPELL_BYTES
+    jr nz, DrawSpellRows
+    ld hl, OrigSpellBlank
+    ld c, 12
+DrawSpellRows:                       ; B rows of C bytes from HL: ours, or (off) the game's in bank 27
+    ld a, c
+    cp 12
+    jp z, DrawFromBank27
     call CopyToVramAnimated
     ret
+
 Far_SpellClose:
     ld bc, SPELL_ROWS << 8 | SPELL_BYTES
     ld hl, SpellBuf
@@ -3453,13 +3756,648 @@ Far_SpellClose:
     ret
 .ENDS
 
+; --- full words: the names, and the windows that show them -----------------------------------------
+; Two layouts: the game's own (FULL WORDS off: its 8-letter names, its window sizes) and the wider one.
+.DEFINE L_MSGV    0                  ; message box: VRAM, bytes per row, the first text line, letters a line
+.DEFINE L_MSGB    2
+.DEFINE L_TEXT    3
+.DEFINE L_MSGW    5
+.DEFINE L_MSGP    6                  ; its picture
+.DEFINE L_LISTV   8                  ; item list and equipment: VRAM, bytes per row, blanks before the money
+.DEFINE L_LISTB   10
+.DEFINE L_MONEY   11
+.DEFINE L_NAME    12                 ; letters of a name
+.DEFINE L_SIZE    13                 ; bytes of a name's record
+.DEFINE L_ITEMS   14                 ; the item names
+.DEFINE L_TOP     16                 ; the list's top, page and bottom rows
+.DEFINE L_PAGE    18
+.DEFINE L_BOTTOM  20
+.DEFINE L_SHOPV   22                 ; shop list: VRAM, bytes per row, top and bottom rows
+.DEFINE L_SHOPB   24
+.DEFINE L_STOP    25
+.DEFINE L_SBOT    27
+.DEFINE L_EQUIPV  29                 ; equipment: VRAM
+.DEFINE ItemNames $7DA3              ; the game's: 64 x 8 letters, in bank 1
+.DEFINE GameEnemyName $C2C8
+
+.BANK 33 SLOT 2
+.SECTION "far_names" FREE
+NameDispatch:                        ; A = FAR_* from FAR_MSG_OPEN up (from NameCall)
+    push ix
+    ld ix, LayoutShort
+    ld c, a
+    ld a, (OptByte5)
+    and WORDS_BIT
+    jr z, +
+    ld ix, LayoutFull
++   ld a, c
+    call @go
+    pop ix
+    ret
+@go:
+    cp FAR_SHOP_ROW
+    jp z, Far_ShopRow
+    cp FAR_MSG_OPEN
+    jp z, Far_MsgOpen
+    cp FAR_MSG_CLEAR
+    jp z, Far_MsgClear
+    cp FAR_MSG_SCROLL
+    jp z, Far_MsgScroll
+    cp FAR_MSG_CLOSE
+    jp z, Far_MsgClose
+    cp FAR_ENEMY_NAME
+    jp z, Far_EnemyName
+    cp FAR_ITEM_NAME
+    jp z, Far_ItemName
+    cp FAR_LIST_DRAW
+    jp z, Far_ListDraw
+    cp FAR_LIST_CLOSE
+    jp z, Far_ListClose
+    cp FAR_EQUIP
+    jp z, Far_Equip
+    cp FAR_EQUIP_CLOSE
+    jp z, Far_EquipClose
+    cp FAR_SHOP_SAVE
+    jp z, Far_ShopSave
+    cp FAR_SHOP_TOP
+    jp z, Far_ShopTop
+    cp FAR_SHOP_BOTTOM
+    jp z, Far_ShopBottom
+    cp FAR_SHOP_CLOSE
+    jp z, Far_ShopClose
+    cp FAR_FOE_SAVE
+    jp z, Far_FoeSave
+    cp FAR_FOE_DRAW
+    jp z, Far_FoeDraw
+    jp Far_FoeClose
+
+LayoutShort:
+    .DW $7800 + 18 * 64 + 6 * 2
+    .DB 40
+    .DW $7800 + 19 * 64 + 7 * 2
+    .DB 18
+    .DW NameMsgShort
+    .DW $7800 + 2 * 64 + 22 * 2
+    .DB 20, 0, 8, 8
+    .DW ItemNames, NameListTopShort, NameListPageShort, NameListBottomShort
+    .DW $7800 + 6 * 2
+    .DB 32
+    .DW NameShopTopShort, NameShopBottomShort
+    .DW $7800 + 10 * 64 + 6 * 2
+LayoutFull:
+    .DW $7800 + 18 * 64 + 3 * 2
+    .DB 52
+    .DW $7800 + 19 * 64 + 4 * 2
+    .DB 24
+    .DW NameMsgBox
+    .DW $7800 + 2 * 64 + 15 * 2
+    .DB 34, 7, NAME_LEN, 16
+    .DW LongItems, NameListTop, NameListPage, NameListBottom
+    .DW $7800
+    .DB 46
+    .DW NameShopTop, NameShopBottom
+    .DW $7800 + 10 * 64              ; column 0: its right frame meets the stats window at column 16
+
+; DE = (IX + o), HL = (IX + o)
+.MACRO LDE ARGS o
+    ld e, (ix+o)
+    ld d, (ix+o+1)
+.ENDM
+.MACRO LHL ARGS o
+    ld l, (ix+o)
+    ld h, (ix+o+1)
+.ENDM
+
+MsgRows:                             ; -> B rows, C bytes, DE = the box
+    ld b, MSG_ROWS
+    ld c, (ix+L_MSGB)
+    LDE L_MSGV
+    ret
+
+Far_MsgOpen:
+    push hl                          ; the message
+    call MsgRows
+    ld hl, MsgBuf
+    call CopyFromVram
+    call MsgRows
+    LHL L_MSGP
+    call CopyToVramAnimated
+    pop hl
+    ret
+
+Far_MsgClear:                        ; at once, without frame waits
+    push hl
+    call MsgRows
+    LHL L_MSGP
+    di
+-   push bc
+    rst SetVramWrite
+    ld b, c
+    ld c, $BE
+--  outi
+    jp nz, --
+    ex de, hl
+    ld bc, $0040
+    add hl, bc
+    ex de, hl
+    pop bc
+    djnz -
+    ei
+    pop hl
+    ret
+
+Far_MsgClose:
+    call MsgRows
+    ld hl, MsgBuf
+    jp CopyToVramAnimated
+
+; the text one row up (LABEL_3439, which a new line calls twice: rows 20-22 to 19-21, a blank row 22, a
+; short wait), VRAM to VRAM
+Far_MsgScroll:
+    LDE L_TEXT                       ; DE = write
+    ld hl, 64 - $4000                ; HL = read: the row below, as a read address
+    add hl, de
+    ld c, 3
+@row:
+    ld b, (ix+L_MSGW)
+    sla b
+    di
+@byte:
+    ld a, l
+    out ($BF), a
+    ld a, h
+    out ($BF), a
+    push af
+    pop af
+    in a, ($BE)
+    push af
+    ld a, e
+    out ($BF), a
+    ld a, d
+    out ($BF), a
+    pop af
+    out ($BE), a
+    inc hl
+    inc de
+    djnz @byte
+    ei
+    push bc
+    ld a, (ix+L_MSGW)                ; 64 - 2 * the width, to the next row
+    add a, a
+    neg
+    add a, 64
+    ld c, a
+    ld b, 0
+    add hl, bc
+    ex de, hl
+    add hl, bc
+    ex de, hl
+    pop bc
+    dec c
+    jr nz, @row
+    di
+    rst SetVramWrite                 ; DE = row 22
+    ld b, (ix+L_MSGW)
+-   ld a, $C0
+    out ($BE), a
+    push af
+    pop af
+    ld a, $10
+    out ($BE), a
+    push af
+    pop af
+    djnz -
+    ei
+    ld b, 4
+-   ld a, $0A
+    call WaitForVInt
+    djnz -
+    ret
+
+; a name inside a message: HL = its text, A = the most letters. A long one is copied to RAM (the
+; message's bank is in slot 2 while it is printed)
+Far_EnemyName:
+    ld hl, GameEnemyName
+    ld a, (OptByte5)
+    and WORDS_BIT
+    ld a, 8
+    ret z
+    push bc
+    push de
+    call EnemyRecord
+    jr +
+Far_ItemName:
+    push bc
+    push de
+    ld a, (CurrentItem)
+    LHL L_ITEMS
+    call NameRecord
+    ld a, (OptByte5)
+    and WORDS_BIT
+    jr nz, +
+    ld a, 8                          ; the game's, in bank 1
+    jr ++
++   ld de, NameBuf
+    ld bc, 16
+    ldir
+    ld hl, NameBuf
+    ld a, 16
+++  pop de
+    pop bc
+    ret
+
+EnemyRecord:                         ; HL = the enemy's name, FULL WORDS
+    ld a, (EnemyId)
+    and $7F
+    ld hl, LongEnemies
+    ; fall through
+NameRecord:                          ; HL = a name table, A = the id -> HL = its record (L_SIZE bytes)
+    push de
+    ex de, hl
+    ld l, a
+    ld h, 0
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    bit 4, (ix+L_SIZE)
+    jr z, +
+    add hl, hl
++   add hl, de
+    pop de
+    ret
+
+; B characters of the name at HL (blanks after its end) in tile row C (0 above, 1 the letters) to the
+; VRAM address already set; A, B, HL, flags
+PutName:
+    ld a, (hl)
+    cp $65
+    jr z, @blank
+    inc hl
+    jr +
+@blank:
+    ld a, $20
++   push hl
+    push de
+    sub $20
+    add a, a
+    add a, c
+    ld e, a
+    ld d, 0
+    ld hl, NameTiles
+    add hl, de
+    ld a, (hl)
+    out ($BE), a
+    pop de
+    pop hl
+    push af
+    pop af
+    ld a, $10
+    out ($BE), a
+    push af
+    pop af
+    djnz PutName
+    ret
+
+PutWord:                             ; HL = a name-table word -> VRAM
+    ld a, l
+    out ($BE), a
+    push af
+    pop af
+    ld a, h
+    out ($BE), a
+    push af
+    pop af
+    ret
+
+PutMoney:                            ; HL in 5 cells, blanks before it (as the game's money)
+    ld c, 0                          ; a digit was shown
+    ld de, -10000
+    call @digit
+    ld de, -1000
+    call @digit
+    ld de, -100
+    call @digit
+    ld de, -10
+    call @digit
+    ld a, l
+    jr @show
+@digit:
+    ld a, -1
+-   inc a
+    add hl, de
+    jr c, -
+    sbc hl, de                       ; (carry is clear)
+    or a
+    jr nz, @show
+    or c
+    jr nz, @zero
+    push hl
+    ld hl, $10C0
+    call PutWord
+    pop hl
+    ret
+@zero:
+    xor a
+@show:
+    add a, $C1
+    ld c, 1
+    push hl
+    ld h, $10
+    ld l, a
+    call PutWord
+    pop hl
+    ret
+
+NextRow:                             ; DE + 64
+    push hl
+    ld hl, $0040
+    add hl, de
+    ex de, hl
+    pop hl
+    ret
+
+ListRow1:                            ; one row of a list's frame: HL = picture, DE = VRAM (-> next row)
+    ld b, 1
+    ld c, (ix+L_LISTB)
+    jp CopyToVramAnimated
+
+; one tile row of a list: the left frame, the item (HL = its id), the right frame. C = the tile row,
+; DE = VRAM (-> the next row). Keeps HL, BC.
+ItemRow:
+    push bc
+    push hl
+    di
+    push de
+    rst SetVramWrite
+    push hl
+    ld hl, $11F3
+    call PutWord
+    pop hl
+    ld a, (hl)
+    LHL L_ITEMS
+    call NameRecord
+    ld b, (ix+L_NAME)
+    call PutName
+    ld hl, $13F3
+    call PutWord
+    pop de
+    call NextRow
+    ei
+    ld a, $0A
+    call WaitForVInt
+    pop hl
+    pop bc
+    ret
+
+Far_ListDraw:                        ; LABEL_352D (the list opens, or turns a page)
+    LDE L_LISTV
+    LHL L_TOP
+    call ListRow1
+    di                               ; the money's row
+    push de
+    rst SetVramWrite
+    ld hl, $11F3
+    call PutWord
+    ld hl, $10D7                     ; MST
+    call PutWord
+    ld hl, $10DD
+    call PutWord
+    ld hl, $10DE
+    call PutWord
+    ld a, (ix+L_MONEY)
+    or a
+    jr z, +
+    ld b, a
+-   ld hl, $10C0
+    call PutWord
+    djnz -
++   ld hl, (Money)
+    call PutMoney
+    ld hl, $13F3
+    call PutWord
+    pop de
+    call NextRow
+    ei
+    ld a, $0A
+    call WaitForVInt
+    ld a, (InventoryCount)
+    cp 9
+    jr c, +
+    LHL L_PAGE
+    ld b, 2
+    ld c, (ix+L_LISTB)
+    call CopyToVramAnimated
++   ld a, ($C299)
+    ld hl, ViewIds
+    add a, l
+    ld l, a
+    ld b, 8
+-   ld c, 0
+    call ItemRow
+    ld c, 1
+    call ItemRow
+    inc hl
+    djnz -
+    LHL L_BOTTOM
+    jp ListRow1
+
+Far_ListClose:
+    ld hl, ListSave
+    LDE L_LISTV
+    ld b, LIST_ROWS
+    ld c, (ix+L_LISTB)
+    jp SramLoad
+
+Far_Equip:                           ; LABEL_3707, E = the character; returns A = E
+    push de
+    ld hl, EquipSave
+    LDE L_EQUIPV
+    ld b, EQUIP_ROWS
+    ld c, (ix+L_LISTB)
+    call SramSave
+    LHL L_TOP
+    LDE L_EQUIPV
+    call ListRow1
+    pop bc
+    push bc                          ; C = the character
+    ld a, c
+    add a, a
+    add a, a
+    add a, a
+    add a, a
+    ld hl, $C40A                     ; its weapon, armor, shield
+    add a, l
+    ld l, a
+    ld b, 3
+-   ld c, 0
+    call ItemRow
+    ld c, 1
+    call ItemRow
+    inc hl
+    djnz -
+    LHL L_BOTTOM
+    call ListRow1
+    pop de
+    ld a, e
+    ret
+
+Far_EquipClose:
+    ld hl, EquipSave
+    LDE L_EQUIPV
+    ld b, EQUIP_ROWS
+    ld c, (ix+L_LISTB)
+    jp SramLoad
+
+ShopRegion:                          ; -> HL, DE, BC of the shop's background
+    ld hl, ShopSave
+    LDE L_SHOPV
+    ld b, SHOP_ROWS
+    ld c, (ix+L_SHOPB)
+    ret
+
+Far_ShopSave:
+    call ShopRegion
+    jp SramSave
+
+Far_ShopClose:
+    call ShopRegion
+    jp SramLoad
+
+Far_ShopTop:
+    LDE L_SHOPV
+    LHL L_STOP
+    ld b, 1
+    ld c, (ix+L_SHOPB)
+    jp CopyToVramAnimated            ; DE -> the first item's row
+
+; B = the item, D = the tile row, the VRAM address set (the caller's rst $08), interrupts off: the left
+; frame and the name; the price follows.
+Far_ShopRow:
+    push hl
+    push bc
+    ld c, d
+    ld hl, $11F3
+    call PutWord
+    ld a, b
+    LHL L_ITEMS
+    call NameRecord
+    ld b, (ix+L_NAME)
+    call PutName
+    pop bc
+    pop hl
+    ret
+
+Far_ShopBottom:                      ; DE = the row after the last item
+    LHL L_SBOT
+    ld b, 1
+    ld c, (ix+L_SHOPB)
+    jp CopyToVramAnimated
+
+; the enemy's name, top of the screen: 10 tiles as the game's, wider when the name needs it, the right
+; edge where it was
+Far_FoeSave:                         ; LABEL_30ED: what the name and the enemies' HP cover
+    ld hl, FoeSave
+    ld de, FOE_VRAM
+    ld bc, 4 << 8 | FOE_BYTES
+    call SramSave
+    ld bc, 10 << 8 | 16
+    ld de, $7830
+    ld hl, $D978
+    jp CopyFromVram
+
+Far_FoeClose:                        ; LABEL_319E's end
+    ld hl, FoeSave
+    ld de, FOE_VRAM
+    ld bc, 4 << 8 | FOE_BYTES
+    jp SramLoad
+
+Far_FoeDraw:                         ; LABEL_3105
+    ld hl, GameEnemyName
+    ld a, (OptByte5)
+    and WORDS_BIT
+    call nz, EnemyRecord
+    push hl
+    ld b, (ix+L_NAME)
+    ld c, 0                          ; C = the name's length
+-   ld a, (hl)
+    cp $65
+    jr z, +
+    inc hl
+    inc c
+    djnz -
++   ld a, c
+    cp 8
+    jr nc, +
+    ld c, 8
++   ld a, FOE_END - 2                ; the left frame's column
+    sub c
+    add a, a
+    ld e, a
+    ld d, $78
+    pop hl                           ; HL = the name, DE = VRAM, C = the letters inside the frame
+    push hl
+    ld hl, $11F1                     ; the top: corner, edge, corner
+    call FoeEdge
+    pop hl
+    ld b, 0
+    call FoeText
+    ld b, 1
+    call FoeText
+    ld hl, $15F1
+    ; fall through
+; a frame row from the left corner HL: C edge tiles (the corner's + 1), the right corner (mirrored)
+FoeEdge:
+    di
+    push de
+    rst SetVramWrite
+    call PutWord
+    inc l
+    ld b, c
+-   call PutWord
+    djnz -
+    dec l
+    set 1, h
+    call PutWord
+    jr FoeNext
+
+FoeText:                             ; B = the tile row
+    di
+    push de
+    rst SetVramWrite
+    push hl
+    push bc
+    ld a, b                          ; (rst $08 uses A)
+    ld b, c
+    ld c, a
+    push hl
+    ld hl, $11F3
+    call PutWord
+    pop hl
+    call PutName
+    ld hl, $13F3
+    call PutWord
+    pop bc
+    pop hl
+FoeNext:
+    pop de
+    call NextRow
+    ei
+    ret
+.ENDS
+.BANK 32 SLOT 2
+
 ; --- ITEM SORT -------------------------------------------------------------------------------------
 .SECTION "far_items" FREE
 Far_ItemOpen:
-    ld hl, $DC04                     ; what LABEL_3521 did
-    ld de, $78AC
-    ld bc, $1514
-    call CopyFromVram
+    ld hl, ListSave                  ; what LABEL_3521 did, the wider list
+    ld de, $7800 + 2 * 64 + 22 * 2
+    ld bc, LIST_ROWS << 8 | 20
+    ld a, (OptByte5)
+    and WORDS_BIT
+    jr z, +
+    ld de, $7800 + 2 * 64 + 15 * 2
+    ld c, 34
++   call SramSave
     ; fall through
 BuildView:
     ld hl, Inventory
@@ -3474,6 +4412,10 @@ BuildView:
     cp SORT_TYPE
     jr z, +
     ld ix, RankName
+    ld a, (OptByte5)
+    and WORDS_BIT
+    jr z, +
+    ld ix, RankNameFull
 +   ld b, 1                          ; insertion sort: B = the entry to place
 @next:
     ld a, (InventoryCount)
@@ -3548,7 +4490,11 @@ Far_ItemPick:                        ; L = the row on the page; returns A = the 
 Far_ItemBox:
     ld b, ITEM_ROWS
     ld hl, ItemBox
-    call ShowBox
+    ld a, (OptByte5)
+    and WORDS_BIT
+    jr nz, +
+    ld hl, ItemBoxShort
++   call ShowBox
     ld a, 3
     ld (OptionTotal), a
     call CheckOptionSelect
@@ -3561,7 +4507,11 @@ Far_ItemBox:
     call Far_ItemClose
     ld b, SORT_ROWS
     ld hl, SortBox
-    call ShowBox
+    ld a, (OptByte5)
+    and WORDS_BIT
+    jr nz, +
+    ld hl, SortBoxShort
++   call ShowBox
     ld a, 2
     ld (OptionTotal), a
     ld a, (OptByte5)                 ; the cursor starts on the choice in force: TYPE, NAME, OFF
@@ -3600,26 +4550,35 @@ Far_ItemBox:
 ShowBox:                             ; B rows, HL = the picture: save what it covers, draw it
     push hl
     push bc
-    ld c, ITEM_BYTES
+    call BoxPlace
     ld hl, ActBuf
-    ld de, ITEM_VRAM
     call CopyFromVram
     pop bc
     pop hl
-    ld c, ITEM_BYTES
-    ld de, ITEM_VRAM
+    call BoxPlace
     call CopyToVramAnimated
-    ld hl, ITEM_VRAM + 64            ; the cursor: on the frame, beside the first word
+    call BoxPlace
+    ld hl, 64                        ; the cursor: on the frame, beside the first word
+    add hl, de
     ld (CursorPos), hl
     ret
 
 Far_ItemClose:
     ld b, ITEM_ROWS
 HideBox:                             ; B rows back
-    ld c, ITEM_BYTES
+    call BoxPlace
     ld hl, ActBuf
-    ld de, ITEM_VRAM
     call CopyToVramAnimated
+    ret
+
+BoxPlace:                            ; -> DE = the box's VRAM, C = its bytes per row (the game's when off)
+    ld de, ITEM_VRAM
+    ld c, ITEM_BYTES
+    ld a, (OptByte5)
+    and WORDS_BIT
+    ret nz
+    ld de, ITEM_VRAM + 2
+    ld c, 12
     ret
 .ENDS
 

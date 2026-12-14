@@ -80,7 +80,7 @@ Page 4 (game-unique rows and fixes):
 | Golden Axe Warrior | sword width, crystal return |
 | Golvellius | text fixes, map fixes, sword hit fix, sword reach, easy cave entry, cave down speed, Dina's payout |
 | Miracle Warriors | auto battle |
-| Phantasy Star | auto battle, diagonal walking, hovercraft on land, auto unlock doors, font; bug fixes on a fifth page (the window holds 5 rows) |
+| Phantasy Star | auto battle, diagonal walking, hovercraft on land, auto unlock doors, bug fixes; font and full words on a fifth page, TEXT (the window holds 5 rows) |
 
 - MONEY is horns (GAW), gold drops (Golvellius), meseta (PS). FREE SHOPS covers the same currencies.
 - MW keeps its two currencies apart: GUILDERS and FANGS instead of MONEY; FREE SHOPS (guilders) and FREE
@@ -130,3 +130,9 @@ Built in PS Plus (`Patches/sms/PhantasyStar/RESEARCH.md`).
 ## Order
 
 Phantasy Star Plus first (its menu exists), then Golvellius Plus, then research for MW and GAW.
+
+## SET DEFAULTS (decided 2026-12-14, not built)
+
+Every game's OPTIONS window: START there asks "SET DEFAULTS?" YES / NO (user's choice). START then no longer closes
+that window (button 1 does); elsewhere START is unchanged. Phantasy Star, Golvellius, Miracle Warriors; Golden Axe
+Warrior with its OPTIONS.

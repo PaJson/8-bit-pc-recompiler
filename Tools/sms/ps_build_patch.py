@@ -97,9 +97,8 @@ ROM, the Sega mapper and battery RAM).
 
 WHAT IS NEW
 -----------
-The player menu is in full words (STATS MAGIC ITEMS SEARCH SAVE OPTIONS). ITEMS: the box USE / EQUIP / DROP
-also has SORT: the list by TYPE (key items first), by NAME, or OFF (the order you got them in).
-The battle menu and the spell lists are in full words too (ATTACK, MAGIC, THUNDER, PROTECT, TELEPATHY).
+The player menu has an OPTIONS entry. ITEMS: the box USE / EQUIP / DROP also has SORT: the list by TYPE (key
+items first), by NAME, or OFF (the order you got them in).
 PAUSE on a map or in a dungeon opens a menu: STATS (a box for each character: level, HP, MP, EXP and the
 EXP left to the next level) and OPTIONS. PAUSE again goes straight back to the game. Elsewhere PAUSE pauses
 as before (in battles: see AUTO BATTLE).
@@ -125,9 +124,11 @@ before, button 1 closes. Each save slot keeps its own settings.
     DIAGONAL WALKING      two directions held walk a staircase of cells
     HOVERCRAFT ON LAND    the hovercraft also drives on land
     AUTO UNLOCK DOORS     a button facing a locked door opens it with the DUNGNKEY or MIRCLKEY you carry
-    FONT                  PRISTINE or POLARIS: the game's text in another font (capitals and digits)
-  FIXES
     BUG FIXES             two soft locks of the original game (the Air Castle, the ship)
+  TEXT
+    FONT                  PRISTINE or POLARIS: the game's text in another font (capitals and digits)
+    FULL WORDS            names spelled out (LACONIAN SHIELD, GREAT SCORPION, ATTACK, MAGIC ...), with wider
+                          windows and 24 letters a line in the message box
 
 Always: a character gets every level earned in a battle, not only one.
 
@@ -227,23 +228,105 @@ def menu_inc(src):
     # with TELEPORT on: a seventh entry, FLY, before the bottom frame
     out.append('MenuPictureFly:')
     out += ['    .DB ' + ','.join('$%02X' % v for v in r) for r in pic[:-1] + [wide(blank, space), wide(side, word_tiles('FLY')), pic[-1]]]
+    def narrow(row, w):              # the game's width: its frame, 4 cells
+        return row[:2] + (word_tiles(w)[:8] if w is not None else row[2:10]) + row[10:]
+    short = [top]
+    for i, w in enumerate(('STAS', 'MAGC', 'ITEM', 'SRCH', 'SAVE', 'OPTN')):
+        if i: short.append(blank)
+        short.append(narrow(side, w))
+    short.append(bot)
+    assert len(short) == 13
+    out.append('MenuPictureShort:')
+    out += ['    .DB ' + ','.join('$%02X' % v for v in r) for r in short]
+    out.append('MenuPictureFlyShort:')
+    out += ['    .DB ' + ','.join('$%02X' % v for v in r) for r in short[:-1] + [blank, narrow(side, 'FLY'), bot]]
     out.append('PausePicture:                      ; the Pause menu: STATS, OPTIONS')
     out += ['    .DB ' + ','.join('$%02X' % v for v in r) for r in [pic[0], wide(side, word_tiles('STATS')), wide(blank, space), wide(side, word_tiles('OPTIONS')), pic[-1]]]
     out.append('.ENDS')
     return '\n'.join(out) + '\n'
 
 
-# ITEM SORT: the item names in the order of their ids $01-$40 (NAME sorts by them), and TYPE's groups.
+# Item and enemy names in full words, in the order of the game's ids (items $01-$40, enemies $01-$4A). The
+# game's own are 8 letters; ITEM SORT's NAME order follows these.
+NAME_LEN = 15
 ITEM_NAMES = [n.strip() for n in (
+    'Wood Cane,Short Sword,Iron Sword,Wand,Iron Fang,Iron Axe,Titanium Sword,Ceramic Sword,Needle Gun,Silver Fang,'
+    'Heat Gun,Light Saber,Laser Gun,Laconian Sword,Laconian Axe,Leather Armor,White Mantle,Light Suit,Iron Armor,'
+    'Thick Fur,Zirconium Armor,Diamond Armor,Laconian Armor,Frad Mantle,Leather Shield,Bronze Shield,Iron Shield,'
+    'Ceramic Shield,Glove,Laser Shield,Mirror Shield,Laconian Shield,Landrover,Hovercraft,Ice Digger,Cola,Burger,'
+    'Flute,Flash,Escaper,Transer,Magic Hat,Alsulin,Polymaterial,Dungeon Key,Sphere,Torch,Prism,Nuts,Hapsby,'
+    'Road Pass,Passport,Compass,Cake,Letter,Laconian Pot,Magic Lamp,Amber Eye,Gas Shield,Crystal,Master System,'
+    'Miracle Key,Zillion,Secrets'
+).split(',')]
+ENEMY_NAMES = [n.strip() for n in (
+    'Sworm,Green Slime,Wing Eye,Maneater,Scorpion,Great Scorpion,Blue Slime,Normal Farmer,Owl Bear,Dead Tree,'
+    'Scorpius,Evil Farmer,Giant Fly,Crawler,Barbarian,Goldlens,Red Slime,Werebat,Big Club,Fishman,Evil Dead,'
+    'Tarantula,Manticore,Skeleton,Ant Lion,Marman,Dezorian,Leech,Vampire,Elephant,Ghoul,Shellfish,Executer,Wight,'
+    'Skull-En,Ammonite,Sphinx,Serpent,Sandworm,Lich,Octopus,Stalker,Evil Head,Zombie,Battalion,Robot Cop,Sorcerer,'
+    'Nessie,Tarzimal,Golem,Androcop,Tentacle,Giant,Wyvern,Reaper,Magician,Horseman,Frostman,Amundsen,Red Dragon,'
+    'Green Dragon,Shadow,Mammoth,Centaur,Marauder,Titan,Medusa,White Dragon,Blue Dragon,Gold Dragon,Dr. Mad,'
+    'Lassic,Dark Falz,Succubus'
+).split(',')]
+GAME_NAMES = (        # the game's own item names: what NAME sorts by with FULL WORDS off
     'WOODCANE,SHT. SWD,IRN. SWD,WAND,IRN.FANG,IRN. AXE,TIT. SWD,CRC. SWD,NEEDLGUN,SIL.FANG,HEAT.GUN,LGT.SABR,'
     'LASR.GUN,LAC. SWD,LAC. AXE,LTH.ARMR,WHT.MANT,LGT.SUIT,IRN.ARMR,THCK.FUR,ZIR.ARMR,DMD.ARMR,LAC.ARMR,FRD.MANT,'
     'LTH. SLD,BRNZ.SLD,IRN. SLD,CRC. SLD,GLOVE,LASR.SLD,MIRR.SLD,LAC. SLD,LANDROVR,HOVRCRFT,ICE DIGR,COLA,BURGER,'
     'FLUTE,FLASH,ESCAPER,TRANSER,MAGC HAT,ALSULIN,POLYMTRL,DUGN KEY,SPHERE,TORCH,PRISM,NUTS,HAPSBY,ROADPASS,'
     'PASSPORT,COMPASS,CAKE,LETTER,LAC. POT,MAG.LAMP,AMBR EYE,GAS. SLD,CRYSTAL,M SYSTEM,MRCL KEY,ZILLION,SECRETS'
-).split(',')]
+).split(',')
 ITEM_GROUPS = [(0x2B, 0x40), (0x24, 0x2A), (0x21, 0x23), (0x01, 0x0F), (0x10, 0x18), (0x19, 0x20)]  # key items,
 #   usable ones, vehicles, weapons, armour, shields
 ITEM_PIC = 27 * 0x4000 + 0x3C0F     # the USE / EQP / DRP box: 7 rows of 5 tiles
+
+
+def text_record(name):
+    """16 bytes: the name in capitals (the game's fonts have no lowercase), the text's end code $65"""
+    b = name.upper().encode('ascii')
+    assert len(b) <= NAME_LEN and all(c in b'ABCDEFGHIJKLMNOPQRSTUVWXYZ .-' for c in b), name
+    return (b + b'\x65').ljust(16, b' ')
+
+
+def bank27(src, addr, rows, width):
+    o = 27 * 0x4000 + addr - 0x8000
+    return [src[o + width * y:o + width * (y + 1)] for y in range(rows)]
+
+
+def window_row(row, inner, fill=None):
+    """a window row (name-table words, frame at both ends) with `inner` cells between the frames; fill =
+    None repeats the first inner cell, else the row keeps its cells and is padded with this one"""
+    body = row[2:-2]
+    body = body[:2] * inner if fill is None else (body + fill * inner)[:2 * inner]
+    return row[:2] + body + row[-2:]
+
+
+def names_inc(src):
+    """the long names and the wider windows that show them (from the ROM's own window pictures)"""
+    assert len(ITEM_NAMES) == 0x40 and len(ENEMY_NAMES) == 74
+    msg = bank27(src, 0xB5EF, 6, 40)
+    top, = bank27(src, 0xBACF, 1, 20)
+    bottom, = bank27(src, 0xBAE3, 1, 20)
+    page = bank27(src, 0xBAF7, 2, 20)
+    shop_top, = bank27(src, 0xBD23, 1, 32)
+    shop_bottom, = bank27(src, 0xBD43, 1, 32)
+    for row in (msg[0], top, shop_top):
+        if row[0] != 0xF1: raise SystemExit('name windows: unexpected tiles')
+    blank = bytes([0xC0, 0x10])
+    pictures = [('NameMsgShort', msg), ('NameListTopShort', [top]), ('NameListPageShort', page),
+                ('NameListBottomShort', [bottom]), ('NameShopTopShort', [shop_top]),
+                ('NameShopBottomShort', [shop_bottom]),
+                ('NameMsgBox', [window_row(r, 24) for r in msg]),
+                ('NameListTop', [window_row(top, 15)]),
+                ('NameListPage', [window_row(r, 15, blank) for r in page]),
+                ('NameListBottom', [window_row(bottom, 15)]),
+                ('NameShopTop', [window_row(shop_top, 21)]),
+                ('NameShopBottom', [window_row(shop_bottom, 21)])]
+    out = []
+    records = [('LongItems', [''] + ITEM_NAMES), ('LongEnemies', [''] + ENEMY_NAMES)]
+    for label, data in [(l, [text_record(n) for n in names]) for l, names in records] + pictures:
+        out += ['.BANK 33 SLOT 2', '.SECTION "%s" FREE' % label, '%s:' % label]
+        out += ['    .DB ' + ','.join('$%02X' % v for v in r) for r in data]
+        out.append('.ENDS')
+    return '\n'.join(out) + '\n'
 
 
 def item_inc(src):
@@ -266,9 +349,10 @@ def item_inc(src):
             pic.append(word(w))
         return pic + [edge(bot)]
     by_type = [i for a, b in ITEM_GROUPS for i in range(a, b + 1)]
-    by_name = sorted(range(1, 0x41), key=lambda i: ITEM_NAMES[i - 1])
+    by_name = sorted(range(1, 0x41), key=lambda i: GAME_NAMES[i - 1])
     out = []
-    for label, order in (('RankType', by_type), ('RankName', by_name)):
+    full_order = sorted(range(1, 0x41), key=lambda i: ITEM_NAMES[i - 1].upper())
+    for label, order in (('RankType', by_type), ('RankName', by_name), ('RankNameFull', full_order)):
         assert sorted(order) == list(range(1, 0x41))
         rank = [0] * 0x41
         for n, i in enumerate(order): rank[i] = n + 1
@@ -277,6 +361,17 @@ def item_inc(src):
     for label, words in (('ItemBox', ['USE', 'EQUIP', 'DROP', 'SORT']), ('SortBox', ['TYPE', 'NAME', 'OFF'])):
         out += ['.BANK 32 SLOT 2', '.SECTION "%s" FREE' % label, '%s:' % label]
         out += ['    .DB ' + ','.join('$%02X' % v for v in r) for r in box(words)]
+        out.append('.ENDS')
+    # FULL WORDS off: the game's words, 4 cells (its box, one wider for SORT)
+    for label, words in (('ItemBoxShort', ['USE', 'EQP', 'DRP', 'SORT']), ('SortBoxShort', ['TYPE', 'NAME', 'OFF'])):
+        row = lambda r, w=None: r[:2] + (word_tiles(w)[:8] if w is not None else r[2:4] * 4) + r[8:]
+        pic = [row(top)]
+        for i, w in enumerate(words):
+            if i: pic.append(row(blank, ''))
+            pic.append(row(side, w))
+        pic.append(row(bot))
+        out += ['.BANK 32 SLOT 2', '.SECTION "%s" FREE' % label, '%s:' % label]
+        out += ['    .DB ' + ','.join('$%02X' % v for v in r) for r in pic]
         out.append('.ENDS')
     return '\n'.join(out) + '\n'
 
@@ -309,6 +404,9 @@ def words_inc(src):
         for y in range(rows):
             out.append('    .DB ' + ','.join('$%02X' % v for v in widen(bytes(src[o + 12 * y:o + 12 * y + 12]), inner)))
         out.append('.ENDS')
+    for label, o in (('OrigBattlePic', BATTLE_PIC), ('OrigSpellPics', SPELL_PICS),
+                     ('OrigSpellBlank', SPELL_PICS + 72 * 12)):
+        out.append('.DEFINE %s $%04X' % (label, o - 27 * 0x4000 + 0x8000))
     picture('BattleMenuPic', BATTLE_PIC, 11, 6)
     picture('SpellPics', SPELL_PICS, 72, 9)         # one block: list n at 12 * 22 * n
     picture('SpellBlank', SPELL_PICS + 72 * 12, 12, 9)
@@ -496,7 +594,7 @@ def main(argv):
     wla, link = ensure_wla()
     os.makedirs(OUT_DIR, exist_ok=True)
     open(os.path.join(OUT_DIR, 'background.sms'), 'wb').write(src + b'\xFF' * (SIZE - len(src)))
-    open(os.path.join(OUT_DIR, 'moved.inc'), 'w').write(moved_inc(src) + menu_inc(src) + font_inc(src) + teleport_inc(src) + item_inc(src) + words_inc(src) + stats_inc(src))
+    open(os.path.join(OUT_DIR, 'moved.inc'), 'w').write(moved_inc(src) + menu_inc(src) + font_inc(src) + teleport_inc(src) + item_inc(src) + words_inc(src) + stats_inc(src) + names_inc(src))
     shutil.copyfile(os.path.join(SRC_DIR, ASM), os.path.join(OUT_DIR, ASM))
     run([wla, '-o', 'psplus.o', ASM], cwd=OUT_DIR)
     open(os.path.join(OUT_DIR, 'link.txt'), 'w').write('[objects]\npsplus.o\n')

@@ -476,3 +476,20 @@ A SORT entry in the box for a chosen item; `$C4EF` bits 2-3 = 0 (OFF), 1 (TYPE),
   does not fit, so BUG FIXES is on a fifth page.
 - The PC build's Y / V auto attack is separate and unchanged.
 
+## Full words: names and wider windows
+
+`FULL WORDS` = `$C4EF` bit 4. The name routines are in bank 33 (`NameCall`, in the room of LABEL_352D / _356B,
+maps it); each works from one of two layouts (`LayoutShort` = the game's, `LayoutFull`), picked by the bit.
+
+| Window | Game | Full |
+| --- | --- | --- |
+| Message box (`$31E1`, `$3220`, `$3439`, `$346C`; line starts `$31F4` / `$323A`) | 20 tiles from column 6, 18 letters | 26 from column 3, 24 |
+| Item list (LABEL_352D, `$3656`; cursor `$34FC`) | 10 from column 22 | 17 from column 15 |
+| Equipment (LABEL_3707, `$374D`) | 10 from column 6 | 17 from column 0 (its right frame meets the stats window) |
+| Shop (`$38CD`, `$38D9`, `$393E`, `$3919`, `$3999`; cursor `$3922`) | 16 from column 6 | 23 from column 0 |
+| Enemy's name (`$30ED`, `$3105`, `$31AF`) | 10, columns 14-23 | the name + 2, its right edge the same |
+
+The wider backgrounds do not fit in work RAM, so the list, equipment, shop and enemy windows keep theirs in cartridge
+RAM from `$9800` (the save slots end at `$97FF`), through `SramSave` / `SramLoad` in the fixed bank; the frame
+interrupt saves and restores `$FFFC`. The message box covers `$DA18-$DB4F` in work RAM. The new names are the
+`ITEM_NAMES` / `ENEMY_NAMES` lists of the build script, 15 letters at most.

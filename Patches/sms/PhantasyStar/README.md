@@ -27,8 +27,9 @@ game still use its short words. OPTIONS opens a window in the middle of the scre
 | 4 | DIAGONAL WALKING | NO, YES | two directions held walk a staircase of whole cells (original: up / down first) |
 | 4 | HOVERCRAFT ON LAND | NO, YES | the Hovercraft also drives on land; board it anywhere (get out to enter a town) |
 | 4 | AUTO UNLOCK DOORS | NO, YES | a button facing a locked door opens it with the DUNGNKEY or MIRCLKEY you carry (magic doors: MIRCLKEY) |
-| 4 | FONT | DEFAULT, PRISTINE, POLARIS | the game's text in Pristine Bold or Polaris, capitals and digits (see below) |
-| 5 FIXES | BUG FIXES | NO, YES | two soft locks of the original game, below |
+| 4 | BUG FIXES | NO, YES | two soft locks of the original game, below |
+| 5 TEXT | FONT | DEFAULT, PRISTINE, POLARIS | the game's text in Pristine Bold or Polaris, capitals and digits (see below) |
+| 5 | FULL WORDS | NO, YES | item, enemy and command names spelled out, with wider windows (below) |
 
 INFINITE LIFE and MAGIC keep what the party has: they do not heal or refill.
 
@@ -71,8 +72,13 @@ the game as before.
 
 ## Full words
 
-The player menu, the item box, the battle menu and the spell lists spell their words out (the game has ATTK, MAGC,
-EQP, THUN, PROT, TELE ...). Item and enemy names are still the game's 8 letters.
+FULL WORDS = NO shows the game's own words and window sizes. With YES:
+
+- the player menu, the item box, the battle menu and the spell lists spell their words out (ATTK, MAGC, EQP, THUN,
+  PROT, TELE ... become ATTACK, MAGIC, EQUIP, THUNDER, PROTECT, TELEPATHY);
+- items and enemies have their whole names (LAC. SLD is LACONIAN SHIELD, G.SCORPI is GREAT SCORPION), 15 letters
+  at most: the item list, the equipment, the shops, the enemy's name in battle and the messages;
+- the message box holds 24 letters a line instead of 18, so messages with a long name fit.
 
 ## Item sorting
 
@@ -142,5 +148,6 @@ FIXES, DIAGONAL WALKING, HOVERCRAFT ON LAND, AUTO UNLOCK DOORS); they stay at th
 | 7 | TELEPORT | built |
 | 8 | Item sorting (SORT in the item box) | built |
 | 9 | AUTO BATTLE | built |
-| 10 | Options from the title screen; upper and lower case; full words everywhere | not started (research: RESEARCH.md) |
+| 10 | FULL WORDS: item and enemy names, the wider windows; the option | built |
+| 11 | Options from the title screen; upper and lower case; SET DEFAULTS | not started (research: RESEARCH.md) |
 | Later | In-game map | prepared for, see RESEARCH.md |
