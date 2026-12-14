@@ -6,6 +6,8 @@ Release for the tag `v<version>` (`.github/workflows/release.yml`); a release br
 
 ## Unreleased
 
+- Phantasy Star Plus: FONT has a fourth value, LOWERCASE: the story, messages and the names in lists and battles
+  in capitals and small letters (Pristine). Menus and save names stay in capitals.
 - Phantasy Star Plus: the title screen has OPTIONS, the settings for a new game, kept also after power off. Its
   first row, GAME, is NORMAL (the game as released, the default) or PLUS (our features). A save keeps its own
   settings; a save from the original game takes the title screen's, so it can be played with PLUS. The title
