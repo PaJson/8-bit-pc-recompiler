@@ -33,6 +33,7 @@ For "Phantasy Star (USA, Europe) (Rev A)".
   and in START, CONTINUE and OPTIONS on the title screen.
   FULL WORDS: item, enemy, spell, command and status words spelled out, in wider windows.
 - A character gets every level earned in a battle at once.
+- BUG FIXES also moves a misplaced period: "Odin." reads "Odin".
 
 ### Golvellius Plus
 

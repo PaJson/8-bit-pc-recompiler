@@ -129,7 +129,10 @@ The name-entry screen shows capitals. The row is there only when the font file
 was at hand at build time: `Fonts/zx-origins/pristine/Pristine Bold.ch8`, your own download from
 <https://damieng.com/zx-origins> (not in this repository). Pristine font by DamienG.
 
-BUG FIXES (both found by the PS retranslation, PSRP; our own code):
+BUG FIXES also moves one misplaced period: Nero's `"Odin."` reads `"Odin".`, as the script writes its other
+quoted words.
+
+The two soft locks (both found by the PS retranslation, PSRP; our own code):
 
 - The Air Castle: leaving it needs the Laerma nuts with Myau alive, else Alis's Fly, Noah's Rise or a
   TranCarpet, and there is no inn up there. If none of them is left, the chest after the Lassic battle (or
