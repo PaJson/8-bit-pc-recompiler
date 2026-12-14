@@ -96,7 +96,9 @@ FULL WORDS = NO shows the game's own words and window sizes. With YES:
   PROT, TELE ... become ATTACK, MAGIC, EQUIP, THUNDER, PROTECT, TELEPATHY);
 - items and enemies have their whole names (LAC. SLD is LACONIAN SHIELD, G.SCORPI is GREAT SCORPION), 15 letters
   at most: the item list, the equipment, the shops, the enemy's name in battle and the messages;
-- the message box holds 24 letters a line instead of 18, so messages with a long name fit.
+- the message box is wider: its lines break where the game's do (18 letters), and a line with a long name
+  grows by that name's extra letters (25 at most);
+- the item list's money row reads MESETA instead of MST.
 
 ## Item sorting
 

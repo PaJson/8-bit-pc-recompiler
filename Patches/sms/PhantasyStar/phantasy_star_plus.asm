@@ -277,7 +277,7 @@ SLOT 2 $8000 $4000
 .DEFINE FAR_PAD          32          ; AUTO BATTLE: the frame interrupt's pad read and menu cursor
 .DEFINE FAR_BATTLE_BEGIN 33          ; ... and a battle starts
 .DEFINE FAR_WALK_ANIM    34          ; WALK SPEED: the followers' animation (moved here: room in bank 1)
-.DEFINE FAR_MSG_OPEN     35          ; full names: the message box, 24 letters a line ...
+.DEFINE FAR_MSG_OPEN     35          ; full names: the message box, 25 letters a line ...
 .DEFINE FAR_MSG_CLEAR    36
 .DEFINE FAR_MSG_SCROLL   37
 .DEFINE FAR_MSG_CLOSE    38
@@ -322,13 +322,13 @@ SLOT 2 $8000 $4000
 .DEFINE EQUIP_ROWS       8
 .DEFINE SHOP_ROWS        8
 .DEFINE MSG_ROWS         6
-.DEFINE MSG_W            24
+.DEFINE MSG_W            25          ; FULL WORDS: 18 as the game's lines, and up to 7 more for a long name
 .DEFINE NAME_LEN         15
 .DEFINE WORDS_BIT        $10         ; OptByte5: FULL WORDS. Clear = the game's own words and window sizes
 .DEFINE MenuShownW       $DFEE       ; the bytes per row of the player menu on screen
 .DEFINE OptPauseSave     $DFEF       ; PauseMenu as it was when the OPTIONS window opened
 .DEFINE DEF_TOP          $7800 + 2 * 64 + (32 - OPT_W) / 2 * 2  ; the window's first inner row
-.DEFINE MsgBuf           $DA18       ; what the message box covers: 312 bytes ($DA18-$DB4F)
+.DEFINE MsgBuf           $DA18       ; what the message box covers: 6 x 54 = 324 bytes ($DA18-$DB5B)
 .DEFINE FOE_VRAM         $7800 + 8 * 2
 .DEFINE FOE_BYTES        32          ; columns 8-23
 .DEFINE FOE_END          24          ; the box's right edge (the enemies' HP starts there)
@@ -633,9 +633,8 @@ Stub_Line1:
     ld a, (OptByte5)
     and WORDS_BIT
     ret z
-    ld de, $7800 + 19 * 64 + 4 * 2
-    ld b, MSG_W
-    ret
+    ld de, $7800 + 19 * 64 + 4 * 2   ; (B stays 18: the game's text breaks a full line by that count; a
+    ret                              ; long name adds its extra letters, NameMsg)
 Stub_Line2:
     ld de, $7D4E
     ld bc, $1201
@@ -643,7 +642,6 @@ Stub_Line2:
     and WORDS_BIT
     ret z
     ld de, $7800 + 21 * 64 + 4 * 2
-    ld b, MSG_W
     ret
 Stub_ListCursor:
     ld hl, $796C
@@ -754,15 +752,28 @@ Stub_ShopCursor:
 .ORGA $3267                          ; ld hl,CurrentBattle_EnemyName ; ld a,8
 .SECTION "hook_msg_enemy" OVERWRITE
     ld a, FAR_ENEMY_NAME
-    call Stub_Far
+    call NameMsg
 .ENDS
 .ORGA $3279                          ; ld a,(CurrentItem) ... ld a,8 (17 bytes)
 .SECTION "hook_msg_item" OVERWRITE
     ld a, FAR_ITEM_NAME
-    call Stub_Far
-    jr @name_skip5
-    .DSB 10, $00
-@name_skip5:
+    call NameMsg
+    jr NameMsgEnd
+NameMsg:                             ; the name in NameBuf ($65 after it), for Display65TerminatedString:
+    call Stub_Far                    ; A = its letters beyond the game's name, added to the line's count
+    add a, b                         ; (B), so the line still breaks where the game's would
+    ld b, a
+    ld a, 16
+    ret
+    .DSB 2, $00
+NameMsgEnd:
+.ENDS
+.ORGA $3425                          ; LABEL_3420, a full line breaks by itself: ld de,$7D4E ; ld bc,$1201
+.SECTION "hook_msg_wrap" OVERWRITE   ; (then ret)
+    jp Stub_Line2
+    nop
+    nop
+    nop
 .ENDS
 .ORGA $3439                          ; LABEL_3439: scroll (twice per new line)
 .SECTION "hook_msg_scroll" OVERWRITE
@@ -4107,9 +4118,9 @@ LayoutShort:
     .DW $7800 + 10 * 64 + 6 * 2
 LayoutFull:
     .DW $7800 + 18 * 64 + 3 * 2
-    .DB 52
+    .DB (MSG_W + 2) * 2
     .DW $7800 + 19 * 64 + 4 * 2
-    .DB 24
+    .DB MSG_W
     .DW NameMsgBox
     .DW $7800 + 2 * 64 + 15 * 2
     .DB 34, 7, NAME_LEN, 16
@@ -4235,36 +4246,69 @@ Far_MsgScroll:
     djnz -
     ret
 
-; a name inside a message: HL = its text, A = the most letters. A long one is copied to RAM (the
-; message's bank is in slot 2 while it is printed)
+; a name inside a message (NameMsg): HL = NameBuf with the name and $65 after it (the message's bank is in
+; slot 2 while it is printed), A = its letters beyond the game's name (0 with FULL WORDS off: the game's own)
 Far_EnemyName:
-    ld hl, GameEnemyName
-    ld a, (OptByte5)
-    and WORDS_BIT
-    ld a, 8
-    ret z
     push bc
     push de
-    call EnemyRecord
-    jr +
+    call EnemyRecord                 ; HL = ours
+    ld de, GameEnemyName             ; DE = the game's
+    jr NameOut
 Far_ItemName:
     push bc
     push de
     ld a, (CurrentItem)
-    LHL L_ITEMS
+    ld l, a
+    ld h, 0
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    ld de, ItemNames
+    add hl, de
+    push hl
+    ld a, (CurrentItem)
+    ld hl, LongItems
     call NameRecord
+    pop de
+NameOut:                             ; HL = our name, DE = the game's (8 letters at most)
     ld a, (OptByte5)
     and WORDS_BIT
     jr nz, +
-    ld a, 8                          ; the game's, in bank 1
+    ex de, hl
+    ld b, 8
+    call CopyName
+    xor a
     jr ++
-+   ld de, NameBuf
-    ld bc, 16
-    ldir
-    ld hl, NameBuf
-    ld a, 16
-++  pop de
++   push hl
+    ex de, hl
+    ld b, 8
+    call CopyName                    ; C = the game's letters
+    pop hl
+    ld a, c
+    push af
+    ld b, NAME_LEN
+    call CopyName                    ; C = ours
+    pop af
+    neg
+    add a, c
+++  ld hl, NameBuf
+    pop de
     pop bc
+    ret
+
+CopyName:                            ; B letters at most from HL (up to a $65) -> NameBuf, $65 after; C = letters
+    ld de, NameBuf
+    ld c, 0
+-   ld a, (hl)
+    cp $65
+    jr z, +
+    ld (de), a
+    inc hl
+    inc de
+    inc c
+    djnz -
++   ld a, $65
+    ld (de), a
     ret
 
 EnemyRecord:                         ; HL = the enemy's name, FULL WORDS
@@ -4419,14 +4463,30 @@ Far_ListDraw:                        ; LABEL_352D (the list opens, or turns a pa
     rst SetVramWrite
     ld hl, $11F3
     call PutWord
+    ld a, (ix+L_MONEY)
+    or a
+    jr nz, @meseta
     ld hl, $10D7                     ; MST
     call PutWord
     ld hl, $10DD
     call PutWord
     ld hl, $10DE
     call PutWord
+    xor a                            ; (the game's width: no blanks)
+    jr +
+@meseta:                             ; FULL WORDS: MESETA, in 3 of the blanks after MST
+    ld hl, TxtMesetaTiles
+    ld b, 6
+-   push hl
+    ld l, (hl)
+    ld h, $10
+    call PutWord
+    pop hl
+    inc hl
+    djnz -
     ld a, (ix+L_MONEY)
-    or a
+    sub 3
++   or a
     jr z, +
     ld b, a
 -   ld hl, $10C0
@@ -5262,6 +5322,8 @@ TitleGlyphs:
     .DB TAG_COLOR, $3C, $66, $60, $7C, $66, $66, $3C, $00   ; $105 6
 TitleCopies:
     .DB $CB, $C1, $F2                                        ; $106 (C), $107 S, $108 U
+TxtMesetaTiles:                      ; FULL WORDS: the item list's money row (the game's MST)
+    .DB $D7, $CF, $DD, $CF, $DE, $CB
 TitleOptionsRow:                     ; row 20, columns 10-16: OPTIONS under CONTINUE
     .DB $C6, 0, $00, 1, $C2, 0, $C8, 0, $C6, 0, $C7, 0, $C1, 0
 TitleBottomRow:                      ; row 22, columns 2-24: (C) SEGA 1988  (C) PLUS 2026

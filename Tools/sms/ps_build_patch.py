@@ -140,7 +140,7 @@ game's (GAME stays as it is).
   TEXT
     FONT                  PRISTINE or POLARIS: the game's text in another font (capitals and digits)
     FULL WORDS            names spelled out (LACONIAN SHIELD, GREAT SCORPION, ATTACK, MAGIC ...), with wider
-                          windows and 24 letters a line in the message box
+                          windows and up to 25 letters a line in the message box
     SET DEFAULTS          button 2: every option back to the original game's
 
 CREDITS
@@ -330,7 +330,7 @@ def names_inc(src):
     pictures = [('NameMsgShort', msg), ('NameListTopShort', [top]), ('NameListPageShort', page),
                 ('NameListBottomShort', [bottom]), ('NameShopTopShort', [shop_top]),
                 ('NameShopBottomShort', [shop_bottom]),
-                ('NameMsgBox', [window_row(r, 24) for r in msg]),
+                ('NameMsgBox', [window_row(r, 25) for r in msg]),
                 ('NameListTop', [window_row(top, 15)]),
                 ('NameListPage', [window_row(r, 15, blank) for r in page]),
                 ('NameListBottom', [window_row(bottom, 15)]),
