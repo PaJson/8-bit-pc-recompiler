@@ -7,7 +7,10 @@ Release for the tag `v<version>` (`.github/workflows/release.yml`); a release br
 ## Unreleased
 
 - Phantasy Star Plus: AUTO BATTLE (EXTRAS page, off by default): PAUSE (START) in a battle makes the party
-  attack by itself; button 1 or 2 takes over again. BUG FIXES moved to a fifth page, FIXES.
+  attack by itself; button 1 or 2 takes over again.
+- Phantasy Star Plus: FULL WORDS (TEXT page, off by default): item and enemy names spelled out (LACONIAN
+  SHIELD, GREAT SCORPION), wider windows and 24 letters a line in the message box. The full words in the player,
+  item, battle and spell menus belong to it too, so with it off they are the game's own again.
 - New: Golden Axe Warrior Plus, our own patch for "Golden Axe Warrior": the pause box also shows MAP and
   OPTIONS. They do nothing yet. The PC build keeps all its options.
 - New: Miracle Warriors Plus, our own patch for "Miracle Warriors - Seal of the Dark Lord". PAUSE (START on a
