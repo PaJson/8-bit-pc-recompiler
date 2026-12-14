@@ -6079,6 +6079,7 @@ LoadLowerFont:                       ; the 64 tiles $C0-$FF; keeps BC
 Far_Char:
     push hl
     push de
+    call TextFix                     ; (BUG FIXES: may change CharCode)
     ld a, (CharCode)
     sub $20
     add a, a
@@ -6121,6 +6122,30 @@ Far_Char:
     pop hl
     call PutWord
     pop hl
+    ret
+
+; BUG FIXES: Nero's speech ends a sentence on a quoted name as "ODIN." (bank 2); the script writes a
+; quoted word and its period as "NO". elsewhere, so the two characters change places. HL = the source.
+.DEFINE OdinPeriod $B591             ; the '.' in "ODIN." ; the '"' follows
+TextFix:
+    ld a, (OptByte2)
+    and OPT_FIXES
+    ret z
+    ld a, (CharBank)
+    cp 2
+    ret nz
+    ld a, h
+    cp >OdinPeriod
+    ret nz
+    ld a, l
+    cp <OdinPeriod
+    ld a, '"'
+    jr z, +
+    ld a, l
+    cp <(OdinPeriod + 1)
+    ret nz
+    ld a, '.'
++   ld (CharCode), a
     ret
 
 ; HL = the source, C = the game's tile of the letter row -> HL = the name-table word; keeps BC
