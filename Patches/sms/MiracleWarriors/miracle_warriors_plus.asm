@@ -28,6 +28,7 @@
 .UNBACKGROUND $40000 $7FFFF      ; banks 16-31: free for our sections
 .UNBACKGROUND $07EA9 $07FEF      ; bank 1: the original $FF padding before the header
 .UNBACKGROUND $0003B $00065      ; bank 0: the unused bytes before the NMI handler
+.UNBACKGROUND $0002D $00037     ; bank 0: the unused bytes before the IRQ vector
 
 ; The original header values (checksum range aside), size code $1 = 512 KB.
 .SMSHEADER
@@ -60,8 +61,7 @@ MAP "?" = $3F
 .DEFINE ClearScreen $3DA7        ; sprites off, name table cleared (display off)
 .DEFINE LoadFont    $28D4        ; the font and window tiles (maps bank 3 in slot 2!)
 .DEFINE GamePalette $3DD4
-.DEFINE SfxMove     $2A06
-.DEFINE SfxPick     $2A0C
+.DEFINE SfxMove     $2A06        ; the menu cursor sound (also ours for choosing: $2A0C is a battle effect)
 .DEFINE Rand        $243A
 .DEFINE PadNew      $C485        ; bits: 0 up, 1 down, 2 left, 3 right, 4 button 1, 5 button 2
 
@@ -111,6 +111,7 @@ MAP "?" = $3F
 .DEFINE TitleOpts   $DE50        ; 13: what a new game starts with
 .DEFINE TitleSum    $DE5D        ; its check byte (must follow TitleOpts)
 .DEFINE Count       $DE5E
+.DEFINE TitleBack   $DE5F        ; 1 = the title is drawn again after OPTIONS: its music goes on
 .DEFINE SpriteSave  $DE60        ; 64: the sprites' Y bytes ($C900) as they were when the menu opened
 .DEFINE TitleTiles  $01B4        ; our glyphs on the title screen: VRAM $3680
 .DEFINE TagTiles    $01F0        ; "(C) PLUS 2026": 8 tiles over name table rows 24-27 (not shown; the title has
@@ -124,6 +125,15 @@ MAP "?" = $3F
 .ORGA $0006                      ; reset: was jr $0068 (the code after the NMI handler)
 .SECTION "hook_reset" OVERWRITE
     jr ResetStub
+.ENDS
+
+.ORGA $002D                      ; 11 free bytes
+.SECTION "title_music_stub" FORCE
+Hook_TitleMusic:                 ; the title's music, not started again after OPTIONS
+    ld a,(TitleBack)
+    or a
+    ret nz
+    jp $29A0
 .ENDS
 
 .ORGA $003B                      ; 43 free bytes
@@ -309,6 +319,10 @@ SramCopy:                        ; LDIR with the battery RAM in slot 2 (interrup
     call Hook_Gate
     ret nz
     nop
+.ENDS
+.ORGA $6D15                      ; ... its music: was call $29A0
+.SECTION "hook_title_music" OVERWRITE
+    call Hook_TitleMusic
 .ENDS
 .ORGA $6D1F                      ; title drawn (display still off): was call $3DCE
 .SECTION "hook_title_hint" OVERWRITE
@@ -1084,7 +1098,7 @@ PauseMenu:
     di
     call SaveNt
     ei
-    call SfxPick
+    call SfxMove
     ld hl,$C900
     ld de,SpriteSave
     ld bc,64
@@ -1110,7 +1124,7 @@ MenuLoop:
     call MenuCursor
     jr MenuLoop
 MenuPick:
-    call SfxPick
+    call SfxMove
     call ScreenBegin
     ld a,(MenuCur)
     or a
@@ -1602,7 +1616,7 @@ OptTurn:
 AskDefaults:
     xor a
     ld (PauseReq),a
-    call SfxPick
+    call SfxMove
     di
     call DispOff
     ei
@@ -1657,7 +1671,7 @@ AskDefaults:
     inc hl
     djnz -
 @no:
-    call SfxPick
+    call SfxMove
     xor a
     ld (PauseReq),a
     ld (PadNew),a
@@ -1894,14 +1908,16 @@ TitleLoopH:                      ; -> C = OPTIONS was shown
     ld (PauseReq),a
     ld (Attr),a
     call TitleLoad
-    call SfxPick
     call WaitVbl
-    di
+    di                           ; some 18 frames without the sound driver:
+    ld a,$FF                     ; a drum of the title music would be held, so the noise channel is off
+    out ($7F),a
     call DispOff
     call ClearScreen
     call FontStub
     call GamePalette
     ei
+    call SfxMove                 ; after the load: the driver does not run during it
     ld hl,TitleOpts
     ld (OptPtr),hl
     call OptionsScreen
@@ -1916,6 +1932,10 @@ TitleLoopH:                      ; -> C = OPTIONS was shown
     xor a
     ld (PauseReq),a
     ld (PadNew),a
+    inc a
+    ld (TitleBack),a
+    ld a,$FF                     ; the title loads without the sound driver: the noise channel off, so
+    out ($7F),a                  ; that no drum is held
     scf
     ret
 
@@ -1923,6 +1943,7 @@ TitleLoopH:                      ; -> C = OPTIONS was shown
 TitleHintH:
     xor a
     ld (PauseReq),a
+    ld (TitleBack),a
     push bc
     push de
     push hl

@@ -174,6 +174,10 @@ reveal and sound).
 - **Title:** PAUSE (`$6D26`) opens OPTIONS (font loaded with `$28D4`); "PAUSE: OPTIONS" is written at `$6D1F`
   with our own glyphs in tiles `$1B4-$1BD`. The values go to battery RAM `$1A00` (12 bytes + check) and are
   copied into the game by New Game (`$02AE`).
+- **Sound around it:** the font load runs some 18 frames with interrupts off, so the sound driver stands still and a
+  sound's current step is held: our cursor sound starts after the load and the noise channel is muted before it.
+  Closing OPTIONS draws the title again; its music call (`$6D15`, `$29A0`) is skipped then (stub at `$002D`, flag
+  `$DE5F`), so the music goes on. "Choose" uses the cursor sound `$2A06`: `$2A0C` is a battle effect (noise).
 - **GAME (NORMAL / PLUS):** byte 12 of the settings (`$C4FC`), the first row of the title's OPTIONS only
   (`Page1T`; the title is told apart from Pause by `OptPtr` = `TitleOpts`). Another row changed there sets PLUS;
   SET DEFAULTS (a row on HELPERS, button 2; PAUSE too) keeps GAME. NORMAL = New Game gets all zeros
