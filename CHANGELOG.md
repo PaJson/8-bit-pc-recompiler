@@ -34,8 +34,9 @@ Release for the tag `v<version>` (`.github/workflows/release.yml`); a release br
   (PAUSE there); NORMAL has no Pause menu and no option on. The title also reads (C) PLUS 2026, and SET DEFAULTS
   is now the last row of HELPERS. After updating, set the title screen's options again.
 - New: Golden Axe Warrior Plus, our own patch for "Golden Axe Warrior": the title menu has OPTIONS with GAME =
-  NORMAL (the game as released, the default) or PLUS, and the title reads (C) PLUS 2026. With PLUS the pause box
-  also shows MAP and OPTIONS; they do nothing yet. The PC build keeps all its options.
+  NORMAL (the game as released, the default) or PLUS, and WALK SPEED (X1, X2, X4); the title reads (C) PLUS 2026.
+  With PLUS the pause box also shows MAP and OPTIONS: OPTIONS changes the walk speed, MAP does nothing yet. The PC
+  build keeps all its options.
 - New: Miracle Warriors Plus, our own patch for "Miracle Warriors - Seal of the Dark Lord". PAUSE (START on a
   controller) on the map, in a town or in a cavern opens a menu: STATS (a box for each character: level, HP,
   EXP and the EXP left to the next level) and OPTIONS (multipliers, walk speed, battles, run away, infinite
