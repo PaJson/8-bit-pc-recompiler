@@ -1203,10 +1203,9 @@ UnpackFont:                      ; (records wholly outside UpLo .. UpEnd-1 are s
 
 ; --- play time (every frame wait): only while a game runs (modes 5-$12; not the title, not Game Over) ---
 ; "(C) PLUS 2026" (gold) beside "(C) COMPILE 1988": whenever the title's own row 20 is up (column 8 = the (C)
-; tile, $16 of the high set), the row is moved left and the tag added. 8 glyphs in title tiles 256+$63.. (kana,
+; tile, $16 of the high set), the row is moved left and the tag added. 11 tiles from 256+$63.. (kana,
 ; unused on the title). The menus keep and restore the row with the tag.
 .DEFINE TagTile     $63
-.DEFINE TAG_COLOR   11           ; the title palette's gold
 TitleTag:
     ld hl,$3800 + 20*64 + 8*2
     di
@@ -1221,7 +1220,7 @@ TitleTag:
     ret nz
     ld hl,(256+TagTile)*32
     ld de,TagGlyphs
-    ld c,8
+    ld c,11
 @tile:
     di
     call SetVramAddr
@@ -1230,20 +1229,21 @@ TitleTag:
 @line:
     ld a,(de)
     inc de
-    ld h,a
-    ld l,TAG_COLOR
-    push bc
-    ld b,4                       ; the four planes
-@plane:
-    xor a
-    rrc l
-    jr nc,@zero
+    ld h,a                       ; lit pixels: planes 0, 1 and 3
+    ld a,(de)
+    inc de
+    ld l,a                       ; white ones: plane 2 too (color 15, the rest color 11)
     ld a,h
-@zero:
     call VdpDelay
     out ($BE),a
-    djnz @plane
-    pop bc
+    call VdpDelay
+    out ($BE),a
+    ld a,l
+    call VdpDelay
+    out ($BE),a
+    ld a,h
+    call VdpDelay
+    out ($BE),a
     djnz @line
     pop hl
     ld a,l
@@ -1271,18 +1271,22 @@ TitleTag:
     djnz @name
     ei
     ret
-TagGlyphs:                       ; (C), P, L, U, S, 2, 0, 6 (7 rows, 2-pixel strokes)
-    .DB $3C,$42,$9D,$A1,$9D,$42,$3C,$00
-    .DB $FC,$C6,$C6,$FC,$C0,$C0,$C0,$00
-    .DB $C0,$C0,$C0,$C0,$C0,$C0,$FE,$00
-    .DB $C6,$C6,$C6,$C6,$C6,$C6,$7C,$00
-    .DB $7C,$C6,$C0,$7C,$06,$C6,$7C,$00
-    .DB $3C,$66,$06,$1C,$30,$60,$7E,$00
-    .DB $3C,$66,$66,$66,$66,$66,$3C,$00
-    .DB $3C,$66,$60,$7C,$66,$66,$3C,$00
-TagRow:                          ; columns 1-30: the game's "(C) COMPILE 1988", two spaces, ours
-    .DB $16,$17,$18,$19,$1A,$1B,$1C,$1D,$1E,$1F,$20,$01,$21,$22,$23,$24,$25, $01,$01
-    .DB TagTile,$01,TagTile+1,TagTile+2,TagTile+3,TagTile+4,$01,TagTile+5,TagTile+6,TagTile+5,TagTile+7
+TagGlyphs:                       ; screen columns 18-30 of row 20: per pixel line, the lit pixels and
+                                 ; the white ones (the rest are gold)
+    .DB $07,$00,$08,$00,$0B,$00,$0A,$00,$0A,$00,$0B,$00,$08,$00,$07,$00
+    .DB $E0,$00,$10,$00,$D0,$00,$10,$00,$10,$00,$D0,$00,$10,$00,$E0,$00
+    .DB $0F,$00,$0F,$03,$0E,$02,$0E,$02,$0F,$00,$0F,$03,$0C,$04,$0C,$0C
+    .DB $F9,$00,$FD,$F4,$0D,$04,$0D,$04,$FD,$04,$F9,$F8,$01,$00,$00,$00
+    .DB $80,$80,$80,$80,$80,$80,$80,$80,$80,$80,$80,$80,$FF,$01,$FF,$FF
+    .DB $60,$20,$60,$20,$60,$20,$60,$20,$60,$20,$60,$20,$7F,$00,$3F,$3F
+    .DB $67,$20,$6F,$23,$6C,$24,$6F,$20,$67,$27,$60,$20,$EF,$20,$C7,$C7
+    .DB $FC,$04,$FC,$FC,$00,$00,$F8,$00,$FC,$F4,$0C,$04,$FC,$04,$F8,$F8
+    .DB $7C,$7C,$C6,$C6,$06,$06,$1C,$1C,$30,$30,$60,$60,$C0,$C0,$FE,$FE
+    .DB $7C,$7C,$C6,$C6,$C6,$C6,$C6,$C6,$C6,$C6,$C6,$C6,$C6,$C6,$7C,$7C
+    .DB $7C,$7C,$E6,$E6,$C0,$C0,$FC,$FC,$C6,$C6,$C6,$C6,$C6,$C6,$7C,$7C
+TagRow:                          ; columns 1-30: the game's "(C) COMPILE 1988", then ours in its lettering
+    .DB $16,$17,$18,$19,$1A,$1B,$1C,$1D,$1E,$1F,$20,$01,$21,$22,$23,$24,$25
+    .DB TagTile+0,TagTile+1,TagTile+2,TagTile+3,TagTile+4,TagTile+5,TagTile+6,TagTile+7,$01,TagTile+8,TagTile+9,TagTile+8,TagTile+10
 
 PlayTick:
     ld a,($C802)

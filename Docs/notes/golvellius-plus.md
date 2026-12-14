@@ -132,8 +132,10 @@ a vertical facing). Test: poke `LoadY` `$C0A6` / `LoadX` `$C0A7` after choosing 
   `GameOverAsk`. CONTINUE is the game's own LAST GAME / PASSWORD CONTINUE when no slot is used (`NoSaveMenu`).
 - A loaded slot whose 4 setting bytes are all 0 takes the title's; else it keeps them and is PLUS.
 - Title tag "(C) PLUS 2026" (`TitleTag`, from `PlayTick` while `$C802` = 1, no hook site: bank 1 is full): while
-  name-table row 20 column 8 is the game's (C) tile, 8 glyphs go to tiles 256+`$63..$6A` (color 11, gold) and the
-  row is rewritten at columns 1-30, "(C) COMPILE 1988  (C) PLUS 2026". The menus save and restore that row.
+  name-table row 20 column 8 is the game's (C) tile, 11 tiles go to 256+`$63..$6D` and the row is rewritten at
+  columns 1-30, "(C) COMPILE 1988 (C) PLUS 2026". Ours is in COMPILE's lettering (its own P and L, U and S made
+  from its O and E; gold, color 11, with the white offset, color 15) and the digits of 1988. Tiles are two masks a
+  pixel line (lit, white). The menus save and restore that row.
 
 ## Save slots
 

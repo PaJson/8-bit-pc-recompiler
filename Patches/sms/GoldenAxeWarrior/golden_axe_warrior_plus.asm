@@ -294,8 +294,9 @@ PauseLoop:                       ; until PAUSE or button 1
     jr -
 
 ; ---- the title picture's tag -----------------------------------------------------------------
-; 8 tiles in color 1 (gold once the picture has its colors) on color 0, and row 23 of the shadow
-; (screen row 23, under "(C) SEGA 1991"), columns 21-30
+; "(C) PLUS 2026" in the letters of "(C) SEGA 1991": 8 tiles in color 8 (yellow once the picture has its
+; colors) on color 0, and row 23 of the shadow (screen row 23, under "(C) SEGA 1991"), columns 21-30.
+; Pixel row 0 is empty, so the two lines do not touch.
 TagDraw:
     di
     ld a,<(TagTile*32+$2000)     ; VRAM write at tile 256 + TagTile
@@ -304,18 +305,18 @@ TagDraw:
     out ($BF),a
     ld hl,TagGlyphs
     ld b,8*8
--:  ld a,(hl)
+-:  xor a
+    out ($BE),a                  ; planes 0-2 empty, plane 3 = the glyph: color 8
+    push af
+    pop af
+    out ($BE),a
+    push af
+    pop af
+    out ($BE),a
+    push af
+    pop af
+    ld a,(hl)
     inc hl
-    out ($BE),a                  ; plane 0 = color 1
-    push af
-    pop af
-    xor a
-    out ($BE),a
-    push af
-    pop af
-    out ($BE),a
-    push af
-    pop af
     out ($BE),a
     push af
     pop af
@@ -330,14 +331,14 @@ TagRow:                          ; (C) P L U S _ 2 0 2 6
     .db TagTile,1, TagTile+1,1, TagTile+2,1, TagTile+3,1, TagTile+4,1, 0,0
     .db TagTile+5,1, TagTile+6,1, TagTile+5,1, TagTile+7,1
 TagGlyphs:
-    .db $3C,$42,$9D,$A1,$9D,$42,$3C,$00
-    .db $FC,$C6,$C6,$FC,$C0,$C0,$C0,$00
-    .db $C0,$C0,$C0,$C0,$C0,$C0,$FE,$00
-    .db $C6,$C6,$C6,$C6,$C6,$C6,$7C,$00
-    .db $7C,$C6,$C0,$7C,$06,$C6,$7C,$00
-    .db $3C,$66,$06,$1C,$30,$60,$7E,$00
-    .db $3C,$66,$66,$66,$66,$66,$3C,$00
-    .db $3C,$66,$60,$7C,$66,$66,$3C,$00
+    .db $00,$7C,$C6,$BA,$A2,$BA,$C6,$7C   ; (C)
+    .db $00,$FC,$66,$66,$7C,$60,$60,$F0   ; P
+    .db $00,$F0,$60,$60,$60,$62,$66,$FE   ; L
+    .db $00,$EE,$44,$C6,$C6,$C6,$C6,$7C   ; U
+    .db $00,$7C,$C6,$C0,$7C,$06,$C6,$7C   ; S
+    .db $00,$7C,$C6,$06,$1C,$30,$62,$FE   ; 2
+    .db $00,$7C,$C6,$C6,$C6,$C6,$C6,$7C   ; 0
+    .db $00,$3E,$63,$60,$7E,$63,$63,$3E   ; 6
 
 ; ---- the title menu: NEW GAME / LOAD DATA / OPTIONS ------------------------------------------
 .DEFINE MENU_ROW    10
