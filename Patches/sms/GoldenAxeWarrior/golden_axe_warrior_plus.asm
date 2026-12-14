@@ -3,8 +3,8 @@
 ; 512 KB and used as the background image: only what is written here changes.
 ;
 ; What it adds: a start screen with GAME = NORMAL / PLUS and its OPTIONS, and with PLUS the game's
-; pause box gets a menu (MAP, TELEPORT, OPTIONS). MAP does nothing yet; banks 16-31 have room for the
-; maps. ROM facts: Docs/notes/golden-axe-warrior.md and RESEARCH.md.
+; pause box gets a menu (MAP, TELEPORT, OPTIONS). MAP: the rooms seen, the world as a square a room by
+; terrain, the labyrinths with their doors (its data is made by gaw_build_patch.py from the user's ROM). ROM facts: Docs/notes/golden-axe-warrior.md and RESEARCH.md.
 ;
 ; Title: "(C) PLUS 2026" below "(C) SEGA 1991"; the NEW GAME / LOAD DATA box gets OPTIONS: GAME
 ; (NORMAL = the game as released, PLUS), WALK SPEED (X1, X2, X4) and SET DEFAULTS. A new game takes
@@ -17,9 +17,11 @@
 ;
 ; Memory, all in the saved block ($C0B0-$C2FF) and not used by the game (checked: it does use $C0C4-$C0C5
 ; and $C0C6): settings $C0F9-$C0FF (0 = the original), two work bytes $C0C7-$C0C8, the visited places
-; $C0C9-$C0CB. Battery RAM $9600-$9BFF = the screen kept under OPTIONS,
-; $9F00 = the title's 7 setting bytes, $9F07 = their check byte (sum xor $A5); the game's saves end
-; below $92D6.
+; $C0C9-$C0CB, the last room seen $C0CC-$C0CD. Battery RAM $9600-$9BFF = the screen kept under OPTIONS,
+; $9F00 = the title's 7 setting bytes, $9F07 = their check byte (sum xor $A5). $9500 = the rooms seen
+; (a bit a room, 64 bytes), $9C00-$9EFF = the video tiles the map borrows; each save slot's copy of the
+; rooms seen is behind it ($87C0 + $400 n, a mark byte before it). The game's own battery RAM: the saves,
+; $9000-$93FF and $9400-$949F.
 
 .MEMORYMAP
     DEFAULTSLOT 0
@@ -84,6 +86,14 @@
 .DEFINE Labyrinth   $C037        ; 1-10
 .DEFINE TP_MASK     $C0          ; OptFlags: TELEPORT 0 off, $40 VISITED, $80 ALL
 .DEFINE PLACES      20
+.DEFINE LastRoom    $C0CC        ; 2 bytes: the room last marked as seen ($FFFF = none yet)
+.DEFINE OutsideRoom $C0BB        ; in a house: the overworld room it is in
+.DEFINE Explored    $9500        ; battery RAM: a bit a room (0-255 outside, 256-511 the labyrinths)
+.DEFINE SlotMark    'M'          ; before a slot's copy of Explored
+.DEFINE TileKeep    $9C00        ; battery RAM: the 24 video tiles under the map's
+.DEFINE MapVram     $1400        ; tiles $A0-$B7
+.DEFINE MapTile     $A0
+.DEFINE MapsSeen    $9540        ; battery RAM: the labyrinths with a room seen (bit n of 2 bytes)
 .DEFINE FL_LIFE     $01
 .DEFINE FL_MAGIC    $02
 .DEFINE FL_KNOCK    $04          ; NO KNOCKBACK
@@ -265,6 +275,9 @@ Hook_NewGame:
     push bc
     push de
     push hl
+    call SramOn
+    call NoRooms
+    call SramOff
     call ApplyTitle
     pop hl
     pop de
@@ -272,11 +285,24 @@ Hook_NewGame:
     pop af
     ret
 Hook_Loaded:                     ; a save without settings takes the title's
-    call SramOff
     push af
     push bc
     push de
-    push hl
+    push hl                      ; (HL = the slot + $250: the game has just copied it)
+    inc h
+    ld l,$BF
+    ld a,(hl)
+    cp SlotMark
+    jr nz,+
+    inc hl
+    ld de,Explored
+    ld bc,64
+    ldir
+    jr ++
++:  call NoRooms                 ; a save of the original game: nothing seen yet
+++: ld hl,$FFFF
+    ld (LastRoom),hl
+    call SramOff
     xor a
     ld (CrystalWait),a
     ld a,(GamePlus)
@@ -287,6 +313,62 @@ Hook_Loaded:                     ; a save without settings takes the title's
     pop bc
     pop af
     ret
+NoRooms:                         ; battery RAM on: Explored = nothing
+    ld hl,Explored
+    ld (hl),0
+    ld de,Explored+1
+    ld bc,63
+    ldir
+    ld hl,$FFFF
+    ld (LastRoom),hl
+    ret
+Hook_Saved:                      ; the game has written slot $C036 (1-3), battery RAM still on
+    push af
+    push bc
+    push de
+    push hl
+    ld a,(LastSlot)
+    dec a
+    and 3
+    add a,a
+    add a,a
+    add a,$87
+    ld d,a
+    ld e,$BF
+    ld a,SlotMark
+    ld (de),a
+    inc de
+    ld hl,Explored
+    ld bc,64
+    ldir
+    pop hl
+    pop de
+    pop bc
+    pop af
+    jp SramOff
+CopySram:                        ; HL -> DE, BC bytes, with the battery RAM on (no source in slot 2)
+    call SramOn
+    ldir
+    jp SramOff
+SramPeek:                        ; A = the battery RAM byte at HL
+    call SramOn
+    ld a,(hl)
+    push af
+    call SramOff
+    pop af
+    ret
+SramPoke:                        ; A -> the battery RAM byte at HL
+    push af
+    call SramOn
+    pop af
+    ld (hl),a
+    jp SramOff
+.ENDS
+
+.BANK 1 SLOT 1
+.ORGA $743B                      ; a slot is written: was call $043A (battery RAM off)
+.SECTION "hook_saved" OVERWRITE
+    call Hook_Saved
 .ENDS
 
 ; =============================================================================================
@@ -784,7 +866,20 @@ Hook_Tick:
     push hl
     push ix
     push iy
+    ld a,($FFFF)                 ; (the game's bank of slot 2, as its mirror has it)
+    push af
+    ld a,16
+    ld ($FFFF),a
     call Visit
+    call Explore
+    jr z,+
+    call SramOn                  ; a room not marked last: its bit
+    ld a,(hl)
+    or c
+    ld (hl),a
+    call SramOff
++:  pop af
+    ld ($FFFF),a
     ld a,(OptFlags)
     and FL_LIFE
     jr z,+
@@ -845,53 +940,6 @@ Hook_Tick:
     pop af
     jp $699C
 
-; where the hero walks: a town (or the first village) on the overworld, or a labyrinth, is visited
-Visit:
-    ld a,(Area)
-    cp 2
-    jr z,@labyrinth
-    or a
-    ret nz                       ; a house, a shop, a cave
-    ld a,(Room)
-    ld hl,TownRooms
-    ld bc,10
-    cpir
-    ret nz
-    ld a,9
-    sub c                        ; its number, 0-9
-    jr @set
-@labyrinth:
-    ld a,(Labyrinth)
-    dec a
-    cp 10
-    ret nc
-    add a,10
-@set:
-    call PlaceBit
-    or (hl)
-    ld (hl),a
-    ret
-PlaceBit:                        ; A = a place -> HL = its byte in Visited, A = its bit
-    ld b,a
-    and 7
-    ld c,a
-    ld a,b
-    rrca
-    rrca
-    rrca
-    and 3
-    ld e,a
-    ld d,0
-    ld hl,Visited
-    add hl,de
-    ld a,1
-    inc c
--:  dec c
-    ret z
-    add a,a
-    jr -
-TownRooms:   .db $94, $22, $2E, $4C, $55, $57, $C7, $CE, $F0, $FE
-
 ; a chosen place (HL = the room, D = the hero's X, E = Y), from the pause box's list: leave the pause
 ; screen as the game does (but for its sound and wait), then as a house's exit. The pause box's loop
 ; was reached from $010B; that return is dropped, so the game's "back to walking" is skipped.
@@ -919,21 +967,6 @@ TpGo:
     ld (State),a
     jp $0B12                     ; fade out; state 8 loads the room
 
-; the play screen under OPTIONS: its shadow to battery RAM and back; the sprites off and on
-ShadowSave:
-    call SramOn
-    ld hl,Shadow
-    ld de,ShadowKeep
-    ld bc,$600
-    ldir
-    jp SramOff
-ShadowLoad:
-    call SramOn
-    ld hl,ShadowKeep
-    ld de,Shadow
-    ld bc,$600
-    ldir
-    jp SramOff
 SpriteVram:                      ; A = the first sprite's Y, also to VRAM $3F00
     ld (SpriteY),a
     ld b,a
@@ -1039,7 +1072,7 @@ PauseLoop:                       ; until PAUSE or button 1
     ld a,(PadNew)
     bit 4,a
     ret nz
-    bit 5,a                      ; button 2: choose (MAP does nothing yet)
+    bit 5,a                      ; button 2: choose
     jr nz,@choose
     and $0F
     jr z,-
@@ -1082,14 +1115,14 @@ PauseLoop:                       ; until PAUSE or button 1
 +:  xor a
     ret
 @choose:
-    ld a,b
-    or a
-    jr z,-
     ld a,$AB
     ld (Sound),a
     ; a screen of ours over the play screen
     push bc
-    call ShadowSave
+    ld hl,Shadow                 ; the play screen's shadow to battery RAM
+    ld de,ShadowKeep
+    ld bc,$600
+    call CopySram
     ld a,(SpriteY)
     push af
     ld a,$D0
@@ -1101,11 +1134,17 @@ PauseLoop:                       ; until PAUSE or button 1
     ld a,b
     cp 1
     jr z,@teleport
+    or a
+    jr z,@map
     ld bc,0                      ; OPTIONS: page 0, row 0
     call OptDraw
     call ShowTiles
     call OptLoop
     ld a,$FF
+    jr @back
+    jr @back
+@map:
+    call MapScreen
     jr @back
 @teleport:
     call TpScreen
@@ -1116,7 +1155,10 @@ PauseLoop:                       ; until PAUSE or button 1
     push hl
     push bc
     push de
-    call ShadowLoad
+    ld hl,ShadowKeep
+    ld de,Shadow
+    ld bc,$600
+    call CopySram
     call ShowTiles
     pop af
     call SpriteVram
@@ -1141,6 +1183,783 @@ PauseLoop:                       ; until PAUSE or button 1
     ld l,a
     ld h,0
     jp TpGo
+
+; ---- what the walking loop notes (called with bank 16 in slot 2) ----------------------------
+; where the hero walks: a town (or the first village) on the overworld, or a labyrinth, is visited
+Visit:
+    ld a,(Area)
+    cp 2
+    jr z,@labyrinth
+    or a
+    ret nz                       ; a house, a shop, a cave
+    ld a,(Room)
+    ld hl,TownRooms
+    ld bc,10
+    cpir
+    ret nz
+    ld a,9
+    sub c                        ; its number, 0-9
+    jr @set
+@labyrinth:
+    ld a,(Labyrinth)
+    dec a
+    cp 10
+    ret nc
+    add a,10
+@set:
+    call PlaceBit
+    or (hl)
+    ld (hl),a
+    ret
+PlaceBit:                        ; A = a place -> HL = its byte in Visited, A = its bit
+    ld b,a
+    and 7
+    ld c,a
+    ld a,b
+    rrca
+    rrca
+    rrca
+    and 3
+    ld e,a
+    ld d,0
+    ld hl,Visited
+    add hl,de
+    ld a,1
+    inc c
+-:  dec c
+    ret z
+    add a,a
+    jr -
+TownRooms:   .db $94, $22, $2E, $4C, $55, $57, $C7, $CE, $F0, $FE
+
+; -> NZ: a room not marked last time, HL = its byte of Explored, C = its bit
+Explore:
+    ld a,(Area)
+    cp 1
+    jr z,@none                   ; a house, a shop, a cave
+    ld a,(Room)
+    ld e,a
+    ld a,(Room+1)
+    and 1
+    ld d,a                       ; DE = the room, 0-511
+    ld hl,(LastRoom)
+    or a
+    sbc hl,de
+    jr z,@none
+    ld (LastRoom),de
+    ld a,e
+    and 7
+    ld hl,BitMask
+    add a,l
+    ld l,a
+    jr nc,+
+    inc h
++:  ld c,(hl)
+    srl d
+    rr e
+    srl e
+    srl e                        ; room / 8
+    ld d,0
+    ld hl,Explored
+    add hl,de
+    or 1
+    ret
+@none:
+    xor a
+    ret
+BitMask:     .db 1, 2, 4, 8, 16, 32, 64, 128
+
+; ---- MAP ------------------------------------------------------------------------------------
+; A grid of 15 x 15 rooms. B = the map (0 the world, 1-10 a labyrinth), C = the cursor's room (its
+; low byte: rows 1-15, columns 0-14), E = the cursor's blink. Arrows move, button 2 = the next map
+; with a room seen, button 1 = back, PAUSE leaves. -> A = $FF back to the box, $FE leave the pause.
+.DEFINE MAP_ROW     4            ; a room's screen row = its row + 4 (5-19), column = its column + 8
+.DEFINE MAP_COL     8
+MapScreen:
+    call TilesKeep
+    ld hl,Shadow                 ; a black screen while the tiles change
+    ld de,T_ATTR*256+T_SPACE
+    call FillShadow
+    call ShowTiles
+    call FindMaps
+    ld b,0
+    ld a,(Area)
+    cp 2
+    jr nz,+
+    ld a,(Labyrinth)
+    dec a
+    cp 10
+    jr nc,+
+    inc a
+    ld b,a
++:  call HeroCell
+    call OnGrid
+    ld c,a
+@map:
+    call LoadMapTiles
+    ld e,0
+@show:
+    call MapDraw
+@loop:
+    call MapBlink
+    call ShowTiles
+    inc e
+    ld a,(PauseNew)
+    or a
+    jr z,+
+    ld a,$FE
+    jr @out
++:  ld a,(PadNew)
+    ld d,a
+    bit 4,d
+    jr z,+
+    ld a,$AB
+    ld (Sound),a
+    ld a,$FF
+    jr @out
++:  bit 5,d
+    jr z,+
+    ld a,b
+    call NextMap
+    cp b
+    jr z,@loop                   ; no other map
+    ld b,a
+    ld a,$AB
+    ld (Sound),a
+    call HeroCell
+    call OnGrid
+    ld c,a
+    jr @map
++:  ld a,d
+    and $0F
+    jr z,@loop
+    call MoveCursor
+    ld a,$95
+    ld (Sound),a
+    ld e,0                       ; the cursor shows at once
+    jr @show
+@out:
+    push af
+    ld hl,Shadow
+    ld de,T_ATTR*256+T_SPACE
+    call FillShadow
+    call ShowTiles
+    call TilesRestore
+    pop af
+    ret
+
+; C moved by the arrows in D, round the 15 x 15 grid
+MoveCursor:
+    bit 0,d
+    jr z,+
+    ld a,c
+    sub 16
+    ld c,a
+    and $F0
+    ret nz
+    ld a,c
+    add a,$F0                    ; row 0 -> row 15
+    ld c,a
+    ret
++:  bit 1,d
+    jr z,+
+    ld a,c
+    add a,16
+    ld c,a
+    ret nc
+    add a,16                     ; past row 15 -> row 1
+    ld c,a
+    ret
++:  bit 2,d
+    jr z,+
+    ld a,c
+    and $0F
+    jr z,@wrapl
+    dec c
+    ret
+@wrapl:
+    ld a,c
+    add a,14
+    ld c,a
+    ret
++:  ld a,c
+    and $0F
+    cp 14
+    jr z,+
+    inc c
+    ret
++:  ld a,c
+    sub 14
+    ld c,a
+    ret
+
+; A = a map -> the next one that has something to show (the world, or a labyrinth with a room seen)
+NextMap:
+    inc a
+    cp 11
+    jr c,+
+    xor a
+    ret
++:  push bc
+    ld c,a
+    call MapSeen
+    ld a,c
+    pop bc
+    ret nz
+    jr NextMap
+MapSeen:                         ; A = labyrinth 1-10 -> NZ: a room of it has been seen
+    push hl
+    push de
+    ld d,a
+    ld hl,MapsSeen+1
+    call SramPeek
+    ld e,a
+    dec hl
+    call SramPeek
+    ld l,a
+    ld h,e
+    ld a,d
+-:  srl h
+    rr l
+    dec a
+    jr nz,-
+    ld a,l
+    rrca                         ; (bit n of MapsSeen, moved down n places: bit 0)
+    pop de
+    pop hl
+    jr c,+
+    xor a
+    ret
++:  or 1
+    ret
+FindMaps:                        ; MapsSeen: bit n = labyrinth n has a room seen
+    ld de,0                      ; DE = the bits
+    ld b,1                       ; (Seen: the labyrinths' half)
+    ld c,0
+@room:
+    ld a,c
+    call Seen
+    jr z,@next
+    ld a,c
+    ld hl,LabOf
+    call ByteAt
+    or a
+    jr z,@next
+    ld hl,1
+-:  add hl,hl
+    dec a
+    jr nz,-
+    ld a,e
+    or l
+    ld e,a
+    ld a,d
+    or h
+    ld d,a
+@next:
+    inc c
+    jr nz,@room
+    ld hl,MapsSeen
+    ld a,e
+    call SramPoke
+    inc hl
+    ld a,d
+    jp SramPoke
+
+Seen:                            ; A = a room's low byte, B = the map -> NZ: seen. Keeps BC, DE, HL.
+    push hl
+    push de
+    ld e,a
+    and 7
+    ld hl,BitMask
+    add a,l
+    ld l,a
+    jr nc,+
+    inc h
++:  ld d,(hl)                    ; D = its bit
+    ld a,e
+    rrca
+    rrca
+    rrca
+    and $1F
+    ld e,a                       ; E = its byte in the world's or the labyrinths' half
+    ld a,b
+    or a
+    jr z,+
+    ld a,32
++:  add a,e
+    ld hl,Explored
+    add a,l
+    ld l,a
+    jr nc,+
+    inc h
++:  call SramPeek
+    and d
+    pop de
+    pop hl
+    ret
+
+; A = a room -> carry: a town or the first village, A = which (0-9). Keeps BC, DE, HL.
+TownOf:
+    push hl
+    push bc
+    ld hl,TownRooms
+    jr FindRoom
+; A = a room -> carry: a labyrinth's entrance, A = which (0-9)
+EntranceOf:
+    push hl
+    push bc
+    ld hl,Entrances
+FindRoom:
+    ld bc,10
+    cpir
+    jr nz,+
+    ld a,9
+    sub c
+    scf
+    jr ++
++:  or a                         ; (no carry)
+++: pop bc
+    pop hl
+    ret
+Entrances:   .db $B9, $D6, $62, $10, $49, $8B, $1B, $29, $EB, $89
+
+ByteAt:                          ; -> A = (HL + A). Keeps BC, DE.
+    add a,l
+    ld l,a
+    jr nc,+
+    inc h
++:  ld a,(hl)
+    ret
+
+CellTile:                        ; A = a room, B = the map -> A = its tile (0 = not seen). Keeps BC, DE, HL.
+    push hl
+    push de
+    ld e,a
+    call Seen
+    jr z,@none
+    ld a,b
+    or a
+    jr nz,@lab
+    ld a,e
+    call TownOf
+    jr nc,+
+    ld a,8
+    jr @out
++:  ld a,e
+    call EntranceOf
+    jr nc,+
+    ld d,a
+    inc a
+    call MapSeen                 ; its icon once the labyrinth has been entered (entrances can be secrets)
+    ld a,d
+    jr z,+
+    ld hl,$C0CF                  ; its crystal
+    call ByteAt
+    rlca
+    ld a,9
+    jr nc,@out
+    ld a,10
+    jr @out
++:  ld a,e
+    ld hl,Terrain
+    call ByteAt
+    jr @out
+@lab:
+    ld a,e
+    ld hl,LabOf
+    call ByteAt
+    cp b
+    jr nz,@none
+    ld a,b
+    dec a
+    ld hl,LabStart
+    call ByteAt
+    cp e
+    ld a,17
+    jr z,@out
+    ld a,e
+    ld hl,LabDoors
+    call ByteAt
+    inc a
+    jr @out
+@none:
+    xor a
+@out:
+    pop de
+    pop hl
+    ret
+
+OnGrid:                          ; A = a room -> the same column in rows 1-15 (row 0 is above the grid)
+    cp 16
+    ret nc
+    add a,16
+    ret
+HeroCell:                        ; -> A = the hero's room on map B (a labyrinth he is not in: its start)
+    ld a,b
+    or a
+    jr nz,@lab
+    ld a,(Area)
+    cp 1
+    jr z,+
+    cp 2
+    jr z,@entrance
+    ld a,(Room)
+    ret
++:  ld a,(OutsideRoom)
+    ret
+@entrance:
+    ld a,(Labyrinth)
+    dec a
+    cp 10
+    jr nc,+
+    ld hl,Entrances
+    jp ByteAt
++:  ld a,(Room)
+    ret
+@lab:
+    call HeroOnMap
+    jr z,+
+    ld a,(Room)
+    ret
++:  ld a,b
+    dec a
+    ld hl,LabStart
+    jp ByteAt
+HeroOnMap:                       ; NZ = the hero is somewhere on map B
+    ld a,b
+    or a
+    jr nz,+
+    or 1
+    ret
++:  ld a,(Area)
+    cp 2
+    jr nz,+
+    ld a,(Labyrinth)
+    cp b
+    jr nz,+
+    or 1
+    ret
++:  xor a
+    ret
+
+CellAt:                          ; A = a room -> HL = its cell in the shadow. Keeps BC, DE.
+    push de
+    ld e,a
+    and $F0
+    ld l,a
+    ld h,0
+    add hl,hl
+    add hl,hl                    ; row * 64
+    ld a,e
+    and $0F
+    add a,MAP_COL
+    add a,a
+    ld e,a
+    ld d,0
+    add hl,de
+    ld de,Shadow+MAP_ROW*64
+    add hl,de
+    pop de
+    ret
+PutCell:                         ; map tile A at HL
+    add a,MapTile
+    ld (hl),a
+    inc hl
+    ld (hl),T_ATTR
+    ret
+
+MapBlink:                        ; the cursor's cell: the cursor, or the room, by E
+    ld a,c
+    call CellAt
+    bit 4,e
+    jr nz,@room
+    ld a,b
+    or a
+    ld a,12
+    jr z,PutCell
+    ld a,19
+    jr PutCell
+@room:
+    call HeroOnMap
+    jr z,+
+    push hl
+    call HeroCell
+    pop hl
+    cp c
+    jr nz,+
+    ld a,b
+    or a
+    ld a,11
+    jr z,PutCell
+    ld a,18
+    jr PutCell
++:  ld a,c
+    call CellTile
+    jr PutCell
+
+; the whole screen of map B (MapBlink draws the cursor's cell after it). Keeps BC, DE.
+MapDraw:
+    push bc
+    push de
+    ld hl,Shadow
+    ld de,T_ATTR*256+T_SPACE
+    call FillShadow
+    ld de,Shadow+WIN_T*64+2*2
+    ld bc,$1C15
+    call DrawBox
+    pop de
+    pop bc
+    push bc
+    push de
+    ld hl,StrWorld               ; the map's name
+    ld a,b
+    or a
+    jr z,+
+    add a,9
+    call PlaceName
++:  ld de,Shadow+3*64
+    call Centred
+    ld a,$10                     ; rows 1-15, columns 0-14
+@row:
+    ld c,a
+    call CellTile
+    push af
+    ld a,c
+    call CellAt
+    pop af
+    call PutCell
+    ld a,c
+    inc a
+    ld c,a
+    and $0F
+    cp 15
+    ld a,c
+    jr c,@row
+    add a,1
+    jr nc,@row
+    pop de
+    pop bc
+    push bc
+    push de
+    call HeroOnMap
+    jr z,+
+    call HeroCell
+    call CellAt
+    ld a,b
+    or a
+    ld a,11
+    jr z,@hero
+    ld a,18
+@hero:
+    call PutCell
++:  call CursorName
+    call MapNumber
+    pop de
+    pop bc
+    ret
+
+PlaceName:                       ; A = a place 0-19 -> HL = its name
+    add a,a
+    ld hl,PlaceNames
+    add a,l
+    ld l,a
+    jr nc,+
+    inc h
++:  ld a,(hl)
+    inc hl
+    ld h,(hl)
+    ld l,a
+    ret
+Centred:                         ; HL = text, DE = a row's start in the shadow: in the middle. Keeps BC.
+    push bc
+    push hl
+    ld b,32
+-:  ld a,(hl)
+    or a
+    jr z,+
+    inc hl
+    dec b
+    jr -
++:  ld a,b
+    and $FE                      ; half the room left, in cells of 2 bytes
+    add a,e
+    ld e,a
+    jr nc,+
+    inc d
++:  pop hl
+    pop bc
+    jp PutText
+
+CursorName:                      ; row 20: what the cursor's room is (C = the cursor, B = the map)
+    ld a,c
+    call Seen
+    ret z
+    push bc
+    ld a,b
+    or a
+    jr nz,@lab
+    ld a,c
+    call TownOf
+    jr c,@place
+    ld a,c
+    call EntranceOf
+    jr nc,@out
+    ld d,a
+    inc a
+    call MapSeen
+    ld a,d
+    jr z,@out
+    add a,10
+@place:
+    call PlaceName
+    jr @put
+@lab:
+    dec a
+    ld hl,LabStart
+    call ByteAt
+    cp c
+    jr nz,@out
+    ld hl,StrEntrance
+@put:
+    ld de,Shadow+20*64
+    call Centred
+@out:
+    pop bc
+    ret
+
+MapNumber:                       ; "n OF m" in the bottom frame, when there is more than one map
+    ld a,b
+    push bc
+    ld d,1                       ; D = this map's number, E = how many
+    ld e,1
+    ld c,a                       ; C = the map shown
+    ld b,1                       ; the labyrinth looked at
+-:  ld a,b
+    call MapSeen
+    jr z,+
+    inc e
+    ld a,c
+    cp b
+    jr c,+
+    inc d
++:  inc b
+    ld a,b
+    cp 11
+    jr c,-
+    ld a,e
+    cp 2
+    jr c,@out
+    ld hl,Shadow+(WIN_T+20)*64+12*2
+    ld a,d
+    call PutDigits
+    push de
+    ex de,hl
+    ld hl,StrOfMaps
+    call PutText
+    ex de,hl
+    pop de
+    ld a,e
+    call PutDigits
+@out:
+    pop bc
+    ret
+PutDigits:                       ; A = 0-19 at HL in the shadow (no leading zero); HL past it. Keeps DE.
+    cp 10
+    jr c,+
+    ld (hl),$F1
+    inc hl
+    ld (hl),T_ATTR
+    inc hl
+    sub 10
++:  add a,$F0
+    ld (hl),a
+    inc hl
+    ld (hl),T_ATTR
+    inc hl
+    ret
+
+; ---- the map's tiles: borrowed from $A0-$B7, kept in battery RAM meanwhile --------------------
+TilesKeep:
+    di
+    xor a
+    out ($BF),a
+    ld a,>MapVram
+    out ($BF),a
+    ld hl,Shadow
+    ld c,$BE
+    ld a,3
+    ld b,0
+-:  ini
+    jr nz,-                      ; (28 cycles a byte: safe with the display on)
+    dec a
+    jr nz,-
+    ei
+    ld hl,Shadow
+    ld de,TileKeep
+    ld bc,$300
+    jp CopySram
+TilesRestore:
+    ld hl,TileKeep
+    ld de,Shadow
+    ld bc,$300
+    call CopySram
+    ld hl,Shadow
+    ld de,MapVram
+    ld a,24
+    ; A tiles from HL to VRAM at DE
+TilesOut:
+    di
+    push af
+    ld a,e
+    out ($BF),a
+    ld a,d
+    or $40
+    out ($BF),a
+    pop af
+    ld c,$BE
+@tile:
+    ld b,32
+-:  outi
+    jr nz,-
+    dec a
+    jr nz,@tile
+    ei
+    ret
+LoadMapTiles:                    ; map B's tiles. Keeps BC.
+    push bc
+    ld a,b
+    or a
+    jr nz,+
+    ld hl,WorldTiles
+    ld de,MapVram
+    ld a,13
+    call TilesOut
+    jr @out
++:  ld hl,LabTiles
+    ld de,MapVram
+    ld a,20
+    call TilesOut
+    pop bc
+    push bc
+    ld a,b                       ; the entrance's tile: its own doors
+    dec a
+    ld l,a
+    ld h,0
+    add hl,hl
+    add hl,hl
+    add hl,hl
+    add hl,hl
+    add hl,hl
+    ld de,StartTiles
+    add hl,de
+    ld de,MapVram+17*32
+    ld a,1
+    call TilesOut
+@out:
+    pop bc
+    ret
+
+.INCLUDE "map.inc"
 
 ; ---- TELEPORT: the places, a page of towns and one of labyrinths ------------------------------
 ; C = the page, B = the row (= the listed places on - PAGE -). Button 2 goes there (on - PAGE - and
@@ -2054,6 +2873,9 @@ StrTowns:   TEXT "TOWNS"
 StrLabyrinths: TEXT "LABYRINTHS"
 StrOfTwo:   TEXT " OF 2"
 StrNone:    TEXT "NONE YET"
+StrWorld:   TEXT "WORLD"
+StrEntrance: TEXT "ENTRANCE"
+StrOfMaps:  TEXT " OF "
 StrVillage: TEXT "THE FIRST VILLAGE"
 StrNumibi:  TEXT "NUMIBI"
 StrEren:    TEXT "EREN"

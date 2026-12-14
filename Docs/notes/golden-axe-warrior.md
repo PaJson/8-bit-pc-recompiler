@@ -238,7 +238,16 @@ drops those rows.
   they turn, PAUSE asks SET DEFAULTS, button 1 returns. On the title another row than GAME also sets PLUS.
   Drawn in the shadow and copied with `$229C` (rows 0-22; `$20F5` copies only rows 0-19). Font: A = `$D0`, 0 =
   `$F0`, "." = `$EB`; "?" (`$ED`) is in the title's font only.
-- **TELEPORT** (TRAVEL page; `TpScreen`, `TpGo`, `Visit`): a third pause box entry, only with VISITED / ALL and
+- **MAP** (`MapScreen`): the first pause box entry. A 15 x 15 grid, a room a tile: the world by terrain with the
+  towns and the entrances of labyrinths that have a room seen (yellow with the crystal); each such labyrinth with
+  its doors and entrance. Data from the user's ROM at build time (`gaw_build_patch.py` `map_inc`: terrain per
+  overworld room from its layout and area colors; labyrinth membership and doors as `gaw_map.c` finds them).
+  **Seen rooms:** a bit a room, battery RAM `$9500-$953F` for the game being played (marked in the walking loop,
+  `Explore`, when the room changes; `$C0CC-$C0CD` = the last one), copied to and from each slot's tail
+  (`$87C0 + $400 n`, mark `M` before it) at the save (`$743B`) and load hooks; new game and a save without the
+  mark start blank. The screen borrows video tiles `$A0-$B7` (kept in battery RAM `$9C00-$9EFF`), colors from the
+  sprite palette; `$9540` = the labyrinths seen. The game's own battery RAM also covers `$9000-$949F`.
+- **TELEPORT** (TRAVEL page; `TpScreen`, `TpGo`, `Visit`): a pause box entry, only with VISITED / ALL and
   on the overworld (area `$C040` = 0). A full screen of TOWNS (the first village and the nine towns) and one of
   LABYRINTHS. The jump is made from the pause screen: the font tiles are restored (`$6384`), the music is
   resumed, the room entered as through a house's exit, and the pause loop's return dropped so state 2 does not
@@ -267,7 +276,7 @@ drops those rows.
 
 ## Plans
 
-- In Golden Axe Warrior Plus: MAP (the world and labyrinth maps in the ROM; older saves start blank).
+- MAP in the ROM could gain a full-size view of a room, as Golvellius Plus has (not asked for).
 
 - Played by the user (fine, 2026-12-11), before INFINITE LIFE / MAGIC and the MAP zoom were added.
 - Ideas not built: continent names (Firewood, Nendoria, Altorulia: their borders are not in the data).
