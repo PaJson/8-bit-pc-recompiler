@@ -9,11 +9,14 @@
 ; Title: "(C) PLUS 2026" below "(C) SEGA 1991"; the NEW GAME / LOAD DATA box gets OPTIONS: GAME
 ; (NORMAL = the game as released, PLUS), WALK SPEED (X1, X2, X4) and SET DEFAULTS. A new game takes
 ; the title's settings, a save keeps its own (one without any, such as an original save, takes the
-; title's). With PLUS, WALK SPEED is also in the pause box's OPTIONS.
+; title's). With PLUS, the pause box's OPTIONS opens the same pages. Four pages: MULTIPLIERS (MONEY,
+; DAMAGE OUT / IN), TRAVEL (WALK SPEED), HELPERS (INFINITE LIFE / MAGIC, NO KNOCKBACK, FREE SHOPS,
+; KEEP MONEY ON DEATH, SET DEFAULTS), EXTRAS (SWORD WIDTH, CRYSTAL RETURN).
 ;
-; Memory: WalkSpeed = $C0CA and GamePlus = $C0CB, in the saved block ($C0B0-$C2FF), never named by
-; the game. Battery RAM $9F00 = the title's settings (bit 0 GAME, bits 1-2 WALK SPEED), $9F01 = its
-; check byte (xor $A5); the game's saves end below $92D6.
+; Memory: settings $C0C5-$C0CB (and two work bytes to $C0CD) in the saved block ($C0B0-$C2FF), never
+; named by the game; 0 = the original. Battery RAM $9600-$9BFF = the screen kept under OPTIONS,
+; $9F00 = the title's 7 setting bytes, $9F07 = their check byte (sum xor $A5); the game's saves end
+; below $92D6.
 
 .MEMORYMAP
     DEFAULTSLOT 0
@@ -29,7 +32,7 @@
 
 .BACKGROUND "background.sms"     ; written by gaw_build_patch.py into the build folder
 .UNBACKGROUND $40000 $7FFFF      ; banks 16-31: free for our sections
-.UNBACKGROUND $07B33 $07CFF      ; bank 1: part of the original $00 padding before the header
+.UNBACKGROUND $07B33 $07FEF      ; bank 1: the original $00 padding before the header
 
 ; The original header values (checksum range aside), size code $1 = 512 KB.
 .SMSHEADER
@@ -59,10 +62,31 @@
 .DEFINE Sound       $DE08
 .DEFINE State       $C01D
 .DEFINE LastSlot    $C036        ; 0 = no saved game
-.DEFINE GamePlus    $C0CB
+.DEFINE MenuChoice  $C0A0        ; the title menu's choice, as the game keeps it
+; settings ($C0C5-$C0CB, in the saved block; 0 = the original game), then two work bytes there
+.DEFINE Settings    $C0C5
+.DEFINE OptMoney    $C0C5        ; index into MoneyMul
+.DEFINE OptDmgOut   $C0C6        ; ... DamageMul
+.DEFINE OptDmgIn    $C0C7
+.DEFINE OptFlags    $C0C8        ; FL_*
+.DEFINE SwordWidth  $C0C9        ; 0 off, 1 = 4 px, 2 = 8 px
 .DEFINE WalkSpeed   $C0CA        ; 0 = X1 (the game's), 1 = X2, 2 = X4
+.DEFINE GamePlus    $C0CB
+.DEFINE SETTINGS    7
+.DEFINE HalfMoney   $C0CC        ; MONEY X0.5: the half carried to the next time
+.DEFINE CrystalWait $C0CD        ; CRYSTAL RETURN: frames left, 0 = none
+.DEFINE FL_LIFE     $01
+.DEFINE FL_MAGIC    $02
+.DEFINE FL_KNOCK    $04          ; NO KNOCKBACK
+.DEFINE FL_FREE     $08          ; FREE SHOPS
+.DEFINE FL_KEEP     $10          ; KEEP MONEY ON DEATH
+.DEFINE FL_CRYSTAL  $20
+.DEFINE Horns       $C0DD
+.DEFINE ShadowKeep  $9600        ; battery RAM: the play screen's shadow while OPTIONS covers it
+.DEFINE SpriteY     $DD40        ; the sprite buffer's first Y ($D0 = no sprites)
 .DEFINE WalkStep    $C069        ; the game's: where this step's velocities are (4 bytes a direction)
 .DEFINE SramTitle   $9F00
+.DEFINE T_PERIOD    $EB
 .DEFINE OwnColour   $0982        ; the title menu's cursor (name table word)
 .DEFINE Inside      $18FF        ; an empty cell inside a box
 .DEFINE Outside     $01FA        ; an empty cell of the black screen
@@ -85,6 +109,7 @@ MAP "0" TO "9" = $F0
 MAP "-" = $FE
 MAP " " = $FF
 MAP "?" = $ED
+MAP "." = $EB
 .ENDA
 
 ; =============================================================================================
@@ -183,48 +208,204 @@ TitleExitLoad:                   ; LOAD DATA: the slot menu
     ld a,3
     ld ($FFFF),a
     jp $1571
-ReadTitle:                       ; -> A = the title's settings (0 = NORMAL, also when none is kept)
-    push bc
+ReadTitle:                       ; the title's settings into Settings (none kept: all 0)
     call SramOn
-    ld a,(SramTitle)
-    ld b,a
-    ld a,(SramTitle+1)
-    ld c,a
-    call SramOff
-    ld a,b
-    xor $A5
-    cp c
-    ld a,0
-    jr nz,+
-    ld a,b
-    and 7
-+:  pop bc
+    ld hl,SramTitle
+    ld de,Settings
+    ld bc,SETTINGS
+    ldir
+    call TitleSum
+    ld hl,SramTitle+SETTINGS
+    cp (hl)
+    jr z,+
+    call ZeroSettings
++:  call SramOff
+    xor a
+    ld (HalfMoney),a
+    ld (CrystalWait),a
     ret
-WriteTitle:                      ; A = the settings
-    push bc
-    ld b,a
+WriteTitle:                      ; Settings -> the title's
     call SramOn
-    ld a,b
-    ld (SramTitle),a
+    ld hl,Settings
+    ld de,SramTitle
+    ld bc,SETTINGS
+    ldir
+    call TitleSum
+    ld (SramTitle+SETTINGS),a
+    jp SramOff
+TitleSum:                        ; A = the check byte of Settings
+    ld hl,Settings
+    ld b,SETTINGS
+    xor a
+-:  add a,(hl)
+    inc hl
+    djnz -
     xor $A5
-    ld (SramTitle+1),a
-    call SramOff
-    pop bc
+    ret
+ZeroSettings:
+    ld hl,Settings
+    ld b,SETTINGS
+    xor a
+-:  ld (hl),a
+    inc hl
+    djnz -
     ret
 Hook_NewGame:
     call $1C97
     push af
+    push bc
+    push de
+    push hl
     call ApplyTitle
+    pop hl
+    pop de
+    pop bc
     pop af
     ret
 Hook_Loaded:                     ; a save without settings takes the title's
     call SramOff
+    push af
+    push bc
+    push de
+    push hl
+    xor a
+    ld (CrystalWait),a
     ld a,(GamePlus)
     or a
-    ret nz
-    jp ApplyTitle
+    call z,ApplyTitle
+    pop hl
+    pop de
+    pop bc
+    pop af
+    ret
 .ENDS
 
+; =============================================================================================
+; the options' hooks (the code is in bank 1: it runs under any bank in slot 2)
+.BANK 0 SLOT 0
+.ORGA $277B                      ; a hit's damage is in C: was bit 6,(ix+3)
+.SECTION "hook_damage" OVERWRITE
+    call Hook_Damage
+    nop
+.ENDS
+.BANK 0 SLOT 0
+.ORGA $28F0                      ; one horn: was add a,1 / jr nc / ld a,$FF
+.SECTION "hook_horn1" OVERWRITE
+    call Hook_Horn1
+    nop
+    nop
+    nop
+.ENDS
+.BANK 0 SLOT 0
+.ORGA $295C                      ; five horns: the same with 5
+.SECTION "hook_horn5" OVERWRITE
+    call Hook_Horn5
+    nop
+    nop
+    nop
+.ENDS
+.BANK 0 SLOT 0
+.ORGA $30CE                      ; a spell's cost: was ld ($C0DB),a
+.SECTION "hook_magic_spell" OVERWRITE
+    call Hook_Magic
+.ENDS
+.BANK 1 SLOT 1
+.ORGA $4FCA                      ; an enemy drains a pot
+.SECTION "hook_magic_drain1" OVERWRITE
+    call Hook_Magic
+.ENDS
+.BANK 1 SLOT 1
+.ORGA $4FEB
+.SECTION "hook_magic_drain2" OVERWRITE
+    call Hook_Magic
+.ENDS
+.BANK 0 SLOT 0
+.ORGA $386A                      ; the push of the hero's hit: was ld a,(hl) / add a,d / ld (hl),a
+.SECTION "hook_knock" OVERWRITE
+    call Hook_Knock
+.ENDS
+.BANK 0 SLOT 0
+.ORGA $262E                      ; dying costs a quarter of the horns: was rrca ... ld ($C0DD),a
+.SECTION "hook_death" OVERWRITE
+    call Hook_Death
+    nop
+    nop
+    nop
+    nop
+    nop
+    nop
+    nop
+.ENDS
+.BANK 1 SLOT 1
+.ORGA $61D6                      ; price checks: was ld a,($C0DD)
+.SECTION "hook_price1" OVERWRITE
+    call Hook_Price
+.ENDS
+.BANK 1 SLOT 1
+.ORGA $74AB
+.SECTION "hook_price2" OVERWRITE
+    call Hook_Price
+.ENDS
+.BANK 1 SLOT 1
+.ORGA $6876
+.SECTION "hook_price3" OVERWRITE
+    call Hook_Price
+.ENDS
+.BANK 1 SLOT 1
+.ORGA $7A78
+.SECTION "hook_price4" OVERWRITE
+    call Hook_Price
+.ENDS
+.BANK 1 SLOT 1
+.ORGA $7AA3
+.SECTION "hook_price5" OVERWRITE
+    call Hook_Price
+.ENDS
+.BANK 1 SLOT 1
+.ORGA $61E8                      ; the shops' count-down: was ld hl,$C0DD / dec (hl)
+.SECTION "hook_pay_dec" OVERWRITE
+    call Hook_PayDec
+    nop
+.ENDS
+.BANK 0 SLOT 0
+.ORGA $2F8D                      ; a loss of horns: was ld ($C0DD),a
+.SECTION "hook_pay1" OVERWRITE
+    call Hook_Pay
+.ENDS
+.BANK 1 SLOT 1
+.ORGA $6514
+.SECTION "hook_pay2" OVERWRITE
+    call Hook_Pay
+.ENDS
+.BANK 1 SLOT 1
+.ORGA $686A                      ; a counting loop, C = 1 gains, $FF takes
+.SECTION "hook_pay_step" OVERWRITE
+    call Hook_PayStep
+.ENDS
+.BANK 2 SLOT 2
+.ORGA $A3FA                      ; horns drained on a timer
+.SECTION "hook_pay3" OVERWRITE
+    call Hook_Pay
+.ENDS
+.BANK 0 SLOT 0
+.ORGA $23AF                      ; the hit test's box, to $23CF: was the two range checks
+.SECTION "hook_box" OVERWRITE
+    call Hook_Box
+    jp z,$23D6                   ; hit
+    jp $23D0                     ; miss
+.ENDS
+.BANK 0 SLOT 0
+.ORGA $2AA8                      ; the crystal's pickup is done: was jp $1CAF
+.SECTION "hook_crystal" OVERWRITE
+    jp Hook_Crystal
+.ENDS
+.BANK 0 SLOT 0
+.ORGA $2502                      ; every walking frame, after the room scripts: was call $699C
+.SECTION "hook_tick" OVERWRITE
+    call Hook_Tick
+.ENDS
+
+.BANK 0 SLOT 0
 ; =============================================================================================
 ; WALK SPEED. A step is 8 pixels: the hero's +4 = its frames (by terrain, $33DB / $3441), then 4
 ; velocities (8.8, a direction each). Faster = half or a quarter of the frames (rounded up) with the
@@ -241,8 +422,7 @@ Hook_Loaded:                     ; a save without settings takes the title's
 .ENDS
 
 .BANK 1 SLOT 1
-.ORGA $7C00
-.SECTION "gawplus_walk" FORCE
+.SECTION "gawplus_walk" FREE
 Hook_Walk:                       ; HL = the terrain's row; D (the direction) is kept
     ld a,(WalkSpeed)
     or a
@@ -285,17 +465,402 @@ WalkTab:
     VELOCITIES 410,  $10000-409
     VELOCITIES 342,  $10000-341
 ApplyTitle:                      ; the title's settings into the game (NORMAL: all off)
-    push bc
     call ReadTitle
-    ld b,a
-    and 1
-    ld (GamePlus),a
+    ld a,(GamePlus)
+    or a
+    ret nz
+    jp ZeroSettings
+.ENDS
+
+; --- the options' hooks ----------------------------------------------------------------------
+.SECTION "gawplus_hooks" FREE
+; a hit: C = the damage the object IX takes now. Returns with the game's bit 6,(ix+3).
+Hook_Damage:
+    push af
+    push hl
+    push de
+    push ix
+    pop de
+    ld a,d
+    cp $C3
+    jr nz,@dealt
+    ld a,e
+    or a
+    jr nz,@dealt
+    ld a,(OptFlags)
+    and FL_LIFE
     jr z,+
-    ld a,b
-    srl a
-    and 3
-+:  ld (WalkSpeed),a
+    ld c,0
+    jr @done
++:  ld a,(OptDmgIn)
+    jr @scale
+@dealt:
+    ld a,(OptDmgOut)
+@scale:
+    or a
+    jr z,@done
+    ld e,a
+    ld d,0
+    ld hl,DamageMul
+    add hl,de
+    ld a,(hl)                    ; twice the multiplier
+    ld hl,0
+    or a
+    jr z,@half
+    ld e,c
+-:  add hl,de
+    dec a
+    jr nz,-
+@half:
+    inc hl                       ; X0.5 rounds up: a hit does something
+    srl h
+    rr l
+    ld a,h
+    or a
+    ld c,l
+    jr z,@done
+    ld c,$FF
+@done:
+    pop de
+    pop hl
+    pop af
+    bit 6,(ix+3)
+    ret
+DamageMul:  .db 2, 4, 8, 12, 16, 20, 0, 1
+MoneyMul:   .db 2, 4, 8, 12, 16, 20, 50, 100, 200, 0, 1
+
+; horns picked up: A = the horns -> A = the new count (the game stores it)
+Hook_Horn1:
+    push bc
+    ld b,1
+    jr Horn
+Hook_Horn5:
+    push bc
+    ld b,5
+Horn:
+    ld c,a
+    ld a,(OptMoney)
+    or a
+    jr nz,@scaled
+    ld a,c
+    add a,b
+    jr nc,@out
+    ld a,$FF
+@out:
     pop bc
+    ret
+@scaled:
+    push hl
+    push de
+    ld e,a
+    ld d,0
+    ld hl,MoneyMul
+    add hl,de
+    ld e,(hl)                    ; twice the multiplier
+    ld hl,0
+-:  add hl,de
+    djnz -
+    ld a,(HalfMoney)             ; X0.5: the half from the last time
+    and 1
+    ld e,a
+    add hl,de
+    srl h
+    rr l
+    ld a,0
+    rla
+    ld (HalfMoney),a
+    ld e,c
+    add hl,de
+    ld a,h
+    or a
+    ld a,l
+    jr z,+
+    ld a,$FF
++:  pop de
+    pop hl
+    pop bc
+    ret
+
+Hook_Magic:                      ; was ld ($C0DB),a
+    push af
+    ld a,(OptFlags)
+    and FL_MAGIC
+    jr nz,+
+    pop af
+    ld ($C0DB),a
+    ret
++:  pop af
+    ret
+Hook_Knock:                      ; was ld a,(hl) / add a,d / ld (hl),a
+    push af
+    ld a,(OptFlags)
+    and FL_KNOCK
+    jr nz,+
+    pop af
+    ld a,(hl)
+    add a,d
+    ld (hl),a
+    ret
++:  pop af
+    ret
+Hook_Death:                      ; A = the horns: a quarter is lost, unless kept
+    push bc
+    ld b,a
+    ld a,(OptFlags)
+    and FL_FREE|FL_KEEP
+    ld a,b
+    jr nz,+
+    rrca
+    rrca
+    and $3F
+    ld b,a
+    add a,a
+    add a,b
+    ld (Horns),a
++:  pop bc
+    ret
+Hook_Price:                      ; was ld a,($C0DD), before a sub / cp
+    ld a,(OptFlags)
+    and FL_FREE
+    ld a,$FF
+    ret nz
+    ld a,(Horns)
+    ret
+Hook_PayDec:                     ; was ld hl,$C0DD / dec (hl)
+    ld hl,Horns
+    push af
+    ld a,(OptFlags)
+    and FL_FREE
+    jr nz,+
+    pop af
+    dec (hl)
+    ret
++:  pop af
+    ret
+Hook_PayStep:                    ; C = $FF: a loss (1: a gain)
+    push af
+    ld a,c
+    inc a
+    jr nz,PayStore
+    jr PayCheck
+Hook_Pay:                        ; was ld ($C0DD),a
+    push af
+PayCheck:
+    ld a,(OptFlags)
+    and FL_FREE
+    jr z,PayStore
+    pop af
+    ret
+PayStore:
+    pop af
+    ld (Horns),a
+    ret
+
+; SWORD WIDTH: the hit test of the attack box of IY (HL = its x offset; B, C / D, E = the other's
+; bounds) -> Z = hit. The hero's swings 10 / 11 (up, down) are widened in x, 12 / 13 in y.
+Hook_Box:
+    ld a,(hl)
+    inc l
+    call SubX
+    add a,(iy+$13)
+    jr nc,@miss
+    cp c
+    jr nc,@miss
+    add a,(hl)
+    jr c,@miss
+    call AddX
+    jr c,@miss
+    cp b
+    jr c,@miss
+    inc l
+    ld a,(hl)
+    call SubY
+    add a,(iy+$11)
+    jr nc,@miss
+    cp e
+    jr nc,@miss
+    inc l
+    add a,(hl)
+    jr c,@miss
+    call AddY
+    jr c,@miss
+    cp d
+    jr c,@miss
+    xor a
+    ret
+@miss:
+    or 1
+    ret
+SubX:                            ; A -= the pixels added on this side
+    push bc
+    ld b,a
+    call ExtX
+    jr SubEnd
+SubY:
+    push bc
+    ld b,a
+    call ExtY
+SubEnd:
+    ld c,a
+    ld a,b
+    sub c
+    pop bc
+    ret
+AddX:                            ; A += twice that (the far edge: both shifts back), carry as add
+    push bc
+    ld b,a
+    call ExtX
+    jr AddEnd
+AddY:
+    push bc
+    ld b,a
+    call ExtY
+AddEnd:
+    add a,a
+    add a,b
+    pop bc
+    ret
+ExtX:                            ; A = the extra pixels on the x axis
+    push de
+    ld d,10
+    jr Ext
+ExtY:
+    push de
+    ld d,12
+Ext:
+    ld a,(SwordWidth)
+    or a
+    jr z,@out
+    push hl
+    push iy
+    pop hl
+    ld a,h
+    cp $C3
+    jr nz,@no
+    ld a,l
+    or a
+    jr nz,@no
+    ld a,($C31C)
+    sub d
+    cp 2
+    jr nc,@no
+    ld a,(SwordWidth)
+    add a,a
+    add a,a
+    pop hl
+@out:
+    pop de
+    ret
+@no:
+    xor a
+    pop hl
+    pop de
+    ret
+
+Hook_Crystal:                    ; then the game's jp $1CAF
+    push af
+    ld a,(OptFlags)
+    and FL_CRYSTAL
+    jr z,+
+    ld a,60
+    ld (CrystalWait),a
++:  pop af
+    jp $1CAF
+
+; every walking frame: INFINITE LIFE keeps the hearts full, CRYSTAL RETURN's wait ends
+Hook_Tick:
+    push af
+    push bc
+    push de
+    push hl
+    push ix
+    push iy
+    ld a,(OptFlags)
+    and FL_LIFE
+    jr z,+
+    ld a,($C300)
+    cp 2
+    jr nz,+
+    ld a,($C318)
+    or a
+    jr z,+
+    ld a,($C0DA)
+    ld ($C318),a
++:  ld a,(CrystalWait)
+    or a
+    jr z,@done
+    dec a
+    ld (CrystalWait),a
+    jr nz,@done
+    ld a,($C040)                 ; still in the labyrinth?
+    cp 2
+    jr nz,@done
+    ld a,($C318)
+    or a
+    jr z,@done
+    ld a,($C300)
+    cp 2
+    jr z,+
+    ld a,1                       ; not ready: the next frame
+    ld (CrystalWait),a
+    jr @done
++:  ld a,($C037)                 ; the labyrinth, 1-10: its start room
+    dec a
+    cp 10
+    jr nc,@done
+    inc a
+    ld e,a
+    ld d,0
+    ld hl,$6589
+    add hl,de
+    ld l,(hl)
+    ld h,1
+    call $18E2                   ; as a house's exit: the room, the hero's place, a fade, state 8
+    ld a,$98
+    ld ($C311),a
+    ld a,$80
+    ld ($C313),a
+    xor a
+    ld ($C30A),a
+    ld ($C066),a                 ; load the area again (its colors)
+    ld a,8
+    ld (State),a
+    call $0B12
+@done:
+    pop iy
+    pop ix
+    pop hl
+    pop de
+    pop bc
+    pop af
+    jp $699C
+
+; the play screen under OPTIONS: its shadow to battery RAM and back; the sprites off and on
+ShadowSave:
+    call SramOn
+    ld hl,Shadow
+    ld de,ShadowKeep
+    ld bc,$600
+    ldir
+    jp SramOff
+ShadowLoad:
+    call SramOn
+    ld hl,ShadowKeep
+    ld de,Shadow
+    ld bc,$600
+    ldir
+    jp SramOff
+SpriteVram:                      ; A = the first sprite's Y, also to VRAM $3F00
+    ld (SpriteY),a
+    ld b,a
+    di
+    xor a
+    out ($BF),a
+    ld a,$7F
+    out ($BF),a
+    ld a,b
+    out ($BE),a
+    ei
     ret
 .ENDS
 
@@ -375,81 +940,22 @@ PauseLoop:                       ; until PAUSE or button 1
     jr z,-
     ld a,$AB
     ld (Sound),a
-    ; OPTIONS: WALK SPEED in the box; left / right / button 2 change it, button 1 goes back
-    call PauseSpeed
----:call WaitVbl
-    ld a,(PauseNew)
-    or a
-    ret nz
-    ld a,(PadNew)
-    ld e,a
-    bit 4,e
-    jr nz,@back
-    and $2C
-    jr z,---
-    ld a,(WalkSpeed)
-    bit 2,e
-    jr nz,@left
-    inc a
-    cp 3
-    jr c,+
-    xor a
-    jr +
-@left:
-    dec a
-    cp $FF
-    jr nz,+
-    ld a,2
-+:  ld (WalkSpeed),a
-    ld a,$95
-    ld (Sound),a
-    call PauseSpeed
-    jr ---
-@back:
-    ld a,$AB
-    ld (Sound),a
-    call PauseClear
-    call PauseDraw
+    ; OPTIONS: the pages over the play screen, then the box again
+    call ShadowSave
+    ld a,(SpriteY)
+    push af
+    ld a,$D0
+    call SpriteVram
+    ld bc,0                      ; page 0, row 0
+    call OptDraw
+    call ShowTiles
+    call OptLoop
+    call ShadowLoad
+    call ShowTiles
+    pop af
+    call SpriteVram
     ld b,1
     jr --
-
-PauseSpeed:                      ; the box with the WALK SPEED line
-    call PauseClear
-    ld hl,StrOptions
-    ld de,Shadow+ROW_TITLE*64+12*2
-    call PutText
-    ld hl,StrWalk
-    ld de,Shadow+ROW_MENU*64+9*2
-    call PutText
-    ld a,(WalkSpeed)
-    call SpeedName
-    ld de,Shadow+ROW_MENU*64+21*2
-    call PutText
-    jp ShowTiles
-
-PauseClear:                      ; rows 20 and 22 of the box, columns 7-24
-    ld hl,Shadow+ROW_TITLE*64+7*2
-    call @row
-    ld hl,Shadow+ROW_MENU*64+7*2
-@row:
-    ld c,18
--:  ld (hl),T_SPACE
-    inc hl
-    ld (hl),T_ATTR
-    inc hl
-    dec c
-    jr nz,-
-    ret
-
-SpeedName:                       ; A = 0-2 -> HL = "X1" / "X2" / "X4"
-    ld hl,StrX1
-    or a
-    ret z
-    ld hl,StrX2
-    dec a
-    ret z
-    ld hl,StrX4
-    ret
 
 ; ---- the title picture's tag -----------------------------------------------------------------
 ; "(C) PLUS 2026" in the letters of "(C) SEGA 1991": 8 tiles in color 8 (yellow once the picture has its
@@ -520,8 +1026,10 @@ TitleMenu:
     jr z,+
     inc b
 +:  call MenuCursor
+    push bc                      ; (the fade changes BC)
     call CopyShadow
     call FadeIn
+    pop bc
 @loop:
     call WaitShow
     ld a,(PadNew)
@@ -551,7 +1059,10 @@ TitleMenu:
     ld a,$AB
     ld (Sound),a
     ld a,b
-    or a
+    cp 2
+    jr z,+
+    ld (MenuChoice),a            ; 0 new, 1 load: the game's own variable, read further on
++:  or a
     jp z,TitleExitNew
     dec a
     jp z,TitleExitLoad
@@ -577,128 +1088,159 @@ MenuCursor:                      ; the cursor before entry B, empty before the o
     ret
 
 ; ---- the title's OPTIONS ---------------------------------------------------------------------
-; B = the row (0 GAME, 1 WALK SPEED, 2 SET DEFAULTS), C = the settings (as at $9F00). Left / right /
-; button 2 change a row, button 1 goes back to the title menu, SET DEFAULTS (button 2) or PAUSE asks
-; first. A speed other than X1 makes the game PLUS (else it would not apply).
 OptionsPage:
     call FadeOut                 ; (the palette goes black with it)
-    call ClearRows
-    call MenuPalette             ; the colors of the window and its text, for the fade in
     call ReadTitle
-    ld c,a
-    ld b,0
+    call MenuPalette             ; the colors of the window and its text, for the fade in
+    ld bc,0
     call OptDraw
     call CopyShadow
     call FadeIn
-@loop:
-    call WaitShow
+    ld bc,0                      ; (the fade changes BC: page 0, row 0)
+    call OptLoop
+    call WriteTitle
+    ld hl,Shadow                 ; the menu's black screen again
+    ld de,Outside
+    call FillShadow
+    jp TitleExitMenu
+
+; ---- the OPTIONS pages (title and pause) -----------------------------------------------------
+; C = the page, B = the row (= the page's row count on - PAGE -). Up / down move, left / right /
+; button 2 change (SET DEFAULTS: button 2), on < PAGE > they turn the page; PAUSE asks SET
+; DEFAULTS?; button 1 returns. Every page is copied with $229C: rows 0-22.
+OptLoop:
+    call ShowTiles          ; (waits a frame; $20F5 copies only rows 0-19)
     ld a,(PauseNew)
     or a
-    jp nz,AskDefaults
+    jp nz,@ask
     ld a,(PadNew)
     ld e,a
     bit 4,e
-    jr nz,@back
+    jp nz,@back
     bit 0,e
-    jr z,@notup
+    jp z,@notup
     ld a,b
     or a
-    jr z,@loop
-    dec b
-    jr @moved
+    jr nz,+
+    call PageCount
+    ld b,a
+    jp @moved
++:  dec b
+    jp @moved
 @notup:
     bit 1,e
-    jr z,@notdown
-    ld a,b
-    cp 2
-    jr z,@loop
+    jp z,@notdown
+    call PageCount
+    cp b
+    jr z,+
     inc b
+    jp @moved
++:  ld b,0
+    jp @moved
+@notdown:
+    ld a,e
+    and $2C                      ; left, right, button 2
+    jp z,OptLoop
+    call PageCount
+    cp b
+    jp nz,@change
+    ld a,c                       ; < PAGE >: the next or the one before
+    bit 2,e
+    jr nz,+
+    inc a
+    cp PAGES
+    jr c,++
+    xor a
+    jr ++
++:  or a
+    jr nz,+
+    ld a,PAGES
++:  dec a
+++: ld c,a
+    call PageCount
+    ld b,a
+    jp @moved
+@change:
+    call RowRecord               ; IX = the row
+    ld a,(ix+2)
+    or (ix+3)
+    jr nz,+
+    bit 5,e                      ; SET DEFAULTS
+    jp z,OptLoop
+@ask:
+    ld a,$AB
+    ld (Sound),a
+    call AskDefaults
+    call OptDraw
+    jp OptLoop
++:  call RowGet                  ; A = its value
+    bit 2,e
+    jr nz,+
+    inc a
+    cp (ix+5)
+    jr c,++
+    xor a
+    jr ++
++:  or a
+    jr nz,+
+    ld a,(ix+5)
++:  dec a
+++: call RowSet
+    ld a,(State)                 ; the title: another row than GAME makes the game PLUS (else it would
+    or a                         ; not apply)
+    jr nz,@moved
+    ld a,(ix+2)
+    cp <GamePlus
+    jr z,@moved
+    ld a,1
+    ld (GamePlus),a
 @moved:
     ld a,$95
     ld (Sound),a
     call OptDraw
-    jr @loop
-@notdown:
-    ld a,e
-    and $2C                      ; left, right, button 2
-    jr z,@loop
-    ld a,b
-    cp 2
-    jr z,@defaults
-    or a
-    jr nz,@speed
-    ld a,c
-    xor 1
-    ld c,a
-    jr @moved
-@speed:
-    ld a,c
-    srl a
-    bit 2,e
-    jr nz,@left
-    inc a
-    cp 3
-    jr c,+
-    xor a
-    jr +
-@left:
-    dec a
-    cp $FF
-    jr nz,+
-    ld a,2
-+:  or a
-    jr z,+
-    add a,a
-    or 1                         ; PLUS
-    ld c,a
-    jr @moved
-+:  ld a,c
-    and 1
-    ld c,a
-    jr @moved
-@defaults:
-    bit 5,e
-    jr z,@loop
-    jp AskDefaults
+    jp OptLoop
 @back:
     ld a,$AB
     ld (Sound),a
-    ld a,c
-    call WriteTitle
-    call ClearRows
-    jp TitleExitMenu
+    ret
 
-; NO / YES, NO first (button 2 chooses; button 1 or PAUSE = no). YES: every option but GAME back to
-; the original game's.
+; NO / YES, NO first (button 2 chooses; button 1 or PAUSE = no). YES: everything but GAME back to
+; the original game.
 AskDefaults:
-    ld a,$AB
-    ld (Sound),a
     push bc
-    ld de,Shadow+8*64+5*2
-    ld bc,$1607
+    ld de,Shadow+9*64+7*2
+    ld bc,$1207
     call DrawBox
     ld hl,StrAsk
-    ld de,Shadow+9*64+10*2
+    ld de,Shadow+10*64+9*2
     call PutText
+    ld a,(State)                 ; "?" is in the title's font only (in play that tile is a mark)
+    or a
+    jr nz,+
+    ld a,$ED
+    ld (Shadow+10*64+21*2),a
+    ld a,T_ATTR
+    ld (Shadow+10*64+21*2+1),a
++:
     ld hl,StrNo
-    ld de,Shadow+11*64+15*2
+    ld de,Shadow+12*64+15*2
     call PutText
     ld hl,StrYes
-    ld de,Shadow+12*64+15*2
+    ld de,Shadow+13*64+15*2
     call PutText
     ld b,0                       ; NO
     call AskCursor
 @loop:
-    call WaitShow
+    call ShowTiles          ; (waits a frame; $20F5 copies only rows 0-19)
     ld a,(PauseNew)
     or a
-    jr nz,@no
+    jr nz,@done
     ld a,(PadNew)
     ld e,a
     bit 4,e
-    jr nz,@no
-    bit 5,e
     jr nz,@done
+    bit 5,e
+    jr nz,@chosen
     ld a,e
     and 3
     jr z,@loop
@@ -709,20 +1251,22 @@ AskDefaults:
     ld (Sound),a
     call AskCursor
     jr @loop
-@no:
-    ld b,0
+@chosen:
+    ld a,b
+    or a
+    jr z,@done
+    ld hl,Settings
+    ld b,SETTINGS-1              ; (GAME, the last byte, stays)
+    xor a
+-:  ld (hl),a
+    inc hl
+    djnz -
+    ld (HalfMoney),a
 @done:
     ld a,$AB
     ld (Sound),a
-    ld e,b                       ; 1 = YES
     pop bc
-    bit 0,e
-    jr z,+
-    ld a,c
-    and 1
-    ld c,a
-+:  call OptDraw
-    jp OptionsPage@loop
+    ret
 
 AskCursor:                       ; before NO (B = 0) or YES
     ld hl,OwnColour
@@ -731,71 +1275,298 @@ AskCursor:                       ; before NO (B = 0) or YES
     or a
     jr z,+
     ex de,hl
-+:  ld (Shadow+11*64+13*2),hl
-    ld (Shadow+12*64+13*2),de
++:  ld (Shadow+12*64+13*2),hl
+    ld (Shadow+13*64+13*2),de
     ret
 
-OptDraw:                         ; the window; B = row, C = the settings
-    push bc
-    ld de,Shadow+8*64+5*2
-    ld bc,$1607
-    call DrawBox
-    ld hl,StrOptions
-    ld de,Shadow+9*64+12*2
-    call PutText
-    ld hl,StrGame
-    ld de,Shadow+OPT_ROW*64+8*2
-    call PutText
-    ld hl,StrWalk
-    ld de,Shadow+(OPT_ROW+1)*64+8*2
-    call PutText
-    ld hl,StrDefaults
-    ld de,Shadow+(OPT_ROW+2)*64+8*2
-    call PutText
-    pop bc
-    ld hl,StrNormal
-    bit 0,c
-    jr z,+
-    ld hl,StrPlus
-+:  ld de,Shadow+OPT_ROW*64+19*2
-    call PutText
+; ---- rows ----
+PageTable:                       ; -> HL = the page's table: title text, its column, rows, records
+    push de
     ld a,c
-    srl a
-    call SpeedName
-    ld de,Shadow+(OPT_ROW+1)*64+19*2
-    call PutText
-    ld hl,Shadow+OPT_ROW*64+6*2  ; the cursor before row B
-    push bc
-    ld c,0
--:  ld de,Inside
-    ld a,b
-    cp c
+    or a
     jr nz,+
-    ld de,OwnColour
-+:  ld (hl),e
+    ld a,(State)
+    or a
+    jr nz,+
+    ld hl,Page1T                 ; the title's first page has GAME
+    pop de
+    ret
++:  ld a,c
+    add a,a
+    ld e,a
+    ld d,0
+    ld hl,PageList
+    add hl,de
+    ld e,(hl)
+    inc hl
+    ld d,(hl)
+    ex de,hl
+    pop de
+    ret
+PageCount:                       ; -> A = rows on page C
+    push hl
+    call PageTable
+    inc hl
+    inc hl
+    inc hl
+    ld a,(hl)
+    pop hl
+    ret
+RowRecord:                       ; -> IX = the record of row B on page C
+    push de
+    push hl
+    call PageTable
+    ld de,4
+    add hl,de
+    ld a,b
+    add a,a
+    ld e,a
+    add hl,de
+    ld e,(hl)
+    inc hl
+    ld d,(hl)
+    push de
+    pop ix
+    pop hl
+    pop de
+    ret
+RowGet:                          ; -> A = the value of record IX
+    push hl
+    ld l,(ix+2)
+    ld h,(ix+3)
+    ld a,(ix+4)                  ; a bit of a flag byte, or 0 = the whole byte
+    or a
+    jr z,@byte
+    and (hl)
+    jr z,@out
+    ld a,1
+    jr @out
+@byte:
+    ld a,(hl)
+    cp (ix+5)
+    jr c,@out
+    xor a
+@out:
+    pop hl
+    ret
+RowSet:                          ; A = the new value of record IX
+    push hl
+    ld l,(ix+2)
+    ld h,(ix+3)
+    push de
+    ld d,a
+    ld a,(ix+4)
+    or a
+    jr nz,@flag
+    ld (hl),d
+    jr @out
+@flag:
+    ld e,a
+    ld a,d
+    or a
+    ld a,e
+    jr z,+
+    or (hl)
+    ld (hl),a
+    jr @out
++:  cpl
+    and (hl)
+    ld (hl),a
+@out:
+    pop de
+    pop hl
+    ret
+
+; ---- drawing ----
+.DEFINE WIN_T       2
+.DEFINE ROW_FIRST   7
+.DEFINE ROW_PAGE    19
+FillShadow:                      ; HL = the shadow, DE = the name table word; all 24 rows
+    push bc
+    ld bc,$300
+-:  ld (hl),e
     inc hl
     ld (hl),d
-    ld de,63
-    add hl,de
-    inc c
-    ld a,c
-    cp 3
-    jr c,-
-    pop bc
-    ret
-
-ClearRows:                       ; the shadow's rows 8-15 empty (the windows' rows)
-    ld hl,Shadow+8*64
-    ld bc,8*32
--:  ld (hl),<Outside
-    inc hl
-    ld (hl),>Outside
     inc hl
     dec bc
     ld a,b
     or c
     jr nz,-
+    pop bc
     ret
+
+OptDraw:                         ; the whole page C with the cursor on row B
+    push bc
+    ld hl,Shadow
+    ld de,T_ATTR*256+T_SPACE
+    call FillShadow
+    ld de,Shadow+WIN_T*64+2*2
+    ld bc,$1C15
+    call DrawBox
+    pop bc
+    push bc
+    call PageTable
+    ld e,(hl)                    ; the title and its column
+    inc hl
+    ld d,(hl)
+    inc hl
+    ld a,(hl)
+    push de
+    add a,a
+    ld e,a
+    ld d,0
+    ld hl,Shadow+4*64
+    add hl,de
+    ex de,hl
+    pop hl
+    call PutText
+    ; the footer: n OF 4
+    ld a,c
+    add a,$F1
+    ld (Shadow+(WIN_T+20)*64+13*2),a
+    ld a,T_ATTR
+    ld (Shadow+(WIN_T+20)*64+13*2+1),a
+    ld hl,StrOf
+    ld de,Shadow+(WIN_T+20)*64+14*2
+    call PutText
+    ld hl,StrPage
+    ld de,Shadow+ROW_PAGE*64+12*2
+    call PutText
+    ; the rows
+    call PageCount
+    ld b,0
+    or a
+    jr z,@cursor
+@row:
+    push af
+    call RowRecord
+    call DrawRow
+    pop af
+    inc b
+    cp b
+    jr nz,@row
+@cursor:
+    pop bc
+    push bc
+    call PageCount
+    ld hl,Shadow+ROW_PAGE*64+10*2
+    cp b
+    jr z,+
+    ld a,b
+    call RowAddr
+    ld de,3*2
+    add hl,de
++:  ld de,OwnColour
+    ld (hl),e
+    inc hl
+    ld (hl),d
+    pop bc
+    ret
+RowAddr:                         ; A = row -> HL = its line in the shadow, column 0
+    add a,a
+    add a,ROW_FIRST
+    ld l,a
+    ld h,0
+    add hl,hl
+    add hl,hl
+    add hl,hl
+    add hl,hl
+    add hl,hl
+    add hl,hl
+    ld de,Shadow
+    add hl,de
+    ret
+DrawRow:                         ; IX = its record, B = the row: the label and the value
+    push bc
+    ld a,b
+    call RowAddr
+    push hl
+    ld de,5*2
+    add hl,de
+    ex de,hl
+    ld l,(ix+0)
+    ld h,(ix+1)
+    call PutText
+    pop de                       ; DE = the line
+    ld a,(ix+2)
+    or (ix+3)
+    jr z,@out                    ; SET DEFAULTS has no value
+    push de
+    call RowGet
+    add a,a
+    ld e,a
+    ld d,0
+    ld l,(ix+6)
+    ld h,(ix+7)
+    add hl,de
+    ld e,(hl)
+    inc hl
+    ld d,(hl)                    ; DE = the value's name
+    ld h,d
+    ld l,e
+    ld c,28                      ; right-aligned to column 27
+-:  ld a,(hl)
+    or a
+    jr z,+
+    inc hl
+    dec c
+    jr -
++:  ld a,c
+    add a,a
+    ld l,a
+    ld h,0
+    pop bc                       ; BC = the line
+    add hl,bc
+    ex de,hl                     ; HL = the name, DE = where
+    call PutText
+@out:
+    pop bc
+    ret
+
+; ---- the pages ----
+.DEFINE PAGES       4
+.MACRO PAGE_HEAD ARGS TEXT, LEN, COUNT
+    .dw TEXT
+    .db (32-LEN)/2, COUNT
+.ENDM
+PageList:   .dw Page1, Page2, Page3, Page4
+Page1T:     PAGE_HEAD StrMultipliers, 11, 4
+            .dw RowGame, RowMoney, RowDmgOut, RowDmgIn
+Page1:      PAGE_HEAD StrMultipliers, 11, 3
+            .dw RowMoney, RowDmgOut, RowDmgIn
+Page2:      PAGE_HEAD StrTravel, 6, 1
+            .dw RowWalk
+Page3:      PAGE_HEAD StrHelpers, 7, 6
+            .dw RowLife, RowMagic, RowKnock, RowFree, RowKeep, RowDefaults
+Page4:      PAGE_HEAD StrExtras, 6, 2
+            .dw RowSword, RowCrystal
+
+; label, byte, flag bit (0 = the byte is the value), values, their names
+.MACRO ROW ARGS LABEL, ADDR, MASK, COUNT, NAMES
+    .dw LABEL, ADDR
+    .db MASK, COUNT
+    .dw NAMES
+.ENDM
+RowGame:     ROW StrGame,     GamePlus,   0,          2,  GameNames
+RowMoney:    ROW StrMoney,    OptMoney,   0,          11, MultNames11
+RowDmgOut:   ROW StrDmgOut,   OptDmgOut,  0,          8,  MultNames8
+RowDmgIn:    ROW StrDmgIn,    OptDmgIn,   0,          8,  MultNames8
+RowWalk:     ROW StrWalk,     WalkSpeed,  0,          3,  WalkNames
+RowLife:     ROW StrLife,     OptFlags,   FL_LIFE,    2,  OnOffNames
+RowMagic:    ROW StrMagic,    OptFlags,   FL_MAGIC,   2,  OnOffNames
+RowKnock:    ROW StrKnock,    OptFlags,   FL_KNOCK,   2,  OnOffNames
+RowFree:     ROW StrFree,     OptFlags,   FL_FREE,    2,  OnOffNames
+RowKeep:     ROW StrKeep,     OptFlags,   FL_KEEP,    2,  OnOffNames
+RowDefaults: ROW StrDefaults, 0,          0,          0,  0
+RowSword:    ROW StrSword,    SwordWidth, 0,          3,  SwordNames
+RowCrystal:  ROW StrCrystal,  OptFlags,   FL_CRYSTAL, 2,  OnOffNames
+
+GameNames:   .dw StrNormal, StrPlus
+MultNames11: .dw StrX1, StrX2, StrX4, StrX6, StrX8, StrX10, StrX25, StrX50, StrX100, StrX0, StrHalf
+MultNames8:  .dw StrX1, StrX2, StrX4, StrX6, StrX8, StrX10, StrX0, StrHalf
+WalkNames:   .dw StrX1, StrX2, StrX4
+OnOffNames:  .dw StrOff, StrOn
+SwordNames:  .dw StrOff, Str4Px, Str8Px
 
 .MACRO TEXT
     .asc \1
@@ -806,15 +1577,43 @@ StrMap:     TEXT "MAP"
 StrOptions: TEXT "OPTIONS"
 StrNewGame: TEXT "NEW GAME"
 StrLoadData: TEXT "LOAD DATA"
+StrMultipliers: TEXT "MULTIPLIERS"
+StrTravel:  TEXT "TRAVEL"
+StrHelpers: TEXT "HELPERS"
+StrExtras:  TEXT "EXTRAS"
+StrPage:    TEXT "- PAGE -"
+StrOf:      TEXT " OF 4"
 StrGame:    TEXT "GAME"
+StrMoney:   TEXT "MONEY"
+StrDmgOut:  TEXT "DAMAGE OUT"
+StrDmgIn:   TEXT "DAMAGE IN"
+StrWalk:    TEXT "WALK SPEED"
+StrLife:    TEXT "INFINITE LIFE"
+StrMagic:   TEXT "INFINITE MAGIC"
+StrKnock:   TEXT "NO KNOCKBACK"
+StrFree:    TEXT "FREE SHOPS"
+StrKeep:    TEXT "KEEP MONEY ON DEATH"
+StrDefaults: TEXT "SET DEFAULTS"
+StrSword:   TEXT "SWORD WIDTH"
+StrCrystal: TEXT "CRYSTAL RETURN"
 StrNormal:  TEXT "NORMAL"
 StrPlus:    TEXT "PLUS"
-StrWalk:    TEXT "WALK SPEED"
+StrOff:     TEXT "OFF"
+StrOn:      TEXT "ON"
+Str4Px:     TEXT "4 PX"
+Str8Px:     TEXT "8 PX"
+StrX0:      TEXT "X0"
+StrHalf:    TEXT "X0.5"
 StrX1:      TEXT "X1"
 StrX2:      TEXT "X2"
 StrX4:      TEXT "X4"
-StrDefaults: TEXT "SET DEFAULTS"
-StrAsk:     TEXT "SET DEFAULTS?"
+StrX6:      TEXT "X6"
+StrX8:      TEXT "X8"
+StrX10:     TEXT "X10"
+StrX25:     TEXT "X25"
+StrX50:     TEXT "X50"
+StrX100:    TEXT "X100"
+StrAsk:     TEXT "SET DEFAULTS"
 StrNo:      TEXT "NO"
 StrYes:     TEXT "YES"
 .ENDS

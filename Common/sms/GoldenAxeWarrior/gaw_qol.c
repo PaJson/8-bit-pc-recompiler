@@ -78,6 +78,7 @@ static int s_tp_i;                                    /* MAP TELEPORT: 0 off (or
 static int s_cret_i;                                  /* CRYSTAL RETURN: 0 off (original), 1 on */
 static int s_tp_room = -1;                            /* requested on the MAP page, done at the next $2502 */
 static uint64_t s_cret_at;                            /* the frame the crystal return happens, 0 = none */
+static bool s_plus;                                   /* the ROM is Golden Axe Warrior Plus */
 #define CRYSTAL_WAIT 60                               /* frames between the pickup and the return */
 extern bool gaw_map_tp_spot(int room, int *x, int *y);
 extern int gaw_map_reveal;                            /* MAP REVEAL (gaw_map.c): 0 explored, 1 whole map */
@@ -103,6 +104,8 @@ static void load_config(void)
         if (!strcmp(key, "music_volume")) s_bgm_i = clampi(v, 0, 100, 0);
         else if (!strcmp(key, "sfx_volume")) s_sfx_i = clampi(v, 0, 100, 0);
         else if (!strcmp(key, "side_panel")) s_panel_i = v != 0;
+        else if (s_plus && strcmp(key, "map_reveal") && strcmp(key, "teleport") && strcmp(key, "fast_forward"))
+            continue;                                 /* the ROM's own options (life_frame must not act) */
         else if (!strcmp(key, "sword_width")) s_width_i = v >= 8 ? 2 : v >= 4 ? 1 : 0;
         else if (!strcmp(key, "map_reveal")) gaw_map_reveal = v != 0;
         else if (!strcmp(key, "knockback")) s_knock_i = v == 0;
@@ -128,6 +131,8 @@ static void save_config(void)
     fprintf(f, "; Golden Axe Warrior options (also in game: F1 / gamepad L1).\n");
     fprintf(f, "music_volume     = %-5d ; music volume in percent (0..100)\n", s_bgm_i);
     fprintf(f, "sfx_volume       = %-5d ; sound effects volume in percent (0..100)\n", s_sfx_i);
+    if (s_plus) fprintf(f, "; Golden Axe Warrior Plus: the game options and multipliers are the ROM's own (Pause -> OPTIONS).\n");
+    if (!s_plus) {
     fprintf(f, "infinite_life    = %-5d ; 0 = original, 1 = hits cost no life and the hearts stay full\n", s_life_i);
     fprintf(f, "infinite_magic   = %-5d ; 0 = original, 1 = spells and magic-draining enemies cost no magic\n", s_magic_i);
     fprintf(f, "unlimited_horns  = %-5d ; 0 = original, 1 = nothing takes your horns (shops, fees, dying)\n", s_freepay_i);
@@ -137,8 +142,9 @@ static void save_config(void)
     fprintf(f, "damage_received  = %-5d ; damage the hero receives x N (0..10, 1 = original, 0 = none)\n", s_recv_i);
     fprintf(f, "sword_width      = %-5d ; pixels added on each side of the sword's swing (0 = original, 4 or 8)\n", k_width_px[s_width_i]);
     fprintf(f, "knockback        = %-5d ; 1 = original (a hit pushes the hero back), 0 = no push\n", !s_knock_i);
+    }
     fprintf(f, "teleport         = %-5d ; 0 = original, 1 = MAP tab: teleport from the overworld to a visited town or labyrinth\n", s_tp_i);
-    fprintf(f, "crystal_return   = %-5d ; 0 = original, 1 = taking a crystal puts you back at the labyrinth's start\n", s_cret_i);
+    if (!s_plus) fprintf(f, "crystal_return   = %-5d ; 0 = original, 1 = taking a crystal puts you back at the labyrinth's start\n", s_cret_i);
     fprintf(f, "side_panel       = %d     ; widescreen window with a side panel: the rooms around the hero + the world map (F2 / pad R1)\n", s_panel_i);
     fprintf(f, "map_reveal       = %d     ; maps (MAP tab, side panel): 0 = the explored part, 1 = the whole map\n", gaw_map_reveal);
     fprintf(f, "fast_forward     = %-5g ; speed while TAB / pad R2 is held: 0.5, 1, 2 or 4 (pad L2 = x0.5)\n", k_ff_vals[s_ff_i]);
@@ -346,13 +352,27 @@ static void life_frame(void)
     if ((st == 0x0C || st == 0x10 || st == 0x16) && sms_read8(0xC300) == 2 && life && life < max) sms_write8(0xC318, max);
 }
 
+/* Golden Axe Warrior Plus (our ROM patch, Patches/sms/GoldenAxeWarrior) has the game options on its own OPTIONS
+ * pages: the overlay keeps only what the ROM cannot do (map, teleport, display, sound). Its game.toml has none
+ * of the option hooks. */
+static const HudOption k_opts_plus[] = {
+    { "MAP TELEPORT", k_keep, 2, &s_tp_i, NULL, "From the overworld: zoom a town or labyrinth, then A." },
+};
+static bool plus_rom(void)
+{
+    size_t n = 0; const uint8_t *rom = glue_rom_image(&n);
+    return rom && n >= 0x40019 && !memcmp(rom + 0x40000, "GOLDEN AXE WARRIOR PLUS\0\1", 25);
+}
+
 void gaw_on_post_reset(void)
 {
     s_tp_room = -1; s_cret_at = 0;
+    s_plus = plus_rom();
     load_config();
     hud_set_turbo_speed(k_ff_vals[s_ff_i]);
     hud_set_title("GOLDEN AXE WARRIOR - OPTIONS");
-    hud_set_options(k_opts, (int)(sizeof k_opts / sizeof k_opts[0]));
+    if (s_plus) hud_set_options(k_opts_plus, (int)(sizeof k_opts_plus / sizeof k_opts_plus[0]));
+    else hud_set_options(k_opts, (int)(sizeof k_opts / sizeof k_opts[0]));
     hud_set_on_close(on_close);
     {   static bool pages;
         if (!pages) { pages = true;
@@ -360,12 +380,13 @@ void gaw_on_post_reset(void)
             for (int i = 0; i < N_MULT; i++) {
                 snprintf(s_mult_buf[i], sizeof s_mult_buf[i], i == 0 ? "X0 (NONE)" : i == 1 ? "X1 (ORIGINAL)" : "X%d", i);
                 k_mult[i] = s_mult_buf[i]; }
-            hud_add_option_page("MULTIPLIERS", k_mult_opts, (int)(sizeof k_mult_opts / sizeof k_mult_opts[0]));
+            if (!s_plus) hud_add_option_page("MULTIPLIERS", k_mult_opts, (int)(sizeof k_mult_opts / sizeof k_mult_opts[0]));
             hud_add_option_page("DISPLAY", k_display_opts, (int)(sizeof k_display_opts / sizeof k_display_opts[0]));
             hud_add_option_page("SOUND", k_sound_opts, (int)(sizeof k_sound_opts / sizeof k_sound_opts[0])); } }
     gaw_map_init();                                   /* MAP tab (once) */
     {   static const char *const order[] = { "MAP", "GAMEPLAY", "MULTIPLIERS", "DISPLAY", "SOUND" };
-        hud_set_page_order(order, 5); }
+        static const char *const order_plus[] = { "MAP", "GAMEPLAY", "DISPLAY", "SOUND" };
+        if (s_plus) hud_set_page_order(order_plus, 4); else hud_set_page_order(order, 5); }
     hud_set_open_page(open_page);
     hud_set_panel(gaw_map_panel);                     /* rooms around the hero + world map (gaw_map.c) */
     hud_set_panel_enabled(s_panel_i != 0);

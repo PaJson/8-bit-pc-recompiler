@@ -71,7 +71,7 @@ come with the project:
   Needs the original "Golvellius - Valley of Doom" ROM.
 - **Miracle Warriors Plus** (our own patch): `Patches/sms/MiracleWarriors/dist/` (source in
   `Patches/sms/MiracleWarriors/`). Needs the original "Miracle Warriors" ROM.
-- **Golden Axe Warrior Plus** (our own patch, so far only the pause menu): `Patches/sms/GoldenAxeWarrior/dist/`.
+- **Golden Axe Warrior Plus** (our own patch: the options, in the game): `Patches/sms/GoldenAxeWarrior/dist/`.
   Needs the original "Golden Axe Warrior" ROM.
 
 Put the patch files into `ROMs/sms/Patches/` (the zips as they are, any subfolder) and the original ROM into

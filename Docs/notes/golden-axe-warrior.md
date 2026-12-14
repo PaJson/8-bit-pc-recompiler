@@ -196,14 +196,23 @@ Settings: `gaw_qol.ini` in the game folder or `$GAW_QOL_INI`. Every default = th
 ## Golden Axe Warrior Plus (our ROM patch)
 
 `Patches/sms/GoldenAxeWarrior/golden_axe_warrior_plus.asm`, built by `python -I Tools/sms/gaw_build_patch.py`
-(512 KB, `.bps` / `.ips` in `dist/`), PC build `Games/sms/golden-axe-warrior-plus` (same hooks and options as
-the plain build: keep the two `game.toml` files in step). Code in bank 16 (offset 0 = "GOLDEN AXE WARRIOR PLUS"),
-stubs in bank 1 `$7B33-$7CFF` (the `$00` padding before the header).
+(512 KB, `.bps` / `.ips` in `dist/`). Code in bank 16 (offset 0 = "GOLDEN AXE WARRIOR PLUS"), the hooks and stubs
+in bank 1 `$7B33-$7FEF` (the `$00` padding before the header). PC build `Games/sms/golden-axe-warrior-plus`: only
+the map's and MAP TELEPORT's hooks (the ROM does the other options); `gaw_qol.c` knows the ROM and its overlay
+drops those rows.
 
-- **Settings:** GAME (NORMAL / PLUS) `$C0CB`, WALK SPEED `$C0CA` (0 / 1 / 2 = X1 / X2 / X4), both in the saved
-  block and never named by the game. Title value: battery RAM `$9F00` (bit 0 GAME, bits 1-2 speed) + check byte
-  (xor `$A5`). New Game (`$2463`) takes it; a loaded save (`$1601`) with both 0 takes it too. NORMAL: everything
-  off, the pause screen is the game's own. Saves of the original game load, and ours load in it.
+- **Settings** (0 = the original), in the saved block and never named by the game: `$C0C5` MONEY, `$C0C6` DAMAGE
+  OUT, `$C0C7` DAMAGE IN (indexes into X1, X2, X4, X6, X8, X10, (X25, X50, X100,) X0, X0.5), `$C0C8` flags (bit 0
+  INFINITE LIFE, 1 INFINITE MAGIC, 2 NO KNOCKBACK, 3 FREE SHOPS, 4 KEEP MONEY ON DEATH, 5 CRYSTAL RETURN),
+  `$C0C9` SWORD WIDTH (0 / 4 / 8 px), `$C0CA` WALK SPEED, `$C0CB` GAME. Work bytes: `$C0CC` the MONEY X0.5 half,
+  `$C0CD` CRYSTAL RETURN's wait. Title value: battery RAM `$9F00-$9F06` = `$C0C5-$C0CB` + check byte `$9F07` (sum
+  xor `$A5`). New Game (`$2463`) takes it; a loaded save (`$1601`) with GAME 0 takes it too. NORMAL: all zero, the
+  pause screen is the game's own. Saves of the original game load, and ours load in it.
+- **Option hooks** (the PC build's sites, `Hook_*` in bank 1): damage `$277B`; horns `$28F0` / `$295C` (X0.5
+  carries the half; damage X0.5 rounds up); magic `$30CE` / `$4FCA` / `$4FEB`; knockback `$386A`; death `$262E`;
+  prices `$61D6`, `$74AB`, `$6876`, `$7A78`, `$7AA3`; paying `$61E8`, `$2F8D`, `$6514`, `$686A`, bank 2 `$A3FA`;
+  the hit test's box `$23AF-$23B7` (rewritten in `Hook_Box`: SWORD WIDTH); crystal `$2AA8` and the walking loop's
+  `$2502` (`Hook_Tick`: hearts full, the return 60 frames after the pickup).
 - **WALK SPEED:** a step is 8 pixels. The hero's update sets it up at `$32EA-$32FE`: a row by terrain (`$C041`,
   17 bytes) of `$33DB` (`$3441` when `$C0EE`): frames (4-12), then 4 bytes per direction (Y, X velocity, 8.8).
   `$33C8` copies the direction's 4 bytes to +`$14`; the object update (`$26E5`) adds them while +4 counts down and
@@ -215,28 +224,36 @@ stubs in bank 1 `$7B33-$7CFF` (the `$00` padding before the header).
   1991": 8 tiles at 256+`$A0` (no title phase uses them; the logo has `$140`-`$17D`) in the line's own lettering,
   BG color 8 (black on the silhouette, yellow once the picture has its colors); pixel row 0 empty.
 - **Title menu** (`$1509-$1570` replaced, state 0): NEW GAME / LOAD DATA / OPTIONS; the box `$0877`, the shadow
-  copy `$0914` / `$20F5`, fades `$0B53` / `$0AA4`. The BG palette is black there: the window's colors are the
-  sprite palette (`$1DEB`), needed again before a fade in. Menu font: A = tile `$D0`, "?" = `$ED`.
-- **Title OPTIONS:** GAME, WALK SPEED (another speed than X1 also sets PLUS) and SET DEFAULTS (button 2 changes,
-  button 1 goes back; PAUSE also asks). The other rows of `options-spec.md` are still to be built; `ClearRows`
-  empties shadow rows 8-15 before going back (`$14ED`). Text font: A = `$D0`, 0 = `$F0`.
+  copy `$0914` / `$20F5`, fades `$0B53` / `$0AA4` (the fade changes BC). The choice goes to `$C0A0` (0 new, 1
+  load), which the load code reads. The BG palette is black there: the window's colors are the sprite palette
+  (`$1DEB`), needed again before a fade in.
+- **OPTIONS pages** (bank 16, title and pause): MULTIPLIERS (GAME on the title only, MONEY, DAMAGE OUT / IN),
+  TRAVEL (WALK SPEED), HELPERS (INFINITE LIFE / MAGIC, NO KNOCKBACK, FREE SHOPS, KEEP MONEY ON DEATH, SET
+  DEFAULTS), EXTRAS (SWORD WIDTH, CRYSTAL RETURN). Up / down move, left / right / button 2 change, on - PAGE -
+  they turn, PAUSE asks SET DEFAULTS, button 1 returns. On the title another row than GAME also sets PLUS.
+  Drawn in the shadow and copied with `$229C` (rows 0-22; `$20F5` copies only rows 0-19). Font: A = `$D0`, 0 =
+  `$F0`, "." = `$EB`; "?" (`$ED`) is in the title's font only.
 - **Pause** (PLUS): the pause screen is main state 2 (`$00F4`: load the font to tiles `$D0-$FF` `$638D`, print
   "- PAUSE -" `$0812`, show `$229C`, wait for Pause `$010B`, restore `$6384`). Pause itself: NMI sets `$C01C` =
   `$14`, the frame interrupt makes it a button in `$C022 / $C023`. The name table has a shadow at `$D600` (64 bytes
   a row; the box = rows 20-22). Hooks: `$00F7` (the box with MAP / OPTIONS) and `$010B` (the loop; a direction
-  moves the sword `$EE`, button 1 or Pause leaves; button 2 on OPTIONS shows WALK SPEED in the box: left / right
-  / button 2 change it, button 1 goes back). MAP does nothing yet.
-- **Tested** (2026-12-14, PC build): title, menu and OPTIONS by screenshot; the setting kept across restarts; an
-  original save under NORMAL (plain pause) and PLUS; a PLUS save stays PLUS under a NORMAL title; New Game;
-  lockstep `rand1-3` 30,000 frames final SAME (skip `DF00-DFFF`). WALK SPEED: distances at X1 / X2 / X4, title
-  and pause pages; at X4 the `gaw_suite.sh` routes (a copy with this slug and pokes `C0CB=01`, `C0CA=02`): 20
-  scenarios, no misses / stack warnings, the hero on the 8 pixel grid whenever standing in state `$0C`, final SAME
-  except `s_1F8` (the known drift). Not tried by playing: entrances and doors at X2 / X4.
+  moves the sword `$EE`, button 1 or Pause leaves; button 2 on OPTIONS opens the pages: the screen's shadow is
+  kept in battery RAM `$9600-$9BFF` meanwhile and the sprites are off, `$DD40` = `$D0`). MAP does nothing yet.
+- **Tested** (2026-12-14, PC build): pages on the title and in play by screenshot; settings kept across restarts;
+  save, LOAD DATA (settings come back; a save without any under a NORMAL and a PLUS title). By pokes: MONEY all
+  values, DAMAGE OUT all (sword hit on a pinned enemy) and IN X0 / X10, INFINITE LIFE / MAGIC, NO KNOCKBACK, FREE
+  SHOPS (the inn with 0 horns), KEEP MONEY ON DEATH, SWORD WIDTH (21 / 29 / 37 px), CRYSTAL RETURN, WALK SPEED
+  distances and the 8 px grid. Lockstep on the `gaw_suite.sh` routes (a copy with this slug), everything on and
+  everything off: no misses / stack warnings; a few routes end with sound-driver and counter drift (interrupt
+  timing, as `s_1F8`). Not tried by playing: entrances and doors at X2 / X4, a real shop purchase other than the
+  inn, a real boss's crystal.
+- Scripted tests: the hero is on the map only in state `$C01D` = `$0C`; button 2 swings; swing a few hundred
+  frames after a room poke (enemies are spawning until then).
 
 ## Plans
 
-- In Golden Axe Warrior Plus: MAP (the world and labyrinth maps in the ROM; older saves start blank) and the
-  OPTIONS rows, on the title's page and behind the pause box's OPTIONS (RESEARCH.md has the hook places).
+- In Golden Axe Warrior Plus: MAP (the world and labyrinth maps in the ROM; older saves start blank) and
+  TELEPORT (its own pause box entry; RESEARCH.md "Decided").
 
 - Played by the user (fine, 2026-12-11), before INFINITE LIFE / MAGIC and the MAP zoom were added.
 - Ideas not built: continent names (Firewood, Nendoria, Altorulia: their borders are not in the data).

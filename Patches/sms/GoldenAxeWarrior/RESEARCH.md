@@ -43,6 +43,8 @@ The pages and values: `Docs/notes/options-spec.md`.
 
 ## The rows and their places
 
+Built 2026-12-14 (all but TELEPORT; `golden-axe-warrior.md` has the sites as built).
+
 | Row | Site (the PC build's hooks) | Note |
 | --- | --- | --- |
 | MONEY (horns) | `$28F0`, `$295C` | cap 255 |
