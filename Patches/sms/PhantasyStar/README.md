@@ -51,6 +51,19 @@ lists all 50, also places the story has not opened yet, which can put the story 
 SPECIAL, ALL also has the Credits Dungeon, the one walked through during the ending: it was never meant to be
 played, so the usual spell and item are your way out, with nothing added to it. The Fly spell is unchanged.
 
+## Item sorting
+
+In ITEMS, the box for a chosen item reads USE, EQUIP, DROP and SORT. SORT opens TYPE / NAME / OFF:
+
+- **TYPE:** key items first (Torch, Nuts, Roadpass, keys and the other story things), then the usable items
+  (Cola, Burger, Flute ...), vehicles, weapons, armor and shields.
+- **NAME:** alphabetical.
+- **OFF:** the order you got them in, as in the original game.
+
+Only the list is sorted: the inventory itself is never rearranged, so OFF brings the old order back at any time and
+saves work with the original game both ways. The choice is saved with the game and also applies to the item list
+in battle and when selling.
+
 FONT: a change shows at once. The title screen and the name-entry screen keep the game's letters. The row is there only when the font file
 was at hand at build time: `Fonts/zx-origins/pristine/Pristine Bold.ch8`, your own download from
 <https://damieng.com/zx-origins> (not in this repository). Pristine font by DamienG.
@@ -104,5 +117,6 @@ FIXES, DIAGONAL WALKING, HOVERCRAFT ON LAND, AUTO UNLOCK DOORS); they stay at th
 | 5 | INFINITE LIFE / MAGIC, DIAGONAL WALKING, HOVERCRAFT ON LAND, the wider window | built |
 | 6 | FONT (DEFAULT / PRISTINE capitals); the player menu in full words | built |
 | 7 | TELEPORT | built |
-| 8 | AUTO BATTLE; options from the title screen; upper and lower case; full words everywhere | not started (research: RESEARCH.md) |
+| 8 | Item sorting (SORT in the item box) | built |
+| 9 | AUTO BATTLE; options from the title screen; upper and lower case; full words everywhere | not started (research: RESEARCH.md) |
 | Later | In-game map | prepared for, see RESEARCH.md |

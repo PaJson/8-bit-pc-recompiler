@@ -97,7 +97,9 @@ ROM, the Sega mapper and battery RAM).
 
 WHAT IS NEW
 -----------
-The player menu is in full words (STATS MAGIC ITEMS SEARCH SAVE OPTIONS). OPTIONS has four pages; the
+The player menu is in full words (STATS MAGIC ITEMS SEARCH SAVE OPTIONS). ITEMS: the box USE / EQUIP / DROP
+also has SORT: the list by TYPE (key items first), by NAME, or OFF (the order you got them in).
+OPTIONS has four pages; the
 last row is < PAGE >: left / right there turns the page. Button 2 or right = next value, left = the value
 before, button 1 closes. Each save slot keeps its own settings.
   MULTIPLIERS
@@ -205,6 +207,54 @@ def menu_inc(src):
     out.append('MenuPictureFly:')
     out += ['    .DB ' + ','.join('$%02X' % v for v in r) for r in pic[:-1] + [wide(blank, space), wide(side, word_tiles('FLY')), pic[-1]]]
     out.append('.ENDS')
+    return '\n'.join(out) + '\n'
+
+
+# ITEM SORT: the item names in the order of their ids $01-$40 (NAME sorts by them), and TYPE's groups.
+ITEM_NAMES = [n.strip() for n in (
+    'WOODCANE,SHT. SWD,IRN. SWD,WAND,IRN.FANG,IRN. AXE,TIT. SWD,CRC. SWD,NEEDLGUN,SIL.FANG,HEAT.GUN,LGT.SABR,'
+    'LASR.GUN,LAC. SWD,LAC. AXE,LTH.ARMR,WHT.MANT,LGT.SUIT,IRN.ARMR,THCK.FUR,ZIR.ARMR,DMD.ARMR,LAC.ARMR,FRD.MANT,'
+    'LTH. SLD,BRNZ.SLD,IRN. SLD,CRC. SLD,GLOVE,LASR.SLD,MIRR.SLD,LAC. SLD,LANDROVR,HOVRCRFT,ICE DIGR,COLA,BURGER,'
+    'FLUTE,FLASH,ESCAPER,TRANSER,MAGC HAT,ALSULIN,POLYMTRL,DUGN KEY,SPHERE,TORCH,PRISM,NUTS,HAPSBY,ROADPASS,'
+    'PASSPORT,COMPASS,CAKE,LETTER,LAC. POT,MAG.LAMP,AMBR EYE,GAS. SLD,CRYSTAL,M SYSTEM,MRCL KEY,ZILLION,SECRETS'
+).split(',')]
+ITEM_GROUPS = [(0x2B, 0x40), (0x24, 0x2A), (0x21, 0x23), (0x01, 0x0F), (0x10, 0x18), (0x19, 0x20)]  # key items,
+#   usable ones, vehicles, weapons, armour, shields
+ITEM_PIC = 27 * 0x4000 + 0x3C0F     # the USE / EQP / DRP box: 7 rows of 5 tiles
+
+
+def item_inc(src):
+    """the two rank tables and the widened item boxes (USE EQUIP DROP SORT / TYPE NAME OFF)"""
+    assert len(ITEM_NAMES) == 0x40
+    rows = [bytes(src[ITEM_PIC + 10 * y:ITEM_PIC + 10 * y + 10]) for y in range(7)]
+    top, side, blank, bot = rows[0], rows[1], rows[2], rows[6]
+    if blank[2:8] != bytes([0xC0, 0x10] * 3) or top[0] != 0xF1 or side[0] != 0xF3:
+        raise SystemExit('item box: unexpected tiles')
+
+    def word(w):
+        return side[:2] + word_tiles(w)[:10] + side[8:]
+    edge = lambda row: row[:2] + row[2:4] * 5 + row[8:]
+    space = blank[:2] + word_tiles('')[:10] + blank[8:]
+
+    def box(words):
+        pic = [edge(top)]
+        for i, w in enumerate(words):
+            if i: pic.append(space)
+            pic.append(word(w))
+        return pic + [edge(bot)]
+    by_type = [i for a, b in ITEM_GROUPS for i in range(a, b + 1)]
+    by_name = sorted(range(1, 0x41), key=lambda i: ITEM_NAMES[i - 1])
+    out = []
+    for label, order in (('RankType', by_type), ('RankName', by_name)):
+        assert sorted(order) == list(range(1, 0x41))
+        rank = [0] * 0x41
+        for n, i in enumerate(order): rank[i] = n + 1
+        out += ['.BANK 32 SLOT 2', '.SECTION "%s" FREE' % label, '%s:' % label,
+                '    .DB ' + ','.join('%d' % v for v in rank), '.ENDS']
+    for label, words in (('ItemBox', ['USE', 'EQUIP', 'DROP', 'SORT']), ('SortBox', ['TYPE', 'NAME', 'OFF'])):
+        out += ['.BANK 32 SLOT 2', '.SECTION "%s" FREE' % label, '%s:' % label]
+        out += ['    .DB ' + ','.join('$%02X' % v for v in r) for r in box(words)]
+        out.append('.ENDS')
     return '\n'.join(out) + '\n'
 
 
@@ -389,7 +439,7 @@ def main(argv):
     wla, link = ensure_wla()
     os.makedirs(OUT_DIR, exist_ok=True)
     open(os.path.join(OUT_DIR, 'background.sms'), 'wb').write(src + b'\xFF' * (SIZE - len(src)))
-    open(os.path.join(OUT_DIR, 'moved.inc'), 'w').write(moved_inc(src) + menu_inc(src) + font_inc(src) + teleport_inc(src))
+    open(os.path.join(OUT_DIR, 'moved.inc'), 'w').write(moved_inc(src) + menu_inc(src) + font_inc(src) + teleport_inc(src) + item_inc(src))
     shutil.copyfile(os.path.join(SRC_DIR, ASM), os.path.join(OUT_DIR, ASM))
     run([wla, '-o', 'psplus.o', ASM], cwd=OUT_DIR)
     open(os.path.join(OUT_DIR, 'link.txt'), 'w').write('[objects]\npsplus.o\n')

@@ -79,6 +79,18 @@ SLOT 2 $8000 $4000
 .DEFINE PlayerMenu_Magic      $1D4D
 .DEFINE PlayerMenu_Item       $2168
 .DEFINE PlayerMenu_Search     $2839
+.DEFINE ItemActionTbl         $21FB   ; USE, EQUIP, DROP
+.DEFINE GetPtrAndJump         $00E6
+.DEFINE CloseItemList         $3656
+.DEFINE CheckOptionSelect     $2D51
+.DEFINE OptionSelectLoop      $2D60   ; ... after it has put the cursor on the first entry
+.DEFINE CursorPos             $C269
+.DEFINE CursorShown           $C268
+.DEFINE CursorEntry           $C26B   ; word: now, before
+.DEFINE CursorCount           $C26D
+.DEFINE ListTop               $C299   ; the first inventory slot of the page shown
+.DEFINE PickedSlot            $C29B   ; word: where the chosen item is
+.DEFINE CurrentItem           $C2C4
 .DEFINE CopyToVramAnimated    $3A68   ; LABEL_3A68: HL = source, DE = VRAM, B rows of C bytes, one frame per row
 .DEFINE CopyFromVram          $3AA6   ; LABEL_3AA6: DE = VRAM, HL = RAM buffer, B rows of C bytes
 .DEFINE UpdateRNGSeed         $05B1   ; A = a random byte
@@ -138,9 +150,16 @@ SLOT 2 $8000 $4000
                          ; 4 INFINITE LIFE, 5 INFINITE MAGIC, 6 DIAGONAL WALKING, 7 HOVERCRAFT
 .DEFINE OptByte3 $C4ED   ; bits 0-3 EXPERIENCE, 4-7 MONEY
 .DEFINE OptByte4 $C4EE   ; bits 0-1 FONT (DEFAULT / PRISTINE / POLARIS), 2 AUTO UNLOCK DOORS
-.DEFINE OptByte5 $C4EF   ; bits 0-1 TELEPORT (OFF / VISITED / ALL)
+.DEFINE OptByte5 $C4EF   ; bits 0-1 TELEPORT (OFF / VISITED / ALL), 2-3 SORT (items)
 .DEFINE Visited  $C4F1   ; TELEPORT: a bit per place, 7 bytes ($C4F1-$C4F7). The game never uses
                          ; $C4F1-$C4FF (RESEARCH.md); it only copies them with the save block
+.DEFINE SORT_MASK $0C    ; OptByte5: how the item list is shown
+.DEFINE SORT_TYPE $04    ; (0 = OFF)
+.DEFINE SORT_NAME $08
+.DEFINE ITEM_ROWS  9     ; the item box: USE EQUIP DROP SORT
+.DEFINE SORT_ROWS  7     ; the sort box: TYPE NAME OFF
+.DEFINE ITEM_BYTES 14    ; both 7 tiles wide
+.DEFINE ITEM_VRAM  $7800 + 8 * 64 + 23 * 2
 .DEFINE TP_VISITED 1
 .DEFINE TP_ALL     2
 .DEFINE OPT_DOORS $04    ; OptByte4: AUTO UNLOCK DOORS = YES
@@ -180,7 +199,10 @@ SLOT 2 $8000 $4000
 .DEFINE MenuShown $DFCB  ; the height of the player menu on screen (MENU_ROWS / MENU_ROWS_FLY)
 .DEFINE WarpPlace $DFCC  ; TELEPORT: the chosen place
 .DEFINE WarpRec  $DFCD   ; its (map, y, x) for LABEL_787B ($DFCD-$DFCF)
-                         ; $DFD0-$DFFB: free
+.DEFINE ViewIds  $DFD0   ; the item list as shown: a copy of the inventory, sorted when SORT is on
+                         ; ($DFD0-$DFE7)
+                         ; $DFE8-$DFFB: free
+.DEFINE ActBuf   $D8A4   ; what the item box covers (and then the sort box): 9 x 14 bytes, $D8A4-$D921
 ; Borrowed while the OPTIONS window is open: the buffers of the windows the other menu entries open
 ; (magic $DB74, items $DC04, character choice $DDA8, and from $DE14 the party / save windows), all closed
 ; again by then.
@@ -209,6 +231,10 @@ SLOT 2 $8000 $4000
 .DEFINE FAR_SEEN_MAP 18              ; TELEPORT: mark the town the party is in
 .DEFINE FAR_SEEN_DNG 19              ; TELEPORT: mark the dungeon the party enters
 .DEFINE FAR_COUNT    20              ; TELEPORT: how many entries the player menu has
+.DEFINE FAR_ITEM_BOX   21            ; SORT: the USE / EQUIP / DROP / SORT box
+.DEFINE FAR_ITEM_CLOSE 22            ; SORT: put its background back
+.DEFINE FAR_ITEM_OPEN  23            ; SORT: the item list opens
+.DEFINE FAR_ITEM_PICK  24            ; SORT: an item is chosen in it
 .DEFINE LoadTiles    $03FA           ; LABEL_3FA: packed tiles HL -> VRAM DE
 .DEFINE GameFont     $BAD8           ; the game's font, bank 16
 .DEFINE FONT_TILES   44
@@ -294,6 +320,48 @@ MAP "-" = $EA
 .SECTION "hook_menu_close" OVERWRITE
     ld a, MENU_CLOSE
     jp Stub_Far
+.ENDS
+
+; --- ITEM SORT ---------------------------------------------------------------------------------
+; The list shows ViewIds (the inventory itself is never reordered); a chosen item is looked up again.
+.BANK 0 SLOT 0
+.ORGA $21D6                          ; PlayerMenu_Item: the USE / EQP / DRP box, 31 bytes to $21F5
+.SECTION "hook_item_box" OVERWRITE
+    ld a, FAR_ITEM_BOX
+    call Stub_Far                    ; A = 0-2 the action, 3 = SORT was used, $FF = button 1
+    cp 3
+    jr z, @sorted
+    jr nc, @close
+    ld hl, ItemActionTbl
+    call GetPtrAndJump
+@close:
+    ld a, FAR_ITEM_CLOSE
+    call Stub_Far
+    jr @end
+@sorted:
+    call CloseItemList               ; and open it again, in its new order
+    jp PlayerMenu_Item
+    nop
+@end:
+.ENDS
+.ORGA $350F                          ; LABEL_34D5, after the cursor: slot = ListTop + A -> PickedSlot,
+.SECTION "hook_item_pick" OVERWRITE  ; CurrentItem (18 bytes)
+    ld l, a
+    ld a, FAR_ITEM_PICK
+    jp Stub_Far
+    .DSB 12, $00
+.ENDS
+.ORGA $3521                          ; LABEL_3521: save what the list covers, then into LABEL_352D
+.SECTION "hook_item_open" OVERWRITE
+    ld a, FAR_ITEM_OPEN
+    call Stub_Far
+    jr @draw
+    .DSB 5, $00
+@draw:
+.ENDS
+.ORGA $354D                          ; LABEL_352D: ld hl,Inventory
+.SECTION "hook_item_draw" OVERWRITE
+    ld hl, ViewIds
 .ENDS
 
 ; --- TELEPORT: the jump, and the two places where a visit is noted -----------------------------
@@ -947,6 +1015,14 @@ Far_Call:
     jp z, Far_Warp
     cp FAR_COUNT
     jp z, Far_MenuCount
+    cp FAR_ITEM_BOX
+    jp z, Far_ItemBox
+    cp FAR_ITEM_CLOSE
+    jp z, Far_ItemClose
+    cp FAR_ITEM_OPEN
+    jp z, Far_ItemOpen
+    cp FAR_ITEM_PICK
+    jp z, Far_ItemPick
     cp FAR_RUN
     jp z, Far_RunAway
     cp FAR_CHEST
@@ -2563,6 +2639,176 @@ Far_Warp:
     ld a, $0A
     ld (GameMode), a
 +   ld hl, WarpRec
+    ret
+.ENDS
+
+; --- ITEM SORT -------------------------------------------------------------------------------------
+.SECTION "far_items" FREE
+Far_ItemOpen:
+    ld hl, $DC04                     ; what LABEL_3521 did
+    ld de, $78AC
+    ld bc, $1514
+    call CopyFromVram
+    ; fall through
+BuildView:
+    ld hl, Inventory
+    ld de, ViewIds
+    ld bc, 24
+    ldir
+    ld a, (OptByte5)
+    and SORT_MASK
+    ret z
+    push ix
+    ld ix, RankType
+    cp SORT_TYPE
+    jr z, +
+    ld ix, RankName
++   ld b, 1                          ; insertion sort: B = the entry to place
+@next:
+    ld a, (InventoryCount)
+    ld c, a
+    ld a, b
+    cp c
+    jr nc, @done
+    ld e, b
+    ld d, 0
+    ld hl, ViewIds
+    add hl, de
+    ld a, (hl)
+    push af                          ; the item
+    call Rank
+    ld c, a                          ; C = its rank
+    ld a, b                          ; D = entries before it still to look at
+    ld d, a
+@back:
+    dec hl
+    ld a, (hl)
+    call Rank
+    cp c
+    jr z, @here                      ; the same item: keep the order
+    jr c, @here
+    ld a, (hl)
+    inc hl
+    ld (hl), a
+    dec hl
+    dec d
+    jr nz, @back
+    dec hl
+@here:
+    inc hl
+    pop af
+    ld (hl), a
+    inc b
+    jr @next
+@done:
+    pop ix
+    ret
+
+Rank:                                ; A = item -> its rank (IX = the table); keeps HL, BC, D
+    push ix
+    push de
+    ld e, a
+    ld d, 0
+    add ix, de
+    ld a, (ix+0)
+    pop de
+    pop ix
+    ret
+
+Far_ItemPick:                        ; L = the row on the page; returns A = the item
+    ld a, (ListTop)
+    add a, l
+    ld e, a
+    ld d, 0
+    ld hl, ViewIds
+    add hl, de
+    ld a, (hl)
+    ld (CurrentItem), a
+    ld hl, Inventory                 ; its (first) slot: alike items are the same
+    ld d, 24
+-   cp (hl)
+    jr z, +
+    inc hl
+    dec d
+    jr nz, -
++   ld (PickedSlot), hl
+    ret
+
+Far_ItemBox:
+    ld b, ITEM_ROWS
+    ld hl, ItemBox
+    call ShowBox
+    ld a, 3
+    ld (OptionTotal), a
+    call CheckOptionSelect
+    bit 4, c
+    jr z, +
+    ld a, $FF
+    ret
++   cp 3
+    ret c
+    call Far_ItemClose
+    ld b, SORT_ROWS
+    ld hl, SortBox
+    call ShowBox
+    ld a, 2
+    ld (OptionTotal), a
+    ld a, (OptByte5)                 ; the cursor starts on the choice in force: TYPE, NAME, OFF
+    and SORT_MASK
+    rrca
+    rrca
+    dec a
+    jp p, +
+    ld a, 2
++   ld l, a
+    ld h, a
+    ld (CursorEntry), hl
+    xor a
+    ld (CursorCount), a
+    dec a
+    ld (CursorShown), a
+    call OptionSelectLoop
+    bit 4, c
+    jr nz, ++
+    inc a                            ; TYPE 1, NAME 2, OFF 0
+    cp 3
+    jr c, +
+    xor a
++   add a, a
+    add a, a
+    ld e, a
+    ld a, (OptByte5)
+    and $FF ~ SORT_MASK
+    or e
+    ld (OptByte5), a
+++  ld b, SORT_ROWS
+    call HideBox
+    ld a, 3
+    ret
+
+ShowBox:                             ; B rows, HL = the picture: save what it covers, draw it
+    push hl
+    push bc
+    ld c, ITEM_BYTES
+    ld hl, ActBuf
+    ld de, ITEM_VRAM
+    call CopyFromVram
+    pop bc
+    pop hl
+    ld c, ITEM_BYTES
+    ld de, ITEM_VRAM
+    call CopyToVramAnimated
+    ld hl, ITEM_VRAM + 64            ; the cursor: on the frame, beside the first word
+    ld (CursorPos), hl
+    ret
+
+Far_ItemClose:
+    ld b, ITEM_ROWS
+HideBox:                             ; B rows back
+    ld c, ITEM_BYTES
+    ld hl, ActBuf
+    ld de, ITEM_VRAM
+    call CopyToVramAnimated
     ret
 .ENDS
 
