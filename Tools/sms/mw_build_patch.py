@@ -47,7 +47,12 @@ with 512 KB ROM, the Sega mapper and battery RAM). Saves of the original game lo
 
 WHAT IS NEW
 -----------
-PAUSE (START on a controller) while walking on the map, in a town or in a cavern opens the menu:
+GAME = NORMAL / PLUS, the first row of the title screen's OPTIONS:
+  NORMAL (the default) is the game as released: every option off and no Pause menu.
+  PLUS turns on everything below. A new game takes the setting; a saved game keeps its own (a save without
+  any, for example one from the original game, takes the title screen's).
+
+PLUS: PAUSE (START on a controller) while walking on the map, in a town or in a cavern opens the menu:
   STATS    one box per character: level, HP, EXP and what is missing to the next level
   OPTIONS  the OPTIONS pages
 Button 2 = choose, button 1 = back; PAUSE goes straight back to the game from anywhere in it.
@@ -55,8 +60,8 @@ Button 2 = choose, button 1 = back; PAUSE goes straight back to the game from an
 PAUSE on the title screen opens OPTIONS for the games you start from then on (NEW GAME). In a game
 the options are your game's own: they are saved and loaded with it.
 
-PAUSE on an OPTIONS page asks SET DEFAULTS?: YES puts every option back to the original game's (on the title
-screen: those of a new game).
+SET DEFAULTS (last row of HELPERS, or PAUSE on any page) asks first: YES puts every option back to the original
+game's (on the title screen: those of a new game; GAME stays).
 
 OPTIONS: three pages. The first value of a row is the original game's. The last row is < PAGE >:
 left / right there turns the page.

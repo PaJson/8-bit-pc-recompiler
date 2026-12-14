@@ -174,9 +174,17 @@ reveal and sound).
 - **Title:** PAUSE (`$6D26`) opens OPTIONS (font loaded with `$28D4`); "PAUSE: OPTIONS" is written at `$6D1F`
   with our own glyphs in tiles `$1B4-$1BD`. The values go to battery RAM `$1A00` (12 bytes + check) and are
   copied into the game by New Game (`$02AE`).
-- **Settings:** one byte each at `$C4F0-$C4FB` (0 = original; inside the saved block, never written by the
+- **GAME (NORMAL / PLUS):** byte 12 of the settings (`$C4FC`), the first row of the title's OPTIONS only
+  (`Page1T`; the title is told apart from Pause by `OptPtr` = `TitleOpts`). Another row changed there sets PLUS;
+  SET DEFAULTS (a row on HELPERS, button 2; PAUSE too) keeps GAME. NORMAL = New Game gets all zeros
+  (`TitleToGame`) and `PauseCheck` ignores Pause. A loaded save (`$6FA4`, `LoadedH`): all 13 bytes 0 = the
+  title's, else it keeps them and is PLUS.
+- **Title tag:** row 19 reads "PAUSE: OPTIONS" (from column 2) and "(C) PLUS 2026" in gold (palette color 13,
+  from column 19). No tiles are free on the title, so the tag's 8 glyphs sit in tiles `$1F0-$1F7` = name-table
+  rows 24-27 (not shown; the game clears them with the next screen).
+- **Settings:** one byte each at `$C4F0-$C4FC` (0 = original; inside the saved block, never written by the
   game, so original saves load with the original values). Order: EXPERIENCE, GUILDERS, FANGS, DAMAGE OUT,
-  DAMAGE IN, CHARACTER POINTS, WALK SPEED, BATTLES, RUN AWAY, INFINITE LIFE, FREE SHOPS, FREE FANGS. The
+  DAMAGE IN, CHARACTER POINTS, WALK SPEED, BATTLES, RUN AWAY, INFINITE LIFE, FREE SHOPS, FREE FANGS, GAME. The
   hook sites are the PC build's (table above).
 - **Work RAM:** `$DE40-$DE9F` (unused in long runs; the boot code clears it).
 - **Tested** (2026-12): STATS / OPTIONS on the overworld, a town and the cavern loop; title OPTIONS into a new
