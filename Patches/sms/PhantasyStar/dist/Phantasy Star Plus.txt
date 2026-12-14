@@ -6,7 +6,7 @@ at the original game's behavior, and saves from the original game load.
 
 Base ROM:   Phantasy Star (USA, Europe) (Rev A).sms
             512 KB, CRC32 00BEF1D7 (No-Intro). Use the original, unpatched ROM.
-Result:     1 MB, CRC32 CC006D06, header checksum $0FC0 (valid for the real BIOS).
+Result:     1 MB, CRC32 B123D370, header checksum $0AB7 (valid for the real BIOS).
 
 Apply "Phantasy Star Plus.bps" with any BPS patcher (for example Flips). It refuses a wrong base ROM.
 
@@ -18,6 +18,9 @@ WHAT IS NEW
 The player menu is in full words (STATS MAGIC ITEMS SEARCH SAVE OPTIONS). ITEMS: the box USE / EQUIP / DROP
 also has SORT: the list by TYPE (key items first), by NAME, or OFF (the order you got them in).
 The battle menu and the spell lists are in full words too (ATTACK, MAGIC, THUNDER, PROTECT, TELEPATHY).
+PAUSE on a map or in a dungeon opens a menu: STATS (a box for each character: level, HP, MP, EXP and the
+EXP left to the next level) and OPTIONS. PAUSE again goes straight back to the game. Elsewhere PAUSE pauses
+as before.
 OPTIONS has four pages; the
 last row is < PAGE >: left / right there turns the page. Button 2 or right = next value, left = the value
 before, button 1 closes. Each save slot keeps its own settings.

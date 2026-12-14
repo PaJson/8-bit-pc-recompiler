@@ -91,6 +91,9 @@ SLOT 2 $8000 $4000
 .DEFINE ListTop               $C299   ; the first inventory slot of the page shown
 .DEFINE PickedSlot            $C29B   ; word: where the chosen item is
 .DEFINE CurrentItem           $C2C4
+.DEFINE Paused                $C212   ; the game's flag: the PAUSE interrupt flips it
+.DEFINE PlayerMenu            $1BE1
+.DEFINE DrawPartyBoxes        $2ED9
 .DEFINE CopyToVramAnimated    $3A68   ; LABEL_3A68: HL = source, DE = VRAM, B rows of C bytes, one frame per row
 .DEFINE CopyFromVram          $3AA6   ; LABEL_3AA6: DE = VRAM, HL = RAM buffer, B rows of C bytes
 .DEFINE UpdateRNGSeed         $05B1   ; A = a random byte
@@ -201,7 +204,18 @@ SLOT 2 $8000 $4000
 .DEFINE WarpRec  $DFCD   ; its (map, y, x) for LABEL_787B ($DFCD-$DFCF)
 .DEFINE ViewIds  $DFD0   ; the item list as shown: a copy of the inventory, sorted when SORT is on
                          ; ($DFD0-$DFE7)
-                         ; $DFE8-$DFFB: free
+.DEFINE PauseReq $DFE8   ; 1 = the next player menu is the Pause menu
+.DEFINE PauseMenu $DFE9  ; 1 while the Pause menu is open: PAUSE then only asks it to close
+.DEFINE PauseRow $DFEA   ; its cursor
+                         ; $DFEB-$DFFB: free
+.DEFINE StatsBuf $D8A4   ; the STATS boxes: what rows 0-17 showed (1152 bytes, $D8A4-$DD23; the buffers of
+.DEFINE StatRow  $DD30   ; windows that are not open with them), one row being built ($DD30-$DD6F)
+.DEFINE CursorCell $DD70 ; and the menu's cursor tile (2 bytes)
+.DEFINE STATS_ROWS 18    ; two rows of boxes, 9 high and 16 wide, over the party's boxes
+.DEFINE BOX_W    16
+.DEFINE BOX_H    9
+.DEFINE PAUSE_ROWS 5
+.DEFINE PAUSE_CURSOR $7882   ; the first entry's cursor cell
 .DEFINE ActBuf   $D8A4   ; what the item box covers (and then the sort box): 9 x 14 bytes, $D8A4-$D921
 ; Borrowed while the OPTIONS window is open: the buffers of the windows the other menu entries open
 ; (magic $DB74, items $DC04, character choice $DDA8, and from $DE14 the party / save windows), all closed
@@ -240,6 +254,8 @@ SLOT 2 $8000 $4000
 .DEFINE FAR_BATTLE_CLOSE 27
 .DEFINE FAR_SPELL_OPEN   28          ; ... and the spell lists (E = the list, B = its spells)
 .DEFINE FAR_SPELL_CLOSE  29
+.DEFINE FAR_DNG_BUTTON   30          ; the dungeon's button test (PAUSE opens the menu there)
+.DEFINE FAR_MENU_ENTER   31          ; the player menu opens (or the Pause menu)
 .DEFINE BATTLE_BYTES 16              ; 8 tiles, 11 rows
 .DEFINE BATTLE_ROWS  11
 .DEFINE SPELL_BYTES  22              ; 11 tiles, 12 rows
@@ -333,6 +349,62 @@ MAP "-" = $EA
     ld a, MENU_CLOSE
     jp Stub_Far
 .ENDS
+
+; --- PAUSE ---------------------------------------------------------------------------------------
+; The game's PAUSE interrupt flips Paused, and the frame interrupt then draws nothing: that is the pause.
+; On a map or in a dungeon ours only notes the press (PauseReq) and the game keeps running, until the
+; map / dungeon code opens the Pause menu; a PAUSE while that menu is open asks it to close. The handler
+; takes the game's 31 bytes and two gaps before it.
+.BANK 0 SLOT 0
+.ORGA $0031                          ; 7 unused bytes before the frame interrupt's vector
+.SECTION "stub_pause_note" OVERWRITE
+PauseNote:
+    ld (PauseReq), a                 ; (A is never 0 here)
+    pop af
+    retn
+.ENDS
+.ORGA $005C                          ; 10 unused bytes before the PAUSE interrupt
+.SECTION "stub_pause_toggle" OVERWRITE
+PauseToggle:
+    ld a, (Paused)                   ; the game's own pause
+    cpl
+    ld (Paused), a
+    pop af
+    retn
+.ENDS
+.ORGA $0066
+.SECTION "pause_interrupt" OVERWRITE
+    push af
+    ld a, (PauseMenu)
+    or a
+    jr nz, PauseNote
+    ld a, (GameMode)
+    cp $09                           ; map
+    jr z, PauseNote
+    cp $0B                           ; dungeon
+    jr z, PauseNote
+    cp $05                           ; ship
+    jr z, PauseToggle
+    cp $0D                           ; interaction (talk, battle)
+    jr z, PauseToggle
+    pop af
+    retn
+    .DB 0, 0
+.ENDS
+.ORGA $1BE8                          ; LABEL_1BE1: call LABEL_36DD ; call LABEL_2ED9
+.SECTION "hook_menu_enter" OVERWRITE
+    ld a, FAR_MENU_ENTER
+    call Stub_Far
+    nop
+.ENDS
+
+.BANK 1 SLOT 1
+.ORGA $6802                          ; the dungeon's buttons: ld a,(Ctrl_1_pressed) ; and $30
+.SECTION "hook_dungeon_button" OVERWRITE
+    ld a, FAR_DNG_BUTTON
+    call Stub_Far
+.ENDS
+.BANK 0 SLOT 0
 
 ; --- full words: the battle menu and the spell lists ------------------------------------------
 ; The battle menu's open / redraw / close (LABEL_30C3 / _30D5 / _30E1: 6 tiles wide) and the spell
@@ -1066,6 +1138,10 @@ Far_Call:
     jp z, Far_ItemOpen
     cp FAR_ITEM_PICK
     jp z, Far_ItemPick
+    cp FAR_DNG_BUTTON
+    jp z, Far_DungeonButton
+    cp FAR_MENU_ENTER
+    jp z, Far_MenuEnter
     cp FAR_BATTLE_OPEN
     jp z, Far_BattleOpen
     cp FAR_BATTLE_DRAW
@@ -1141,6 +1217,8 @@ Far_Call:
 +   ld de, $7842
     jp CopyToVramNow
 @close:
+    xor a                            ; (a PAUSE during the player menu is spent)
+    ld (PauseReq), a
     ld a, (MenuShown)
     ld b, a
     ld c, MENU_W * 2
@@ -1772,7 +1850,13 @@ OptionsMenu:
     ld a, $08
     call WaitForVInt
     call DrawCursor
-    ld a, (Ctrl_1_pressed)
+    ld a, (PauseMenu)                ; opened from the Pause menu: PAUSE closes it too
+    or a
+    jr z, +
+    ld a, (PauseReq)
+    or a
+    jp nz, @close
++   ld a, (Ctrl_1_pressed)
     bit 4, a                         ; button 1: close
     jp nz, @close
     ld c, a
@@ -2695,9 +2779,442 @@ Far_Warp:
     ret
 .ENDS
 
+; --- the Pause menu --------------------------------------------------------------------------------
+.SECTION "far_pause" FREE
+Far_DungeonButton:                   ; Z = no button: the dungeon goes on
+    ld a, (PauseReq)
+    or a
+    jr z, +
+    call PlayerMenu                  ; (the Pause menu)
+    xor a
+    ret
++   ld a, (Ctrl_1_pressed)
+    and $30
+    ret
+
+Far_MenuEnter:
+    ld a, (PauseReq)
+    or a
+    jr nz, @pause
+    ld a, MENU_OPEN
+    call Far_Call
+    call DrawPartyBoxes
+    ret
+@pause:
+    xor a
+    ld (PauseReq), a
+    ld (PauseRow), a
+    inc a
+    ld (PauseMenu), a
+    ld a, PAUSE_ROWS
+    ld (MenuShown), a                ; the game's close path puts this much back
+    ld b, a
+    ld c, MENU_W * 2
+    call SaveUnderMenu
+    ld bc, PAUSE_ROWS << 8 | (MENU_W * 2)
+    ld hl, PausePicture
+    ld de, $7842
+    call CopyToVramAnimated
+    call DrawPartyBoxes
+    xor a
+    ld (OptBlink), a
+@loop:
+    ld a, $08
+    call WaitForVInt
+    ld a, (PauseReq)
+    or a
+    jr nz, @close
+    ld a, (OptBlink)
+    dec a
+    and $0F
+    ld (OptBlink), a
+    bit 3, a
+    ld a, CURSOR
+    jr nz, +
+    ld a, FRAME_L
++   call PauseCursor
+    ld a, (Ctrl_1_pressed)
+    bit 4, a                         ; button 1: back to the game
+    jr nz, @close
+    bit 5, a
+    jr nz, @choose
+    and $03                          ; up / down: the other entry
+    jr z, @loop
+    ld a, FRAME_L
+    call PauseCursor
+    ld a, (PauseRow)
+    xor 1
+    ld (PauseRow), a
+    xor a
+    ld (OptBlink), a
+    jr @loop
+@choose:
+    ld a, CURSOR
+    call PauseCursor
+    ld a, (PauseRow)
+    or a
+    jr nz, +
+    call StatsScreen
+    jr ++
++   call OptionsMenu
+++  xor a
+    ld (OptBlink), a
+    ld a, (PauseReq)
+    or a
+    jp z, @loop
+@close:
+    xor a
+    ld (PauseReq), a
+    ld (PauseMenu), a
+    dec a
+    ld ($C2D8), a                    ; LABEL_1BEE: leave the menu
+    ret
+
+PauseCursor:                         ; tile A at the cursor's cell (the frame's attribute, as the game's cursor)
+    ld hl, CursorCell
+    ld (hl), a
+    inc hl
+    ld (hl), FRAME_ATTR_L
+    dec hl
+    ld de, PAUSE_CURSOR
+    ld a, (PauseRow)
+    or a
+    jr z, +
+    ld de, PAUSE_CURSOR + 2 * 64
++   ld bc, 1 << 8 | 2
+    jp CopyToVramNow
+
+; STATS: a box for each character who has joined, over rows 0-17; button 1 or 2 or PAUSE ends it
+StatsScreen:
+    ld bc, STATS_ROWS << 8 | 64
+    ld de, $7800
+    ld hl, StatsBuf
+    call CopyFromVram
+    ld de, $7800
+    ld c, 0                          ; C = the screen row
+@row:
+    push bc
+    push de
+    ld a, c                          ; StatRow = what the row showed
+    call RowSaved
+    ld de, StatRow
+    ld bc, 64
+    ldir
+    pop de
+    pop bc
+    push bc
+    push de
+    ld a, c
+    ld b, 0                          ; B = the box's row 0-8, A = the first character of the row
+    cp BOX_H
+    jr c, +
+    sub BOX_H
+    ld b, 2
++   ld c, a                          ; C = the row in the box, B = the left character
+    ld hl, StatRow
+    call BoxRow
+    inc b
+    ld hl, StatRow + BOX_W * 2
+    call BoxRow
+    pop de
+    ld hl, StatRow
+    ld bc, 1 << 8 | 64
+    call CopyToVramAnimated          ; DE: the next row
+    pop bc
+    inc c
+    ld a, c
+    cp STATS_ROWS
+    jr c, @row
+@wait:
+    ld a, $08
+    call WaitForVInt
+    ld a, (PauseReq)
+    or a
+    jr nz, +
+    ld a, (Ctrl_1_pressed)
+    and $30
+    jr z, @wait
++   ld hl, StatsBuf
+    ld de, $7800
+    ld bc, STATS_ROWS << 8 | 64
+    call CopyToVramAnimated
+    ret
+
+RowSaved:                            ; HL = the saved copy of screen row A
+    ld h, a
+    ld l, 0
+    srl h
+    rr l
+    srl h
+    rr l                             ; x 64
+    ld de, StatsBuf
+    add hl, de
+    ret
+
+; row C (0-8) of character B's box at HL (32 bytes of StatRow); nothing if not joined. Keeps BC.
+BoxRow:
+    ld a, ($C4F0)                    ; party size: characters 0 .. this have joined
+    cp b
+    ret c
+    push bc
+    push hl
+    ld a, b
+    add a, a
+    add a, a
+    add a, a
+    add a, a
+    ld e, a
+    ld d, $C4                        ; DE = the record $C400 + 16 n
+    push de
+    pop ix
+    ld a, c
+    or a
+    jr z, @top
+    cp BOX_H - 1
+    jr z, @bottom
+    ld a, FRAME_L
+    ld b, $C0
+    ld c, FRAME_R
+    ld e, FRAME_ATTR_L
+    ld d, FRAME_ATTR_R
+    call BoxFrame
+    jr @text
+@top:
+    ld a, FRAME_TL
+    ld b, FRAME_H
+    ld c, FRAME_TR
+    ld e, FRAME_ATTR_TOP
+    ld d, FRAME_ATTR_TOP | 2
+    call BoxFrame
+    pop hl
+    pop bc
+    ret
+@bottom:
+    ld a, FRAME_BL
+    ld b, FRAME_B
+    ld c, FRAME_BR
+    ld e, FRAME_ATTR_BOTTOM
+    ld d, FRAME_ATTR_BOTTOM | 2
+    call BoxFrame
+    pop hl
+    pop bc
+    ret
+@text:
+    pop hl                           ; the box's left edge in StatRow
+    pop bc
+    push bc
+    ld a, c
+    cp 1
+    jp z, @name
+    cp 3
+    jp z, @hp
+    cp 4
+    jp z, @mp
+    cp 6
+    jp z, @exp
+    cp 7
+    jp z, @next
+    pop bc
+    ret
+@name:
+    push hl
+    ld a, b
+    add a, a
+    add a, a
+    ld e, a
+    ld d, 0
+    ld hl, TxtNames
+    add hl, de
+    ex de, hl
+    pop hl
+    push hl
+    ld bc, 2 * 2
+    add hl, bc
+    ld b, 4
+    call PutText
+    pop hl
+    push hl
+    ld bc, 10 * 2
+    add hl, bc
+    ld de, TxtLevel
+    ld b, 2
+    call PutText
+    pop hl
+    ld de, 14 * 2
+    add hl, de
+    ex de, hl
+    ld l, (ix+5)
+    ld h, 0
+    call PutDecimal
+    pop bc
+    ret
+@hp:
+    ld de, TxtHp
+    ld b, (ix+1)
+    ld c, (ix+6)
+    jr @pair
+@mp:
+    ld de, TxtMp
+    ld b, (ix+2)
+    ld c, (ix+7)
+@pair:                               ; "HP  182 OF 182"
+    push bc
+    push hl
+    ld bc, 2 * 2
+    add hl, bc
+    ld b, 2
+    call PutText
+    pop hl
+    push hl
+    ld bc, 9 * 2
+    add hl, bc
+    ld de, TxtOf
+    ld b, 2
+    call PutText
+    pop hl
+    pop bc
+    push hl
+    push bc
+    ld de, 7 * 2
+    add hl, de
+    ex de, hl
+    ld l, b
+    ld h, 0
+    call PutDecimal
+    pop bc
+    pop hl
+    ld de, 14 * 2
+    add hl, de
+    ex de, hl
+    ld l, c
+    ld h, 0
+    call PutDecimal
+    pop bc
+    ret
+@exp:
+    push hl
+    ld bc, 2 * 2
+    add hl, bc
+    ld de, TxtExpShort
+    ld b, 3
+    call PutText
+    pop hl
+    ld de, 14 * 2
+    add hl, de
+    ex de, hl
+    ld l, (ix+3)
+    ld h, (ix+4)
+    call PutDecimal
+    pop bc
+    ret
+@next:                               ; the EXP still needed; "-" at the top level
+    push hl
+    ld bc, 2 * 2
+    add hl, bc
+    ld de, TxtNext
+    ld b, 4
+    call PutText
+    pop hl
+    ld de, 14 * 2
+    add hl, de
+    pop bc
+    push bc
+    ld a, (ix+5)
+    cp MAX_LEVEL
+    jr nc, @topLevel
+    push hl
+    ld a, b                          ; NextExp + character * 62 + level * 2
+    ld hl, NextExp
+    or a
+    jr z, +
+    ld de, 62
+-   add hl, de
+    dec a
+    jr nz, -
++   ld e, (ix+5)
+    ld d, 0
+    add hl, de
+    add hl, de
+    ld e, (hl)
+    inc hl
+    ld d, (hl)
+    ex de, hl                        ; HL = needed
+    ld e, (ix+3)
+    ld d, (ix+4)
+    or a
+    sbc hl, de
+    jr nc, +
+    ld hl, 0
++   pop de
+    call PutDecimal
+    pop bc
+    ret
+@topLevel:
+    ld (hl), $EA                     ; "-"
+    pop bc
+    ret
+
+; a row of a box at HL: A = left tile, B = middle, C = right; E = left and middle attribute, D = right
+BoxFrame:
+    ld (hl), a
+    inc hl
+    ld (hl), e
+    inc hl
+    ld a, b
+    ld b, BOX_W - 2
+    cp $C0
+    jr nz, @mid
+-   ld (hl), a                       ; the inside: blanks in the text's attribute
+    inc hl
+    ld (hl), $10
+    inc hl
+    djnz -
+    jr @end
+@mid:
+    ld (hl), a
+    inc hl
+    ld (hl), e
+    inc hl
+    djnz @mid
+@end:
+    ld (hl), c
+    inc hl
+    ld (hl), d
+    ret
+
+PutDecimal:                          ; HL = a number, DE = the tile of its last digit (leftwards)
+-   ld b, 16                         ; HL / 10, A = the remainder
+    xor a
+--  add hl, hl
+    rla
+    cp 10
+    jr c, +
+    sub 10
+    inc l
++   djnz --
+    add a, $C1
+    ld (de), a
+    dec de
+    dec de
+    ld a, h
+    or l
+    jr nz, -
+    ret
+
+TxtNames:    .ASC "ALISMYAUODINNOAH"
+TxtLevel:    .ASC "LV"
+TxtHp:       .ASC "HP"
+TxtMp:       .ASC "MP"
+TxtOf:       .ASC "OF"
+TxtExpShort: .ASC "EXP"
+TxtNext:     .ASC "NEXT"
+.ENDS
+
 ; --- full words ------------------------------------------------------------------------------------
 .SECTION "far_words" FREE
 Far_BattleOpen:                      ; (the player menu's buffer: that menu is not open in a battle)
+    xor a
+    ld (PauseReq), a
     ld bc, BATTLE_ROWS << 8 | BATTLE_BYTES
     ld de, $7842
     ld hl, MenuBuf
@@ -2959,6 +3476,16 @@ Far_MenuCount:
 ; the party's screen from the camera) and the dungeon it enters ($C30D floor, $C30C cell)
 .SECTION "far_seen" FREE
 Far_SeenMap:
+    ld a, (PauseReq)                 ; PAUSE: once the step has ended, as if a button were held, so the
+    or a                             ; game opens its menu the usual way
+    jr z, +
+    ld a, (MoveCounter)
+    or a
+    jr nz, +
+    ld a, (Ctrl_1_held)
+    or $10
+    ld (Ctrl_1_held), a
++
     ld a, ($C308)
     cp 4
     ret c                            ; a planet
@@ -3020,6 +3547,8 @@ Far_SeenMap:
     jr @next
 
 Far_SeenDungeon:
+    xor a
+    ld (PauseReq), a
     ld a, ($C30D)
     ld d, a
     ld a, ($C30C)

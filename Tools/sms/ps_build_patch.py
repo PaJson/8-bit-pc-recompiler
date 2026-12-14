@@ -100,6 +100,9 @@ WHAT IS NEW
 The player menu is in full words (STATS MAGIC ITEMS SEARCH SAVE OPTIONS). ITEMS: the box USE / EQUIP / DROP
 also has SORT: the list by TYPE (key items first), by NAME, or OFF (the order you got them in).
 The battle menu and the spell lists are in full words too (ATTACK, MAGIC, THUNDER, PROTECT, TELEPATHY).
+PAUSE on a map or in a dungeon opens a menu: STATS (a box for each character: level, HP, MP, EXP and the
+EXP left to the next level) and OPTIONS. PAUSE again goes straight back to the game. Elsewhere PAUSE pauses
+as before.
 OPTIONS has four pages; the
 last row is < PAGE >: left / right there turns the page. Button 2 or right = next value, left = the value
 before, button 1 closes. Each save slot keeps its own settings.
@@ -178,6 +181,20 @@ def word_tiles(word):
     return b''.join(bytes([0xCB + ord(c) - 65 if c != ' ' else 0xC0, 0x10]) for c in word.ljust(7))
 
 
+LEVEL_TABLES = [3 * 0x4000 + a - 0x8000 for a in (0xB8AF, 0xB99F, 0xBA8F, 0xBB7F)]  # Alis, Myau, Odin, Noah
+
+
+def stats_inc(src):
+    """the EXP each character needs for the next level, at index = level (30: none), for the STATS boxes"""
+    out = ['.BANK 32 SLOT 2', '.SECTION "next_exp" FREE', 'NextExp:            ; 4 x 31 words']
+    for t in LEVEL_TABLES:
+        need = [src[t + 8 * n + 4] | src[t + 8 * n + 5] << 8 for n in range(1, 30)]
+        if need != sorted(need) or need[0] == 0: raise SystemExit('level table: unexpected numbers')
+        out.append('    .DW ' + ','.join(str(v) for v in [0] + need + [0]))
+    out.append('.ENDS')
+    return '\n'.join(out) + '\n'
+
+
 def menu_inc(src):
     """MenuPicture (13 rows of 9 tiles) and the frame tiles of the window as FRAME_* defines, from the ROM"""
     rows = [bytes(src[MENU_PIC + 12 * y:MENU_PIC + 12 * y + 12]) for y in range(11)]
@@ -207,6 +224,8 @@ def menu_inc(src):
     # with TELEPORT on: a seventh entry, FLY, before the bottom frame
     out.append('MenuPictureFly:')
     out += ['    .DB ' + ','.join('$%02X' % v for v in r) for r in pic[:-1] + [wide(blank, space), wide(side, word_tiles('FLY')), pic[-1]]]
+    out.append('PausePicture:                      ; the Pause menu: STATS, OPTIONS')
+    out += ['    .DB ' + ','.join('$%02X' % v for v in r) for r in [pic[0], wide(side, word_tiles('STATS')), wide(blank, space), wide(side, word_tiles('OPTIONS')), pic[-1]]]
     out.append('.ENDS')
     return '\n'.join(out) + '\n'
 
@@ -474,7 +493,7 @@ def main(argv):
     wla, link = ensure_wla()
     os.makedirs(OUT_DIR, exist_ok=True)
     open(os.path.join(OUT_DIR, 'background.sms'), 'wb').write(src + b'\xFF' * (SIZE - len(src)))
-    open(os.path.join(OUT_DIR, 'moved.inc'), 'w').write(moved_inc(src) + menu_inc(src) + font_inc(src) + teleport_inc(src) + item_inc(src) + words_inc(src))
+    open(os.path.join(OUT_DIR, 'moved.inc'), 'w').write(moved_inc(src) + menu_inc(src) + font_inc(src) + teleport_inc(src) + item_inc(src) + words_inc(src) + stats_inc(src))
     shutil.copyfile(os.path.join(SRC_DIR, ASM), os.path.join(OUT_DIR, ASM))
     run([wla, '-o', 'psplus.o', ASM], cwd=OUT_DIR)
     open(os.path.join(OUT_DIR, 'link.txt'), 'w').write('[objects]\npsplus.o\n')
