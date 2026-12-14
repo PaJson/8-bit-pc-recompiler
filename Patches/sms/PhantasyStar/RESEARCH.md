@@ -485,7 +485,7 @@ maps it); each works from one of two layouts (`LayoutShort` = the game's, `Layou
 
 | Window | Game | Full |
 | --- | --- | --- |
-| Message box (`$31E1`, `$3220`, `$3439`, `$346C`; line starts `$31F4` / `$323A`) | 20 tiles from column 6, 18 letters | 26 from column 3, 24 |
+| Message box (`$31E1`, `$3220`, `$3439`, `$346C`; line starts `$31F4` / `$323A` / `$3425`) | 20 tiles from column 6, 18 letters | 27 from column 3, 25 (below) |
 | Item list (LABEL_352D, `$3656`; cursor `$34FC`) | 10 from column 22 | 17 from column 15 |
 | Equipment (LABEL_3707, `$374D`) | 10 from column 6 | 17 from column 0 (its right frame meets the stats window) |
 | Shop (`$38CD`, `$38D9`, `$393E`, `$3919`, `$3999`; cursor `$3922`) | 16 from column 6 | 23 from column 0 |
@@ -493,8 +493,18 @@ maps it); each works from one of two layouts (`LayoutShort` = the game's, `Layou
 
 The wider backgrounds do not fit in work RAM, so the list, equipment, shop and enemy windows keep theirs in cartridge
 RAM from `$9800` (the save slots end at `$97FF`), through `SramSave` / `SramLoad` in the fixed bank; the frame
-interrupt saves and restores `$FFFC`. The message box covers `$DA18-$DB4F` in work RAM. The new names are the
+interrupt saves and restores `$FFFC`. The message box covers `$DA18-$DB5B` in work RAM. The new names are the
 `ITEM_NAMES` / `ENEMY_NAMES` lists of the build script, 15 letters at most.
+
+**Line breaks in messages.** The game's text has no break code where a line is exactly 18 letters ("WILL SAVE THE
+GAME" + "IN PROGRESS."): `LABEL_33D6` counts B down from 18 per letter and at 0 starts the second line by itself
+(`LABEL_3420`, unless a control code follows). So B stays 18 with FULL WORDS too (`Stub_Line1` / `Stub_Line2` only
+move the start), the break at `$3425` also starts in the wide box, and a name (`NameMsg` in the spare bytes of the
+`$3279` hook, for `$3267` and `$3279`) adds its letters beyond the game's name to B before it is printed: the
+line breaks where the game's does and only grows by the name's extra letters. Those are 7 at most (ZIRCONIUM
+ARMOR, LACONIAN SHIELD; enemies 6, GREAT SCORPION), hence 25 letters. The name is copied to `NameBuf` ($65 after
+it) also with FULL WORDS off (then the game's 8 letters, no extra). Until 2026-12-14 the box counted 24, which
+broke words in every text that relied on the 18-letter break.
 
 ## The start screen and GAME (NORMAL / PLUS)
 
