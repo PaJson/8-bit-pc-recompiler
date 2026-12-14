@@ -40,7 +40,6 @@ The pages and values: `Docs/notes/options-spec.md`.
 - What Pause does in play and on the inventory screen.
 - The title menu's loop.
 - Free bytes in the saved block `$C0B0-$C2FF` (3 bytes are enough for all settings) - a read watch.
-- WALK SPEED X2 / X4: no PC hook exists; the hero's step code has to be found.
 
 ## The rows and their places
 

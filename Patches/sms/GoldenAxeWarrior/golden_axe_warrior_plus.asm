@@ -2,10 +2,9 @@
 ; Built by Tools/sms/gaw_build_patch.py from the user's ROM (No-Intro CRC32 C7DED988), padded to
 ; 512 KB and used as the background image: only what is written here changes.
 ;
-; What it adds: a start screen with GAME = NORMAL / PLUS, and with PLUS the game's pause box gets a
-; menu (MAP, OPTIONS). The entries do nothing yet: the menu, the title's OPTIONS page and the room
-; for the rest (banks 16-31) are the first step. ROM facts: Docs/notes/golden-axe-warrior.md and
-; RESEARCH.md.
+; What it adds: a start screen with GAME = NORMAL / PLUS, WALK SPEED, and with PLUS the game's pause
+; box gets a menu (MAP, OPTIONS). MAP does nothing yet; the other options and banks 16-31's room for
+; the maps come next. ROM facts: Docs/notes/golden-axe-warrior.md and RESEARCH.md.
 ;
 ; Title: "(C) PLUS 2026" below "(C) SEGA 1991"; the NEW GAME / LOAD DATA box gets OPTIONS: GAME
 ; (NORMAL = the game as released, PLUS), WALK SPEED (X1, X2, X4) and SET DEFAULTS. A new game takes
