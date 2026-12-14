@@ -4,15 +4,32 @@ A patch for **Phantasy Star (USA, Europe) (Rev A)** (No-Intro, 512 KB, CRC32 `00
 an OPTIONS menu inside the game, so it also works in an emulator or on a console. Every option
 starts at the original game's behavior.
 
+## The start screen: NORMAL or PLUS
+
+The title screen reads START, CONTINUE, OPTIONS, and the bottom line `(C) SEGA 1988 (C) PLUS 2026` (ours in
+gold). OPTIONS opens the OPTIONS window on a screen of its own: the settings a new game starts with. Its first
+page begins with **GAME**:
+
+- **NORMAL** (the default): the game as released. Every option is off, the player menu has the game's five
+  entries, the item box has no SORT, PAUSE pauses, a battle gives at most one level, and an EXP that reaches
+  65535 stops there as in the original.
+- **PLUS:** our additions below. Changing any other row of the window sets PLUS.
+
+The settings stay in the cartridge RAM outside the save slots (`$9F00`, also after power off). START begins a
+game with them. CONTINUE: a save keeps its own settings; a save that has none (every option byte 0: from the
+original game, or played in NORMAL) takes the start screen's. So an original save gets the Plus features by
+setting PLUS on the start screen before loading it.
+
 ## The OPTIONS window
 
-The player menu (button 2 on a map or in a dungeon) is in full words: STATS, MAGIC, ITEMS, SEARCH, SAVE and
-a sixth entry, OPTIONS (the game's own menu says STAS, MAGC, ITEM, SRCH, SAVE). The other windows of the
-game still use its short words. OPTIONS opens a window in the middle of the screen with five pages, the first four the same in all our games (`Docs/notes/options-spec.md`):
+With GAME = PLUS the player menu (button 2 on a map or in a dungeon) has a sixth entry, OPTIONS. OPTIONS opens
+a window in the middle of the screen with five pages, the first four the same in all our games
+(`Docs/notes/options-spec.md`):
 
 | Page | Option | Values (first = original) | What it does |
 | --- | --- | --- | --- |
-| 1 MULTIPLIERS | EXPERIENCE | X1, X2, X4, X6, X8, X10, X25, X50, X100, X0, X0.5 | experience from random battles (65535 at most) |
+| 1 MULTIPLIERS | GAME | NORMAL, PLUS | the start screen's window only (above) |
+| 1 | EXPERIENCE | X1, X2, X4, X6, X8, X10, X25, X50, X100, X0, X0.5 | experience from random battles (65535 at most) |
 | 1 | MONEY | the same | meseta from random battles (65535 at most); treasure chests stay as they are |
 | 1 | DAMAGE OUT | X1, X2, X4, X6, X8, X10, X0, X0.5 | damage the party deals (255 per hit at most) |
 | 1 | DAMAGE IN | the same | damage the party takes (X0: none) |
@@ -30,15 +47,16 @@ game still use its short words. OPTIONS opens a window in the middle of the scre
 | 4 | BUG FIXES | NO, YES | two soft locks of the original game, below |
 | 5 TEXT | FONT | DEFAULT, PRISTINE, POLARIS | the game's text in Pristine Bold or Polaris, capitals and digits (see below) |
 | 5 | FULL WORDS | NO, YES | item, enemy and command names spelled out, with wider windows (below) |
+| 5 | SET DEFAULTS | | button 2 asks SET DEFAULTS? NO / YES: every option back to the original (GAME stays) |
 
 INFINITE LIFE and MAGIC keep what the party has: they do not heal or refill.
 
-Up / Down picks a row of the page; the last row is `< PAGE >`, and `n OF 5` stands in the window's bottom
-frame. Right or button 2 shows the next value (on `< PAGE >`: the next page), Left the one before, button 1 closes the window. Right goes up, Left goes down,
-and the lists wrap round, so the original value always sits between the two directions. X0.5 experience
-and money carry the half to the next battle; half damage is rounded up, so a hit still hurts.
-Each save slot keeps its own settings (SAVE stores them with the game); a New Game starts with the
-original values, and saves from the original game load with them too.
+Up / Down picks a row of the page; the last row is `<PAGE>` (our own arrow tile, `$0FF`), and `n OF 5` stands
+centered under it in the window's bottom frame. Right or button 2 shows the next value (on `<PAGE>`: the next
+page), Left the one before, button 1 closes the window. Right goes up, Left goes down, and the lists wrap round,
+so the original value always sits between the two directions. PAUSE anywhere in the window also asks SET
+DEFAULTS? (no hint on screen). X0.5 experience and money carry the half to the next battle; half damage is
+rounded up, so a hit still hurts. Each save slot keeps its own settings (SAVE stores them with the game).
 
 EXPERIENCE and MESETA change only random battles. The set battles keep the game's rewards: the story
 battles (Dr. Mad, Saccubus, Lassic, Dark Falz, Tarzimal, Shadow, the Gold Dragon, the robot cops ...)
@@ -61,7 +79,7 @@ game during a battle; with NO it does, as before.
 
 ## The Pause menu
 
-PAUSE (START on a controller) on a map or in a dungeon opens a small menu:
+With GAME = PLUS, PAUSE (START on a controller) on a map or in a dungeon opens a small menu:
 
 - **STATS:** a box for each character in the party: level, HP and MP (now and maximum), EXP and NEXT, the EXP
   still needed for the next level ("-" at level 30). Button 1 or 2 goes back to the menu.
@@ -108,7 +126,7 @@ BUG FIXES (both found by the PS retranslation, PSRP; our own code):
 The PC builds' third fix, the text box line count, is never visible in this version of the game, so the
 patch leaves it out.
 
-Levels (always on, no option): a character gets every level the experience reaches after a battle, not only
+Levels (with GAME = PLUS, no option of its own): a character gets every level the experience reaches after a battle, not only
 one as in the original, with a "level up" message for each and at most one about new spells. So the church no
 longer shows a wrapped number after a large reward, and a character at 65535 experience still levels up (the
 original skips the check then). A save that shows the wrong number catches up after its next battle.
@@ -149,5 +167,6 @@ FIXES, DIAGONAL WALKING, HOVERCRAFT ON LAND, AUTO UNLOCK DOORS); they stay at th
 | 8 | Item sorting (SORT in the item box) | built |
 | 9 | AUTO BATTLE | built |
 | 10 | FULL WORDS: item and enemy names, the wider windows; the option | built |
-| 11 | Options from the title screen; upper and lower case; SET DEFAULTS | not started (research: RESEARCH.md) |
+| 11 | The start screen's OPTIONS and GAME (NORMAL / PLUS); SET DEFAULTS; the `(C) PLUS 2026` line | built |
+| 12 | Upper and lower case | not started (research: RESEARCH.md "Font swap") |
 | Later | In-game map | prepared for, see RESEARCH.md |

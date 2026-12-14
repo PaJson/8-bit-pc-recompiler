@@ -97,17 +97,27 @@ ROM, the Sega mapper and battery RAM).
 
 WHAT IS NEW
 -----------
+The title screen has a third entry, OPTIONS: the settings of a new game, kept in the cartridge RAM (also
+after power off). Its first row is GAME:
+  NORMAL  the game as released, every option off (the default)
+  PLUS    the features below. Changing any other option sets PLUS.
+START begins a game with these settings. CONTINUE: a save keeps its own settings; a save that has none (from
+the original game, or one played in NORMAL) takes the title screen's.
+
+With GAME = PLUS:
 The player menu has an OPTIONS entry. ITEMS: the box USE / EQUIP / DROP also has SORT: the list by TYPE (key
 items first), by NAME, or OFF (the order you got them in).
 PAUSE on a map or in a dungeon opens a menu: STATS (a box for each character: level, HP, MP, EXP and the
 EXP left to the next level) and OPTIONS. PAUSE again goes straight back to the game. Elsewhere PAUSE pauses
 as before (in battles: see AUTO BATTLE).
-PAUSE in the OPTIONS window asks SET DEFAULTS?: YES puts every option back to the original game's (button 1
-closes the window).
-OPTIONS has five pages; the
-last row is < PAGE >: left / right there turns the page. Button 2 or right = next value, left = the value
-before, button 1 closes. Each save slot keeps its own settings.
+A character gets every level earned in a battle, not only one.
+
+OPTIONS has five pages; the last row is <PAGE>: left / right there turns the page. Button 2 or right = next
+value, left = the value before, button 1 closes. Each save slot keeps its own settings. The last page's SET
+DEFAULTS (or PAUSE anywhere in the window) asks SET DEFAULTS?: YES puts every option back to the original
+game's (GAME stays as it is).
   MULTIPLIERS
+    GAME                  title screen only: NORMAL, PLUS
     EXPERIENCE, MONEY     rewards of random battles: X0, X0.5, X1 .. X10, X25, X50, X100
     DAMAGE OUT, DAMAGE IN X0, X0.5, X1 .. X10
   TRAVEL
@@ -131,8 +141,7 @@ before, button 1 closes. Each save slot keeps its own settings.
     FONT                  PRISTINE or POLARIS: the game's text in another font (capitals and digits)
     FULL WORDS            names spelled out (LACONIAN SHIELD, GREAT SCORPION, ATTACK, MAGIC ...), with wider
                           windows and 24 letters a line in the message box
-
-Always: a character gets every level earned in a battle, not only one.
+    SET DEFAULTS          button 2: every option back to the original game's
 
 CREDITS
 -------
@@ -150,6 +159,7 @@ def font_tiles(ch8):
 
 
 GAME_FONT = 16 * 0x4000 + 0x3AD8     # the game's font: bank 16 $BAD8, packed (LABEL_3FA)
+GAME_FRAMES = 16 * 0x4000 + 0x3D58   # its window frames and cursor: bank 16 $BD58, packed (to $7E00)
 
 
 def packed_size(data, o):
@@ -163,22 +173,24 @@ def packed_size(data, o):
 
 
 def font_inc(src):
-    """NewFont and a copy of the game's font (to switch back at once), when the user's copy of the new
-    font is there (Fonts/ is not committed)"""
+    """copies of the game's font and frames (packed, bank 32: for the start screen's OPTIONS, and to switch
+    the font back at once); NewFont when the user's copy of the new font is there (Fonts/ is not committed)"""
+    out = []
+    for label, at in (('GameFontCopy', GAME_FONT), ('FrameTilesCopy', GAME_FRAMES)):
+        data = src[at:at + packed_size(src, at)]
+        out += ['.BANK 32 SLOT 2', '.SECTION "%s" FREE' % label, '%s:' % label]
+        out += ['    .DB ' + ','.join('$%02X' % v for v in data[i:i + 16]) for i in range(0, len(data), 16)]
+        out.append('.ENDS')
     missing = [f for f in FONT_FILES if not os.path.isfile(f)]
     if missing:
         print('NOTE: %s not there: built without the FONT option' % ', '.join(os.path.relpath(f, ROOT) for f in missing))
-        return ''
-    out = ['.DEFINE HAS_FONT 1']
+        return '\n'.join(out) + '\n'
+    out.insert(0, '.DEFINE HAS_FONT 1')
     for n, f in enumerate(FONT_FILES, 1):
         data = font_tiles(open(f, 'rb').read())
         out += ['.BANK 32 SLOT 2', '.SECTION "new_font_%d" FREE' % n, 'NewFont%d:' % n]
         out += ['    .DB ' + ','.join('$%02X' % v for v in data[i:i + 16]) for i in range(0, len(data), 16)]
         out.append('.ENDS')
-    data = src[GAME_FONT:GAME_FONT + packed_size(src, GAME_FONT)]
-    out += ['.BANK 32 SLOT 2', '.SECTION "game_font_copy" FREE', 'GameFontCopy:']
-    out += ['    .DB ' + ','.join('$%02X' % v for v in data[i:i + 16]) for i in range(0, len(data), 16)]
-    out.append('.ENDS')
     return '\n'.join(out) + '\n'
 
 
@@ -242,6 +254,8 @@ def menu_inc(src):
     out += ['    .DB ' + ','.join('$%02X' % v for v in r) for r in short]
     out.append('MenuPictureFlyShort:')
     out += ['    .DB ' + ','.join('$%02X' % v for v in r) for r in short[:-1] + [blank, narrow(side, 'FLY'), bot]]
+    out.append('MenuPictureNormal:                 ; GAME = NORMAL: the game\'s own window, five entries')
+    out += ['    .DB ' + ','.join('$%02X' % v for v in r) for r in rows]
     out.append('PausePicture:                      ; the Pause menu: STATS, OPTIONS')
     out += ['    .DB ' + ','.join('$%02X' % v for v in r) for r in [pic[0], wide(side, word_tiles('STATS')), wide(blank, space), wide(side, word_tiles('OPTIONS')), pic[-1]]]
     out.append('.ENDS')

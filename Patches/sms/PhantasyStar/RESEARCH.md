@@ -180,15 +180,15 @@ text box fix (never visible in Rev A) and Myau's level-30 attack (a Japan / Kore
 
 Bank 1 room: stage 1 freed 471 bytes; the stubs sit in it (`build/link_log.txt` lists what is where).
 
-## Level-up hooks (always on)
+## Level-up hooks (GAME = PLUS)
 
 `CalculateExp` (`$1754`, once per living character after a battle) adds the reward, stores it, returns on
 overflow and then checks only the next level (`ix` = its 8-byte row in bank 3, `+4` = EXP needed).
 
 | Where | Was | Now |
 | --- | --- | --- |
-| `$177F` | `ret c` after the EXP store | `nop`: EXP is already capped at 65535, the threshold test sets its own flags |
-| `$17A2` | `inc (iy+5)` after the "level up" text | `jp Stub_LevelUp`: `inc`, then if EXP reaches the next row (level 30 at most) IX moves to it and back to `$1792` (the game's sound and text, then this again), else on to `$17A5` |
+| `$1774` | `jr nc,+ ; ld hl,$FFFF` (after `add hl,de`) | `call c,Stub_ExpCap ; nop ; nop`: on overflow HL = 65535 (`Far_ExpCap`, bank 33) with the carry kept only for NORMAL, so the game's `ret c` at `$177F` skips the level check as it always did; PLUS goes on to the check |
+| `$17A2` | `inc (iy+5)` after the "level up" text | `jp Stub_LevelUp`: `inc`; NORMAL goes on to `$17A5` as the game; PLUS: if EXP reaches the next row (level 30 at most) IX moves to it and back to `$1792` (the game's sound and text, then this again), else on to `$17A5` |
 
 At `$17A5` the game's own spell check compares the last row reached with the known spells, so there is one
 spell text for all levels. The PC builds do the same in `ps_level.c`.
@@ -442,9 +442,11 @@ A SORT entry in the box for a chosen item; `$C4EF` bits 2-3 = 0 (OFF), 1 (TYPE),
 
 ## The Pause menu
 
-- **The interrupt** (`$0066`, the game's 31 bytes, plus `$0031-$0037` and `$005C-$0065`, all free before): on a
-  map or in a dungeon (`$C202` = `$09` / `$0B`) it only sets `PauseReq` (`$DFE8`); on the ship and in interaction
-  mode it flips `$C212` as before. The game's pause is not its pause loop: the frame interrupt stops serving while
+- **The interrupt** (`$0066-$0083`, the game's 30 bytes: `MainSetup` starts at `$0084`; plus `$0031-$0037` and
+  `$005C-$0065`, free before): on a map or in a dungeon (`$C202` = `$09` / `$0B`) with GAME = PLUS it only sets
+  `PauseReq` (`$DFE8`; `Stub_PausePlus` in bank 1 tests the bit); NORMAL, the ship and interaction mode flip
+  `$C212` as the game. (Until 2026-12-14 the handler's padding wrote `$00` over `MainSetup`'s `di` at `$0084`:
+  harmless, the reset vector has done `di` already, but fixed.) The game's pause is not its pause loop: the frame interrupt stops serving while
   `$C212` is set, so a hook in the loop only fires when the press lands between two frames.
 - **Map**: the per-frame hook sets the held button bit once no step is running, so the game opens its menu the
   usual way. **Dungeon**: `$6802` (`ld a,($C205) ; and $30`) calls the menu.
@@ -493,3 +495,49 @@ The wider backgrounds do not fit in work RAM, so the list, equipment, shop and e
 RAM from `$9800` (the save slots end at `$97FF`), through `SramSave` / `SramLoad` in the fixed bank; the frame
 interrupt saves and restores `$FFFC`. The message box covers `$DA18-$DB4F` in work RAM. The new names are the
 `ITEM_NAMES` / `ENEMY_NAMES` lists of the build script, 15 letters at most.
+
+## The start screen and GAME (NORMAL / PLUS)
+
+GAME is `OptByte0` bit 0 (`PLUS_BIT`). NORMAL (0) must be the game as released, so everything that was "always
+on" asks it: the player menu (`Far_MenuCount` 5 entries, `MenuHeight` the game's 11-row picture
+`MenuPictureNormal`, copied by `menu_inc`), the item box (`Far_ItemBox` / `Far_ItemClose` call the game's
+`LABEL_3759` / `LABEL_376B`, cursor `$7A72`, three entries), PAUSE (above), the level-ups (above). Everything else
+already follows its own option bit, and NORMAL has them all 0.
+
+| Where (Rev A) | Was | Now |
+| --- | --- | --- |
+| `$05DC` (GameMode_Intro, 12 bytes) | `ld a,1 ; ld (Option_total_num),a ; call CheckOptionSelect ; or a ; jp nz,$0634` | `ld a,FAR_TITLE_MENU ; call Stub_Far ; or a ; ret m ; jp nz,$0634`: three entries; OPTIONS runs in `Far_TitleMenu` (bank 32) and returns `$FF` with GameMode_LoadIntro set |
+| `$062E` (LABEL_5E8's end, New Game) | `ld hl,Game_mode ; ld (hl),8 ; ret` | `ld a,FAR_NEW_GAME ; jp Stub_Far`: the start screen's settings into `$C4EA-$C4EF`, mode 8 |
+| `$06B9` (a save is loaded, cartridge RAM off again) | `ld a,($C316) ; cp $0B` | `ld a,FAR_LOADED ; call Stub_Far`: all six bytes 0 = the start screen's settings, else `set 0` (a Plus save, also one from before GAME); then the game's `cp` |
+| `$07A1` (GameMode_LoadIntro, display and interrupts off) | `xor a ; ld ($C304),a ; ld ($C300),a` | `ld a,FAR_TITLE_DRAW ; call Stub_Far ; nop ; nop`: the game's three instructions, our tiles, the OPTIONS row and the bottom line |
+
+- **The title's picture**: its name table is unpacked to RAM `$D000` (`LABEL_6B62`, 32 x 24 words) and the frame
+  interrupt copies it to the screen (the stars change it), so our entries go into that buffer: row 20 columns 10-16
+  OPTIONS, row 22 columns 2-24 `(C) SEGA 1988 (C) PLUS 2026`. Its letters are not the game's font (7 rows, 2-pixel
+  strokes, tiles `$C1-$FF` only for the letters on screen, color 2), so P, L, 2, 0, 6 are drawn by hand
+  (`TitleGlyphs`, 1 bit a pixel) and the title's own (C), S, U are read back from VRAM (`ReadMask`) and recolored.
+  Tiles `$100-$108` (empty on the title screen: register 6 points sprites there, and it has none). The line's
+  color: palette 0 index 3 (`$0F`, gold; the user's choice of six mock-ups).
+- **OPTIONS** (`Far_TitleMenu`): as CONTINUE's questions do (`LABEL_64D`): `FadeOut2`, the name table cleared
+  (`$035A`), the game's font and frame tiles loaded from packed copies in bank 32 (`GameFontCopy`, `FrameTilesCopy`:
+  bank 16 `$BAD8` / `$BD58`, `font_inc`), `FadeInScreen`; then `OptionsMenu` with `TitleCtx` (`$DFF0`) = 1: the
+  first page starts at option 0 (GAME), `AutoPlus` sets PLUS when another row changes. On close the six bytes
+  and a check byte (`$5A` + their sum) go to `TITLE_SRAM` (`$9F00`, outside the save slots, which end at `$97FF`,
+  and the window buffers `$9800-$9DFF`) through `SramCopy` (bank 1: `$FFFC` = 8, `ldir`, off again; for code in
+  our banks, which the cartridge RAM covers meanwhile). The title then loads again (its music restarts, as after
+  CONTINUE's NO).
+- **Room in bank 1**: `ScaleRate` (BATTLES, 33 bytes) moved to bank 33 as `Far_Scale` (B = the chance); that paid
+  for `Stub_PausePlus`, `SramCopy`, `Stub_ExpCap` and the level-up test. Bank 1 has 10 bytes left.
+- **Far IDs 53 and up** (`FAR_SCALE` ... `FAR_TITLE_DRAW`) go to bank 33 through `NameDispatch` -> `LateDispatch`;
+  `FAR_TITLE_MENU` is tested first in `Far_Call` (bank 32: it needs `OptionsMenu`).
+- **The OPTIONS window** now: no hint line; SET DEFAULTS is the last row of the last page (button 2 asks; PAUSE
+  still does too); `<PAGE>` uses our arrow tile `$0FF` (a 3 x 5 triangle, the left one mirrored; loaded by
+  `BottomRows`: free while text is up, see "Font swap"), and `n OF m` starts one column further right, so both
+  are centered. SET DEFAULTS keeps GAME.
+- **Tested**: NORMAL against PS Plus PLUS on the same input (menu, item box, PAUSE, one level vs. 19, 65535 EXP
+  stays at level 1 vs. 30); an original save loaded with the start screen at PLUS takes its settings; a Plus save
+  under NORMAL keeps its own. A frame-by-frame RAM compare with the original game is not possible: our
+  always-on hooks add work per frame, so a lag frame now and then lands elsewhere (the game's fade timer `$C21D`
+  shows it first) and the same button timing gives other random battles. Up to the first map load (frame 4400 of
+  the suite's base) the RAM is the original's, apart from the menu count of the title (3 entries) and a few
+  sound-driver bytes while the title starts.

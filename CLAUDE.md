@@ -119,16 +119,16 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
   Original-game saves must always load in our patched ROMs.
 - Built: four Plus patches, all shipped in the release. Golvellius Plus and Phantasy Star Plus have all their
   option pages and a Pause menu; PS Plus also TELEPORT, item sorting, AUTO BATTLE (PAUSE starts it) and FULL WORDS
-  (item / enemy names, wider windows). Miracle Warriors Plus: Pause menu with STATS and OPTIONS (title screen:
+  (item / enemy names, wider windows), and a start screen OPTIONS entry with GAME = NORMAL (the released game,
+  default) / PLUS. Miracle Warriors Plus: Pause menu with STATS and OPTIONS (title screen:
   Pause = OPTIONS). Golden Axe Warrior Plus: MAP and OPTIONS in the pause box, both still empty. PAUSE in OPTIONS
   asks SET DEFAULTS? (GV, PS, MW). All are 512 KB or more: room for in-ROM maps.
 - With every option off a patched game should look and play as released (user, 2026-12-14).
 - Next, in this order:
-  1. PS Plus NORMAL / PLUS switch on the start screen: NORMAL = exactly the released game, remembered between
-     resets (cart RAM outside the save slots), original saves load both ways.
-  2. Golvellius Plus: why recomp and interpreter differ in sound-driver RAM from frame 180 (title route).
-  3. PS lowercase.
-  4. PS Plus start-screen FONT and PSG / FM (FM: our own patcher ships with the .bps; US ROM plus optionally the
+  1. Golvellius Plus: why recomp and interpreter differ in sound-driver RAM from frame 180 (title route).
+  2. PS lowercase.
+  3. Maybe the same start screen (NORMAL / PLUS, `(C) PLUS` line, SET DEFAULTS row) for GV / MW / GAW Plus: ask.
+  4. PS Plus start-screen PSG / FM (FM: our own patcher ships with the .bps; US ROM plus optionally the
      Japanese one), maybe a sound test; PS "add item" (ROM and PC).
   - PS item stacking: the user is undecided; do not build it without a yes.
   - MW AUTO BATTLE: only if enemy weaknesses make it possible to pick the right character.

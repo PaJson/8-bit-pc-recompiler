@@ -134,5 +134,17 @@ Phantasy Star Plus first (its menu exists), then Golvellius Plus, then research 
 ## SET DEFAULTS (built 2026-12-14)
 
 Every game's OPTIONS: PAUSE (START) there asks "SET DEFAULTS?" NO / YES (NO preselected; the user's choice). PAUSE
-then does nothing else in that window: the game's own back button closes it. A hint line names it. In Golvellius,
-Miracle Warriors and Phantasy Star Plus; Golden Axe Warrior Plus gets it with its OPTIONS. PC overlay menus: no.
+then does nothing else in that window: the game's own back button closes it. In Golvellius, Miracle Warriors and
+Phantasy Star Plus; Golden Axe Warrior Plus gets it with its OPTIONS. PC overlay menus: no.
+Phantasy Star Plus (user, 2026-12-14: the hint line looked bad): no hint line; SET DEFAULTS is a row of its own,
+the last of the last page (button 2 asks), PAUSE still works. Golvellius and MW Plus still show a hint.
+
+## Start screen: NORMAL / PLUS (Phantasy Star Plus, built 2026-12-14)
+
+The user's design: settings chosen on the start screen go into a new game and are saved with it; a loaded save's
+own settings win. Our addition: a save without settings (an original save, or a NORMAL one) takes the start
+screen's, so an original save can become a Plus game. GAME = NORMAL is the game as released (also our menu
+entries, the Pause menu and the every-level level-ups off); PLUS turns those on, and changing any other row sets
+PLUS. Kept in the cartridge RAM outside the save slots. The start screen also shows `(C) PLUS 2026` (gold) beside
+`(C) SEGA 1988` (user's mock-up and color choice). The other games: not yet (MW Plus has its title-screen options
+without GAME).
