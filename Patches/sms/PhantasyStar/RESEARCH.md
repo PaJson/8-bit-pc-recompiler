@@ -454,3 +454,21 @@ A SORT entry in the box for a chosen item; `$C4EF` bits 2-3 = 0 (OFF), 1 (TYPE),
 - **STATS**: rows 0-17 are saved to `$D8A4` (1152 bytes, the buffers of windows that are not open then), four
   16 x 9 boxes. The EXP per level is copied from the ROM's level tables (bank 3: `$B8AF`, `$B99F`, `$BA8F`,
   `$BB7F`, 8 bytes per level, word +4 of row `level`) into bank 32 (`stats_inc`).
+
+## AUTO BATTLE
+
+- The battle menu (LABEL_108A) draws the command window (`call LABEL_30D5`, `$1095`), sets the cursor at
+  `$7882` with 4 entries and calls `CheckOptionSelect` (`$2D51`), which waits for frame interrupts of type 8
+  and returns the entry in A and the buttons in C. So the frame interrupt can answer it: Far_Pad
+  (`$01C5`, after ReadPad `$0339`, before the cursor `$2E62`) sets `$C26B` = 0 and `$C205` = button 2, and
+  clears `$C268` (no cursor). Far_BattleDraw sets `AutoMenu` (`$DFEC`): only the battle menu is answered.
+- The game reads the pad only in some interrupt types (not during texts and animations), so a tap was often
+  lost. The interrupt's common end (`$0143`, `xor a ; ld ($C208),a`) also reads port `$DC`: any button sets
+  `AutoOff` (`$DFEB`), cleared at a battle's start (the 11-byte loop at `$1022`, moved to bank 32).
+- Room in bank 1 for that check: the followers' walk-animation stub moved to bank 32 (`Far_WalkAnim`).
+- While the party attacks by itself the command window is not drawn (its background is still saved and put
+  back).
+- Window limit: the OPTIONS window's background buffer (`$DB74-$DEB3`) holds 16 rows, 5 options. A sixth row
+  does not fit, so BUG FIXES is on a fifth page.
+- The PC build's Y / V auto attack is separate and unchanged.
+

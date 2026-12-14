@@ -8,7 +8,7 @@ starts at the original game's behavior.
 
 The player menu (button 2 on a map or in a dungeon) is in full words: STATS, MAGIC, ITEMS, SEARCH, SAVE and
 a sixth entry, OPTIONS (the game's own menu says STAS, MAGC, ITEM, SRCH, SAVE). The other windows of the
-game still use its short words. OPTIONS opens a window in the middle of the screen with four pages, the same in all our games (`Docs/notes/options-spec.md`):
+game still use its short words. OPTIONS opens a window in the middle of the screen with five pages, the first four the same in all our games (`Docs/notes/options-spec.md`):
 
 | Page | Option | Values (first = original) | What it does |
 | --- | --- | --- | --- |
@@ -23,15 +23,16 @@ game still use its short words. OPTIONS opens a window in the middle of the scre
 | 3 HELPERS | INFINITE LIFE | NO, YES | the party loses no HP: battles, lava, gas, chest traps; nobody is petrified |
 | 3 | INFINITE MAGIC | NO, YES | spells cost no MP (a spell still needs enough MP to be cast) |
 | 3 | FREE SHOPS | NO, YES | shops, healers and other fees take no meseta |
-| 4 EXTRAS | BUG FIXES | NO, YES | two soft locks of the original game, below |
+| 4 EXTRAS | AUTO BATTLE | NO, YES | the party attacks by itself (below) |
 | 4 | DIAGONAL WALKING | NO, YES | two directions held walk a staircase of whole cells (original: up / down first) |
 | 4 | HOVERCRAFT ON LAND | NO, YES | the Hovercraft also drives on land; board it anywhere (get out to enter a town) |
 | 4 | AUTO UNLOCK DOORS | NO, YES | a button facing a locked door opens it with the DUNGNKEY or MIRCLKEY you carry (magic doors: MIRCLKEY) |
 | 4 | FONT | DEFAULT, PRISTINE, POLARIS | the game's text in Pristine Bold or Polaris, capitals and digits (see below) |
+| 5 FIXES | BUG FIXES | NO, YES | two soft locks of the original game, below |
 
 INFINITE LIFE and MAGIC keep what the party has: they do not heal or refill.
 
-Up / Down picks a row of the page; the last row is `< PAGE >`, and `n OF 4` stands in the window's bottom
+Up / Down picks a row of the page; the last row is `< PAGE >`, and `n OF 5` stands in the window's bottom
 frame. Right or button 2 shows the next value (on `< PAGE >`: the next page), Left the one before, button 1 closes the window. Right goes up, Left goes down,
 and the lists wrap round, so the original value always sits between the two directions. X0.5 experience
 and money carry the half to the next battle; half damage is rounded up, so a hit still hurts.
@@ -50,6 +51,11 @@ been to (noted from now on, whether the option is on or not: an original save st
 lists all 50, also places the story has not opened yet, which can put the story out of order. On its last page,
 SPECIAL, ALL also has the Credits Dungeon, the one walked through during the ending: it was never meant to be
 played, so the usual spell and item are your way out, with nothing added to it. The Fly spell is unchanged.
+
+AUTO BATTLE: with YES every battle starts by itself: each character attacks, without the command window.
+Button 1 or 2, held or just pressed, at any time in the battle takes over until the next battle: the menu is
+back at the next character's turn. Magic, items, talking and running are chosen that way, or by holding a
+button as the battle starts. Messages that wait for a button still wait (that press also takes over).
 
 ## The Pause menu
 
@@ -134,5 +140,6 @@ FIXES, DIAGONAL WALKING, HOVERCRAFT ON LAND, AUTO UNLOCK DOORS); they stay at th
 | 6 | FONT (DEFAULT / PRISTINE capitals); the player menu in full words | built |
 | 7 | TELEPORT | built |
 | 8 | Item sorting (SORT in the item box) | built |
-| 9 | AUTO BATTLE; options from the title screen; upper and lower case; full words everywhere | not started (research: RESEARCH.md) |
+| 9 | AUTO BATTLE | built |
+| 10 | Options from the title screen; upper and lower case; full words everywhere | not started (research: RESEARCH.md) |
 | Later | In-game map | prepared for, see RESEARCH.md |
