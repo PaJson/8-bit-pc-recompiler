@@ -74,6 +74,7 @@ dungeons PAUSE pauses as before.
 OPTIONS: four pages; * marks the original game's value. The last row is < PAGE >: left / right there turns
 the page. Every save slot keeps its own settings. Title screen -> OPTIONS sets what a new game starts
 with; OPTIONS opened from the Pause screen changes the game you are playing (save it to keep them).
+PAUSE on an OPTIONS page asks SET DEFAULTS?: YES puts every option back to the original game's.
   MULTIPLIERS
     MONEY                 gold dropped by enemies: X0, X0.5, X1 .. X10, X25, X50, X100 (GOLD MAX still counts)
     DAMAGE OUT            your sword's damage: X0, X0.5, X1 .. X10

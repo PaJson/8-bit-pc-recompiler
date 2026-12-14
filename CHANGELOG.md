@@ -6,6 +6,8 @@ Release for the tag `v<version>` (`.github/workflows/release.yml`); a release br
 
 ## Unreleased
 
+- Golvellius Plus, Phantasy Star Plus, Miracle Warriors Plus: PAUSE (START) in OPTIONS asks SET DEFAULTS?; YES puts
+  every option back to the original game's.
 - Phantasy Star Plus: AUTO BATTLE (EXTRAS page, off by default): PAUSE (START) in a battle makes the party
   attack by itself; button 1 or 2 takes over again.
 - Phantasy Star Plus: FULL WORDS (TEXT page, off by default): item and enemy names spelled out (LACONIAN

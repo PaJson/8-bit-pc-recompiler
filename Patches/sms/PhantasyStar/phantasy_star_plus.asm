@@ -303,6 +303,8 @@ SLOT 2 $8000 $4000
 .DEFINE NAME_LEN         15
 .DEFINE WORDS_BIT        $10         ; OptByte5: FULL WORDS. Clear = the game's own words and window sizes
 .DEFINE MenuShownW       $DFEE       ; the bytes per row of the player menu on screen
+.DEFINE OptPauseSave     $DFEF       ; PauseMenu as it was when the OPTIONS window opened
+.DEFINE DEF_TOP          $7800 + 2 * 64 + (32 - OPT_W) / 2 * 2  ; the window's first inner row
 .DEFINE MsgBuf           $DA18       ; what the message box covers: 312 bytes ($DA18-$DB4F)
 .DEFINE FOE_VRAM         $7800 + 8 * 2
 .DEFINE FOE_BYTES        32          ; columns 8-23
@@ -343,6 +345,7 @@ MAP "A" TO "Z" = $CB
 MAP "," = $E5
 MAP "." = $E7
 MAP "-" = $EA
+MAP "?" = $E9
 .ENDA
 
 .BANK 32 SLOT 2
@@ -2134,6 +2137,13 @@ TxtTeleport: .ASC "TELEPORT          "
 ValTeleport: .ASC "     OFF", " VISITED", "     ALL"
 ValFont:    .ASC " DEFAULT", "PRISTINE", " POLARIS"
 TxtPage:    .ASC "PAGE"                  ; the last row: < PAGE >
+.DEFINE HINT_COL (OPT_W - 16) / 2
+.DEFINE DEF_COL  (OPT_W - 14) / 2       ; (whole cells: WLA does not round)
+TxtHint:    .ASC "PAUSE - DEFAULTS"
+TxtAsk:     .ASC "SET DEFAULTS?"
+TxtNo:      .ASC "     NO      "
+TxtYes:     .ASC "     YES     "
+TxtBlank:   .ASC "             "
 
 ; the original first, then upward, the values below it last: Right goes up, Left goes down, and the
 ; list wraps round, so the original sits between the two directions
@@ -2148,6 +2158,12 @@ ValWalk:    .ASC "    X1", "    X2", "    X4"
 
 .SECTION "options_menu" FREE
 OptionsMenu:
+    ld a, (PauseMenu)                ; in this window PAUSE is SET DEFAULTS: only noted
+    ld (OptPauseSave), a
+    ld a, 1
+    ld (PauseMenu), a
+    xor a
+    ld (PauseReq), a
     ld hl, OptBuf                    ; save what the window covers
     ld de, OPT_VRAM
     ld bc, OPT_ROWS << 8 | (OPT_W * 2)
@@ -2163,12 +2179,13 @@ OptionsMenu:
     ld a, $08
     call WaitForVInt
     call DrawCursor
-    ld a, (PauseMenu)                ; opened from the Pause menu: PAUSE closes it too
-    or a
-    jr z, +
     ld a, (PauseReq)
     or a
-    jp nz, @close
+    jr z, +
+    xor a
+    ld (PauseReq), a
+    call AskDefaults
+    jp @loop
 +   ld a, (Ctrl_1_pressed)
     bit 4, a                         ; button 1: close
     jp nz, @close
@@ -2269,6 +2286,109 @@ OptionsMenu:
     ld de, OPT_VRAM
     ld bc, OPT_ROWS << 8 | (OPT_W * 2)
     call CopyToVramAnimated
+    ld a, (OptPauseSave)
+    ld (PauseMenu), a
+    xor a
+    ld (PauseReq), a
+    ret
+
+; PAUSE in the window: "SET DEFAULTS?" NO / YES (button 2 chooses, button 1 or PAUSE = no). YES puts
+; every option back to the original game's value. Then the page again.
+AskDefaults:
+    ld de, DEF_TOP
+    ld b, OPT_ROWS - 2
+-   push bc
+    ld a, b
+    ld hl, TxtAsk
+    cp OPT_ROWS - 2 - 3              ; rows 4, 7, 9 of the window have text
+    jr z, +
+    ld hl, TxtNo
+    cp OPT_ROWS - 2 - 6
+    jr z, +
+    ld hl, TxtYes
+    cp OPT_ROWS - 2 - 8
+    jr z, +
+    ld hl, TxtBlank
++   push de
+    push hl
+    call BuildBlankRow
+    pop de                           ; the row's 13 letters
+    ld hl, RowBuf + DEF_COL * 2
+    ld b, 13
+    call PutText
+    pop de
+    call DrawRow
+    pop bc
+    djnz -
+    xor a
+    ld (OptRow), a                   ; 0 = NO
+@loop:
+    ld a, CURSOR
+    call @cursor
+    ld a, $08
+    call WaitForVInt
+    ld a, (PauseReq)
+    or a
+    jr nz, @no
+    ld a, (Ctrl_1_pressed)
+    bit 4, a
+    jr nz, @no
+    bit 5, a
+    jr nz, @chosen
+    and $03
+    jr z, @loop
+    ld a, $C0
+    call @cursor
+    ld a, (OptRow)
+    xor 1
+    ld (OptRow), a
+    jr @loop
+@cursor:                             ; tile A left of the choice in OptRow
+    push af
+    ld a, (OptRow)
+    ld de, DEF_TOP + 6 * 64 + (DEF_COL + 4) * 2
+    or a
+    jr z, +
+    ld de, DEF_TOP + 8 * 64 + (DEF_COL + 4) * 2
++   pop af
+    ld b, FRAME_ATTR_L
+    cp $C0                           ; the blank is a font tile, the cursor a frame one
+    jr nz, +
+    ld b, $10
++   di
+    push af
+    rst $08
+    pop af
+    out ($BE), a
+    push af
+    pop af
+    ld a, b
+    out ($BE), a
+    ei
+    ret
+@chosen:
+    ld a, (OptRow)
+    or a
+    call nz, SetDefaults
+@no:
+    xor a
+    ld (PauseReq), a
+    ld (OptRow), a
+    ld (OptBlink), a
+    ld de, OPT_VRAM
+    call DrawPage
+    ret
+
+SetDefaults:                         ; every option = 0 = the original
+    xor a
+    ld hl, OptByte0
+    ld b, 6
+-   ld (hl), a
+    inc hl
+    djnz -
+.IFDEF HAS_FONT
+    call ShowFont                    ; (A = 0: the game's letters again)
+.ENDIF
     ret
 
 ; the whole window (DE = its VRAM address): the top frame with the page's title, the page's options
@@ -2327,6 +2447,18 @@ DrawPage:
     inc a
     ld b, a
     ld c, N_PAGE
+    push de
+    call BottomRows
+    pop de                           ; its first blank row: the hint
+    push de
+    call BuildBlankRow
+    ld de, TxtHint
+    ld hl, RowBuf + HINT_COL * 2
+    ld b, 16
+    call PutText
+    pop de
+    call DrawRow
+    ret
 
 ; the rows below a page's entries: two blank rows, "< PAGE >" (the arrows are the cursor, the left one
 ; mirrored), a blank row and the bottom frame with " B OF C " (DE = the VRAM row)
