@@ -2,19 +2,22 @@
 ; Built by Tools/sms/gaw_build_patch.py from the user's ROM (No-Intro CRC32 C7DED988), padded to
 ; 512 KB and used as the background image: only what is written here changes.
 ;
-; What it adds: a start screen with GAME = NORMAL / PLUS, WALK SPEED, and with PLUS the game's pause
-; box gets a menu (MAP, OPTIONS). MAP does nothing yet; the other options and banks 16-31's room for
-; the maps come next. ROM facts: Docs/notes/golden-axe-warrior.md and RESEARCH.md.
+; What it adds: a start screen with GAME = NORMAL / PLUS and its OPTIONS, and with PLUS the game's
+; pause box gets a menu (MAP, TELEPORT, OPTIONS). MAP does nothing yet; banks 16-31 have room for the
+; maps. ROM facts: Docs/notes/golden-axe-warrior.md and RESEARCH.md.
 ;
 ; Title: "(C) PLUS 2026" below "(C) SEGA 1991"; the NEW GAME / LOAD DATA box gets OPTIONS: GAME
 ; (NORMAL = the game as released, PLUS), WALK SPEED (X1, X2, X4) and SET DEFAULTS. A new game takes
 ; the title's settings, a save keeps its own (one without any, such as an original save, takes the
 ; title's). With PLUS, the pause box's OPTIONS opens the same pages. Four pages: MULTIPLIERS (MONEY,
-; DAMAGE OUT / IN), TRAVEL (WALK SPEED), HELPERS (INFINITE LIFE / MAGIC, NO KNOCKBACK, FREE SHOPS,
+; DAMAGE OUT / IN), TRAVEL (WALK SPEED, TELEPORT), HELPERS (INFINITE LIFE / MAGIC, NO KNOCKBACK, FREE SHOPS,
 ; KEEP MONEY ON DEATH), EXTRAS (SWORD WIDTH, CRYSTAL RETURN, SET DEFAULTS).
+; TELEPORT (VISITED or ALL, on the overworld): the pause box lists the towns and the labyrinths'
+; entrances; the chosen one is entered as through a house's exit.
 ;
-; Memory: settings $C0C5-$C0CB (and two work bytes to $C0CD) in the saved block ($C0B0-$C2FF), never
-; named by the game; 0 = the original. Battery RAM $9600-$9BFF = the screen kept under OPTIONS,
+; Memory, all in the saved block ($C0B0-$C2FF) and not used by the game (checked: it does use $C0C4-$C0C5
+; and $C0C6): settings $C0F9-$C0FF (0 = the original), two work bytes $C0C7-$C0C8, the visited places
+; $C0C9-$C0CB. Battery RAM $9600-$9BFF = the screen kept under OPTIONS,
 ; $9F00 = the title's 7 setting bytes, $9F07 = their check byte (sum xor $A5); the game's saves end
 ; below $92D6.
 
@@ -63,18 +66,24 @@
 .DEFINE State       $C01D
 .DEFINE LastSlot    $C036        ; 0 = no saved game
 .DEFINE MenuChoice  $C0A0        ; the title menu's choice, as the game keeps it
-; settings ($C0C5-$C0CB, in the saved block; 0 = the original game), then two work bytes there
-.DEFINE Settings    $C0C5
-.DEFINE OptMoney    $C0C5        ; index into MoneyMul
-.DEFINE OptDmgOut   $C0C6        ; ... DamageMul
-.DEFINE OptDmgIn    $C0C7
-.DEFINE OptFlags    $C0C8        ; FL_*
-.DEFINE SwordWidth  $C0C9        ; 0 off, 1 = 4 px, 2 = 8 px
-.DEFINE WalkSpeed   $C0CA        ; 0 = X1 (the game's), 1 = X2, 2 = X4
-.DEFINE GamePlus    $C0CB
+; settings ($C0F9-$C0FF, in the saved block; 0 = the original game), then work bytes and visited places
+.DEFINE Settings    $C0F9
+.DEFINE OptMoney    $C0F9        ; index into MoneyMul
+.DEFINE OptDmgOut   $C0FA        ; ... DamageMul
+.DEFINE OptDmgIn    $C0FB
+.DEFINE OptFlags    $C0FC        ; FL_*, bits 6-7 = TELEPORT
+.DEFINE SwordWidth  $C0FD        ; 0 off, 1 = 4 px, 2 = 8 px
+.DEFINE WalkSpeed   $C0FE        ; 0 = X1 (the game's), 1 = X2, 2 = X4
+.DEFINE GamePlus    $C0FF
 .DEFINE SETTINGS    7
-.DEFINE HalfMoney   $C0CC        ; MONEY X0.5: the half carried to the next time
-.DEFINE CrystalWait $C0CD        ; CRYSTAL RETURN: frames left, 0 = none
+.DEFINE HalfMoney   $C0C7        ; MONEY X0.5: the half carried to the next time
+.DEFINE CrystalWait $C0C8        ; CRYSTAL RETURN: frames left, 0 = none
+.DEFINE Visited     $C0C9        ; 3 bytes, a bit a place: 0 the first village, 1-9 towns, 10-19 labyrinths
+.DEFINE Area        $C040        ; 0 overworld, 1 inside, 2 labyrinth
+.DEFINE Room        $C0B9        ; the room's low byte
+.DEFINE Labyrinth   $C037        ; 1-10
+.DEFINE TP_MASK     $C0          ; OptFlags: TELEPORT 0 off, $40 VISITED, $80 ALL
+.DEFINE PLACES      20
 .DEFINE FL_LIFE     $01
 .DEFINE FL_MAGIC    $02
 .DEFINE FL_KNOCK    $04          ; NO KNOCKBACK
@@ -100,9 +109,7 @@
 .DEFINE T_ATTR      $08          ; the text's colours (sprite palette)
 .DEFINE ROW_TITLE   20
 .DEFINE ROW_MENU    22
-.DEFINE COL_MAP     10
-.DEFINE COL_OPTIONS 18
-; The chosen entry (0 MAP, 1 OPTIONS) is kept in B: the frame wait and the screen copy keep every
+; The chosen entry (0 MAP, 1 TELEPORT, 2 OPTIONS) is kept in B: the frame wait and the screen copy keep every
 ; register, so the menu needs no RAM of the game's.
 
 .ASCIITABLE
@@ -777,6 +784,7 @@ Hook_Tick:
     push hl
     push ix
     push iy
+    call Visit
     ld a,(OptFlags)
     and FL_LIFE
     jr z,+
@@ -837,6 +845,80 @@ Hook_Tick:
     pop af
     jp $699C
 
+; where the hero walks: a town (or the first village) on the overworld, or a labyrinth, is visited
+Visit:
+    ld a,(Area)
+    cp 2
+    jr z,@labyrinth
+    or a
+    ret nz                       ; a house, a shop, a cave
+    ld a,(Room)
+    ld hl,TownRooms
+    ld bc,10
+    cpir
+    ret nz
+    ld a,9
+    sub c                        ; its number, 0-9
+    jr @set
+@labyrinth:
+    ld a,(Labyrinth)
+    dec a
+    cp 10
+    ret nc
+    add a,10
+@set:
+    call PlaceBit
+    or (hl)
+    ld (hl),a
+    ret
+PlaceBit:                        ; A = a place -> HL = its byte in Visited, A = its bit
+    ld b,a
+    and 7
+    ld c,a
+    ld a,b
+    rrca
+    rrca
+    rrca
+    and 3
+    ld e,a
+    ld d,0
+    ld hl,Visited
+    add hl,de
+    ld a,1
+    inc c
+-:  dec c
+    ret z
+    add a,a
+    jr -
+TownRooms:   .db $94, $22, $2E, $4C, $55, $57, $C7, $CE, $F0, $FE
+
+; a chosen place (HL = the room, D = the hero's X, E = Y), from the pause box's list: leave the pause
+; screen as the game does (but for its sound and wait), then as a house's exit. The pause box's loop
+; was reached from $010B; that return is dropped, so the game's "back to walking" is skipped.
+TpGo:
+    pop bc
+    push hl
+    push de
+    call $6384                   ; the room's tiles back where the font was
+    xor a
+    ld ($DE0A),a                 ; the music goes on
+    ld (CrystalWait),a
+    pop de
+    pop hl
+    push de
+    call $18E2
+    pop de
+    ld a,d
+    ld ($C313),a
+    ld a,e
+    ld ($C311),a
+    xor a
+    ld ($C30A),a
+    ld ($C066),a                 ; load the area again (its colors)
+    ld a,8
+    ld (State),a
+    jp $0B12                     ; fade out; state 8 loads the room
+
 ; the play screen under OPTIONS: its shadow to battery RAM and back; the sprites off and on
 ShadowSave:
     call SramOn
@@ -888,33 +970,64 @@ PutText:
     jr PutText
 
 PauseDraw:
-    ld b,0
     ld hl,StrPause
     ld de,Shadow+ROW_TITLE*64+12*2
     call PutText
+    ld b,0                       ; the cursor on MAP
+    ; fall through
+DrawEntries:                     ; row 22: the entries and the sword before the chosen one (B)
+    push bc
+    ld hl,Shadow+ROW_MENU*64+2*2
+    ld c,28
+-:  ld (hl),T_SPACE
+    inc hl
+    ld (hl),T_ATTR
+    inc hl
+    dec c
+    jr nz,-
+    call TpShown
+    jr nz,+
     ld hl,StrMap
-    ld de,Shadow+ROW_MENU*64+COL_MAP*2
+    ld de,Shadow+ROW_MENU*64+10*2
     call PutText
     ld hl,StrOptions
-    ld de,Shadow+ROW_MENU*64+COL_OPTIONS*2
+    ld de,Shadow+ROW_MENU*64+18*2
     call PutText
-    ; fall through
-Cursor:                          ; the sword before the chosen entry (B)
-    ld a,b
+    ld hl,CursorTwo
+    jr ++
++:  ld hl,StrMap
+    ld de,Shadow+ROW_MENU*64+5*2
+    call PutText
+    ld hl,StrTeleport
+    ld de,Shadow+ROW_MENU*64+12*2
+    call PutText
+    ld hl,StrOptions
+    ld de,Shadow+ROW_MENU*64+22*2
+    call PutText
+    ld hl,CursorThree
+++: pop bc
+    ld e,b
+    ld d,0
+    add hl,de
+    ld a,(hl)                    ; the cursor's column
+    add a,a
+    ld e,a
+    ld hl,Shadow+ROW_MENU*64
+    add hl,de
+    ld (hl),T_CURSOR
+    inc hl
+    ld (hl),T_ATTR
+    ret
+CursorTwo:   .db 8, 8, 16
+CursorThree: .db 3, 10, 20
+TpShown:                         ; NZ = the TELEPORT entry is there (the option on, on the overworld)
+    ld a,(Area)
     or a
-    ld a,T_CURSOR
-    jr z,+
-    ld a,T_SPACE
-+:  ld (Shadow+ROW_MENU*64+(COL_MAP-2)*2),a
-    ld a,b
-    or a
-    ld a,T_CURSOR
     jr nz,+
-    ld a,T_SPACE
-+:  ld (Shadow+ROW_MENU*64+(COL_OPTIONS-2)*2),a
-    ld a,T_ATTR
-    ld (Shadow+ROW_MENU*64+(COL_MAP-2)*2+1),a
-    ld (Shadow+ROW_MENU*64+(COL_OPTIONS-2)*2+1),a
+    ld a,(OptFlags)
+    and TP_MASK
+    ret
++:  xor a
     ret
 
 PauseLoop:                       ; until PAUSE or button 1
@@ -928,36 +1041,331 @@ PauseLoop:                       ; until PAUSE or button 1
     ret nz
     bit 5,a                      ; button 2: choose (MAP does nothing yet)
     jr nz,@choose
-    and $0F                      ; any direction: the other entry
+    and $0F
     jr z,-
+    and $0A                      ; down, right: the next entry; up, left: the one before
+    jr z,@before
+    inc b
+    call @skip
+    jr z,+
+    inc b
++:  ld a,b
+    cp 3
+    jr c,@moved
+    ld b,0
+    jr @moved
+@before:
     ld a,b
-    xor 1
+    or a
+    jr nz,+
+    ld a,3
++:  dec a
     ld b,a
---: call Cursor
+    call @skip
+    jr z,@moved
+    ld b,0
+@moved:
+    ld a,$95
+    ld (Sound),a
+@redraw:
+    call DrawEntries
     call ShowTiles
     jr -
+@skip:                           ; NZ = B is TELEPORT and that entry is not there
+    ld a,b
+    cp 1
+    jr nz,+
+    call TpShown
+    jr nz,+
+    or 1
+    ret
++:  xor a
+    ret
 @choose:
     ld a,b
     or a
     jr z,-
     ld a,$AB
     ld (Sound),a
-    ; OPTIONS: the pages over the play screen, then the box again
+    ; a screen of ours over the play screen
+    push bc
     call ShadowSave
     ld a,(SpriteY)
     push af
     ld a,$D0
     call SpriteVram
-    ld bc,0                      ; page 0, row 0
+    pop af
+    pop bc
+    push bc
+    push af
+    ld a,b
+    cp 1
+    jr z,@teleport
+    ld bc,0                      ; OPTIONS: page 0, row 0
     call OptDraw
     call ShowTiles
     call OptLoop
+    ld a,$FF
+    jr @back
+@teleport:
+    call TpScreen
+@back:                           ; A = a place, $FF = back to the box, $FE = leave the pause
+    ld c,a                       ; (ShadowLoad changes BC: the stack is made cursor, answer, sprites)
+    pop de
+    pop hl
+    push hl
+    push bc
+    push de
     call ShadowLoad
     call ShowTiles
     pop af
     call SpriteVram
-    ld b,1
-    jr --
+    pop bc
+    ld a,c
+    pop bc
+    cp $FF
+    jr z,@redraw
+    cp $FE
+    ret z
+    ld e,a                       ; the place: its room and where the hero stands
+    ld d,0
+    ld hl,Places
+    add hl,de
+    add hl,de
+    add hl,de
+    ld a,(hl)
+    inc hl
+    ld d,(hl)
+    inc hl
+    ld e,(hl)
+    ld l,a
+    ld h,0
+    jp TpGo
+
+; ---- TELEPORT: the places, a page of towns and one of labyrinths ------------------------------
+; C = the page, B = the row (= the listed places on - PAGE -). Button 2 goes there (on - PAGE - and
+; left / right: the other page), button 1 = back, PAUSE leaves the pause. -> A = a place, $FF, $FE.
+TpScreen:
+    ld bc,0
+@page:
+    call TpDraw
+@loop:
+    call ShowTiles
+    ld a,(PauseNew)
+    or a
+    jr z,+
+    ld a,$FE
+    ret
++:  ld a,(PadNew)
+    ld e,a
+    bit 4,e
+    jr z,+
+    ld a,$AB
+    ld (Sound),a
+    ld a,$FF
+    ret
++:  call TpCount                  ; A = the listed places
+    ld d,a
+    bit 0,e
+    jr z,+
+    ld a,b
+    or a
+    jr nz,++
+    ld a,d
+    inc a
+++: dec a
+    ld b,a
+    jr @moved
++:  bit 1,e
+    jr z,+
+    inc b
+    ld a,d
+    cp b
+    jr nc,@moved
+    ld b,0
+    jr @moved
++:  ld a,e
+    and $2C                      ; left, right, button 2
+    jr z,@loop
+    ld a,b
+    cp d
+    jr z,@turn
+    bit 5,e
+    jr z,@turn
+    call TpNth                   ; A = the place on row B
+    push af
+    ld a,$AB
+    ld (Sound),a
+    pop af
+    ret
+@turn:
+    ld a,c
+    xor 1
+    ld c,a
+    call TpCount
+    ld b,a                       ; the cursor stays on - PAGE -
+    ld a,$95
+    ld (Sound),a
+    jr @page
+@moved:
+    ld a,$95
+    ld (Sound),a
+    jr @page
+
+TpListed:                        ; NZ = place A is listed. Keeps BC, DE, A.
+    push bc
+    push de
+    push hl
+    ld d,a
+    ld a,(OptFlags)
+    and $80                      ; ALL
+    jr nz,+
+    ld a,d
+    push de
+    call PlaceBit
+    pop de
+    and (hl)
++:  ld a,d
+    pop hl
+    pop de
+    pop bc
+    ret
+TpCount:                         ; -> A = the places listed on page C. Keeps BC, DE.
+    push bc
+    push de
+    ld a,c
+    or a
+    jr z,+
+    ld a,10
++:  ld b,10
+    ld d,0
+-:  call TpListed
+    jr z,+
+    inc d
++:  inc a
+    djnz -
+    ld a,d
+    pop de
+    pop bc
+    ret
+TpNth:                           ; -> A = the place on row B of page C. Keeps BC, DE.
+    push bc
+    ld a,c
+    or a
+    jr z,+
+    ld a,10
++:  inc b
+-:  call TpListed
+    jr z,+
+    dec b
+    jr z,++
++:  inc a
+    jr -
+++: pop bc
+    ret
+
+TpDraw:                          ; page C with the cursor on row B (rows: screen 7 and down)
+    push bc
+    ld hl,Shadow
+    ld de,T_ATTR*256+T_SPACE
+    call FillShadow
+    ld de,Shadow+WIN_T*64+2*2
+    ld bc,$1C15
+    call DrawBox
+    pop bc
+    ld hl,StrTowns
+    ld de,Shadow+4*64+13*2
+    ld a,c
+    or a
+    jr z,+
+    ld hl,StrLabyrinths
+    ld de,Shadow+4*64+11*2
++:  call PutText
+    ld a,c
+    add a,$F1                    ; 1 / 2
+    ld (Shadow+(WIN_T+20)*64+13*2),a
+    ld a,T_ATTR
+    ld (Shadow+(WIN_T+20)*64+13*2+1),a
+    ld hl,StrOfTwo
+    ld de,Shadow+(WIN_T+20)*64+14*2
+    call PutText
+    ld hl,StrPage
+    ld de,Shadow+ROW_PAGE*64+12*2
+    call PutText
+    call TpCount
+    or a
+    jr nz,+
+    ld hl,StrNone
+    ld de,Shadow+9*64+12*2
+    call PutText
+    jr @cursor
++:  push bc
+    ld d,a                       ; rows to draw
+    ld b,0
+-:  push de
+    call TpNth
+    add a,a
+    ld e,a
+    ld d,0
+    ld hl,PlaceNames
+    add hl,de
+    ld a,(hl)
+    inc hl
+    ld h,(hl)
+    ld l,a
+    push hl
+    ld a,b
+    call TpRow
+    ld de,8*2
+    add hl,de
+    ex de,hl
+    pop hl
+    call PutText
+    pop de
+    inc b
+    ld a,b
+    cp d
+    jr c,-
+    pop bc
+@cursor:
+    call TpCount
+    ld hl,Shadow+ROW_PAGE*64+10*2
+    cp b
+    jr z,+
+    ld a,b
+    call TpRow
+    ld de,6*2
+    add hl,de
++:  ld de,OwnColour
+    ld (hl),e
+    inc hl
+    ld (hl),d
+    ret
+TpRow:                           ; A = a list row -> HL = its line in the shadow, column 0
+    add a,ROW_FIRST
+    ld l,a
+    ld h,0
+    add hl,hl
+    add hl,hl
+    add hl,hl
+    add hl,hl
+    add hl,hl
+    add hl,hl
+    ld de,Shadow
+    add hl,de
+    ret
+
+; a place: the room, the hero's X and Y. Towns: free ground (the PC build's spots); labyrinths: right
+; under the doorway, so walking up goes in
+Places:
+    .db $94,128,88,  $22,104,88,  $2E,128,88,  $4C,136,88,  $55,120,96
+    .db $57,128,88,  $C7,128,80,  $CE,136,88,  $F0,128,96,  $FE,128,72
+    .db $B9,128,112, $D6,112,96,  $62,128,112, $10,128,128, $49,96,128
+    .db $8B,128,128, $1B,128,128, $29,128,128, $EB,128,128, $89,112,112
+PlaceNames:
+    .dw StrVillage, StrNumibi, StrEren, StrSid, StrKari, StrDagorald, StrSaylun, StrHalls, StrRiksas
+    .dw StrAires, StrLab1, StrLab2, StrLab3, StrLab4, StrLab5, StrLab6, StrLab7, StrLab8, StrLab9
+    .dw StrCastle
 
 ; ---- the title picture's tag -----------------------------------------------------------------
 ; "(C) PLUS 2026" in the letters of "(C) SEGA 1991": 8 tiles in color 8 (yellow once the picture has its
@@ -1339,6 +1747,13 @@ RowGet:                          ; -> A = the value of record IX
     ld a,(ix+4)                  ; a bit of a flag byte, or 0 = the whole byte
     or a
     jr z,@byte
+    cp TP_MASK
+    jr nz,+
+    and (hl)                     ; two bits at the top: 0-2
+    rlca
+    rlca
+    jr @out
++:
     and (hl)
     jr z,@out
     ld a,1
@@ -1362,7 +1777,19 @@ RowSet:                          ; A = the new value of record IX
     jr nz,@flag
     ld (hl),d
     jr @out
+@two:                            ; TELEPORT: the value into the top two bits
+    ld a,d
+    rrca
+    rrca
+    ld d,a
+    ld a,(hl)
+    and $3F
+    or d
+    ld (hl),a
+    jr @out
 @flag:
+    cp TP_MASK
+    jr z,@two
     ld e,a
     ld a,d
     or a
@@ -1536,8 +1963,8 @@ Page1T:     PAGE_HEAD StrMultipliers, 11, 4
             .dw RowGame, RowMoney, RowDmgOut, RowDmgIn
 Page1:      PAGE_HEAD StrMultipliers, 11, 3
             .dw RowMoney, RowDmgOut, RowDmgIn
-Page2:      PAGE_HEAD StrTravel, 6, 1
-            .dw RowWalk
+Page2:      PAGE_HEAD StrTravel, 6, 2
+            .dw RowWalk, RowTp
 Page3:      PAGE_HEAD StrHelpers, 7, 5
             .dw RowLife, RowMagic, RowKnock, RowFree, RowKeep
 Page4:      PAGE_HEAD StrExtras, 6, 3
@@ -1554,6 +1981,7 @@ RowMoney:    ROW StrMoney,    OptMoney,   0,          11, MultNames11
 RowDmgOut:   ROW StrDmgOut,   OptDmgOut,  0,          8,  MultNames8
 RowDmgIn:    ROW StrDmgIn,    OptDmgIn,   0,          8,  MultNames8
 RowWalk:     ROW StrWalk,     WalkSpeed,  0,          3,  WalkNames
+RowTp:       ROW StrTeleport,  OptFlags,   TP_MASK,    3,  TpNames
 RowLife:     ROW StrLife,     OptFlags,   FL_LIFE,    2,  OnOffNames
 RowMagic:    ROW StrMagic,    OptFlags,   FL_MAGIC,   2,  OnOffNames
 RowKnock:    ROW StrKnock,    OptFlags,   FL_KNOCK,   2,  OnOffNames
@@ -1568,6 +1996,7 @@ MultNames11: .dw StrX1, StrX2, StrX4, StrX6, StrX8, StrX10, StrX25, StrX50, StrX
 MultNames8:  .dw StrX1, StrX2, StrX4, StrX6, StrX8, StrX10, StrX0, StrHalf
 WalkNames:   .dw StrX1, StrX2, StrX4
 OnOffNames:  .dw StrOff, StrOn
+TpNames:     .dw StrOff, StrVisited, StrAll
 SwordNames:  .dw StrOff, Str4Px, Str8Px
 
 .MACRO TEXT
@@ -1618,4 +2047,31 @@ StrX100:    TEXT "X100"
 StrAsk:     TEXT "SET DEFAULTS"
 StrNo:      TEXT "NO"
 StrYes:     TEXT "YES"
+StrTeleport: TEXT "TELEPORT"
+StrVisited: TEXT "VISITED"
+StrAll:     TEXT "ALL"
+StrTowns:   TEXT "TOWNS"
+StrLabyrinths: TEXT "LABYRINTHS"
+StrOfTwo:   TEXT " OF 2"
+StrNone:    TEXT "NONE YET"
+StrVillage: TEXT "THE FIRST VILLAGE"
+StrNumibi:  TEXT "NUMIBI"
+StrEren:    TEXT "EREN"
+StrSid:     TEXT "SID"
+StrKari:    TEXT "KARI-KARI"
+StrDagorald: TEXT "DAGORALD"
+StrSaylun:  TEXT "SAYLUN"
+StrHalls:   TEXT "HALLS"
+StrRiksas:  TEXT "RIKSAS"
+StrAires:   TEXT "AIRES"
+StrLab1:    TEXT "LABYRINTH 1"
+StrLab2:    TEXT "LABYRINTH 2"
+StrLab3:    TEXT "LABYRINTH 3"
+StrLab4:    TEXT "LABYRINTH 4"
+StrLab5:    TEXT "LABYRINTH 5"
+StrLab6:    TEXT "LABYRINTH 6"
+StrLab7:    TEXT "LABYRINTH 7"
+StrLab8:    TEXT "LABYRINTH 8"
+StrLab9:    TEXT "LABYRINTH 9"
+StrCastle:  TEXT "THE CASTLE"
 .ENDS

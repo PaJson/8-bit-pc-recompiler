@@ -58,7 +58,9 @@ For "Golden Axe Warrior".
 - Multipliers for money (horns) and damage; walk speed (X4 is about two and a half times as fast).
 - Infinite life and magic, no knockback, free shops, keep your money when you die, a wider sword swing, and
   CRYSTAL RETURN (back to the labyrinth's first room when you take its crystal).
-- PAUSE shows MAP and OPTIONS in the box. MAP does nothing yet; the PC build's own maps and teleport are still
+- TELEPORT: a new entry in the pause box takes you to towns and to the labyrinths' entrances, the ones you
+  have visited or all of them.
+- PAUSE shows MAP, TELEPORT and OPTIONS in the box. MAP does nothing yet; the PC build's own maps are still
   there.
 
 ### Phantasy Star (every build, PC options)
