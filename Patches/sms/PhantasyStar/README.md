@@ -104,7 +104,8 @@ FULL WORDS = NO shows the game's own words and window sizes. With YES:
   at most: the item list, the equipment, the shops, the enemy's name in battle and the messages;
 - the message box is wider: its lines break where the game's do (18 letters), and a line with a long name
   grows by that name's extra letters (25 at most);
-- the item list's money row reads MESETA instead of MST.
+- the item list's money row reads MESETA instead of MST;
+- the STATS window is a column wider and reads LEVEL, EXP, ATTACK, DEFENSE, MAX HP, MAX MP and MESETA.
 
 ## Item sorting
 
@@ -119,9 +120,10 @@ Only the list is sorted: the inventory itself is never rearranged, so OFF brings
 saves work with the original game both ways. The choice is saved with the game and also applies to the item list
 in battle and when selling.
 
-FONT and LETTERS: a change shows at once, also in the intro of a new game. LETTERS = SMALL writes the messages, the story and the
-names in lists and battles with capitals and small letters: capitals at the start of a sentence, on names and
-on "I". The menus, the status windows and save names stay in capitals. Every character of the original stays.
+FONT and LETTERS: a change shows at once, also in the intro of a new game. LETTERS = SMALL writes the game in
+capitals and small letters. Messages and the story get capitals at the start of a sentence, on names and on "I";
+menus, windows and lists get a capital at the start of each word (HP, MP and EP stay as they are). The title
+screen's own words stay in capitals. Every character of the original stays.
 The name-entry screen shows capitals. The row is there only when the font file
 was at hand at build time: `Fonts/zx-origins/pristine/Pristine Bold.ch8`, your own download from
 <https://damieng.com/zx-origins> (not in this repository). Pristine font by DamienG.

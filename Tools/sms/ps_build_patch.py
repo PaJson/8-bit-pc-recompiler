@@ -140,8 +140,8 @@ game's (GAME stays as it is).
   TEXT
     FONT                  PRISTINE or POLARIS: the game's text in another font (capitals and digits).
                           
-    LETTERS               with FONT = PRISTINE only. SMALL: capitals and small letters in the messages and the
-                          names in lists and battles; the menus and save names stay in capitals
+    LETTERS               with FONT = PRISTINE only. SMALL: capitals and small letters in the messages, menus,
+                          windows and lists
     FULL WORDS            names spelled out (LACONIAN SHIELD, GREAT SCORPION, ATTACK, MAGIC ...), with wider
                           windows and up to 25 letters a line in the message box
     SET DEFAULTS          button 2: every option back to the original game's

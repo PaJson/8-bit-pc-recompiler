@@ -303,6 +303,11 @@ SLOT 2 $8000 $4000
 .DEFINE FAR_CHAR       59              ; a character of the game's text (FONT)
 .DEFINE FAR_SAVE_LIST  60              ; the save slots' window
 .DEFINE FAR_APPLY      61              ; the start screen's settings, already for the intro
+.DEFINE FAR_ROW        62              ; a window row has reached the screen: its letters' case (LETTERS)
+.DEFINE FAR_SCREEN     63              ; LETTERS or FONT changed: every letter on screen
+.DEFINE FAR_ROW12      64              ; a stats row (its template and number) has reached the screen
+.DEFINE FAR_STATUS     65              ; the stats window: NZ = drawn here (FULL WORDS)
+.DEFINE FAR_STATUS_END 66              ; ... and taken away (both layouts)
 .DEFINE FAR_TITLE_MENU   58          ; START / CONTINUE / OPTIONS (bank 32: the OPTIONS window)
 .DEFINE FadeOut2         $7B05
 .DEFINE ClearNames       $035A       ; LABEL_35A: the name table all 0
@@ -313,6 +318,7 @@ SLOT 2 $8000 $4000
 .DEFINE CharCode         $DFF8       ; the character being drawn, its source's bank
 .DEFINE CharBank         $DFF9
 .DEFINE CapState         $DFFA       ; LOWERCASE: bit 0 a sentence starts, bit 1 a word starts
+.DEFINE SmallSeen        $DFFB       ; 1 = small letters have been on: capitals are put back where needed
 .DEFINE LastSrc          $DEA6       ; ... where the last character came from (2 bytes)
 .DEFINE SetVramWrite     $0008       ; rst $08: DE = the VRAM write address
 .DEFINE NameTiles        $7D17       ; 2 tiles a character from $20: the row above, the letter
@@ -633,6 +639,64 @@ Stub_FrameEnd:                       ; a button down = AUTO BATTLE is taken over
     call Stub_ListCursor
 .ENDS
 
+; --- LETTERS in the windows ------------------------------------------------------------------------
+; Every window reaches the screen through one of these two loops, a row at a time. In place of the game's
+; "ex de,hl ; ld bc,$40 ; add hl,bc ; ex de,hl" (DE on to the next row): the same, after the row's letters
+; got the case chosen. Interrupts are off at both places.
+.IFDEF HAS_FONT
+.ORGA $3A73                          ; LABEL_3A68: a row per frame
+.SECTION "hook_row_slow" OVERWRITE
+    ld a, FAR_ROW
+    call Stub_Far
+    nop
+.ENDS
+.ORGA $3A97                          ; LABEL_3A83: all rows at once
+.SECTION "hook_row_now" OVERWRITE
+    ld a, FAR_ROW
+    call Stub_Far
+    nop
+.ENDS
+.ENDIF
+
+; The stats window's rows come from two routines of their own; the same hook at their "DE on to the next row"
+.IFDEF HAS_FONT
+.ORGA $302A                          ; ld hl,$40 ; add hl,de ; ex de,hl
+.SECTION "hook_stat_row_byte" OVERWRITE
+    ld a, FAR_ROW12
+    call Stub_Far
+.ENDS
+.ORGA $362D
+.SECTION "hook_stat_row_word" OVERWRITE
+    ld a, FAR_ROW12
+    call Stub_Far
+.ENDS
+.ENDIF
+; FULL WORDS: a wider stats window of our own, with the words spelled out
+.ORGA $37DE                          ; ld hl,$DC04 ; ld de,$7920 ; ld bc,$0E18 ; call LABEL_3AA6
+.SECTION "hook_status" OVERWRITE
+    ld a, FAR_STATUS
+    call Stub_Far                    ; (IX = the character)
+    ret nz
+    nop
+    nop
+    nop
+    nop
+    nop
+    nop
+.ENDS
+.ORGA $38C1                          ; ld hl,$DC04 ; ld de,$7920 ; ld bc,$0E18 ; jp $3A57
+.SECTION "hook_status_end" OVERWRITE
+    ld a, FAR_STATUS_END
+    jp Stub_Far
+    nop
+    nop
+    nop
+    nop
+    nop
+    nop
+    nop
+.ENDS
+
 ; --- full names: the item list, the equipment, the shop, the message box, the enemy --------------
 .ORGA $352D                          ; LABEL_352D: draw the list (LABEL_356B, its rows, has no caller left)
 .SECTION "hook_list_draw" OVERWRITE
@@ -646,10 +710,6 @@ SramSave:
     ld ($FFFC), a
     call CopyFromVram
     jr SramDone
-SramLoad:
-    ld a, $08
-    ld ($FFFC), a
-    call CopyToVramAnimated
 SramDone:
     ld a, $80
     ld ($FFFC), a
@@ -1544,6 +1604,10 @@ Far_Call:
     jp z, Far_Pad
     cp FAR_TITLE_MENU
     jp z, Far_TitleMenu
+    cp FAR_STATUS
+    jp z, Far_Status
+    cp FAR_STATUS_END
+    jp z, Far_StatusEnd
     cp FAR_MSG_OPEN                  ; full names and the rest from there: bank 33
     jp nc, NameCall
     cp FAR_BATTLE_BEGIN
@@ -1712,10 +1776,15 @@ CopyToVramNow:                       ; HL = source, DE = VRAM write address, B r
     ld c, $BE
 --  outi
     jp nz, --
+.IFDEF HAS_FONT
+    ld a, FAR_ROW                    ; the row's letters (LETTERS), then DE on to the next row
+    call Stub_Far
+.ELSE
     ex de, hl
     ld bc, $0040
     add hl, bc
     ex de, hl
+.ENDIF
     pop bc
     djnz -
     ei
@@ -2578,7 +2647,7 @@ SetDefaults:                         ; every option = 0 = the original; GAME sta
     inc hl
     djnz -
 .IFDEF HAS_FONT
-    call ShowFont                    ; (A = 0: the game's letters again)
+    call LettersChanged              ; (FONT 0: the game's letters again)
 .ENDIF
     ret
 
@@ -2961,23 +3030,33 @@ FontValue:
 +   ld a, c
     ret
 
-; after a change on the screen: FONT and LETTERS load their letters at once, and FONT draws the LETTERS row
-; (the row below it) again
+; after a change on the screen: FONT and LETTERS load their letters at once, set the case of everything
+; on screen and draw the page again (FONT: the LETTERS row comes and goes)
 FontChanged:
     call SelOption
     cp OPT_LETTERS
-    jr z, @load
+    jr z, +
     cp OPT_FONT
     ret nz
-    call @load
-    ld a, OPT_LETTERS
-    call BuildOptionRow
-    ld de, OPT_VRAM + (2 + OPT_SPACING) * 64
-    jp DrawRow
-@load:
++   call LettersChanged
+    ld de, OPT_VRAM
+    jp DrawPage
+
+; load the letters of the setting and set the case of what is on screen: to small letters after their tiles
+; are there, to capitals before those go
+LettersChanged:
+    ld a, (OptByte4)
+    and $03
+    cp 3
+    jr z, +
+    ld a, FAR_SCREEN
+    call Stub_Far
     ld a, (OptByte4)
     and $03
     jp ShowFont
++   call ShowFont
+    ld a, FAR_SCREEN
+    jp Stub_Far
 .ENDIF
 
 ; store A as the value of option IX
@@ -3024,30 +3103,23 @@ ValueText:
     ret
 
 ; write the value of the cursor's option (A = value, IX = option) into the window at once
-DrawValue:
-    call ValueText
-    push de
-    call SelRow
-    call RowAddress
-    ld a, OPT_W - 1                  ; the value's column in the window: against the right frame
-    sub (ix+7)
-    add a, a
-    ld e, a
-    ld d, 0
+DrawValue:                           ; the cursor's row again (IX = its option), through the window copy
+    push ix
+    call SelOption
+    call BuildOptionRow
+    ld de, OPT_VRAM + 2 * 64
+    ld a, (OptRow)
+    or a
+    jr z, +
+-   ld hl, OPT_SPACING * 64
     add hl, de
-    ex de, hl                        ; DE = VRAM
-    pop hl                           ; HL = text
-    di
-    rst $08
-    ld b, (ix+7)
--   ld a, (hl)
-    out ($BE), a
-    inc hl
-    ld a, $10
-    nop
-    out ($BE), a
-    djnz -
-    ei
+    ex de, hl
+    dec a
+    jr nz, -
++   call DrawRow
+    pop ix
+    xor a
+    ld (OptBlink), a                 ; the cursor shows at once
     ret
 
 ; HL = VRAM write address of row A of the page (left frame column)
@@ -3932,6 +4004,208 @@ TxtExpShort: .ASC "EXP"
 TxtNext:     .ASC "NEXT"
 .ENDS
 
+; --- the stats window with FULL WORDS ------------------------------------------------------------------
+; 15 x 15 tiles from row 3, column 16 (the game's: 12 x 14 from row 4). What it covers: 14 rows to the game's
+; own buffer for this window ($DC04-$DDA7, all of it), the last to cartridge RAM (the equipment and spell
+; windows, open on top of this one, have their own places).
+.DEFINE STAT_W     15
+.DEFINE STAT_H     15
+.DEFINE STAT_VRAM  $7800 + 3 * 64 + 16 * 2
+.DEFINE STAT_BUF   $DC04
+.DEFINE STAT_LAST  $9E00                  ; its last row (30 bytes of $9E00-$9EFF, free)
+.DEFINE STAT_RAM   14                     ; rows in STAT_BUF
+.DEFINE SV_NONE    0                     ; a row's number: none, a byte or a word of the character, the money
+.DEFINE SV_BYTE    1
+.DEFINE SV_WORD    2
+.DEFINE SV_MONEY   3
+.SECTION "far_status" FREE
+Far_Status:                          ; IX = the character. NZ = drawn here; Z = the game's own window follows
+    ld a, (OptByte5)
+    and WORDS_BIT
+    jr nz, +
+    ld hl, STAT_BUF                  ; the game's save of its window
+    ld de, $7920
+    ld bc, $0E18
+    call CopyFromVram
+    xor a
+    ret
++   ld hl, STAT_BUF
+    ld de, STAT_VRAM
+    ld bc, STAT_RAM << 8 | (STAT_W * 2)
+    call CopyFromVram
+    ld hl, STAT_LAST
+    ld de, STAT_VRAM + STAT_RAM * 64
+    ld bc, 1 << 8 | (STAT_W * 2)
+    call SramSave
+    ld de, STAT_VRAM
+    push de
+    ld a, FRAME_TL
+    ld b, FRAME_H
+    ld c, FRAME_TR
+    ld l, FRAME_ATTR_TOP
+    call StatFrame
+    pop de
+    call @draw
+    ld hl, StatusRows
+    ld b, STAT_H - 2
+@row:
+    push bc
+    push hl
+    push de
+    ld e, (hl)                       ; the label (10 letters)
+    inc hl
+    ld d, (hl)
+    inc hl
+    push hl
+    call StatBlank
+    ld hl, RowBuf + 2 * 2
+    ld b, 10
+    call PutText
+    pop hl
+    ld a, (hl)                       ; the number's kind
+    inc hl
+    ld c, (hl)                       ; and where it is in the character's block
+    or a
+    jr z, @plain
+    cp SV_MONEY
+    jr z, @money
+    push ix
+    pop hl
+    ld e, c
+    ld d, 0
+    add hl, de
+    ld e, (hl)
+    cp SV_WORD
+    jr nz, +
+    inc hl
+    ld d, (hl)
++   ex de, hl
+    jr @number
+@money:
+    ld hl, ($C4E0)
+@number:
+    ld de, RowBuf + (STAT_W - 2) * 2 ; the last digit: left of the right frame
+    call PutDecimal
+@plain:
+    pop de
+    call @draw
+    pop hl
+    inc hl
+    inc hl
+    inc hl
+    inc hl
+    pop bc
+    djnz @row
+    ld a, FRAME_BL
+    ld b, FRAME_B
+    ld c, FRAME_BR
+    ld l, FRAME_ATTR_BOTTOM
+    push de
+    call StatFrame
+    pop de
+    call @draw
+    or 1
+    ret
+@draw:                               ; RowBuf to the row at DE; DE on to the next
+    ld hl, RowBuf
+    ld bc, 1 << 8 | (STAT_W * 2)
+    jp CopyToVramAnimated
+
+Far_StatusEnd:
+    ld a, (OptByte5)
+    and WORDS_BIT
+    jr nz, +
+    ld hl, STAT_BUF
+    ld de, $7920
+    ld bc, $0E18
+    jp CopyToVramAnimated
++   ld hl, STAT_BUF
+    ld de, STAT_VRAM
+    ld bc, STAT_RAM << 8 | (STAT_W * 2)
+    call CopyToVramAnimated          ; DE: the last row
+    ld hl, STAT_LAST
+    ld bc, 1 << 8 | (STAT_W * 2)
+    jp SramLoadRows32
+
+StatBlank:                           ; RowBuf = the frame's sides and blanks; keeps DE
+    ld hl, RowBuf
+    ld (hl), FRAME_L
+    inc hl
+    ld (hl), FRAME_ATTR_L
+    inc hl
+    ld b, STAT_W - 2
+-   ld (hl), $C0
+    inc hl
+    ld (hl), $10
+    inc hl
+    djnz -
+    ld (hl), FRAME_R
+    inc hl
+    ld (hl), FRAME_ATTR_R
+    ret
+
+StatFrame:                           ; RowBuf = a frame row: A left, B middle, C right (tiles), L attribute
+    ld h, l
+    ld de, RowBuf
+    ld (de), a
+    inc de
+    ld a, h
+    ld (de), a
+    inc de
+    ld l, STAT_W - 2
+-   ld a, b
+    ld (de), a
+    inc de
+    ld a, h
+    ld (de), a
+    inc de
+    dec l
+    jr nz, -
+    ld a, c
+    ld (de), a
+    inc de
+    ld a, h
+    or $02                           ; the right corner is the left one flipped
+    ld (de), a
+    ret
+
+StatusRows:                          ; label, number, offset
+    .DW TxtStLevel
+    .DB SV_BYTE, 5
+    .DW TxtStNone
+    .DB SV_NONE, 0
+    .DW TxtStExp
+    .DB SV_WORD, 3
+    .DW TxtStNone
+    .DB SV_NONE, 0
+    .DW TxtStAttack
+    .DB SV_BYTE, 8
+    .DW TxtStNone
+    .DB SV_NONE, 0
+    .DW TxtStDefense
+    .DB SV_BYTE, 9
+    .DW TxtStNone
+    .DB SV_NONE, 0
+    .DW TxtStMaxHp
+    .DB SV_BYTE, 6
+    .DW TxtStNone
+    .DB SV_NONE, 0
+    .DW TxtStMaxMp
+    .DB SV_BYTE, 7
+    .DW TxtStNone
+    .DB SV_NONE, 0
+    .DW TxtStMoney
+    .DB SV_MONEY, 0
+TxtStNone:    .ASC "          "
+TxtStLevel:   .ASC "LEVEL     "
+TxtStExp:     .ASC "EXP       "
+TxtStAttack:  .ASC "ATTACK    "
+TxtStDefense: .ASC "DEFENSE   "
+TxtStMaxHp:   .ASC "MAX HP    "
+TxtStMaxMp:   .ASC "MAX MP    "
+TxtStMoney:   .ASC "MESETA    "
+.ENDS
+
 ; --- full words ------------------------------------------------------------------------------------
 .SECTION "far_words" FREE
 Far_BattleOpen:                      ; (the player menu's buffer: that menu is not open in a battle)
@@ -4127,13 +4401,21 @@ Far_SpellOpen:                       ; E = the list, B = how many spells it has
     ld a, SPELL_ROWS
     sub b
     ret z
-    ld b, a                          ; B = rows left
-    ld a, (OptByte5)
+    push af                          ; the rows left: the empty window's rows from the same height on, so
+    ld a, (OptByte5)                 ; that the last is its bottom (as the game)
     and WORDS_BIT
-    ld hl, SpellBlank + SPELL_BYTES  ; a blank row (the picture's second)
+    ld hl, SpellBlank
     jr nz, +
-    ld hl, OrigSpellBlank + 12
-+   jr DrawSpellRows
+    ld hl, OrigSpellBlank
++   push de
+    ld e, c
+    ld d, 0
+-   add hl, de
+    djnz -
+    pop de
+    pop af
+    ld b, a
+    jr DrawSpellRows
 @empty:
     ld de, SPELL_VRAM
     ld a, (OptByte5)
@@ -4154,7 +4436,85 @@ Far_SpellClose:
     ld bc, SPELL_ROWS << 8 | SPELL_BYTES
     ld hl, SpellSave
     ld de, SPELL_VRAM
-    jp SramLoad
+    jp SramLoadRows32
+.ENDS
+
+; --- windows kept in cartridge RAM -------------------------------------------------------------------
+; HL = cartridge RAM, DE = VRAM, B rows of C bytes (at most 60), a frame per row: each row comes to work
+; RAM first, so that the window copy (and its hook, which lives in the slot the cartridge RAM takes) runs with
+; the ROM. In pieces of SRAM_CHUNK bytes: $DE96-$DEB3 is what we have that no window's background is in (it
+; is the OPTIONS window's while that is open).
+.DEFINE SramRow     $DE96
+.DEFINE SRAM_CHUNK  30
+.MACRO SRAM_LOAD_ROWS
+@row:
+    push bc
+    push hl
+    push de
+    ld a, c
+    cp SRAM_CHUNK + 1
+    jr c, +
+    ld bc, SRAM_CHUNK                ; a wide row: its left part at once
+    ld de, SramRow
+    call SramCopy                    ; HL: on to the rest
+    pop de
+    push de
+    push hl
+    ld hl, SramRow
+    ld bc, 1 << 8 | SRAM_CHUNK
+    call $3A83                       ; the game's copy at once (fixed bank; ours is in bank 32)
+    pop hl
+    pop de
+    ex de, hl
+    ld bc, SRAM_CHUNK
+    add hl, bc
+    ex de, hl
+    pop bc                           ; (the row's source, not needed)
+    pop bc
+    push bc
+    ld a, c
+    sub SRAM_CHUNK
+    ld c, a
+    push bc
+    ld b, 0
+    push de
+    ld de, SramRow
+    call SramCopy
+    pop de
+    pop bc
+    ld b, 1
+    push hl
+    ld hl, SramRow
+    call CopyToVramAnimated          ; DE: a row down from the right part
+    ex de, hl
+    ld bc, -SRAM_CHUNK
+    add hl, bc
+    ex de, hl
+    pop hl
+    pop bc
+    jr ++
++   ld c, a
+    ld b, 0
+    ld de, SramRow
+    call SramCopy
+    pop de
+    pop hl
+    pop bc
+    push bc
+    push hl
+    ld hl, SramRow
+    ld b, 1
+    call CopyToVramAnimated          ; DE: the next row
+    pop hl
+    ld b, 0
+    add hl, bc
+    pop bc
+++  djnz @row
+    ret
+.ENDM
+.SECTION "sram_rows_32" FREE
+SramLoadRows32:
+    SRAM_LOAD_ROWS
 .ENDS
 
 ; --- full words: the names, and the windows that show them -----------------------------------------
@@ -4184,6 +4544,14 @@ Far_SpellClose:
 .BANK 33 SLOT 2
 .SECTION "far_names" FREE
 NameDispatch:                        ; A = FAR_* from FAR_MSG_OPEN up (from NameCall)
+.IFDEF HAS_FONT
+    cp FAR_ROW                       ; (first: it reads the stack)
+    jp z, Far_Row
+    cp FAR_SCREEN
+    jp z, Far_Screen
+    cp FAR_ROW12
+    jp z, Far_Row12
+.ENDIF
     push ix
     ld ix, LayoutShort
     ld c, a
@@ -4637,6 +5005,17 @@ Far_ListDraw:                        ; LABEL_352D (the list opens, or turns a pa
     ld hl, $13F3
     call PutWord
     pop de
+.IFDEF HAS_FONT
+    ld a, (OptByte4)                 ; the row went straight to the screen: its letters as the windows'
+    and $03
+    cp 3
+    jr nz, +
+    ld h, d
+    ld l, e
+    ld b, 8                          ; the frame and the word
+    call FixRow
++
+.ENDIF
     call NextRow
     ei
     ld a, $0A
@@ -4682,7 +5061,7 @@ Far_ListClose:
     LDE L_LISTV
     ld b, LIST_ROWS
     ld c, (ix+L_LISTB)
-    jp SramLoad
+    jp SramLoadRows
 
 Far_Equip:                           ; LABEL_3707, E = the character; returns A = E
     push de
@@ -4722,7 +5101,7 @@ Far_EquipClose:
     LDE L_EQUIPV
     ld b, EQUIP_ROWS
     ld c, (ix+L_LISTB)
-    jp SramLoad
+    jp SramLoadRows
 
 ShopRegion:                          ; -> HL, DE, BC of the shop's background
     ld hl, ShopSave
@@ -4737,7 +5116,7 @@ Far_ShopSave:
 
 Far_ShopClose:
     call ShopRegion
-    jp SramLoad
+    jp SramLoadRows
 
 Far_ShopTop:
     LDE L_SHOPV
@@ -4785,7 +5164,7 @@ Far_FoeClose:                        ; LABEL_319E's end
     ld hl, FoeSave
     ld de, FOE_VRAM
     ld bc, 4 << 8 | FOE_BYTES
-    jp SramLoad
+    jp SramLoadRows
 
 Far_FoeDraw:                         ; LABEL_3105
     ld hl, GameEnemyName
@@ -5279,8 +5658,348 @@ Far_TitleMenu:
 ; The script is in capitals. A letter is drawn as a capital when a sentence starts (CapState, kept as the
 ; text is drawn), when the script's byte is marked in CapMap (names, the word I: banks 2, 3, 12), or, for
 ; a name put into the text from elsewhere, when a word starts. Otherwise the small letter.
-.IFDEF HAS_FONT
 .BANK 33 SLOT 2
+.SECTION "sram_rows_33" FREE
+SramLoadRows:
+    SRAM_LOAD_ROWS
+.ENDS
+
+.IFDEF HAS_FONT
+.SECTION "far_case" FREE
+; One window row is on screen: DE = its VRAM address, the game's BC (rows, bytes) on the stack above the far
+; call. Then DE on to the next row, as the code this replaces did.
+Far_Row:
+    push hl
+    ld a, (OptByte4)
+    and $03
+    cp 3
+    jr z, @small
+    ld a, (SmallSeen)
+    or a
+    jr z, @next                      ; never small: the game's rows stay as they are
+    jr @fix
+@small:
+    ld a, 1
+    ld (SmallSeen), a
+@fix:
+    ld hl, 10                        ; our push, the far call's two words and the two returns
+    add hl, sp
+    ld a, (hl)                       ; the row's bytes
+    srl a
+    ld b, a
+    ld h, d
+    ld l, e
+    call FixRow
+@next:
+    ld hl, 64
+    add hl, de
+    ex de, hl
+    pop hl
+    ret
+
+; a stats row is on screen (DE = its VRAM address, 12 cells or fewer of ours): DE on to the next row
+Far_Row12:
+    ld a, (OptByte4)
+    and $03
+    cp 3
+    jr z, @small
+    ld a, (SmallSeen)
+    or a
+    jr z, @next
+    jr @fix
+@small:
+    ld a, 1
+    ld (SmallSeen), a
+@fix:
+    ld h, d
+    ld l, e
+    ld b, 12
+    call FixRow
+@next:
+    ld hl, 64
+    add hl, de
+    ex de, hl
+    ret
+
+; the 24 rows of the screen (the name table's last four hold the frames' tiles), two per frame
+Far_Screen:
+    push bc
+    push de
+    push hl
+    ld hl, $7800
+    ld c, 24
+-   push bc
+    push hl
+    ld b, 32
+    di
+    call FixRow
+    ei
+    pop hl
+    ld de, 64
+    add hl, de
+    pop bc
+    bit 0, c
+    jr z, +
+    ld a, $08
+    call WaitForVInt
++   dec c
+    jr nz, -
+    pop hl
+    pop de
+    pop bc
+    ret
+
+; HL = a row's VRAM write address, B = cells; interrupts off. With LETTERS = SMALL every letter after a
+; word's first becomes small (HP, MP and EP stay; "of" is all small), else small ones become capitals. Keeps DE.
+FixRow:
+    ld a, b
+    or a
+    ret z
+    push de
+    ld c, 0                          ; C = the word's letters before this cell
+@cell:
+    call ReadCell                    ; DE = tile, attribute
+    call IsLetter
+    jr nc, @none
+    ld a, (OptByte4)
+    and $03
+    cp 3
+    jr nz, @upper
+    ld a, e
+    and $06
+    jr nz, @count                    ; a flipped or small one already
+    ld a, d
+    cp $CB
+    jr c, @count
+    cp $E5
+    jr nc, @count
+    cp $D4
+    jr z, @count                     ; (J has no tile of its own among the small ones here)
+    ld a, c
+    or a
+    jr z, @first
+    cp 1
+    jr nz, @lower
+    ld a, d
+    cp $DA                           ; P: HP, MP, EP stay capitals
+    jr nz, @lower
+    call IsAcronym
+    jr z, @count
+@lower:
+    call ToSmall
+    jr @count
+@first:
+    ld a, d
+    cp $D9                           ; "OF": the O too
+    jr nz, @count
+    call IsOf
+    jr nz, @count
+    jr @lower
+@upper:
+    ld a, c
+    or a
+    jr nz, +
+    ld a, d                          ; at a word's start only the other small tiles: $D4 is J there
+    cp $EC
+    jr c, @count
++   call ToCapital
+@count:
+    inc c
+    jr nz, @advance
+    dec c
+    jr @advance
+@none:
+    ld c, 0
+@advance:
+    inc hl
+    inc hl
+    djnz @cell
+    pop de
+    ret
+
+; HL = a cell's write address -> D = tile, E = attribute
+ReadCell:
+    ld a, l
+    out ($BF), a
+    ld a, h
+    and $3F
+    out ($BF), a
+    push af
+    pop af
+    in a, ($BE)
+    ld d, a
+    push af
+    pop af
+    in a, ($BE)
+    ld e, a
+    ret
+
+; carry = the cell DE holds a letter of the font (capital or small)
+IsLetter:
+    bit 0, e
+    jr nz, @no                       ; frames, cursor: tiles $1xx
+    ld a, d
+    cp $CB
+    jr c, @no
+    cp $E5
+    ret c                            ; A-Z
+    cp $E6
+    jr z, @yes
+    cp $EB
+    jr z, @yes
+    cp $EC
+    jr c, @no
+@yes:
+    scf
+    ret
+@no:
+    or a
+    ret
+
+; Z = the P at HL ends a word of two letters that starts with H, M or E. Keeps HL, DE, B, C.
+IsAcronym:
+    ld a, b
+    cp 2
+    jr c, +                          ; the row's last cell
+    push de
+    inc hl
+    inc hl
+    call ReadCell
+    dec hl
+    dec hl
+    call IsLetter
+    pop de
+    jr c, @no
++   push de
+    dec hl
+    dec hl
+    call ReadCell
+    inc hl
+    inc hl
+    ld a, d
+    pop de
+    cp $D2                           ; H
+    ret z
+    cp $D7                           ; M
+    ret z
+    cp $CF                           ; E
+    ret
+@no:
+    or 1
+    ret
+
+; Z = "OF" starts at HL. Keeps HL, DE, B, C.
+IsOf:
+    ld a, b
+    cp 2
+    jr c, @no
+    push de
+    inc hl
+    inc hl
+    call ReadCell
+    dec hl
+    dec hl
+    ld a, d
+    pop de
+    cp $D0                           ; F
+    ret nz
+    ld a, b
+    cp 3
+    jr c, @yes
+    push de
+    inc hl
+    inc hl
+    inc hl
+    inc hl
+    call ReadCell
+    dec hl
+    dec hl
+    dec hl
+    dec hl
+    call IsLetter
+    pop de
+    jr c, @no
+@yes:
+    xor a
+    ret
+@no:
+    or 1
+    ret
+
+; the capital D at HL (attribute E) -> its small letter (LowerWords). Keeps HL, B, C.
+ToSmall:
+    push hl
+    ld a, d
+    sub $CB
+    add a, a
+    ld l, a
+    ld h, 0
+    push de
+    ld de, LowerWords
+    add hl, de
+    pop de
+    ld a, e
+    and $FD
+    ld e, a
+    ld d, (hl)
+    inc hl
+    ld a, (hl)
+    and $02                          ; d and q are b and p mirrored
+    or e
+    ld e, a
+    pop hl
+    jp WriteCell
+
+; the small letter DE at HL -> its capital (the word of LowerWords it is). Keeps HL, B, C.
+ToCapital:
+    push hl
+    push bc
+    ld hl, LowerWords
+    ld b, 26
+    ld c, $CB
+@letter:
+    ld a, (hl)
+    inc hl
+    cp d
+    jr nz, +
+    ld a, (hl)
+    bit 0, a
+    jr nz, +                         ; (j: a tile of its own)
+    xor e
+    and $02
+    jr z, @found
++   inc hl
+    inc c
+    djnz @letter
+    pop bc
+    pop hl
+    ret
+@found:
+    ld d, c
+    ld a, e
+    and $FD
+    ld e, a
+    pop bc
+    pop hl
+    jp WriteCell
+
+; D = tile, E = attribute to the cell at HL. Keeps them.
+WriteCell:
+    ld a, l
+    out ($BF), a
+    ld a, h
+    out ($BF), a
+    push af
+    pop af
+    ld a, d
+    out ($BE), a
+    push af
+    pop af
+    ld a, e
+    out ($BE), a
+    ret
+.ENDS
+
 .SECTION "far_lowercase" FREE
 LoadLowerFont:                       ; the 64 tiles $C0-$FF; keeps BC
     push bc
@@ -5583,7 +6302,7 @@ Far_SaveList:
     ld hl, $8100
     ld de, $786E
     ld bc, $0C12
-    call SramLoad
+    call SramLoadRows
     ld a, (OptByte4)
     and $03
     cp 3
