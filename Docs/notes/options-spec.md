@@ -146,5 +146,5 @@ own settings win. Our addition: a save without settings (an original save, or a 
 screen's, so an original save can become a Plus game. GAME = NORMAL is the game as released (also our menu
 entries, the Pause menu and the every-level level-ups off); PLUS turns those on, and changing any other row sets
 PLUS. Kept in the cartridge RAM outside the save slots. The start screen also shows `(C) PLUS 2026` (gold) beside
-`(C) SEGA 1988` (user's mock-up and color choice). The other games: not yet (MW Plus has its title-screen options
-without GAME).
+`(C) SEGA 1988` (user's mock-up and color choice). Golvellius Plus has the same (user, 2026-12-14: all four
+games get it; details in `golvellius-plus.md`); MW and GAW Plus: still to be built.

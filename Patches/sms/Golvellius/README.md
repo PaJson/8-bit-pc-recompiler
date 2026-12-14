@@ -48,6 +48,7 @@ header checksum with `python -I Tools/sms/sms_checksum.py <rom>`.
 | 15 | The Pause menu: STATS (the status screen), SAVE, MAP, OPTIONS; button 2 = back, PAUSE leaves from anywhere. Replaces "1 SAVE / 2 MAP" and the OPTIONS entry under slot 5 | done 2026-12-14 (PC build tested; not played by the user yet) |
 | 14 | Map page: button 1 = the screen at full size (the game's own tiles, where the game draws them; arrows = the next seen screen, button 1 / 2 = back to its page, Pause = back to the game); help line "1:BIG 2:BACK ARROWS:NEXT"; both pictures now show the 4 screens the game changes by progress (L12, K6, J7, C8) as the game does | done (PC build tested; not played by the user yet) |
 | 15 | The four common option pages (`Docs/notes/options-spec.md`), settings per save slot; new INFINITE LIFE, FREE SHOPS, DINA'S PAYOUT, WALK SPEED X4, MONEY X0.5 .. X100 (replaces the two pages of steps 6, 9 and 11) | done 2026-12-13 (tested; not played by the user yet) |
+| 16 | Title screen: "(C) PLUS 2026"; OPTIONS starts with GAME = NORMAL (the game as released, default) / PLUS (Pause menu, AUTO save, the Game Over question); SET DEFAULTS as a row | done 2026-12-14 (PC build tested; not played by the user yet) |
 
 ## Notes
 

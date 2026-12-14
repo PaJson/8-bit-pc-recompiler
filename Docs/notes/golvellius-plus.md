@@ -122,6 +122,19 @@ a vertical facing). Test: poke `LoadY` `$C0A6` / `LoadX` `$C0A7` after choosing 
   `$DF-$E8`). Fade out, display off, draw, reg 2, on, fade in (`$1C73` from `$C9C0`); back = the same with reg
   2 `$FF`. Menus reuse the game's cursor `$2899` (needs carry clear) and `$C100`; strings via `$030F`.
 
+## Start screen: NORMAL / PLUS
+
+- GAME = `OptB3` bit 1 (`PLUS_BIT`), option 15, the first row of the title's OPTIONS only (`OptPage0T`; the title
+  is told apart from Pause by `NtTileOfs` = 0). Changing another row there sets PLUS. SET DEFAULTS (option 16,
+  last row of EXTRAS, button 1 asks; PAUSE too) keeps GAME.
+- NORMAL = every setting off (`OptLoad` = `OptLoadRaw` + `OptZero` unless PLUS; the page itself shows the kept
+  values) and our in-game additions off (`IsPlus`): `PauseHintH` / `PauseTick` (original pause), `AutoSave`,
+  `GameOverAsk`. CONTINUE is the game's own LAST GAME / PASSWORD CONTINUE when no slot is used (`NoSaveMenu`).
+- A loaded slot whose 4 setting bytes are all 0 takes the title's; else it keeps them and is PLUS.
+- Title tag "(C) PLUS 2026" (`TitleTag`, from `PlayTick` while `$C802` = 1, no hook site: bank 1 is full): while
+  name-table row 20 column 8 is the game's (C) tile, 8 glyphs go to tiles 256+`$63..$6A` (color 11, gold) and the
+  row is rewritten at columns 1-30, "(C) COMPILE 1988  (C) PLUS 2026". The menus save and restore that row.
+
 ## Save slots
 
 - Battery RAM page 0: `$8000` "GVPLUS", format, last slot; slot n (0 = AUTO, 1-5) at `$8100 + 64 n`; options
@@ -175,7 +188,8 @@ FIX, SWORD REACH, EASY CAVE ENTRY, CAVE DOWN SPEED, DINA'S PAYOUT). TELEPORT is 
   (byte, shift, mask, count, value texts, label), read with `OptGet`, written with `OptPut`. `OptApply`
   clamps bad values and keeps `DinaBC` (`$C0D8`) and `OptKeepRam` (`$C0D7`) for the in-place patches.
 - **Per slot**: record `+42..+45`; older saves have zeros there = all original. Load = the slot's settings;
-  New Game = the title's (`OptLoad` in `NewGameH`); LAST GAME / PASSWORD CONTINUE keep what is in RAM.
+  New Game = the title's (`OptLoad` in `NewGameH`); LAST GAME / PASSWORD CONTINUE keep what is in RAM. Saved
+  bits include GAME (above).
 - **Title's settings**: battery RAM `$8010-$8013` + check byte `$8014` (sum xor `$A5`); loaded at the first
   frame wait after power-on (so the intro demo uses them), written when the title's OPTIONS is left.
 - **NO KNOCKBACK** (no stubs: two sites in bank 1 long enough for `call Enter16`). The hero has one contact
