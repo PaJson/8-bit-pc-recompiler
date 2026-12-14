@@ -157,15 +157,39 @@ counts tens of guilders (cap 60000).
   overworld step hook; only routines that need no insn hooks), `MW_HUD_OPEN`, `MW_HUD_PAGE`, `MW_HUD_KEYS`,
   `MW_MAP_LOG`, `MW_MAP_DEBUG`, `MW_MAP_PPM` + `MW_MAP_FRAME`.
 
+## Miracle Warriors Plus (our ROM patch)
+
+`Patches/sms/MiracleWarriors/miracle_warriors_plus.asm`, built by `python -I Tools/sms/mw_build_patch.py`
+(512 KB, `.bps` / `.ips` committed in `dist/`), PC build `Games/sms/miracle-warriors-plus`. Code in bank 16,
+stubs in bank 1 `$7EA9-$7FEF` (nearly full) and bank 0 `$003B-$0065`; bank 16 offset 0 holds the marker
+"MIRACLE WARRIORS PLUS" (`mw_qol.c` `plus_rom`: the overlay then keeps only fast forward, side panel, map
+reveal and sound).
+
+- **Pause:** NMI `$0066` -> `$0041` (only notes the press and the frame; the reset code that was at `$0068` is
+  reached through `$003B`). `$0135` counts frames. The menu opens from the walking loops (`$2E35` overworld,
+  `$4F18` town, `$65E4` cavern); a press older than 30 frames (made in a menu or battle) is dropped.
+- **Menu:** window rows 0-6, columns 21-30 (name table copy at `$D400` by the game's `$3D2D`; sprites under
+  it are moved off). STATS / OPTIONS are full screens of name table only (the walking screen's font, window
+  tiles and palette), put back with `$3D39`. Button 2 chooses, button 1 goes back, PAUSE leaves.
+- **Title:** PAUSE (`$6D26`) opens OPTIONS (font loaded with `$28D4`); "PAUSE: OPTIONS" is written at `$6D1F`
+  with our own glyphs in tiles `$1B4-$1BD`. The values go to battery RAM `$1A00` (12 bytes + check) and are
+  copied into the game by New Game (`$02AE`).
+- **Settings:** one byte each at `$C4F0-$C4FB` (0 = original; inside the saved block, never written by the
+  game, so original saves load with the original values). Order: EXPERIENCE, GUILDERS, FANGS, DAMAGE OUT,
+  DAMAGE IN, CHARACTER POINTS, WALK SPEED, BATTLES, RUN AWAY, INFINITE LIFE, FREE SHOPS, FREE FANGS. The
+  hook sites are the PC build's (table above).
+- **Work RAM:** `$DE40-$DE9F` (unused in long runs; the boot code clears it).
+- **Tested** (2026-12): STATS / OPTIONS on the overworld, a town and the cavern loop; title OPTIONS into a new
+  game; EXP / guilders / X0.5 / walk speed / infinite life; save + CONTINUE, an original save loaded;
+  lockstep `rand1-3` (40,000 frames, with and without Pause presses, skip `DFC0-DFFF`) final SAME. Not
+  tried: a shop (FREE SHOPS / FANGS), RUN AWAY, CHARACTER POINTS, a real cavern.
+- Scripted town: poke `C443=0B` on the overworld, then button 2. Without `SMS_FIXED_R=1` two builds take
+  different random paths.
+
 ## Plans
 
-- **"Miracle Warriors Plus"** (user's goal; not started, discuss each step first): world map + dungeon map
-  and an in-ROM OPTIONS menu, like Golvellius Plus, re-using its tools (`gv_build_patch.py`, wla-dx,
-  `sms_checksum.py`). Steps: (1) expand to 512 KB (banks 16-31, size code + checksum over 512 KB), boots in
-  Emulicious with the BIOS, own game folder; (2) research written up like
-  `Patches/sms/Golvellius/RESEARCH.md` (title / menu flow, an extra MAP menu entry?, free RAM, overworld
-  storage, caverns, the save format); (3) the in-ROM OPTIONS page (multipliers etc.) and map page; (4) the PC
-  build follows the ROM (one set of options per build).
+- **"Miracle Warriors Plus"** (below): built with STATS and OPTIONS. Left: an in-ROM world / cavern map (MAP
+  in the Pause menu); older saves will start with a blank map.
 - Dropped (user): battle helpers (auto attack / hold-to-confirm). EXP goes to the member who lands the hit
   and members suit different enemies, so an auto attack that always picks the top entries would level only
   the first character.

@@ -1,0 +1,1830 @@
+; Miracle Warriors Plus - our own ROM patch of "Miracle Warriors - Seal of The Dark Lord".
+; Built by Tools/sms/mw_build_patch.py from the user's ROM (No-Intro CRC32 0E333B6E), padded to
+; 512 KB and used as the background image: only what is written here changes.
+;
+; What it adds: PAUSE opens our menu (STATS, OPTIONS) on the overworld, in towns and in caverns,
+; and OPTIONS on the title screen. ROM facts: Docs/notes/miracle-warriors.md and RESEARCH.md.
+;
+; Layout: hook sites in the game jump to small stubs in free bytes of banks 0 and 1; the code is in
+; bank 16 (slot 2). The game's own slot-2 bank is kept in SavedBank while a hook runs.
+
+.MEMORYMAP
+    DEFAULTSLOT 0
+    SLOTSIZE $4000
+    SLOT 0 $0000
+    SLOT 1 $4000
+    SLOT 2 $8000
+.ENDME
+
+.ROMBANKSIZE $4000
+.ROMBANKS 32
+.EMPTYFILL $FF
+
+.BACKGROUND "background.sms"     ; written by mw_build_patch.py into the build folder
+.UNBACKGROUND $40000 $7FFFF      ; banks 16-31: free for our sections
+.UNBACKGROUND $07EA9 $07FEF      ; bank 1: the original $FF padding before the header
+.UNBACKGROUND $0003B $00065      ; bank 0: the unused bytes before the NMI handler
+
+; The original header values (checksum range aside), size code $1 = 512 KB.
+.SMSHEADER
+    PRODUCTCODE $00, $75, $0
+    VERSION $0
+    REGIONCODE 4
+    RESERVEDSPACE $FF, $FF
+    ROMSIZE 1
+    CHECKSUMSIZE 512*1024
+.ENDSMS
+
+; Text: the game's font (tile = code). $FF ends a string.
+.ASCIITABLE
+MAP " " = 0
+MAP "A" TO "Z" = 1
+MAP "0" TO "9" = $46
+MAP "," = $1B
+MAP "." = $1C
+MAP "!" = $3E
+MAP "?" = $3F
+.ENDA
+
+; ---- the game's routines ----
+.DEFINE SetVram     $0008        ; DE -> VDP control port
+.DEFINE WaitVbl     $2079        ; wait one frame (the frame interrupt reads the pad into PadNew)
+.DEFINE SaveNt      $3D2D        ; name table $3800, 1536 bytes -> $D400
+.DEFINE LoadNt      $3D39        ; ... and back (display off)
+.DEFINE DispOff     $3DC8
+.DEFINE DispOn      $3DCE
+.DEFINE ClearScreen $3DA7        ; sprites off, name table cleared (display off)
+.DEFINE LoadFont    $28D4        ; the font and window tiles (maps bank 3 in slot 2!)
+.DEFINE GamePalette $3DD4
+.DEFINE SfxMove     $2A06
+.DEFINE SfxPick     $2A0C
+.DEFINE Rand        $243A
+.DEFINE PadNew      $C485        ; bits: 0 up, 1 down, 2 left, 3 right, 4 button 1, 5 button 2
+
+; ---- window tiles (the game's menu box) ----
+.DEFINE T_TL        $50
+.DEFINE T_TOP       $51
+.DEFINE T_TR        $52
+.DEFINE T_LEFT      $53
+.DEFINE T_RIGHT     $54
+.DEFINE T_BL        $44
+.DEFINE T_BOT       $55
+.DEFINE T_BR        $45
+.DEFINE T_CURSOR    $3B
+
+; ---- our settings: in the block the game saves ($C400-$C8FF), one byte each, 0 = original ----
+.DEFINE Options     $C4F0
+.DEFINE OPT_EXP     0
+.DEFINE OPT_GUILD   1
+.DEFINE OPT_FANGS   2
+.DEFINE OPT_OUT     3
+.DEFINE OPT_IN      4
+.DEFINE OPT_POINTS  5
+.DEFINE OPT_WALK    6
+.DEFINE OPT_BATTLES 7
+.DEFINE OPT_RUN     8
+.DEFINE OPT_LIFE    9
+.DEFINE OPT_SHOPS   10
+.DEFINE OPT_FREEF   11
+.DEFINE OPT_BYTES   12
+
+; ---- our work RAM (unused by the game; the boot code clears it) ----
+.DEFINE PauseReq    $DE40        ; 1 = PAUSE was pressed
+.DEFINE PauseStamp  $DE41        ; ... in this frame
+.DEFINE FrameCnt    $DE42        ; counts frame interrupts
+.DEFINE SavedBank   $DE43
+.DEFINE MenuCur     $DE44        ; Pause menu: 0 STATS, 1 OPTIONS
+.DEFINE Page        $DE45
+.DEFINE Row         $DE46
+.DEFINE OptPtr      $DE47        ; 2: the settings the OPTIONS page edits
+.DEFINE OptDirty    $DE49        ; 1 = a full screen was drawn over the game
+.DEFINE Attr        $DE4B        ; high byte for PutChar
+.DEFINE NtPos       $DE4C        ; 2: next name table address
+.DEFINE Halves      $DE4E        ; X0.5: bit 0 EXP, 1 guilders, 2 fangs, 3 character points
+.DEFINE TitleOk     $DE4F        ; 1 = TitleOpts was read from the battery RAM
+.DEFINE TitleOpts   $DE50        ; 12: what a new game starts with
+.DEFINE TitleSum    $DE5C        ; its check byte (must follow TitleOpts)
+.DEFINE Count       $DE5D
+.DEFINE SpriteSave  $DE60        ; 64: the sprites' Y bytes ($C900) as they were when the menu opened
+.DEFINE TitleTiles  $01B4        ; our glyphs on the title screen: VRAM $3680
+.DEFINE SramTitle   $9A00        ; battery RAM $1A00 (the game's saves end at $19FF)
+
+; =============================================================================================
+; hook sites
+
+.BANK 0 SLOT 0
+.ORGA $0006                      ; reset: was jr $0068 (the code after the NMI handler)
+.SECTION "hook_reset" OVERWRITE
+    jr ResetStub
+.ENDS
+
+.ORGA $003B                      ; 43 free bytes
+.SECTION "nmi_stubs" FORCE
+ResetStub:
+    call $3F2B                   ; (was at $0068: sound off)
+    jp $006B
+PauseNmi:                        ; the Pause button: only noted
+    push af
+    ld a,1
+    ld (PauseReq),a
+    ld a,(FrameCnt)
+    ld (PauseStamp),a
+    pop af
+    retn
+Hook_Tick:                       ; from $0135 (HL is loaded anew by $3FA3)
+    ld hl,FrameCnt
+    inc (hl)
+    jp $3FA3
+SramCopy:                        ; LDIR with the battery RAM in slot 2 (interrupts off: the caller's job);
+    ld a,$08                     ; the caller is in bank 16, which is back when this returns
+    ld ($FFFC),a
+    ldir
+    ld a,$80
+    ld ($FFFC),a
+    ret
+.ENDS
+
+.ORGA $0066                      ; NMI: was retn (and the reset code from $0068)
+.SECTION "hook_nmi" OVERWRITE
+    jp PauseNmi
+    nop
+    nop
+.ENDS
+
+.ORGA $0135                      ; frame interrupt: was call $3FA3 (the second joypad port)
+.SECTION "hook_tick" OVERWRITE
+    call Hook_Tick
+.ENDS
+
+.ORGA $2E35                      ; overworld loop: was call $2F29
+.SECTION "hook_walk_ow" OVERWRITE
+    call Hook_WalkOw
+.ENDS
+.ORGA $2F29                      ; the move handlers' 16-frame gate: was ld a,($C44B) / or a / ret nz
+.SECTION "hook_gate_ow" OVERWRITE
+    call Hook_Gate
+    ret nz
+    nop
+.ENDS
+.ORGA $090A                      ; overworld encounter: was call $243A / cp $18
+.SECTION "hook_enc_world" OVERWRITE
+    call Hook_EncWorld
+    nop
+    nop
+.ENDS
+.ORGA $0925                      ; other encounters: was call $243A / cp $20
+.SECTION "hook_enc_other" OVERWRITE
+    call Hook_EncOther
+    nop
+    nop
+.ENDS
+.ORGA $03A0                      ; reward: fangs, guilders, character points (BC)
+.SECTION "hook_fangs" OVERWRITE
+    call Hook_Fangs
+.ENDS
+.ORGA $03A7
+.SECTION "hook_guilders" OVERWRITE
+    call Hook_Guilders
+.ENDS
+.ORGA $03B3                      ; was call z,$4AA1
+.SECTION "hook_points" OVERWRITE
+    call z,Hook_Points
+.ENDS
+.ORGA $0C96                      ; RETREAT: was ld a,($C145) (the monster's block value)
+.SECTION "hook_retreat" OVERWRITE
+    call Hook_Retreat
+.ENDS
+.ORGA $145A                      ; damage dealt HL: was ld c,l / ld b,h / jp $4878
+.SECTION "hook_damage_out" OVERWRITE
+    jp Hook_DamageOut
+    nop
+    nop
+.ENDS
+.ORGA $1570                      ; enemy hit HL on member 1-4: was ld c,l / ld b,h / call ...
+.SECTION "hook_damage_in1" OVERWRITE
+    call Hook_DamageIn1
+    nop
+    nop
+.ENDS
+.ORGA $162F
+.SECTION "hook_damage_in2" OVERWRITE
+    call Hook_DamageIn2
+    nop
+    nop
+.ENDS
+.ORGA $16E6
+.SECTION "hook_damage_in3" OVERWRITE
+    call Hook_DamageIn3
+    nop
+    nop
+.ENDS
+.ORGA $179D
+.SECTION "hook_damage_in4" OVERWRITE
+    call Hook_DamageIn4
+    nop
+    nop
+.ENDS
+.ORGA $20C1                      ; price check guilders: was or a / sbc hl,de / ret
+.SECTION "hook_price_guilders" OVERWRITE
+    jp Hook_PriceG
+    nop
+.ENDS
+.ORGA $20CF                      ; price check fangs
+.SECTION "hook_price_fangs" OVERWRITE
+    jp Hook_PriceF
+    nop
+.ENDS
+
+.BANK 1 SLOT 1
+.ORGA $45CA                      ; the per-hit EXP bar add of member 1-4: was call $495D
+.SECTION "hook_exp1" OVERWRITE
+    call Hook_Exp
+.ENDS
+.ORGA $4632
+.SECTION "hook_exp2" OVERWRITE
+    call Hook_Exp
+.ENDS
+.ORGA $469A
+.SECTION "hook_exp3" OVERWRITE
+    call Hook_Exp
+.ENDS
+.ORGA $4702
+.SECTION "hook_exp4" OVERWRITE
+    call Hook_Exp
+.ENDS
+.ORGA $4A52                      ; paying guilders: was call $4969
+.SECTION "hook_pay_guilders" OVERWRITE
+    call Hook_PayG
+.ENDS
+.ORGA $4A92                      ; paying fangs
+.SECTION "hook_pay_fangs" OVERWRITE
+    call Hook_PayF
+.ENDS
+.ORGA $4DF6                      ; victory text: the fangs number: was call $4E78
+.SECTION "hook_msg_fangs" OVERWRITE
+    call Hook_MsgFangs
+.ENDS
+.ORGA $4E12                      ; ... the guilders number
+.SECTION "hook_msg_guilders" OVERWRITE
+    call Hook_MsgGuilders
+.ENDS
+.ORGA $4E19                      ; ... and its line: was ld hl,$4EE3 / ld bc,12 / ldir
+.SECTION "hook_msg_tail" OVERWRITE
+    call Hook_MsgTail
+    nop
+    nop
+    nop
+    nop
+    nop
+.ENDS
+.ORGA $4F18                      ; town loop: was call $5007
+.SECTION "hook_walk_town" OVERWRITE
+    call Hook_WalkTown
+.ENDS
+.ORGA $5007
+.SECTION "hook_gate_town" OVERWRITE
+    call Hook_Gate
+    ret nz
+    nop
+.ENDS
+.ORGA $59E6                      ; fang dealer: was ld ($C434),bc (BC = 0)
+.SECTION "hook_exchange" OVERWRITE
+    call Hook_Exchange
+    nop
+.ENDS
+.ORGA $65E4                      ; cavern loop: was call $682B
+.SECTION "hook_walk_cave" OVERWRITE
+    call Hook_WalkCave
+.ENDS
+.ORGA $682B
+.SECTION "hook_gate_cave" OVERWRITE
+    call Hook_Gate
+    ret nz
+    nop
+.ENDS
+.ORGA $6D1F                      ; title drawn (display still off): was call $3DCE
+.SECTION "hook_title_hint" OVERWRITE
+    call Hook_TitleHint
+.ENDS
+.ORGA $6D26                      ; title loop: was ld hl,($C482)
+.SECTION "hook_title_loop" OVERWRITE
+    call Hook_TitleLoop
+.ENDS
+.BANK 0 SLOT 0
+.ORGA $02AE                      ; New Game: was ld hl,$0558
+.SECTION "hook_new_game" OVERWRITE
+    call Hook_NewGame
+.ENDS
+
+; =============================================================================================
+; stubs (bank 1, 327 free bytes)
+.BANK 1 SLOT 1
+.ORGA $7EA9
+.SECTION "mwplus_stubs" FORCE
+Enter16:                         ; (AF kept)
+    push af
+    ld a,($FFFF)
+    ld (SavedBank),a
+    ld a,16
+    ld ($FFFF),a
+    pop af
+    ret
+Leave16:                         ; (AF kept)
+    push af
+    ld a,(SavedBank)
+    ld ($FFFF),a
+    pop af
+    ret
+Hook_WalkOw:
+    call WalkPause
+    jp $2F29
+Hook_WalkTown:
+    call WalkPause
+    jp $5007
+Hook_WalkCave:
+    call WalkPause
+    jp $682B
+WalkPause:
+    call Enter16
+    call PauseCheck
+    jp Leave16
+Hook_Gate:                       ; NZ = no step this frame
+    call Enter16
+    call GateH
+    jp Leave16
+Hook_EncWorld:                   ; C = a battle
+    call Enter16
+    call EncWorldH
+    jp Leave16
+Hook_EncOther:
+    call Enter16
+    call EncOtherH
+    jp Leave16
+Hook_Exp:
+    call Enter16
+    call ExpH
+    call Leave16
+    jp $495D
+Hook_Fangs:
+    call Enter16
+    call FangsH
+    call Leave16
+    jp $4A81
+Hook_Guilders:
+    call Enter16
+    call GuildersH
+    call Leave16
+    jp $4A41
+Hook_Points:
+    call Enter16
+    call PointsH
+    call Leave16
+    jp $4AA1
+Hook_Retreat:                    ; -> A
+    call Enter16
+    call RetreatH
+    jp Leave16
+Hook_DamageOut:
+    call Enter16
+    call DamageOutH
+    call Leave16
+    ld c,l
+    ld b,h
+    jp $4878
+Hook_DamageIn1:
+    call DamageIn
+    jp $45FD
+Hook_DamageIn2:
+    call DamageIn
+    jp $4665
+Hook_DamageIn3:
+    call DamageIn
+    jp $46CD
+Hook_DamageIn4:
+    call DamageIn
+    jp $4735
+DamageIn:
+    call Enter16
+    call DamageInH
+    call Leave16
+    ld c,l
+    ld b,h
+    ret
+Hook_PriceG:                     ; carry clear = can pay
+    call Enter16
+    call PriceGH
+    jp Leave16
+Hook_PriceF:
+    call Enter16
+    call PriceFH
+    jp Leave16
+Hook_PayG:
+    call Enter16
+    call PayGH                   ; Z = pay
+    jr PayEnd
+Hook_PayF:
+    call Enter16
+    call PayFH
+PayEnd:
+    call Leave16
+    jp z,$4969
+    ret
+Hook_Exchange:
+    call Enter16
+    call ExchangeH
+    jp Leave16
+Hook_MsgFangs:
+    call Enter16
+    call MsgFangsH
+    jr MsgEnd
+Hook_MsgGuilders:
+    call Enter16
+    call MsgGuildersH
+MsgEnd:
+    call Leave16
+    jp $4E78
+Hook_MsgTail:
+    call Enter16
+    call MsgTailH
+    jp Leave16
+Hook_NewGame:
+    call Enter16
+    call NewGameH
+    call Leave16
+    ld hl,$0558
+    ret
+Hook_TitleHint:
+    call Enter16
+    call TitleHintH
+    call Leave16
+    jp DispOn
+Hook_TitleLoop:
+    call Enter16
+    call TitleLoopH              ; C = the OPTIONS page was shown
+    call Leave16
+    jr c,+
+    ld hl,($C482)
+    ret
++:  pop hl                       ; leave the title's state handler: the main loop draws the title again
+    ret
+FontStub:                        ; from bank 16: the font loader maps its own bank
+    call LoadFont
+    ld a,16
+    ld ($FFFF),a
+    ret
+.ENDS
+
+; =============================================================================================
+; bank 16
+.BANK 16 SLOT 2
+.ORGA $8000
+.SECTION "mwplus_code" FORCE
+
+PlusMark:                        ; bank 16, offset 0: how the PC build knows this ROM (mw_qol.c)
+    .db "MIRACLE WARRIORS PLUS", 0, 1
+
+; ---- option hooks ---------------------------------------------------------------------------
+; multipliers: the menu index -> factor; $FF = one half
+Factors:     .db 1, 2, 4, 6, 8, 10, 25, 50, 100, 0, $FF
+DmgFactors:  .db 1, 2, 4, 6, 8, 10, 0, $FF
+
+; HL = HL * factor A (0..100), at most $FFFF. Changes A, BC, DE.
+Multiply:
+    or a
+    jr nz,+
+    ld hl,0
+    ret
++:  ld e,l
+    ld d,h
+    ld b,a
+    dec b
+    ret z
+-:  add hl,de
+    jr c,+
+    djnz -
+    ret
++:  ld hl,$FFFF
+    ret
+
+; a reward / gain HL with menu index in A, its half bit in C. Keeps the half for next time when D = 1.
+; -> HL. Changes A, BC, DE.
+Reward:
+    push de                      ; D = commit
+    ld e,a
+    ld d,0
+    push hl
+    ld hl,Factors
+    add hl,de
+    ld a,(hl)
+    pop hl
+    pop de
+    cp $FF
+    jp nz,Multiply
+    ; one half: add the half left over from last time, keep the new remainder
+    ld a,(Halves)
+    and c
+    jr z,+
+    inc hl
++:  ld a,d
+    or a
+    jr z,++
+    ld a,c
+    cpl
+    ld b,a
+    ld a,(Halves)
+    and b
+    bit 0,l
+    jr z,+
+    or c
++:  ld (Halves),a
+++: srl h
+    rr l
+    ret
+
+ExpH:                            ; BC = the gain, HL = the bar (kept), DE = the limit (kept)
+    ld a,(Options+OPT_EXP)
+    or a
+    ret z
+    cp 11
+    ret nc
+    push de
+    push hl
+    ld h,b
+    ld l,c
+    ld c,1
+    ld d,1
+    call Reward
+    bit 7,h
+    jr z,+
+    ld hl,$7FFF                  ; the bar is added to it: no wrap
++:  ld b,h
+    ld c,l
+    pop hl
+    pop de
+    ret
+
+; BC = a reward, DE = the address of what it is added to, A = menu index, L = half bit
+; -> BC scaled, at most $FFFF - the current amount
+RewardBC:
+    push de
+    push bc
+    ld c,l
+    pop hl                       ; HL = reward
+    ld d,1
+    call Reward
+    pop de                       ; DE = address
+    push hl
+    ex de,hl
+    ld e,(hl)
+    inc hl
+    ld d,(hl)                    ; DE = current amount
+    ld hl,$FFFF
+    or a
+    sbc hl,de                    ; HL = room
+    pop de                       ; DE = scaled
+    push hl
+    or a
+    sbc hl,de
+    pop hl
+    jr c,+                       ; scaled > room: the room
+    ld h,d
+    ld l,e
++:  ld b,h
+    ld c,l
+    ret
+
+FangsH:
+    ld a,(Options+OPT_FANGS)
+    or a
+    ret z
+    cp 11
+    ret nc
+    push de
+    push hl
+    ld de,$C434
+    ld l,4
+    call RewardBC
+    pop hl
+    pop de
+    ret
+GuildersH:
+    ld a,(Options+OPT_GUILD)
+    or a
+    ret z
+    cp 11
+    ret nc
+    push de
+    push hl
+    ld de,$C430
+    ld l,2
+    call RewardBC
+    pop hl
+    pop de
+    ret
+PointsH:                         ; gains only (losses come through $4AAF)
+    ld a,(Options+OPT_POINTS)
+    or a
+    ret z
+    cp 11
+    ret nc
+    push de
+    push hl
+    ld de,$C436
+    ld l,8
+    call RewardBC
+    pop hl
+    pop de
+    ret
+
+; the victory text shows what will be added (the half is kept by the add that follows)
+MsgFangsH:                       ; HL = fangs
+    ld a,(Options+OPT_FANGS)
+    ld c,4
+    jr MsgScale
+MsgGuildersH:                    ; HL = guilders
+    ld a,(Options+OPT_GUILD)
+    ld c,2
+MsgScale:
+    or a
+    ret z
+    cp 11
+    ret nc
+    push bc
+    push de
+    ld d,0
+    call Reward
+    pop de
+    pop bc
+    ret
+
+; the guilders line is digits + "0 GUILDERS." and the box is 15 wide: with 5 digits drop the '.'
+MsgTailH:
+    ld a,($C305)
+    or a
+    jr nz,+
+    ld hl,$4EE3
+    ld bc,12
+    ldir
+    ret
++:  ld hl,$4EE3
+    ld bc,10
+    ldir
+    ld a,($4EEE)
+    ld (de),a
+    inc de
+    ret
+
+; damage HL -> HL, menu index A; X0.5 rounds up (a hit never becomes nothing)
+ScaleDamage:
+    or a
+    ret z
+    cp 8
+    ret nc
+    push bc
+    push de
+    push hl
+    ld e,a
+    ld d,0
+    ld hl,DmgFactors
+    add hl,de
+    ld a,(hl)
+    pop hl
+    cp $FF
+    jr z,+
+    call Multiply
+    jr ++
++:  srl h
+    rr l
+    jr nc,++
+    inc hl
+++: pop de
+    pop bc
+    ret
+DamageOutH:
+    push af
+    ld a,(Options+OPT_OUT)
+    call ScaleDamage
+    pop af
+    ret
+DamageInH:
+    push af
+    ld a,(Options+OPT_LIFE)
+    cp 1
+    jr nz,+
+    ld hl,0
+    pop af
+    ret
++:  ld a,(Options+OPT_IN)
+    call ScaleDamage
+    pop af
+    ret
+
+; NZ = not this frame. One step every 16 / 8 / 4 frames ($C44B counts 0..15).
+GateMasks:   .db 15, 7, 3
+GateH:
+    push de
+    push hl
+    ld a,(Options+OPT_WALK)
+    cp 3
+    jr c,+
+    xor a
++:  ld e,a
+    ld d,0
+    ld hl,GateMasks
+    add hl,de
+    ld a,($C44B)
+    and (hl)
+    pop hl
+    pop de
+    ret
+
+; BATTLES: NORMAL, DOUBLE, NONE, HALF; C = a battle (the game then does ret nc)
+EncWorldLim: .db $18, $30, $00, $0C
+EncOtherLim: .db $20, $40, $00, $10
+EncWorldH:
+    push hl
+    ld hl,EncWorldLim
+    jr EncH
+EncOtherH:
+    push hl
+    ld hl,EncOtherLim
+EncH:
+    push bc
+    ld a,(Options+OPT_BATTLES)
+    and 3
+    ld c,a
+    ld b,0
+    add hl,bc
+    ld b,(hl)
+    call Rand
+    cp b
+    pop bc
+    pop hl
+    ret
+
+RetreatH:                        ; -> A = the monster's block value, 0 = the party always gets away
+    ld a,(Options+OPT_RUN)
+    cp 1
+    jr z,+
+    ld a,($C145)
+    ret
++:  xor a
+    ret
+
+PriceGH:                         ; the game's `or a / sbc hl,de`; free: carry clear, HL not used
+    push bc
+    ld b,a
+    ld a,(Options+OPT_SHOPS)
+    cp 1
+    jr PriceTail
+PriceFH:
+    push bc
+    ld b,a
+    ld a,(Options+OPT_FREEF)
+    cp 1
+PriceTail:
+    ld a,b
+    pop bc
+    jr z,+
+    or a
+    sbc hl,de
+    ret
++:  or a                         ; carry clear
+    ret
+PayGH:                           ; Z = pay, NZ = free
+    ld a,(Options+OPT_SHOPS)
+    cp 1
+    jr PayTail
+PayFH:
+    ld a,(Options+OPT_FREEF)
+    cp 1
+PayTail:
+    jr z,+
+    xor a
+    ret
++:  or a                         ; A = 1: NZ
+    ret
+ExchangeH:
+    ld a,(Options+OPT_FREEF)
+    cp 1
+    ret z
+    ld ($C434),bc
+    ret
+
+; ---- settings of a new game -----------------------------------------------------------------
+TitleSumOf:                      ; -> A = check byte of TitleOpts
+    push hl
+    push bc
+    ld hl,TitleOpts
+    ld b,OPT_BYTES
+    ld a,$A5
+-:  add a,(hl)
+    inc hl
+    djnz -
+    pop bc
+    pop hl
+    ret
+TitleLoad:                       ; once after power-on
+    ld a,(TitleOk)
+    or a
+    ret nz
+    inc a
+    ld (TitleOk),a
+    ld hl,SramTitle
+    ld de,TitleOpts
+    ld bc,OPT_BYTES+1
+    call SramCopy
+    call TitleSumOf
+    ld hl,TitleSum
+    cp (hl)
+    ret z
+    ld hl,TitleOpts              ; never saved: the original game
+    ld b,OPT_BYTES
+-:  ld (hl),0
+    inc hl
+    djnz -
+    ret
+NewGameH:
+    push bc
+    push de
+    push hl
+    call TitleLoad
+    ld hl,TitleOpts
+    ld de,Options
+    ld bc,OPT_BYTES
+    ldir
+    xor a
+    ld (Halves),a
+    pop hl
+    pop de
+    pop bc
+    ret
+
+; ---- drawing --------------------------------------------------------------------------------
+; B = row, C = column -> NtPos (the address with the write bit). Keeps BC.
+NtAt:
+    push hl
+    ld l,b
+    ld h,0
+    add hl,hl
+    add hl,hl
+    add hl,hl
+    add hl,hl
+    add hl,hl                    ; row * 32
+    ld a,l
+    add a,c
+    ld l,a
+    jr nc,+
+    inc h
++:  add hl,hl
+    ld a,h
+    or $78
+    ld h,a
+    ld (NtPos),hl
+    pop hl
+    ret
+; A = tile; writes it with high byte Attr at NtPos and moves on
+PutChar:
+    push de
+    push hl
+    ld hl,(NtPos)
+    ld e,l
+    ld d,h
+    inc hl
+    inc hl
+    ld (NtPos),hl
+    di
+    push af
+    call SetVram
+    pop af
+    out ($BE),a
+    push af
+    pop af
+    ld a,(Attr)
+    out ($BE),a
+    ei
+    pop hl
+    pop de
+    ret
+; HL -> text ending in $FF; returns HL behind it
+PutText:
+    ld a,(hl)
+    inc hl
+    cp $FF
+    ret z
+    call PutChar
+    jr PutText
+; A = count, D = tile
+PutRun:
+    ld e,a
+    or a
+    ret z
+-:  ld a,d
+    call PutChar
+    dec e
+    jr nz,-
+    ret
+; HL = number -> decimal, no leading zeros
+PutNum:
+    push bc
+    push de
+    ld c,0                       ; 1 = a digit was written
+    ld de,-10000
+    call PutDigit
+    ld de,-1000
+    call PutDigit
+    ld de,-100
+    call PutDigit
+    ld de,-10
+    call PutDigit
+    ld a,l
+    add a,$46
+    call PutChar
+    pop de
+    pop bc
+    ret
+PutDigit:
+    ld b,$45
+-:  inc b
+    add hl,de
+    jr c,-
+    sbc hl,de
+    ld a,b
+    cp $46
+    jr nz,+
+    bit 0,c
+    ret z
++:  ld c,1
+    jp PutChar
+
+; a box: B = row, C = column, D = width, E = height (both with the frame)
+Box:
+    call NtAt
+    ld a,T_TL
+    call PutChar
+    push de
+    ld a,d
+    sub 2
+    ld d,T_TOP
+    call PutRun
+    pop de
+    ld a,T_TR
+    call PutChar
+    ld a,e
+    sub 2
+    ld (Count),a
+-:  inc b
+    call NtAt
+    ld a,T_LEFT
+    call PutChar
+    push de
+    ld a,d
+    sub 2
+    ld d,0
+    call PutRun
+    pop de
+    ld a,T_RIGHT
+    call PutChar
+    ld a,(Count)
+    dec a
+    ld (Count),a
+    jr nz,-
+    inc b
+    call NtAt
+    ld a,T_BL
+    call PutChar
+    push de
+    ld a,d
+    sub 2
+    ld d,T_BOT
+    call PutRun
+    pop de
+    ld a,T_BR
+    jp PutChar
+
+; ---- the Pause menu -------------------------------------------------------------------------
+PauseCheck:                      ; every frame of the walking loops
+    ld a,(PauseReq)
+    or a
+    ret z
+    xor a
+    ld (PauseReq),a
+    ld a,(FrameCnt)
+    ld hl,PauseStamp
+    sub (hl)
+    cp 30                        ; an old press (made in a menu or a battle) is dropped
+    ret nc
+    push ix
+    push iy
+    call PauseMenu
+    pop iy
+    pop ix
+    ret
+PauseMenu:
+    xor a
+    ld (Attr),a
+    ld (OptDirty),a
+    ld (MenuCur),a
+    di
+    call SaveNt
+    ei
+    call SfxPick
+    ld hl,$C900
+    ld de,SpriteSave
+    ld bc,64
+    ldir
+    call SpritesAway
+    call MenuDraw
+MenuLoop:
+    call WaitVbl
+    ld a,(PauseReq)
+    or a
+    jr nz,MenuExit
+    ld a,(PadNew)
+    bit 4,a                      ; button 1: back
+    jr nz,MenuExit
+    bit 5,a                      ; button 2: choose
+    jr nz,MenuPick
+    and 3
+    jr z,MenuLoop
+    ld a,(MenuCur)
+    xor 1
+    ld (MenuCur),a
+    call SfxMove
+    call MenuCursor
+    jr MenuLoop
+MenuPick:
+    call SfxPick
+    call ScreenBegin
+    ld a,(MenuCur)
+    or a
+    jr nz,+
+    call StatsScreen
+    jr ++
++:  ld hl,Options
+    ld (OptPtr),hl
+    call OptionsScreen
+++: call ScreenEnd
+    ld a,(PauseReq)
+    or a
+    jr nz,MenuExit
+    call MenuDraw
+    jr MenuLoop
+MenuExit:
+    xor a
+    ld (PauseReq),a
+    ld (PadNew),a
+    call SpritesBack
+    ; put the window's place back: rows 0-6, columns 21-30, from the copy at $D400
+    ld b,0
+-:  ld c,21
+    call NtAt
+    push bc
+    ld a,b
+    add a,a
+    add a,a
+    add a,a
+    add a,a
+    add a,a
+    add a,a                      ; row * 64 (rows 0-3 fit in a byte)
+    ld e,a
+    ld a,b
+    srl a
+    srl a
+    add a,$D4
+    ld d,a
+    ld hl,42
+    add hl,de                    ; the copy of this row's column 21
+    ld b,10
+--: ld a,(hl)
+    inc hl
+    push af
+    ld a,(hl)
+    ld (Attr),a
+    inc hl
+    pop af
+    call PutChar
+    djnz --
+    pop bc
+    inc b
+    ld a,b
+    cp 7
+    jr nz,-
+    ret
+
+SpritesBack:
+    ld hl,SpriteSave
+    ld de,$C900
+    ld bc,64
+    ldir
+    ret
+; the sprites that would cover the menu window (the position marker on the small map) go off the screen
+SpritesAway:
+    ld ix,$C980                  ; x, tile per sprite
+    ld hl,$C900                  ; y
+    ld b,64
+-:  ld a,(hl)
+    cp $D0                       ; the end of the list
+    ret z
+    cp 56
+    jr nc,+
+    ld a,(ix+0)
+    cp 161
+    jr c,+
+    ld (hl),$E0
++:  inc hl
+    inc ix
+    inc ix
+    djnz -
+    ret
+
+MenuDraw:
+    xor a
+    ld (Attr),a
+    ld bc,$0015                  ; row 0, column 21
+    ld de,$0A07
+    call Box
+    ld bc,$0217
+    call NtAt
+    ld hl,StrStats
+    call PutText
+    ld bc,$0417
+    call NtAt
+    ld hl,StrOptions
+    call PutText
+MenuCursor:
+    ld bc,$0216
+    call NtAt
+    ld a,(MenuCur)
+    or a
+    ld a,T_CURSOR
+    jr z,+
+    xor a
++:  call PutChar
+    ld bc,$0416
+    call NtAt
+    ld a,(MenuCur)
+    or a
+    ld a,T_CURSOR
+    jr nz,+
+    xor a
++:  jp PutChar
+
+; a full screen of ours: blank, no sprites
+ScreenBegin:
+    ld a,$D0
+    ld ($C900),a
+    ld a,1
+    ld (OptDirty),a
+    call WaitVbl
+    di
+    call DispOff
+    call ClearScreen
+    ei
+    xor a
+    ld (Attr),a
+    ret
+; ... and the game's screen again
+ScreenEnd:
+    di
+    call DispOff
+    call LoadNt
+    ei
+    call SpritesBack
+    call SpritesAway
+    call WaitVbl
+    di
+    call DispOn
+    ei
+    ret
+ShowScreen:
+    di
+    call DispOn
+    ei
+    ret
+
+; ---- STATS: a box per character -------------------------------------------------------------
+StatBoxes:   ; row, column, member
+    .db 1, 1, 0
+    .db 1, 16, 1
+    .db 12, 1, 2
+    .db 12, 16, 3
+StatsScreen:
+    ld hl,StatBoxes
+    ld a,4
+-:  push af
+    ld b,(hl)
+    inc hl
+    ld c,(hl)
+    inc hl
+    ld a,(hl)
+    inc hl
+    push hl
+    call StatBox
+    pop hl
+    pop af
+    dec a
+    jr nz,-
+    call ShowScreen
+-:  call WaitVbl
+    ld a,(PauseReq)
+    or a
+    ret nz
+    ld a,(PadNew)
+    and $30
+    jr z,-
+    jp SfxMove
+
+; A = member 0-3, B = row, C = column
+StatBox:
+    push af
+    push bc
+    ld de,$0F0A                  ; 15 wide, 10 high
+    call Box
+    pop bc
+    pop af
+    ; IX = the member's block $C500 + $40 * A
+    ld e,a
+    rrca
+    rrca                         ; A * 64 (0..192)
+    ld l,a
+    ld h,$C5
+    push hl
+    pop ix
+    ld a,(ix+1)                  ; level 0 = not in the party yet
+    or a
+    ret z
+    inc b
+    inc c
+    call NtAt
+    ld a,e
+    call PutName
+    inc b
+    inc b
+    call NtAt
+    ld hl,StrLevel
+    call PutText
+    ld l,(ix+1)
+    ld h,0
+    call PutNum
+    inc b
+    call NtAt
+    ld a,(ix+0)
+    or a
+    jr z,+
+    ld a,(ix+$0A)
+    or (ix+$0B)
+    jr z,+
+    ld hl,StrHp
+    call PutText
+    ld l,(ix+$0A)
+    ld h,(ix+$0B)
+    call PutNum
+    ld hl,StrOf
+    call PutText
+    ld l,(ix+$0C)
+    ld h,(ix+$0D)
+    call PutNum
+    jr ++
++:  ld hl,StrDead
+    call PutText
+++: inc b
+    inc b
+    call NtAt
+    ld hl,StrExp
+    call PutText
+    ld l,(ix+6)
+    ld h,(ix+7)
+    call PutNum
+    inc b
+    call NtAt
+    ld hl,StrNext
+    call PutText
+    ld a,(ix+1)
+    cp 15                        ; the top level
+    jr nc,+
+    ld l,(ix+8)
+    ld h,(ix+9)
+    ld e,(ix+6)
+    ld d,(ix+7)
+    or a
+    sbc hl,de
+    jr nc,++
+    ld hl,0                      ; (a bar above its limit: a big multiplier)
+++: jp PutNum
++:  ld hl,StrMax
+    jp PutText
+
+; A = member: the hero's name is RAM, the others' are in the ROM; 4 tiles, 0 ends early
+NameTable:   .dw $C464, $2600, $2617, $262E
+PutName:
+    add a,a
+    ld e,a
+    ld d,0
+    ld hl,NameTable
+    add hl,de
+    ld a,(hl)
+    inc hl
+    ld h,(hl)
+    ld l,a
+    ld d,4
+-:  ld a,(hl)
+    or a
+    ret z
+    call PutChar
+    inc hl
+    dec d
+    jr nz,-
+    ret
+
+; ---- OPTIONS --------------------------------------------------------------------------------
+; page: title, rows; a row: label, option, value list
+.DEFINE PAGES  3
+PageTable:   .dw Page1, Page2, Page3
+Page1:
+    .db 6
+    .dw StrMultipliers
+    .db OPT_EXP
+    .dw StrExperience, ValMult
+    .db OPT_GUILD
+    .dw StrGuilders, ValMult
+    .db OPT_FANGS
+    .dw StrFangs, ValMult
+    .db OPT_OUT
+    .dw StrDamageOut, ValDmg
+    .db OPT_IN
+    .dw StrDamageIn, ValDmg
+    .db OPT_POINTS
+    .dw StrPoints, ValMult
+Page2:
+    .db 3
+    .dw StrTravel
+    .db OPT_WALK
+    .dw StrWalk, ValWalk
+    .db OPT_BATTLES
+    .dw StrBattles, ValBattles
+    .db OPT_RUN
+    .dw StrRun, ValRun
+Page3:
+    .db 3
+    .dw StrHelpers
+    .db OPT_LIFE
+    .dw StrLife, ValOnOff
+    .db OPT_SHOPS
+    .dw StrShops, ValOnOff
+    .db OPT_FREEF
+    .dw StrFreeFangs, ValOnOff
+
+; value lists: count, then 6-character names
+ValMult:
+    .db 11
+    .asc "X1    X2    X4    X6    X8    X10   X25   X50   X100  X0    X0.5  "
+ValDmg:
+    .db 8
+    .asc "X1    X2    X4    X6    X8    X10   X0    X0.5  "
+ValWalk:
+    .db 3
+    .asc "X1    X2    X4    "
+ValBattles:
+    .db 4
+    .asc "NORMALDOUBLENONE  HALF  "
+ValRun:
+    .db 2
+    .asc "NORMALALWAYS"
+ValOnOff:
+    .db 2
+    .asc "OFF   ON    "
+
+.DEFINE OPT_COL     4            ; the cursor's column; the name follows
+.DEFINE VAL_COL     22
+.DEFINE PAGE_ROW    18
+
+OptionsScreen:
+    xor a
+    ld (Page),a
+    ld (Row),a
+    call OptDraw
+    call ShowScreen
+OptLoop:
+    call WaitVbl
+    ld a,(PauseReq)
+    or a
+    ret nz
+    ld a,(PadNew)
+    bit 4,a
+    jp nz,SfxMove                ; button 1: back
+    bit 0,a
+    jr nz,OptUp
+    bit 1,a
+    jr nz,OptDown
+    bit 2,a
+    jr nz,OptLeft
+    and $28                      ; right or button 2
+    jr nz,OptRight
+    jr OptLoop
+OptUp:
+    ld a,(Row)
+    or a
+    jr nz,+
+    call PageRows
+    inc a                        ; from the first row up to < PAGE >
++:  dec a
+    jr OptMoved
+OptDown:
+    call PageRows
+    ld b,a
+    ld a,(Row)
+    cp b
+    jr c,+
+    xor a
+    jr OptMoved
++:  inc a
+OptMoved:
+    ld (Row),a
+    call SfxMove
+    call OptCursor
+    jr OptLoop
+OptLeft:
+    ld c,$FF
+    jr OptChange
+OptRight:
+    ld c,1
+OptChange:
+    call SfxMove
+    call PageRows
+    ld b,a
+    ld a,(Row)
+    cp b
+    jr z,OptTurn
+    call RowRecord               ; IY = the row
+    call OptAddr                 ; HL = its byte
+    ld e,(iy+3)
+    ld d,(iy+4)                  ; DE = value list
+    ld a,(de)
+    ld b,a                       ; count
+    ld a,(hl)
+    cp b
+    jr c,+
+    xor a
++:  add a,c
+    cp $FF
+    jr nz,+
+    ld a,b
+    dec a
++:  cp b
+    jr c,+
+    xor a
++:  ld (hl),a
+    call OptValue
+    jp OptLoop
+OptTurn:
+    ld a,(Page)
+    add a,c
+    cp $FF
+    jr nz,+
+    ld a,PAGES-1
++:  cp PAGES
+    jr c,+
+    xor a
++:  ld (Page),a
+    call OptDraw
+    call PageRows
+    ld (Row),a                   ; the cursor stays on < PAGE >
+    call OptCursor
+    jp OptLoop
+
+PageBase:                        ; -> HL = the page's record
+    ld a,(Page)
+    add a,a
+    ld e,a
+    ld d,0
+    ld hl,PageTable
+    add hl,de
+    ld a,(hl)
+    inc hl
+    ld h,(hl)
+    ld l,a
+    ret
+PageRows:                        ; -> A = rows on this page
+    push hl
+    push de
+    call PageBase
+    ld a,(hl)
+    pop de
+    pop hl
+    ret
+RowRecord:                       ; A = row -> IY = option, label, values
+    push hl
+    push de
+    ld e,a
+    add a,a
+    add a,a
+    add a,e                      ; * 5
+    push af
+    call PageBase                ; (changes DE)
+    pop af
+    ld e,a
+    ld d,0
+    inc hl
+    inc hl
+    inc hl
+    add hl,de
+    push hl
+    pop iy
+    pop de
+    pop hl
+    ret
+OptAddr:                         ; IY = row -> HL = its setting
+    ld a,(iy+0)
+    ld e,a
+    ld d,0
+    ld hl,(OptPtr)
+    add hl,de
+    ret
+RowNumber:                       ; A = row -> B = its screen row (5, 7, ...)
+    add a,a
+    add a,5
+    ld b,a
+    ret
+
+OptValue:                        ; draws the value of row (Row)
+    ld a,(Row)
+OptValueA:
+    push af
+    call RowRecord
+    pop af
+    call RowNumber
+    ld c,VAL_COL
+    call NtAt
+    call OptAddr
+    ld e,(iy+3)
+    ld d,(iy+4)
+    ld a,(de)
+    ld b,a
+    inc de
+    ld a,(hl)
+    cp b
+    jr c,+
+    xor a
++:  ld l,a
+    ld h,0
+    add hl,hl
+    ld c,l
+    ld b,h
+    add hl,hl
+    add hl,bc                    ; * 6
+    add hl,de
+    ld b,6
+-:  ld a,(hl)
+    inc hl
+    call PutChar
+    djnz -
+    ret
+
+OptDraw:
+    di
+    call DispOff
+    ei
+    ld bc,$0102                  ; the window: row 1, column 2, 28 x 21
+    ld de,$1C15
+    call Box
+    call PageBase
+    inc hl
+    ld e,(hl)
+    inc hl
+    ld d,(hl)                    ; DE = the title
+    ex de,hl
+    ld bc,$0300
+    call Centre
+    call PageRows
+    ld b,a
+    xor a
+-:  push bc
+    push af
+    call RowRecord
+    pop af
+    push af
+    call RowNumber
+    ld c,OPT_COL+1
+    call NtAt
+    ld l,(iy+1)
+    ld h,(iy+2)
+    call PutText
+    pop af
+    push af
+    call OptValueA
+    pop af
+    inc a
+    pop bc
+    djnz -
+    ; < PAGE >
+    ld bc,PAGE_ROW*256+12
+    call NtAt
+    ld a,$02                     ; the cursor mirrored
+    ld (Attr),a
+    ld a,T_CURSOR
+    call PutChar
+    xor a
+    ld (Attr),a
+    ld hl,StrPage
+    call PutText
+    ld a,T_CURSOR
+    call PutChar
+    ; n OF 3 in the bottom frame
+    ld bc,$1500+13
+    call NtAt
+    ld a,(Page)
+    add a,$47
+    call PutChar
+    ld hl,StrOf
+    call PutText
+    ld a,PAGES+$46
+    call PutChar
+    call OptCursor
+    jp ShowScreen
+
+; HL = text, B = row: centred
+Centre:
+    push hl
+    ld c,0
+-:  ld a,(hl)
+    inc hl
+    inc c
+    cp $FF
+    jr nz,-
+    dec c
+    ld a,32
+    sub c
+    srl a
+    ld c,a
+    call NtAt
+    pop hl
+    jp PutText
+
+OptCursor:                       ; the cursor before row (Row) or before < PAGE >
+    call PageRows
+    ld d,a
+    xor a
+-:  push af
+    call RowNumber
+    ld c,OPT_COL
+    call NtAt
+    pop af
+    ld e,a
+    ld a,(Row)
+    cp e
+    ld a,T_CURSOR
+    jr z,+
+    xor a
++:  call PutChar
+    ld a,e
+    inc a
+    cp d
+    jr c,-
+    ld bc,PAGE_ROW*256+10
+    call NtAt
+    ld a,(Row)
+    cp d
+    ld a,T_CURSOR
+    jr z,+
+    xor a
++:  jp PutChar
+
+; ---- the title screen -----------------------------------------------------------------------
+TitleLoopH:                      ; -> C = OPTIONS was shown
+    ld a,(PauseReq)
+    or a
+    ret z                        ; (carry clear)
+    xor a
+    ld (PauseReq),a
+    ld (Attr),a
+    call TitleLoad
+    call SfxPick
+    call WaitVbl
+    di
+    call DispOff
+    call ClearScreen
+    call FontStub
+    call GamePalette
+    ei
+    ld hl,TitleOpts
+    ld (OptPtr),hl
+    call OptionsScreen
+    call TitleSumOf
+    ld (TitleSum),a
+    di
+    ld hl,TitleOpts
+    ld de,SramTitle
+    ld bc,OPT_BYTES+1
+    call SramCopy
+    ei
+    xor a
+    ld (PauseReq),a
+    ld (PadNew),a
+    scf
+    ret
+
+; "PAUSE: OPTIONS" under START / CONTINUE, with our own few letters (the title has its own tiles)
+TitleHintH:
+    xor a
+    ld (PauseReq),a
+    push bc
+    push de
+    push hl
+    call TitleLoad               ; (interrupts are off here: the screen is being drawn)
+    ; glyphs: 8 rows of 1 bit, written as colour 10 (the title's small white text)
+    ld de,$4000+TitleTiles*32
+    call SetVram
+    ld hl,Glyphs
+    ld b,10*8
+-:  ld a,(hl)
+    inc hl
+    ld c,a
+    xor a
+    out ($BE),a
+    push af
+    pop af
+    ld a,c
+    out ($BE),a
+    push af
+    pop af
+    xor a
+    out ($BE),a
+    push af
+    pop af
+    ld a,c
+    out ($BE),a
+    push af
+    pop af
+    djnz -
+    ; name table: row 19, centred
+    ld de,$7800+19*64+9*2
+    call SetVram
+    ld hl,HintTiles
+    ld b,14
+-:  ld a,(hl)
+    inc hl
+    cp $FF
+    jr z,+
+    add a,<TitleTiles
+    ld c,>TitleTiles
+    jr ++
++:  xor a
+    ld c,0
+++: out ($BE),a
+    push af
+    pop af
+    ld a,c
+    out ($BE),a
+    push af
+    pop af
+    djnz -
+    pop hl
+    pop de
+    pop bc
+    ret
+; letters P A U S E O T I N and a colon
+HintTiles:   .db 0, 1, 2, 3, 4, 9, $FF, 5, 0, 6, 7, 5, 8, 3
+Glyphs:
+    .db $7C,$66,$66,$7C,$60,$60,$60,$00      ; P
+    .db $18,$3C,$66,$66,$7E,$66,$66,$00      ; A
+    .db $66,$66,$66,$66,$66,$66,$3C,$00      ; U
+    .db $3C,$66,$60,$3C,$06,$66,$3C,$00      ; S
+    .db $7E,$60,$60,$7C,$60,$60,$7E,$00      ; E
+    .db $3C,$66,$66,$66,$66,$66,$3C,$00      ; O
+    .db $7E,$18,$18,$18,$18,$18,$18,$00      ; T
+    .db $3C,$18,$18,$18,$18,$18,$3C,$00      ; I
+    .db $66,$76,$7E,$7E,$6E,$66,$66,$00      ; N
+    .db $00,$18,$18,$00,$00,$18,$18,$00      ; :
+
+; ---- texts ----------------------------------------------------------------------------------
+.MACRO TEXT
+    .asc \1
+    .db $FF
+.ENDM
+StrStats:       TEXT "STATS"
+StrOptions:     TEXT "OPTIONS"
+StrLevel:       TEXT "LEVEL "
+StrHp:          TEXT "HP "
+StrOf:          TEXT " OF "
+StrDead:        TEXT "DEAD"
+StrExp:         TEXT "EXP  "
+StrNext:        TEXT "NEXT "
+StrMax:         TEXT "MAX"
+StrPage:        TEXT " PAGE "
+StrMultipliers: TEXT "MULTIPLIERS"
+StrTravel:      TEXT "TRAVEL"
+StrHelpers:     TEXT "HELPERS"
+StrExperience:  TEXT "EXPERIENCE"
+StrGuilders:    TEXT "GUILDERS"
+StrFangs:       TEXT "FANGS"
+StrDamageOut:   TEXT "DAMAGE OUT"
+StrDamageIn:    TEXT "DAMAGE IN"
+StrPoints:      TEXT "CHARACTER POINTS"
+StrWalk:        TEXT "WALK SPEED"
+StrBattles:     TEXT "BATTLES"
+StrRun:         TEXT "RUN AWAY"
+StrLife:        TEXT "INFINITE LIFE"
+StrShops:       TEXT "FREE SHOPS"
+StrFreeFangs:   TEXT "FREE FANGS"
+.ENDS

@@ -61,7 +61,7 @@ screen taken from your ROM, and the first time you play a game it builds it on y
 
 ## Patched games (optional)
 
-The translations and Golvellius Plus run a patched ROM, made from your own original ROM. The patch files
+The translations and our Plus patches run a patched ROM, made from your own original ROM. The patch files
 come with the project:
 
 - **Phantasy Star Retranslation 2.6.1** (SMS Power!, 7 languages, 9 versions): the official zips in
@@ -69,6 +69,8 @@ come with the project:
   Japanese ROM, "Phantasy Star (Japan)" (not Rev 1).
 - **Golvellius Plus** (our own patch): `Patches/sms/Golvellius/dist/` (source in `Patches/sms/Golvellius/`).
   Needs the original "Golvellius - Valley of Doom" ROM.
+- **Miracle Warriors Plus** (our own patch): `Patches/sms/MiracleWarriors/dist/` (source in
+  `Patches/sms/MiracleWarriors/`). Needs the original "Miracle Warriors" ROM.
 
 Put the patch files into `ROMs/sms/Patches/` (the zips as they are, any subfolder) and the original ROM into
 `ROMs/sms/`. The launcher then lists the patched game; the first time you play it, the launcher finds the
@@ -78,7 +80,8 @@ already has the patch files in place.
 Without the launcher (developing): `sh Tools/sms/regen_patched.sh` (PSRP English) and
 `sh Tools/sms/regen_patched_langs.sh` (the other languages) make the patched ROMs and regenerate their game
 folders; they expect the zips in `ROMs/sms/Patches/Phantasy Star/Retranslation 2.6.1 (PSRP, SMS Power)/`.
-`python -I Tools/sms/gv_build_patch.py` rebuilds Golvellius Plus from its source and writes the patched ROM.
+`python -I Tools/sms/gv_build_patch.py` rebuilds Golvellius Plus from its source and writes the patched ROM
+(`mw_build_patch.py`, `ps_build_patch.py`: the other two).
 
 ## Making a release
 
