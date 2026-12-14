@@ -28,6 +28,8 @@ Release for the tag `v<version>` (`.github/workflows/release.yml`); a release br
 - Phantasy Star Plus: PAUSE (START on a controller) on a map or in a dungeon opens a menu: STATS (a box for
   each character: level, HP, MP, EXP and the EXP left to the next level) and OPTIONS. PAUSE again goes back
   to the game. In battles and talks it pauses as before.
+- Golvellius Plus: PAUSE on the overworld opens a menu: STATS (the inventory screen), SAVE, MAP, OPTIONS.
+  PAUSE leaves it from anywhere. It replaces "1:SAVE  2:MAP" under the inventory screen.
 - Phantasy Star: AUTO UNLOCK DOORS (off by default): a button facing a locked door opens it with the
   DUNGNKEY or MIRCLKEY you carry, without the item menu.
 - Golvellius Plus: the OPTIONS page is now the four pages all our patched games share (MULTIPLIERS, TRAVEL,

@@ -71,8 +71,8 @@ in other emulators and in our PC build. Every option defaults to the original ga
 | `$07C3` | frame wait | play time (modes 5-`$12`), options load at power-on, AUTO line blink |
 | `$12C8` | New Game | play time 0, map cleared |
 | `$13E3`, `$1391` | start screen L14, hero x / y | a load starts at the saved screen / position (+ `$C84C`, mode 6 only) |
-| `$293F` | `call $0D20` | "1 SAVE" / "2 MAP" under the status screen's frame |
-| `$2942` | pause loop `call $07C3` | button 1 = SAVE GAME, 2 = map; no play time while paused |
+| `$293F` | `call $0D20` | the status screen is turned on only for the Pause menu's STATS |
+| `$2942` | pause loop `call $07C3` | the Pause menu (`PauseTick`); no play time while paused |
 | `$2156` | Game Over `call $7774` | SAVE THIS GAME? |
 | `$1A52` | `ld ($C819),a` | `GfxId` = the area set the game loaded |
 | `$193D` | `ld a,($CAD0)` | MAP FIXES; marks the screen seen |
@@ -87,6 +87,15 @@ in other emulators and in our PC build. Every option defaults to the original ga
 | bank 7 `$9138` | Winkle's `call $8336` | AUTO save |
 
 The option logic is the same as the C versions in `golvellius-options.md`; ROM-side details below.
+
+## The Pause menu
+
+Overworld Pause: STATS / SAVE / MAP / OPTIONS on the game's name table (`PauseMenuPage`, cursor `PauseCur`
+`$C0DB`); button 2 = back to the game. The status screen is still drawn first, with the display left off, and
+is shown only as STATS (`PauseView` `$C0DA` = 1; a button = the menu). SAVE, MAP and OPTIONS are the pages
+described below; their "back" redraws the status screen at `$291F`, which opens the menu again. PAUSE on any
+of them ends the pause loop (`PauseHit`; `PauseQuit` -> `$2945`). Side view and caves (modes 7-9) only freeze,
+as in the original.
 
 ## Start facing (`HeroFaceH`)
 
@@ -127,7 +136,7 @@ a vertical facing). Test: poke `LoadY` `$C0A6` / `LoadX` `$C0A7` after choosing 
   `AutoBlink`) until mode `$11` ends.
 - **SAVE page** (title): slots with screen, play time, gold, power, crystals; button 1 = LOAD / DELETE,
   DELETE asks NO / YES.
-- **Pause save** (overworld status screen + button 1): SAVE GAME, slots 1-5 (+ OPTIONS, below), OVERWRITE?
+- **Pause save** (the Pause menu's SAVE): SAVE GAME, slots 1-5, OVERWRITE?
   NO / YES, "SAVED." for 60 frames; the status screen and the overworld come back unchanged.
   - VRAM on the Pause screen: asset `$71` keeps the overworld name table at `$1800-$1EFF` and the sprite rows
     at `$1F00` (asset `$72` restores them on unpause). So `PauseSave` takes only font tiles `$40-$6F` ->
@@ -158,8 +167,7 @@ The four common pages (`options-spec.md`), 15 rows: MULTIPLIERS (MONEY, DAMAGE O
 SPEED), HELPERS (INFINITE LIFE, NO KNOCKBACK, FREE SHOPS, KEEP MONEY ON DEATH), EXTRAS (TEXT FIXES, MAP FIXES, SWORD HIT
 FIX, SWORD REACH, EASY CAVE ENTRY, CAVE DOWN SPEED, DINA'S PAYOUT). TELEPORT is still to be built.
 
-- Title -> OPTIONS, and while playing: Pause -> SAVE GAME -> OPTIONS (6th entry on row 20 under slot 5;
-  Down from slot 5 / Up from slot 1 wrap to it; not on Game Over's SAVE GAME). Both share `OptBody` and
+- Title -> OPTIONS, and while playing: the Pause menu's OPTIONS. Both share `OptBody` and
   `OptLoop` (`WaitPaused` instead of `WaitFrame` when `NtTileOfs` <> 0). Title on row 0, labels from column 3,
   values from column 23, `*` (original) at column 31, `< PAGE >` centered on row 20 (the cursor's glyph,
   mirrored for `<`), `n OF 4` on row 23 at column 25. Left / right on PAGE turns the page.
@@ -195,7 +203,7 @@ FIX, SWORD REACH, EASY CAVE ENTRY, CAVE DOWN SPEED, DINA'S PAYOUT). TELEPORT is 
 
 ## Map on the Pause screen
 
-- Pause on the overworld + button 2: a 13 x 14 grid of the screens seen (area colors; marks in a square's
+- The Pause menu's MAP: a 13 x 14 grid of the screens seen (area colors; marks in a square's
   upper left once its cave was entered: white = a cave, black = Winkle (cave id `$10-$4F` with
   `$8CDA[id >> 4]` = 3), white with a black center = a dungeon; L14 none), the hero's square blinks white,
   the cursor blinks as a frame, hold = repeat. Told apart by brightness / shape (the user is color blind).
@@ -281,7 +289,8 @@ is unchanged.
 - Use `SMS_SAVE_DIR=<copy of the saves>`; options can be poked into `OptB0-2` after a load (e.g.
   `--poke 1050:C0D2=40` = INFINITE LIFE).
 - Press routes (6-frame presses): `300:A 380:A 460:A 540:A 620:A` = the SAVE page; `+ 700:A 760:A` = LOAD;
-  then `1100:P 1180:A` = Pause -> SAVE GAME; + 5 x D (`1250..1410`) + `1520:A` = OPTIONS. Game Over:
+  then `1100:P` = the Pause menu; `1300:A` = STATS, `1250:D 1300:A` = SAVE, 2 x D = MAP, `1250:U 1300:A` =
+  OPTIONS; button 2 = `B`. Game Over:
   `--poke 1050:C836=00 1050:C81A=00` (power 0) and wait on K13. `--poke 2000:CAD7=01` makes
   the Game Over password show.
 - Engine `SMS_RESET_AT=<frame>,...` (Reset held 10 frames). A Reset-button glitch (scrolled title with
