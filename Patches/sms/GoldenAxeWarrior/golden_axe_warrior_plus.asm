@@ -63,7 +63,7 @@
 .DEFINE OwnColour   $0982        ; the title menu's cursor (name table word)
 .DEFINE Inside      $18FF        ; an empty cell inside a box
 .DEFINE Outside     $01FA        ; an empty cell of the black screen
-.DEFINE TagTile     $40          ; 256 + $40 ..: 8 tiles the title picture does not use
+.DEFINE TagTile     $A0          ; 256 + $A0 ..: 8 tiles no phase of the title uses (the logo has $140-$17D)
 
 ; the pause box: the game has loaded its font at tiles $D0-$FF (A = $D0, '-' = $FE, space = $FF)
 .DEFINE T_SPACE     $FF
@@ -276,8 +276,8 @@ Cursor:                          ; the sword before the chosen entry (B)
     ret
 
 PauseLoop:                       ; until PAUSE or button 1
-    ld b,0                       ; (MAP, as PauseDraw shows it)
-    call WaitVbl
+    ld b,0                       ; the cursor (on MAP, as PauseDraw shows it)
+-:  call WaitVbl
     ld a,(PauseNew)
     or a
     ret nz
@@ -285,13 +285,13 @@ PauseLoop:                       ; until PAUSE or button 1
     bit 4,a
     ret nz
     and $0F                      ; any direction: the other entry
-    jr z,PauseLoop
+    jr z,-
     ld a,b
     xor 1
     ld b,a
     call Cursor
     call ShowTiles
-    jr PauseLoop
+    jr -
 
 ; ---- the title picture's tag -----------------------------------------------------------------
 ; 8 tiles in color 1 (gold once the picture has its colors) on color 0, and row 23 of the shadow
