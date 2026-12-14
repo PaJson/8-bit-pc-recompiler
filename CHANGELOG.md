@@ -61,8 +61,9 @@ For "Golden Axe Warrior".
   CRYSTAL RETURN (back to the labyrinth's first room when you take its crystal).
 - TELEPORT: a new entry in the pause box takes you to towns and to the labyrinths' entrances, the ones you
   have visited or all of them.
-- PAUSE shows MAP, TELEPORT and OPTIONS in the box. MAP does nothing yet; the PC build's own maps are still
-  there.
+- MAP in the game: the rooms you have been in, the world by terrain and each labyrinth with its doors, kept with
+  your saved game.
+- PAUSE shows MAP, TELEPORT and OPTIONS in the box.
 
 ### Phantasy Star (every build, PC options)
 
