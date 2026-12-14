@@ -494,7 +494,9 @@ maps it); each works from one of two layouts (`LayoutShort` = the game's, `Layou
 
 The wider backgrounds do not fit in work RAM, so the list, equipment, shop and enemy windows keep theirs in cartridge
 RAM from `$9800` (the save slots end at `$97FF`), through `SramSave` / `SramLoad` in the fixed bank; the frame
-interrupt saves and restores `$FFFC`. The message box covers `$DA18-$DB5B` in work RAM. The new names are the
+interrupt saves and restores `$FFFC`. The message box covers `$DA18-$DB5B` in work RAM. The spell lists use the
+item list's area (the two are never open together): their 264 bytes in the game's buffer at `$DB74` would reach the
+STATS window's at `$DC04` (the game's 144 bytes end just before it). The new names are the
 `ITEM_NAMES` / `ENEMY_NAMES` lists of the build script, 15 letters at most.
 
 **Line breaks in messages.** The game's text has no break code where a line is exactly 18 letters ("WILL SAVE THE
