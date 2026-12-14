@@ -117,24 +117,24 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
 - Decided: common options pages for all four games, patched into the ROMs (`Docs/notes/options-spec.md`); the PC
   overlay is for maps / stats; no raised level / money maximums; vehicle quick-mount (X / Y) stays PC-only.
   Original-game saves must always load in our patched ROMs.
-- Built: Golvellius Plus and Phantasy Star Plus with all their option pages; both `.bps` files ship in the release.
-- Built in PS Plus since: TELEPORT, item sorting, full words in the menus, the Pause menu (STATS, OPTIONS).
-  Golvellius Plus: the Pause menu (STATS, SAVE, MAP, OPTIONS).
+- Built: four Plus patches, all shipped in the release. Golvellius Plus and Phantasy Star Plus have all their
+  option pages and a Pause menu; PS Plus also TELEPORT, item sorting, full words and AUTO BATTLE. Miracle
+  Warriors Plus: Pause menu with STATS and OPTIONS (title screen: Pause = OPTIONS). Golden Axe Warrior Plus:
+  MAP and OPTIONS in the pause box, both still empty. All are 512 KB or more: room for in-ROM maps.
 - Next, in this order:
-  1. The Pause menu in Miracle Warriors and Golden Axe Warrior (`options-spec.md`; their first ROM patches:
-     discuss the steps first).
-  2. AUTO BATTLE in PS Plus: attacks only, the player interrupts for anything else (the PC build's Y auto
-     attack shows the hook places). MW: only if weaknesses make it possible to pick the right character.
-  3. PS lowercase and full words in item and monster names (give the user the name list to check).
-  4. PS Plus options on the start screen (FONT, PSG / FM, maybe a sound test). FM: our own patcher ships with the
+  1. PS lowercase and full words in item and monster names (give the user the name list to check).
+  2. PS Plus options on the start screen (FONT, PSG / FM, maybe a sound test). FM: our own patcher ships with the
      .bps; it takes the US ROM and optionally the Japanese one, and without the latter there is no FM.
-  5. PS "add item" into a blank row (ROM and PC), including items the game never gives.
+  3. PS "add item" into a blank row (ROM and PC), including items the game never gives.
   - PS item stacking: the user is undecided; do not build it without a yes.
+  - MW AUTO BATTLE: only if enemy weaknesses make it possible to pick the right character.
+- Later: in-ROM maps (MW, GAW, PS); GAW Plus OPTIONS.
 - Built, not yet tried by the user in play: everything under "Unreleased", the Golvellius Plus map page and
   full-size screen.
-- Not specifically tried by the user: MW unlimited money in a shop (nor in tests); Golvellius Plus save-slot
-  preview; saving from Game Over (also not re-tested since the in-game OPTIONS entry); a patched game in the
-  launcher's Build all queue; GAW CRYSTAL RETURN after a real boss fight (tested with a spawned heart).
+- Not specifically tried by the user: MW unlimited money in a shop (nor in tests); MW Plus FREE SHOPS / FANGS,
+  RUN AWAY and a real cavern (nor in tests); Golvellius Plus save-slot preview; saving from Game Over (also not
+  re-tested since the in-game OPTIONS entry); a patched game in the launcher's Build all queue; GAW CRYSTAL
+  RETURN after a real boss fight (tested with a spawned heart).
 - All game profiles (Sonic too) stay in the release.
 - After that (user's plan): new profiles Ultima IV, Wonder Boy, Ys (ROMs are in `ROMs/sms/`; discuss each before
   building). Later: MSYS2 MINGW64 -> UCRT64 (setup-msys2 deprecation warning; dev PC, workflows, bundled

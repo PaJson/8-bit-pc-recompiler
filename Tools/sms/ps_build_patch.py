@@ -103,7 +103,7 @@ The battle menu and the spell lists are in full words too (ATTACK, MAGIC, THUNDE
 PAUSE on a map or in a dungeon opens a menu: STATS (a box for each character: level, HP, MP, EXP and the
 EXP left to the next level) and OPTIONS. PAUSE again goes straight back to the game. Elsewhere PAUSE pauses
 as before.
-OPTIONS has four pages; the
+OPTIONS has five pages; the
 last row is < PAGE >: left / right there turns the page. Button 2 or right = next value, left = the value
 before, button 1 closes. Each save slot keeps its own settings.
   MULTIPLIERS
@@ -120,11 +120,14 @@ before, button 1 closes. Each save slot keeps its own settings.
     INFINITE LIFE, INFINITE MAGIC
     FREE SHOPS            shops, healers and other fees take no meseta
   EXTRAS
-    BUG FIXES             two soft locks of the original game (the Air Castle, the ship)
+    AUTO BATTLE           the party attacks by itself; hold or press button 1 or 2 to take over until the
+                          next battle
     DIAGONAL WALKING      two directions held walk a staircase of cells
     HOVERCRAFT ON LAND    the hovercraft also drives on land
     AUTO UNLOCK DOORS     a button facing a locked door opens it with the DUNGNKEY or MIRCLKEY you carry
     FONT                  PRISTINE or POLARIS: the game's text in another font (capitals and digits)
+  FIXES
+    BUG FIXES             two soft locks of the original game (the Air Castle, the ship)
 
 Always: a character gets every level earned in a battle, not only one.
 

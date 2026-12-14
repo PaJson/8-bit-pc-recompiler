@@ -80,7 +80,7 @@ Page 4 (game-unique rows and fixes):
 | Golden Axe Warrior | sword width, crystal return |
 | Golvellius | text fixes, map fixes, sword hit fix, sword reach, easy cave entry, cave down speed, Dina's payout |
 | Miracle Warriors | auto battle |
-| Phantasy Star | bug fixes, auto battle, diagonal walking, hovercraft on land, auto unlock doors |
+| Phantasy Star | auto battle, diagonal walking, hovercraft on land, auto unlock doors, font; bug fixes on a fifth page (the window holds 5 rows) |
 
 - MONEY is horns (GAW), gold drops (Golvellius), meseta (PS). FREE SHOPS covers the same currencies.
 - MW keeps its two currencies apart: GUILDERS and FANGS instead of MONEY; FREE SHOPS (guilders) and FREE

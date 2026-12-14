@@ -148,7 +148,7 @@ SLOT 2 $8000 $4000
 ; X4, X6, X8, X10, X25, X50, X100, X0, X0.5.
 .DEFINE OptByte0 $C4EA   ; bits 0-5 free (stage 2 kept EXPERIENCE / MESETA here), 6-7 BATTLES
                          ; (NORMAL / DOUBLE / NONE / HALF)
-.DEFINE OptByte1 $C4EB   ; bits 0-2 DAMAGE OUT, 3-5 DAMAGE IN, 6 FREE SHOPS, bit 7 free
+.DEFINE OptByte1 $C4EB   ; bits 0-2 DAMAGE OUT, 3-5 DAMAGE IN, 6 FREE SHOPS, 7 AUTO BATTLE
 .DEFINE OptByte2 $C4EC   ; bits 0-1 WALK SPEED (X1 / X2 / X4), 2 RUN AWAY, 3 BUG FIXES,
                          ; 4 INFINITE LIFE, 5 INFINITE MAGIC, 6 DIAGONAL WALKING, 7 HOVERCRAFT
 .DEFINE OptByte3 $C4ED   ; bits 0-3 EXPERIENCE, 4-7 MONEY
@@ -207,7 +207,9 @@ SLOT 2 $8000 $4000
 .DEFINE PauseReq $DFE8   ; 1 = the next player menu is the Pause menu
 .DEFINE PauseMenu $DFE9  ; 1 while the Pause menu is open: PAUSE then only asks it to close
 .DEFINE PauseRow $DFEA   ; its cursor
-                         ; $DFEB-$DFFB: free
+.DEFINE AutoOff  $DFEB   ; AUTO BATTLE: not 0 = the player took over (until the next battle)
+.DEFINE AutoMenu $DFEC   ; 1 = the battle menu was drawn and waits: the frame interrupt answers it
+                         ; $DFED-$DFFB: free
 .DEFINE StatsBuf $D8A4   ; the STATS boxes: what rows 0-17 showed (1152 bytes, $D8A4-$DD23; the buffers of
 .DEFINE StatRow  $DD30   ; windows that are not open with them), one row being built ($DD30-$DD6F)
 .DEFINE CursorCell $DD70 ; and the menu's cursor tile (2 bytes)
@@ -256,6 +258,11 @@ SLOT 2 $8000 $4000
 .DEFINE FAR_SPELL_CLOSE  29
 .DEFINE FAR_DNG_BUTTON   30          ; the dungeon's button test (PAUSE opens the menu there)
 .DEFINE FAR_MENU_ENTER   31          ; the player menu opens (or the Pause menu)
+.DEFINE FAR_PAD          32          ; AUTO BATTLE: the frame interrupt's pad read and menu cursor
+.DEFINE FAR_BATTLE_BEGIN 33          ; ... and a battle starts
+.DEFINE FAR_WALK_ANIM    34          ; WALK SPEED: the followers' animation (moved here: room in bank 1)
+.DEFINE ReadPad          $0339
+.DEFINE CursorFrame      $2E62
 .DEFINE BATTLE_BYTES 16              ; 8 tiles, 11 rows
 .DEFINE BATTLE_ROWS  11
 .DEFINE SPELL_BYTES  22              ; 11 tiles, 12 rows
@@ -269,7 +276,7 @@ SLOT 2 $8000 $4000
 
 ; --- the OPTIONS window (name table at $3800, VRAM write address $7800 + row * 64 + column * 2) ----
 .DEFINE OPT_PAGE  5                       ; option rows of the window: as many as the longest page has
-.DEFINE N_PAGE    4                       ; pages (a power of two: turning the page wraps with and)
+.DEFINE N_PAGE    5                       ; pages
 .DEFINE OPT_SPACING 2                     ; rows per option: the game's font fills its 8 pixels, so its
                                           ; menus leave a blank row between entries (1 = the mockup)
 .DEFINE OPT_ROWS  (OPT_PAGE - 1) * OPT_SPACING + 8   ; + the frames, a blank row inside each of them,
@@ -305,9 +312,9 @@ MAP "-" = $EA
 .INCLUDE "moved.inc"
 
 .IFDEF HAS_FONT
-.DEFINE N_OPT     16                      ; options (PageStart: which page has which)
+.DEFINE N_OPT     17                      ; options (PageStart: which page has which)
 .ELSE
-.DEFINE N_OPT     15
+.DEFINE N_OPT     16
 .ENDIF
 .DEFINE OPT_FONT  15                      ; FONT's number in OptionTable
 
@@ -435,6 +442,47 @@ PauseToggle:
 .SECTION "hook_spell_close" OVERWRITE
     ld a, FAR_SPELL_CLOSE
     jp Stub_Far
+.ENDS
+
+; --- AUTO BATTLE -------------------------------------------------------------------------------
+; The frame interrupt of the plain waits ($C208 = 8, the one the menus use) reads the pad and moves the
+; menu cursor: Far_Pad does both, and answers the battle menu with ATTACK. A battle's start: the loop
+; that numbers $C2A0-$C2AB (LABEL_100F, 11 bytes) is in Far_BattleBegin.
+.BANK 0 SLOT 0
+.ORGA $01C5                          ; call ReadPad ; call LABEL_2E62
+.SECTION "hook_frame_pad" OVERWRITE
+    ld a, FAR_PAD
+    call Stub_Far
+    nop
+.ENDS
+.ORGA $1022                          ; ld hl,$C2AB ; ld b,12 ; - : ld a,b ; dec a ; ld (hl),a ; dec hl ; djnz -
+.SECTION "hook_battle_begin" OVERWRITE
+    ld a, FAR_BATTLE_BEGIN
+    call Stub_Far
+    nop
+    nop
+    nop
+    nop
+    nop
+    nop
+.ENDS
+
+.ORGA $0143                          ; the frame interrupt's end, every kind of frame: xor a ; ld ($C208),a
+.SECTION "hook_frame_end" OVERWRITE
+    call Stub_FrameEnd
+    nop
+.ENDS
+.BANK 1 SLOT 1
+.SECTION "stub_frame_end" FREE
+Stub_FrameEnd:                       ; a button down = AUTO BATTLE is taken over (until the next battle;
+    in a, ($DC)                      ; the game itself does not read the pad during texts and animations)
+    cpl
+    and $30
+    jr z, +
+    ld (AutoOff), a
++   xor a
+    ld ($C208), a
+    ret
 .ENDS
 
 ; --- ITEM SORT ---------------------------------------------------------------------------------
@@ -943,24 +991,9 @@ Stub_WalkPixels:                     ; DE = pixels per frame, A = VehicleType
     pop hl
     ret
 
-Stub_WalkAnim:                       ; A = MoveCounter: Z if 0, else carry if it is the step's first frame
-    or a
-    ret z
-    push hl
-    push bc
-    ld b, a
-    ld hl, WalkFrames
-    call WalkPick                    ; the on-foot value, as the game compares with $0F in vehicles too
-    cp b
-    pop bc
-    pop hl
-    ld a, 1
-    jr z, +
-    or a                             ; NZ, no carry
-    ret
-+   or a
-    scf                              ; NZ, carry
-    ret
+Stub_WalkAnim:                       ; Z = MoveCounter 0, else carry = the step's first frame
+    ld a, FAR_WALK_ANIM
+    jp Stub_Far
 
 Stub_WalkAnimTimer:                  ; ld (iy+$0E),7
     push hl
@@ -1120,6 +1153,12 @@ Stub_Pay:
 ; --- A = MENU_* / FAR_* (from Stub_Far, bank 32 in slot 2) ----------------------------------------
 .SECTION "far_menu" FREE
 Far_Call:
+    cp FAR_PAD                       ; (every frame: first)
+    jp z, Far_Pad
+    cp FAR_BATTLE_BEGIN
+    jp z, Far_BattleBegin
+    cp FAR_WALK_ANIM
+    jp z, Far_WalkAnim
     cp FAR_SEEN_MAP
     jp z, Far_SeenMap
     cp FAR_SEEN_DNG
@@ -1771,16 +1810,20 @@ OptionTable:                         ; page 1: multipliers
     OPTION TxtMagic,   OptByte2, 5, $01, 2, ValNoYes
     OPTION TxtShops,   OptByte1, 6, $01, 2, ValNoYes
                                      ; page 4: extras
-    OPTION TxtFixes,   OptByte2, 3, $01, 2, ValNoYes
+    OPTION TxtAuto,    OptByte1, 7, $01, 2, ValNoYes
     OPTION TxtDiag,    OptByte2, 6, $01, 2, ValNoYes
     OPTION TxtHover,   OptByte2, 7, $01, 2, ValNoYes
     OPTION TxtDoors,   OptByte4, 2, $01, 2, ValNoYes
 .IFDEF HAS_FONT
     OPTION TxtFont,    OptByte4, 0, $03, 3, ValFont, 8
 .ENDIF
+                                     ; page 5: fixes
+    OPTION TxtFixes,   OptByte2, 3, $01, 2, ValNoYes
 
-PageStart:  .DB 0, 4, 8, 11, N_OPT   ; the first option of each page, and the end of the last one
-PageTitle:  .DW TxtMult, TxtTravel, TxtHelp, TxtExtras
+PageStart:  .DB 0, 4, 8, 11, N_OPT - 1, N_OPT   ; the first option of each page, and the end of the last
+PageTitle:  .DW TxtMult, TxtTravel, TxtHelp, TxtExtras, TxtFixPage
+TxtFixPage: .DB 7
+            .ASC " FIXES "
 TxtMult:    .DB 13                  ; in the top frame: length, text
             .ASC " MULTIPLIERS "
 TxtTravel:  .DB 8
@@ -1814,6 +1857,7 @@ TxtMagic:   .ASC "INFINITE MAGIC    "
 TxtShops:   .ASC "FREE SHOPS        "
 TxtDoors:   .ASC "AUTO UNLOCK DOORS "
 TxtFixes:   .ASC "BUG FIXES         "
+TxtAuto:    .ASC "AUTO BATTLE       "
 TxtDiag:    .ASC "DIAGONAL WALKING  "
 TxtHover:   .ASC "HOVERCRAFT ON LAND"
 TxtFont:    .ASC "FONT              "
@@ -1935,10 +1979,14 @@ OptionsMenu:
     bit 2, c
     jr nz, +
     inc a
+    cp N_PAGE
+    jr c, ++
+    xor a
     jr ++
-+   dec a
-++  and N_PAGE - 1
-    ld (OptPage), a
++   sub 1
+    jr nc, ++
+    ld a, N_PAGE - 1
+++  ld (OptPage), a
     ld de, OPT_VRAM                  ; title, rows and page number, one row per frame
     call DrawPage
     xor a
@@ -3219,17 +3267,99 @@ Far_BattleOpen:                      ; (the player menu's buffer: that menu is n
     ld de, $7842
     ld hl, MenuBuf
     call CopyFromVram
+    call AutoOn                      ; (saved all the same: the close puts it back)
+    ret nz
     ld bc, BATTLE_ROWS << 8 | BATTLE_BYTES
     ld hl, BattleMenuPic
     ld de, $7842
     call CopyToVramAnimated
     ret
-Far_BattleDraw:
+Far_BattleDraw:                      ; before each character's choice
+    ld a, 1
+    ld (AutoMenu), a
+    call AutoOn                      ; no command window while the party attacks by itself
+    ret nz
     ld bc, BATTLE_ROWS << 8 | BATTLE_BYTES
     ld hl, BattleMenuPic
     ld de, $7842
     call CopyToVramNow
     ret
+
+; NZ = AUTO BATTLE is on and the player has not taken over
+AutoOn:
+    ld a, (OptByte1)
+    and $80
+    ret z
+    ld a, (AutoOff)
+    or a
+    jr nz, +
+    or 1
+    ret
++   xor a
+    ret
+
+Far_WalkAnim:
+    ld a, (MoveCounter)
+    or a
+    ret z
+    push hl
+    push bc
+    ld b, a
+    ld hl, WalkFrames
+    call WalkPick                    ; the on-foot value, as the game compares with $0F in vehicles too
+    cp b
+    pop bc
+    pop hl
+    ld a, 1
+    jr z, +
+    or a                             ; NZ, no carry
+    ret
++   or a
+    scf                              ; NZ, carry
+    ret
+
+Far_BattleBegin:
+    ld hl, $C2AB                     ; the game's own loop: $C2A0-$C2AB = 0-11
+    ld b, 12
+-   ld a, b
+    dec a
+    ld (hl), a
+    dec hl
+    djnz -
+    xor a
+    ld (AutoOff), a
+    ld (AutoMenu), a
+    ret
+
+; From the frame interrupt: the pad, AUTO BATTLE, the menu cursor. The battle menu (cursor at $7882, 4 entries) is answered before
+; its cursor is drawn: entry 0 = ATTACK, "button 2 pressed".
+Far_Pad:
+    call ReadPad
+    call AutoOn
+    jr z, @cursor
+    ld a, (AutoMenu)
+    or a
+    jr z, @cursor
+    ld a, ($C268)                    ; the menu waits for a choice
+    or a
+    jr z, @cursor
+    ld hl, ($C269)
+    ld de, $7882
+    or a
+    sbc hl, de
+    jr nz, @cursor
+    ld a, (OptionTotal)
+    cp 4
+    jr nz, @cursor
+    xor a
+    ld (AutoMenu), a
+    ld ($C268), a                    ; no cursor
+    ld ($C26B), a                    ; ATTACK
+    ld a, $20
+    ld (Ctrl_1_pressed), a
+@cursor:
+    jp CursorFrame
+
 Far_BattleClose:
     ld bc, BATTLE_ROWS << 8 | BATTLE_BYTES
     ld hl, MenuBuf
