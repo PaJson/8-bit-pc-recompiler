@@ -102,7 +102,7 @@ also has SORT: the list by TYPE (key items first), by NAME, or OFF (the order yo
 The battle menu and the spell lists are in full words too (ATTACK, MAGIC, THUNDER, PROTECT, TELEPATHY).
 PAUSE on a map or in a dungeon opens a menu: STATS (a box for each character: level, HP, MP, EXP and the
 EXP left to the next level) and OPTIONS. PAUSE again goes straight back to the game. Elsewhere PAUSE pauses
-as before.
+as before (in battles: see AUTO BATTLE).
 OPTIONS has five pages; the
 last row is < PAGE >: left / right there turns the page. Button 2 or right = next value, left = the value
 before, button 1 closes. Each save slot keeps its own settings.
@@ -120,8 +120,8 @@ before, button 1 closes. Each save slot keeps its own settings.
     INFINITE LIFE, INFINITE MAGIC
     FREE SHOPS            shops, healers and other fees take no meseta
   EXTRAS
-    AUTO BATTLE           the party attacks by itself; hold or press button 1 or 2 to take over until the
-                          next battle
+    AUTO BATTLE           PAUSE in a battle: the party attacks by itself; button 1 or 2 takes over again
+                          (PAUSE then does not pause the game during battles)
     DIAGONAL WALKING      two directions held walk a staircase of cells
     HOVERCRAFT ON LAND    the hovercraft also drives on land
     AUTO UNLOCK DOORS     a button facing a locked door opens it with the DUNGNKEY or MIRCLKEY you carry

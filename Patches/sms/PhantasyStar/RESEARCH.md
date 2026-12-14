@@ -464,7 +464,11 @@ A SORT entry in the box for a chosen item; `$C4EF` bits 2-3 = 0 (OFF), 1 (TYPE),
   clears `$C268` (no cursor). Far_BattleDraw sets `AutoMenu` (`$DFEC`): only the battle menu is answered.
 - The game reads the pad only in some interrupt types (not during texts and animations), so a tap was often
   lost. The interrupt's common end (`$0143`, `xor a ; ld ($C208),a`) also reads port `$DC`: any button sets
-  `AutoOff` (`$DFEB`), cleared at a battle's start (the 11-byte loop at `$1022`, moved to bank 32).
+  `AutoOff` (`$DFEB`), also set at a battle's start (the 11-byte loop at `$1022`, moved to bank 32).
+- PAUSE starts it: at a battle's start, with the option on, `PauseMenu` (`$DFE9`) = 2, so the PAUSE interrupt
+  only notes the press (no change to the interrupt); Far_Pad turns `PauseReq` into `AutoOff` = 0. The battle
+  is a `call` with many exits, so "over" is the next map or dungeon frame (BattleOver); until then PAUSE does
+  not pause.
 - Room in bank 1 for that check: the followers' walk-animation stub moved to bank 32 (`Far_WalkAnim`).
 - While the party attacks by itself the command window is not drawn (its background is still saved and put
   back).
