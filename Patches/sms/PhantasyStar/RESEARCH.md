@@ -116,10 +116,10 @@ X8, X10, X25, X50, X100, X0, X0.5: Right / Left step through them in that order,
 
 The window routines save what a window covers with `LABEL_3AA6` (VRAM to RAM). All their buffers lie in
 `$D700-$DE95`; `$DE96-$DFFB` is never used (no reference in the ROM, no write in the survey; `$DFFC-$DFFF`
-mirror the mapper registers). Ours: `$DEB4-$DF9D` the player menu's background (9 x 13 tiles; below it,
-`$DE96-$DEB3` belongs to the OPTIONS window's buffer), `$DFB0-$DFEC` the variables listed in the .asm
-(OPTIONS cursor and page, the window row being built, the random-battle flag, the X0.5 carries, DIAGONAL
-WALKING).
+mirror the mapper registers). Ours: `$DEB4-$DFC1` the player menu's background (9 x 15 tiles; below it,
+`$DE96-$DEB3` belongs to the OPTIONS window's buffer), `$DFC2-$DFCF` the variables listed in the .asm, and
+`$D8A4-$D91F` (the player menu's own old buffer, free while the menu is open) for the window row being built
+and the TELEPORT list.
 While the OPTIONS window is open it borrows `$DB74-$DEB3` for its background (16
 rows of 26 tiles; it must end before the player menu's buffer at `$DEB4`), the buffers of the windows the other entries open (magic
 list, items, character choice, and from `$DE14` the party and save windows): they are closed again before
@@ -393,35 +393,22 @@ background buffer `$DEB4-$DF9D`, our variables `$DFB0-$DFEC`. The OPTIONS window
 3. Lowercase tiles, the character table and the recased script: `PRISTINE Aa`.
 4. Full words, window by window.
 
-## TELEPORT (researched 2026-12-13, not built)
+## TELEPORT
 
-`options-spec.md`: OFF / VISITED / ALL; on PS an own `FLY` entry in the player menu with an in-game list
-by planet, free of spell and items.
+A seventh player-menu entry, `FLY`, shown with `$C4EF` bits 0-1 = 1 (VISITED) or 2 (ALL).
 
-- **The jumps exist** in `Common/sms/PhantasyStar/ps_fly.c` and port directly: a town = the landing record
-  (map, y, x) through `LABEL_787B` and game mode `$08`; a dungeon = return point, `$C30C / $C30D / $C30A`
-  (cell, floor, facing) and mode `$0A`. The PC code reads the tables from the ROM; the patch build can do
-  the same and write one table of 6-byte records into a new bank.
-- **How many places**: 19 towns and spaceports (Air Castle grounds counted apart) and about 30 dungeons by
-  name; several dungeons have two entrances (one row each is enough). Palma has about 22 rows, Motavia 9,
-  Dezoris 13.
-- **Menu room**: the player menu's table keeps a free seventh word at `$4040`, and the screen has the rows
-  (15 of 24). RAM is the tight part: a seventh entry's buffer is 270 bytes (`$DEB4-$DFC1`) and would run
-  into the variables at `$DFB0`, with 3 bytes too few in all. Free some first (move the X0.5 carries and the
-  random-battle flag, or shrink the OPTIONS row buffer).
-- **List window**: the OPTN window's code (frame, title, rows, cursor) does it: title = planet, up to 8
-  names per page, Left / Right turns pages and planets, button 2 flies. Names need about 20 characters
-  (`LACONIAN SHIELD CAVE`), which the 26-wide window has.
-- **Visited places**: one bit per place, about 7 bytes per save slot. `$C4EE-$C4EF` are too few; candidates
-  are `$C4F1-$C4FF` (15 bytes, never non-zero in the RAM survey, inside the save block) - **prove unread
-  with a read watch first**. Marking: a hook where a town is loaded and where a dungeon is entered. A save
-  from the original game starts with nothing visited (VISITED shows an empty list until the places are seen
-  again).
-- **Care**: not during a battle or in a shop (the menu is only open outside them); leaving a dungeon by
-  FLY must reset what leaving on foot resets; a vehicle is left behind (`$C30E` = 0, as the game's Fly);
-  story-gated places (Air Castle before the Laerma nuts) must stay gated in ALL, or ALL is allowed to skip
-  the story. That last one is the user's call.
-- **Size**: about 250 lines of Z80 and the table; no new video memory (the game's letters).
-
-Open for the user: the story gating in ALL; whether one row per dungeon (first entrance) is enough; the
-entry's name (`FLY` or `WARP` / `TELEPORT` once full words are in).
+- **Places**: 50 records of 27 bytes (planet, map, y, x, floor, cell, facing, 20 name tiles), built by
+  `ps_build_patch.py` (`teleport_places`) from the user's ROM: 17 towns (the Fly spot, else the gate, else the
+  spaceship's landing) and 33 dungeons (an entrance record; floor `$FF` = a town). The table's order is the
+  list's order **and the visited bit**: never reorder, only append. The entrance lists run into each other up to
+  one `$FF`: a record belongs to the list that starts closest before it.
+- **The jump** is the Fly spell's own path: the list sets `$C2D8 = 9`, the menu closes (LABEL_1C15, any value
+  from 8 up) and its last `jp LABEL_787B` (`$1C79`) goes through `Far_Warp`, which gives HL its own record.
+  A dungeon also gets `$C30C` / `$C30D` / `$C30A` and game mode `$0A`. LABEL_787B pops one level, which is right
+  from the map and from a dungeon.
+- **Visited**: `$C4F1-$C4F7`, one bit per place. The game has no reference to `$C4F1-$C4FF`; over the 56 test
+  scenarios they are only read by block copies. Towns are marked every map frame (`$0B14`, the party's screen
+  against `PlaceScreens`), dungeons on GameMode_LoadDungeon (`$0F80`, floor and cell against `PlaceEntrances`).
+- **Menu**: 13 or 15 rows (`MenuPicture` / `MenuPictureFly`, buffer `$DEB4-$DFC1`); switching the option while
+  the menu is open puts the old background back before saving the new size.
+- **Stubs**: the freed room of bank 1 is full; TELEPORT's stubs sit in bank 0's padding at `$000F-$0037`.

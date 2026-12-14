@@ -19,6 +19,7 @@ game still use its short words. OPTIONS opens a window in the middle of the scre
 | 2 TRAVEL | WALK SPEED | X1, X2, X4 | faster walking on the planets and in towns (vehicles X2 at most) |
 | 2 | BATTLES | NORMAL, DOUBLE, NONE, HALF | how often random battles start (planets and dungeons) |
 | 2 | RUN AWAY | NORMAL, ALWAYS | ALWAYS: RUN always gets away, except from the five bosses the game never lets you flee |
+| 2 | TELEPORT | OFF, VISITED, ALL | a FLY entry in the player menu that takes you to a town, cave or dungeon (below) |
 | 3 HELPERS | INFINITE LIFE | NO, YES | the party loses no HP: battles, lava, gas, chest traps; nobody is petrified |
 | 3 | INFINITE MAGIC | NO, YES | spells cost no MP (a spell still needs enough MP to be cast) |
 | 3 | FREE SHOPS | NO, YES | shops, healers and other fees take no meseta |
@@ -40,6 +41,14 @@ original values, and saves from the original game load with them too.
 EXPERIENCE and MESETA change only random battles. The set battles keep the game's rewards: the story
 battles (Dr. Mad, Saccubus, Lassic, Dark Falz, Tarzimal, Shadow, the Gold Dragon, the robot cops ...)
 and the dungeons' fixed encounters (Medusa, Titan, the dragons and the monsters that guard things).
+
+TELEPORT: with VISITED or ALL the player menu has a seventh entry, FLY. It opens a list by planet, five places
+a page: Up / Down moves (past the last row: the next page), Left / Right turns the page, button 2 goes there,
+button 1 closes. It needs no spell, MP or item and also works inside a dungeon. You arrive at the town, or
+inside the dungeon's entrance; walking back out puts you in front of it. VISITED lists the places this save has
+been to (noted from now on, whether the option is on or not: an original save starts with an empty list). ALL
+lists all 50, also places the story has not opened yet, which can put the story out of order. The Fly spell is
+unchanged.
 
 FONT: a change shows at once. The title screen and the name-entry screen keep the game's letters. The row is there only when the font file
 was at hand at build time: `Fonts/zx-origins/pristine/Pristine Bold.ch8`, your own download from
@@ -77,7 +86,7 @@ Needs the MSYS2 tool chain (`C:\msys64\mingw64`: gcc, cmake, ninja). Output (git
 - `ROMs/sms/Patched/Phantasy Star (USA, Europe) (Rev A) [Phantasy Star Plus].sms`
 
 PC build: `Games/sms/ps-plus`, `Games/sms/ps-plus/build.ps1` after every new
-patch. Its `game.toml` is kept by hand: the `[jump_tables]` entry `0x4034` (the patch's six-entry player
+patch. Its `game.toml` is kept by hand: the `[jump_tables]` entry `0x4034` (the patch's seven-entry player
 menu table) and the `[insn_hooks]` from `python -I Tools/sms/ps_find_hooks.py --update
 Games/sms/ps-plus/game.toml`. The PC overlay menu does not offer the options the ROM has (EXP,
 MESETA, UNLIMITED MESETA, ENCOUNTERS, DAMAGE DEALT / RECEIVED, RUN AWAY, WALK SPEED, ORIGINAL BUG
@@ -93,5 +102,6 @@ FIXES, DIAGONAL WALKING, HOVERCRAFT ON LAND, AUTO UNLOCK DOORS); they stay at th
 | 4 | The common options pages (`Docs/notes/options-spec.md`): the rows of stages 2 and 3 on four pages, the common values, a PAGE row | built |
 | 5 | INFINITE LIFE / MAGIC, DIAGONAL WALKING, HOVERCRAFT ON LAND, the wider window | built |
 | 6 | FONT (DEFAULT / PRISTINE capitals); the player menu in full words | built |
-| 7 | TELEPORT, AUTO BATTLE; options from the title screen; upper and lower case; full words everywhere | not started (research: RESEARCH.md) |
+| 7 | TELEPORT | built |
+| 8 | AUTO BATTLE; options from the title screen; upper and lower case; full words everywhere | not started (research: RESEARCH.md) |
 | Later | In-game map | prepared for, see RESEARCH.md |

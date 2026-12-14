@@ -18,6 +18,9 @@ Release for the tag `v<version>` (`.github/workflows/release.yml`); a release br
   the game (the same four pages as Golvellius Plus), full words in the player menu, two optional fonts, and
   every earned level in one battle. Saves from the original game load. The patch file is in ROMs\sms\Patches\
   and also works in emulators and on flash carts.
+- Phantasy Star Plus: TELEPORT (TRAVEL page: OFF, VISITED, ALL): a FLY entry in the player menu lists the
+  towns, caves and dungeons by planet and takes you there, without spell or item. Saves from before start with
+  an empty VISITED list. ALL also lists places the story has not opened yet.
 - Phantasy Star: AUTO UNLOCK DOORS (off by default): a button facing a locked door opens it with the
   DUNGNKEY or MIRCLKEY you carry, without the item menu.
 - Golvellius Plus: the OPTIONS page is now the four pages all our patched games share (MULTIPLIERS, TRAVEL,

@@ -25,6 +25,10 @@
 ; AUTO UNLOCK DOORS (EXTRAS page): a button facing a locked door opens it with the key in the inventory,
 ;   without the item menu (DUNGNKEY / MIRCLKEY: dungeon doors; MIRCLKEY: magic doors too).
 ;
+; TELEPORT (TRAVEL page: OFF / VISITED / ALL): a seventh player-menu entry FLY opens a list of the towns,
+;   caves and dungeons by planet; the jump takes the game's own Fly path (LABEL_787B). The places a save
+;   has been to are kept as bits in the save block (marked whether the option is on or not).
+;
 ; Level-up (always on): a character gets every level the EXP reaches after a battle, not one, each with
 ;   its own "level up" text, and an EXP that stops at 65535 still has its level check.
 ;
@@ -116,6 +120,11 @@ SLOT 2 $8000 $4000
 .DEFINE WaterSearch           $76C1   ; board the hovercraft: find water next to the party; Z = done
 .DEFINE TileAttr              $7764   ; A = probe point -> the tile's attribute (bank 3 into slot 2)
 .DEFINE Ctrl_1_held           $C204
+.DEFINE LandOnRecord          $787B   ; LABEL_787B: the party on the map at (HL) = map, y, x; pops a level
+.DEFINE MapFrame              $576A   ; LABEL_576A, called by GameMode_Map each frame
+.DEFINE DungeonSetup          $6DE2   ; LABEL_6DE2, called by GameMode_LoadDungeon
+.DEFINE OptionTotal           $C26E   ; Option_total_num
+.DEFINE GameMode              $C202
 
 ; --- our settings, inside the save block ($C300-$C6FF is copied to / from the save slot) ----------
 ; $C4EA-$C4EF are never used by the game (RESEARCH.md: no reference in the ROM, no write in the
@@ -128,7 +137,12 @@ SLOT 2 $8000 $4000
 .DEFINE OptByte2 $C4EC   ; bits 0-1 WALK SPEED (X1 / X2 / X4), 2 RUN AWAY, 3 BUG FIXES,
                          ; 4 INFINITE LIFE, 5 INFINITE MAGIC, 6 DIAGONAL WALKING, 7 HOVERCRAFT
 .DEFINE OptByte3 $C4ED   ; bits 0-3 EXPERIENCE, 4-7 MONEY
-.DEFINE OptByte4 $C4EE   ; bits 0-1 FONT (DEFAULT / PRISTINE / POLARIS), 2 AUTO UNLOCK DOORS; $C4EF: free
+.DEFINE OptByte4 $C4EE   ; bits 0-1 FONT (DEFAULT / PRISTINE / POLARIS), 2 AUTO UNLOCK DOORS
+.DEFINE OptByte5 $C4EF   ; bits 0-1 TELEPORT (OFF / VISITED / ALL)
+.DEFINE Visited  $C4F1   ; TELEPORT: a bit per place, 7 bytes ($C4F1-$C4F7). The game never uses
+                         ; $C4F1-$C4FF (RESEARCH.md); it only copies them with the save block
+.DEFINE TP_VISITED 1
+.DEFINE TP_ALL     2
 .DEFINE OPT_DOORS $04    ; OptByte4: AUTO UNLOCK DOORS = YES
 .DEFINE MULT_X0    6     ; the stored values of X0 and X0.5 (DAMAGE OUT / IN)
 .DEFINE MULT_HALF  7
@@ -142,22 +156,31 @@ SLOT 2 $8000 $4000
 .DEFINE OPT_HOVER $80    ; OptByte2: HOVERCRAFT ON LAND = YES
 
 ; --- work RAM (RESEARCH.md "Work RAM") ------------------------------------------------------------
-; $DE96-$DFFB is never used by the game: ours.
-.DEFINE MenuBuf  $DEB4   ; what the player menu covers: 9 x 13 tiles = 234 bytes ($DEB4-$DF9D), behind
-                         ; the OPTIONS window's buffer (a seventh entry: 36 more, RESEARCH.md)
-.DEFINE MENU_ROWS 13     ; 6 entries (15 with a seventh one)
+; $DE96-$DFFB is never used by the game: ours. $D8A4-$D927 was the player menu's own background
+; buffer (ours is larger and elsewhere), so it is free while the menu is open.
+.DEFINE RowBuf   $D8A4   ; one window row being built (52 bytes, $D8A4-$D8D7)
+.DEFINE ListLen  $D8D8   ; TELEPORT list: how many places, then their numbers
+.DEFINE ListIdx  $D8D9   ; N_PLACE bytes (50: $D8D9-$D90A)
+.DEFINE ListPages $D90B  ; how many pages
+.DEFINE PageAt   $D90C   ; where each page starts in ListIdx (20 bytes: $D90C-$D91F)
+.DEFINE MenuBuf  $DEB4   ; what the player menu covers: 9 x 15 tiles = 270 bytes ($DEB4-$DFC1), behind
+                         ; the OPTIONS window's buffer
+.DEFINE MENU_ROWS 13     ; 6 entries
+.DEFINE MENU_ROWS_FLY 15 ; with FLY
 .DEFINE MENU_W    9      ; tiles: the frame and 7 letters ("OPTIONS")
-.DEFINE OptRow   $DFB0   ; the OPTIONS cursor's row on the page (OPT_PAGE = the PAGE row)
-.DEFINE OptBlink $DFB1   ; its blink counter
-.DEFINE RowBuf   $DFB2   ; one OPTIONS window row being built (52 bytes, $DFB2-$DFE5)
-.DEFINE RandomBattle $DFE6 ; 1 while a random battle is set up (EXPERIENCE / MESETA apply), else 0
-.DEFINE HalfExp  $DFE7   ; X0.5: the half (0 / 1) carried to the next reward
-.DEFINE HalfMeseta $DFE8
-.DEFINE PageEnd  $DFE9   ; while a page is drawn: the first option after it
-.DEFINE OptPage  $DFEA   ; the page shown (0 ...)
-.DEFINE DiagTurn $DFEB   ; DIAGONAL WALKING: flips at every step with two directions held
-.DEFINE DiagSide $DFEC   ; 1 = this step goes sideways (the pad's up / down are dropped)
-                         ; $DFA4-$DFAF, $DFED-$DFFB: free
+.DEFINE OptRow   $DFC2   ; the window cursor's row on the page (OPT_PAGE = the PAGE row)
+.DEFINE OptBlink $DFC3   ; its blink counter
+.DEFINE RandomBattle $DFC4 ; 1 while a random battle is set up (EXPERIENCE / MESETA apply), else 0
+.DEFINE HalfExp  $DFC5   ; X0.5: the half (0 / 1) carried to the next reward
+.DEFINE HalfMeseta $DFC6
+.DEFINE PageEnd  $DFC7   ; while a page is drawn: the first option after it
+.DEFINE OptPage  $DFC8   ; the page shown (0 ...)
+.DEFINE DiagTurn $DFC9   ; DIAGONAL WALKING: flips at every step with two directions held
+.DEFINE DiagSide $DFCA   ; 1 = this step goes sideways (the pad's up / down are dropped)
+.DEFINE MenuShown $DFCB  ; the height of the player menu on screen (MENU_ROWS / MENU_ROWS_FLY)
+.DEFINE WarpPlace $DFCC  ; TELEPORT: the chosen place
+.DEFINE WarpRec  $DFCD   ; its (map, y, x) for LABEL_787B ($DFCD-$DFCF)
+                         ; $DFD0-$DFFB: free
 ; Borrowed while the OPTIONS window is open: the buffers of the windows the other menu entries open
 ; (magic $DB74, items $DC04, character choice $DDA8, and from $DE14 the party / save windows), all closed
 ; again by then.
@@ -181,6 +204,11 @@ SLOT 2 $8000 $4000
 .DEFINE FAR_FACE     13              ; DIAGONAL WALKING: the leader's facing
 .DEFINE FAR_FONT     14              ; FONT: the text screens load their letters
 .DEFINE FAR_DOOR     15              ; AUTO UNLOCK DOORS: a button in a dungeon
+.DEFINE MENU_FLY     16              ; the FLY entry
+.DEFINE FAR_WARP     17              ; TELEPORT: the jump, as the menu closes
+.DEFINE FAR_SEEN_MAP 18              ; TELEPORT: mark the town the party is in
+.DEFINE FAR_SEEN_DNG 19              ; TELEPORT: mark the dungeon the party enters
+.DEFINE FAR_COUNT    20              ; TELEPORT: how many entries the player menu has
 .DEFINE LoadTiles    $03FA           ; LABEL_3FA: packed tiles HL -> VRAM DE
 .DEFINE GameFont     $BAD8           ; the game's font, bank 16
 .DEFINE FONT_TILES   44
@@ -223,11 +251,11 @@ MAP "-" = $EA
 .INCLUDE "moved.inc"
 
 .IFDEF HAS_FONT
-.DEFINE N_OPT     15                      ; options (PageStart: which page has which)
+.DEFINE N_OPT     16                      ; options (PageStart: which page has which)
 .ELSE
-.DEFINE N_OPT     14
+.DEFINE N_OPT     15
 .ENDIF
-.DEFINE OPT_FONT  14                      ; FONT's number in OptionTable
+.DEFINE OPT_FONT  15                      ; FONT's number in OptionTable
 
 ; =================================================================================================
 ; Hooks in the game's code (each the same length as what it replaces)
@@ -241,9 +269,11 @@ MAP "-" = $EA
 .ENDS
 
 ; --- player menu: six entries, the sixth (OPTN) through our table ---------------------------------
-.ORGA $1BFB                          ; LABEL_1BEE: ld a,$04 ; ld (Option_total_num),a
+.ORGA $1BFA                          ; LABEL_1BEE: ld a,$04 ; ld (Option_total_num),a
 .SECTION "hook_menu_count" OVERWRITE
-    .DB 5
+    call Stub_MenuCount
+    nop
+    nop
 .ENDS
 .ORGA $1C08                          ; ld hl,PlayerMenu_OptionTbl ; call GetPtrAndJump
 .SECTION "hook_menu_table" OVERWRITE
@@ -264,6 +294,21 @@ MAP "-" = $EA
 .SECTION "hook_menu_close" OVERWRITE
     ld a, MENU_CLOSE
     jp Stub_Far
+.ENDS
+
+; --- TELEPORT: the jump, and the two places where a visit is noted -----------------------------
+.BANK 0 SLOT 0
+.ORGA $1C79                          ; the end of Fly: jp LABEL_787B (HL = the last church's record)
+.SECTION "hook_warp" OVERWRITE
+    jp Stub_Warp
+.ENDS
+.ORGA $0B14                          ; GameMode_Map, each frame: call LABEL_576A
+.SECTION "hook_seen_map" OVERWRITE
+    call Stub_SeenMap
+.ENDS
+.ORGA $0F80                          ; GameMode_LoadDungeon: call LABEL_6DE2
+.SECTION "hook_seen_dungeon" OVERWRITE
+    call Stub_SeenDungeon
 .ENDS
 
 ; --- EXPERIENCE / MESETA: battle setup (LABEL_5FFE) stores the rewards ----------------------------
@@ -484,6 +529,38 @@ MAP "-" = $EA
 .ENDIF
 
 ; =================================================================================================
+; TELEPORT's stubs: in the padding of bank 0 between the rst $08 routine and the interrupt ($000F-$0037,
+; $FF in the original), as the freed room of bank 1 is full. The menu has its seventh entry only with the
+; option on; Far_Warp keeps HL unless our list chose a place; the two Seen stubs run the routine they
+; replaced after marking.
+.BANK 0 SLOT 0
+.ORGA $000F
+.SECTION "stub_teleport" OVERWRITE
+Stub_Fly:
+    ld a, MENU_FLY
+    jp Stub_Far
+
+Stub_MenuCount:                      ; for ld a,$05 ; ld (Option_total_num),a
+    ld a, FAR_COUNT
+    jp Stub_Far
+
+Stub_Warp:                           ; for the end of Fly: jp LandOnRecord
+    ld a, FAR_WARP
+    call Stub_Far
+    jp LandOnRecord
+
+Stub_SeenMap:
+    ld a, FAR_SEEN_MAP
+    call Stub_Far
+    jp MapFrame
+
+Stub_SeenDungeon:
+    ld a, FAR_SEEN_DNG
+    call Stub_Far
+    jp DungeonSetup
+.ENDS
+
+; =================================================================================================
 ; Stubs in the freed room of bank 1 (fixed: they run whatever bank slot 2 holds)
 ; =================================================================================================
 .BANK 1 SLOT 1
@@ -500,13 +577,13 @@ Stub_LoadNameEntry:
 .ENDS
 
 ; the player menu's entries (the game's table at $1C97 has five). At a fixed address: the PC build's
-; game.toml lists it ([jump_tables] $4034, 6 entries); the last word is kept for a seventh entry.
+; game.toml lists it ([jump_tables] $4034, 7 entries).
 .ORGA $4034
 .SECTION "player_menu_table" FORCE
 PlayerMenuTable:
     .DW PlayerMenu_Stats, PlayerMenu_Magic, PlayerMenu_Item, PlayerMenu_Search, PlayerMenu_Save
     .DW Stub_Options
-    .DW $FFFF
+    .DW Stub_Fly
 .ENDS
 
 ; A routine in bank 32: A = MENU_* / FAR_* -> Far_Call. Returns the routine's A and flags; BC kept.
@@ -860,6 +937,16 @@ Stub_Pay:
 ; --- A = MENU_* / FAR_* (from Stub_Far, bank 32 in slot 2) ----------------------------------------
 .SECTION "far_menu" FREE
 Far_Call:
+    cp FAR_SEEN_MAP
+    jp z, Far_SeenMap
+    cp FAR_SEEN_DNG
+    jp z, Far_SeenDungeon
+    cp MENU_FLY
+    jp z, FlyMenu
+    cp FAR_WARP
+    jp z, Far_Warp
+    cp FAR_COUNT
+    jp z, Far_MenuCount
     cp FAR_RUN
     jp z, Far_RunAway
     cp FAR_CHEST
@@ -888,23 +975,65 @@ Far_Call:
     cp FAR_FONT
     jp z, Far_Font
 .ENDIF
-    ld de, $7842                     ; the window: row 1, column 1, MENU_W x MENU_ROWS tiles
-    ld bc, MENU_ROWS << 8 | (MENU_W * 2)
     cp MENU_CLOSE
     jr z, @close
     cp MENU_REDRAW
     jr z, @redraw
-    ld hl, MenuBuf                   ; open: one row per frame, as the game's windows
-    call CopyFromVram
-    ld hl, MenuPicture
+    call MenuHeight                  ; open: B = rows, HL = picture
+    ld a, b
+    ld (MenuShown), a
+    push hl
+    call SaveUnderMenu               ; one row per frame, as the game's windows
+    pop hl
+    ld de, $7842
     call CopyToVramAnimated
     ret
 @redraw:
-    ld hl, MenuPicture
+    call MenuHeight
+    ld a, (MenuShown)
+    cp b
+    jr z, +
+    push bc                          ; TELEPORT was switched: put the old background back, save the
+    push hl                          ; new size
+    ld b, a
+    ld c, MENU_W * 2
+    ld hl, MenuBuf
+    ld de, $7842
+    call CopyToVramNow
+    pop hl
+    pop bc
+    ld a, b
+    ld (MenuShown), a
+    push bc
+    push hl
+    call SaveUnderMenu
+    pop hl
+    pop bc
++   ld de, $7842
     jp CopyToVramNow
 @close:
+    ld a, (MenuShown)
+    ld b, a
+    ld c, MENU_W * 2
     ld hl, MenuBuf
+    ld de, $7842
     call CopyToVramAnimated
+    ret
+
+MenuHeight:                          ; B = the menu's rows, C = its bytes per row, HL = its picture
+    ld bc, MENU_ROWS << 8 | (MENU_W * 2)
+    ld hl, MenuPicture
+    ld a, (OptByte5)
+    and $03
+    ret z
+    ld b, MENU_ROWS_FLY
+    ld hl, MenuPictureFly
+    ret
+
+SaveUnderMenu:                       ; B rows of C bytes under the menu -> MenuBuf
+    ld de, $7842                     ; row 1, column 1
+    ld hl, MenuBuf
+    call CopyFromVram
     ret
 
 ; (CopyToVramAnimated starts with push bc: a `ld bc,n ; jp` to it would look to the PC recompiler like
@@ -1429,6 +1558,7 @@ OptionTable:                         ; page 1: multipliers
     OPTION TxtWalk,    OptByte2, 0, $03, 3, ValWalk
     OPTION TxtBattles, OptByte0, 6, $03, 4, ValBattles
     OPTION TxtRun,     OptByte2, 2, $01, 2, ValRun
+    OPTION TxtTeleport, OptByte5, 0, $03, 3, ValTeleport, 8
                                      ; page 3: helpers
     OPTION TxtLife,    OptByte2, 4, $01, 2, ValNoYes
     OPTION TxtMagic,   OptByte2, 5, $01, 2, ValNoYes
@@ -1442,7 +1572,7 @@ OptionTable:                         ; page 1: multipliers
     OPTION TxtFont,    OptByte4, 0, $03, 3, ValFont, 8
 .ENDIF
 
-PageStart:  .DB 0, 4, 7, 10, N_OPT   ; the first option of each page, and the end of the last one
+PageStart:  .DB 0, 4, 8, 11, N_OPT   ; the first option of each page, and the end of the last one
 PageTitle:  .DW TxtMult, TxtTravel, TxtHelp, TxtExtras
 TxtMult:    .DB 13                  ; in the top frame: length, text
             .ASC " MULTIPLIERS "
@@ -1452,6 +1582,16 @@ TxtHelp:    .DB 9
             .ASC " HELPERS "
 TxtExtras:  .DB 8
             .ASC " EXTRAS "
+TxtPalma:   .DB 7
+            .ASC " PALMA "
+TxtMotavia: .DB 9
+            .ASC " MOTAVIA "
+TxtDezoris: .DB 9
+            .ASC " DEZORIS "
+TxtFly:     .DB 10
+            .ASC " TELEPORT "
+PlanetTitle: .DW TxtPalma, TxtMotavia, TxtDezoris
+TxtNone:    .ASC "NO PLACES VISITED YET"
 
 TxtExp:     .ASC "EXPERIENCE        "
 TxtMoney:   .ASC "MONEY             "
@@ -1468,9 +1608,10 @@ TxtFixes:   .ASC "BUG FIXES         "
 TxtDiag:    .ASC "DIAGONAL WALKING  "
 TxtHover:   .ASC "HOVERCRAFT ON LAND"
 TxtFont:    .ASC "FONT              "
+TxtTeleport: .ASC "TELEPORT          "
+ValTeleport: .ASC "     OFF", " VISITED", "     ALL"
 ValFont:    .ASC " DEFAULT", "PRISTINE", " POLARIS"
 TxtPage:    .ASC "PAGE"                  ; the last row: < PAGE >
-TxtOf:      .ASC " 1 OF 4 "              ; in the bottom frame; the 1 is replaced
 
 ; the original first, then upward, the values below it last: Right goes up, Left goes down, and the
 ; list wraps round, so the original sits between the two directions
@@ -1601,30 +1742,17 @@ OptionsMenu:
 ; the whole window (DE = its VRAM address): the top frame with the page's title, the page's options
 ; with blank rows between them, the PAGE row, the bottom frame; one row per frame
 DrawPage:
-    ld a, FRAME_TL
-    ld b, FRAME_H
-    ld c, FRAME_TR
-    ld l, FRAME_ATTR_TOP
-    call BuildFrameRow
-    push de
     ld a, (OptPage)
     add a, a
-    ld e, a
-    ld d, 0
+    ld c, a
+    ld b, 0
     ld hl, PageTitle
-    add hl, de
-    ld e, (hl)
+    add hl, bc
+    ld a, (hl)
     inc hl
-    ld d, (hl)                       ; DE = the title
-    ld a, (de)
-    ld b, a
-    inc de
-    ld hl, RowBuf + 2 * 2            ; after the corner and one piece of frame
-    call PutText
-    pop de
-    call DrawRow
-    call BuildBlankRow
-    call DrawRow
+    ld h, (hl)
+    ld l, a
+    call TopRows
     call PageCount
     ld b, a
     call SelPage                     ; A = the page's first option
@@ -1663,11 +1791,20 @@ DrawPage:
     djnz @row
 .ENDIF
 @pageRow:
+    ld a, (OptPage)
+    inc a
+    ld b, a
+    ld c, N_PAGE
+
+; the rows below a page's entries: two blank rows, "< PAGE >" (the arrows are the cursor, the left one
+; mirrored), a blank row and the bottom frame with " B OF C " (DE = the VRAM row)
+BottomRows:
+    push bc
     call BuildBlankRow
     call DrawRow
     call BuildBlankRow
     call DrawRow
-    call BuildBlankRow               ; "< PAGE >": the arrows are the cursor, the left one mirrored
+    call BuildBlankRow
     push de
     ld de, TxtPage
     ld hl, RowBuf + (OPT_MID + 2) * 2
@@ -1690,17 +1827,70 @@ DrawPage:
     ld c, FRAME_BR
     ld l, FRAME_ATTR_BOTTOM
     call BuildFrameRow
+    pop bc
     push de
-    ld de, TxtOf                     ; " n OF 4 " in the bottom frame
-    ld hl, RowBuf + OPT_MID * 2
-    ld b, 8
+    ld hl, RowBuf + (OPT_MID - 1) * 2
+    ld a, $C0
+    call PutChar
+    ld a, b
+    call PutNumber
+    ld a, $C0
+    call PutChar
+    ld a, $D9                        ; O
+    call PutChar
+    ld a, $D0                        ; F
+    call PutChar
+    ld a, $C0
+    call PutChar
+    ld a, c
+    call PutNumber
+    ld a, $C0
+    call PutChar
+    pop de
+    jp DrawRow
+
+PutChar:                             ; tile A at HL, attribute $10
+    ld (hl), a
+    inc hl
+    ld (hl), $10
+    inc hl
+    ret
+
+PutNumber:                           ; A (0-99) at HL, one or two digits
+    cp 10
+    jr c, ++
+    ld d, $C0                        ; "0" - 1
+-   inc d
+    sub 10
+    jr nc, -
+    add a, 10
+    push af
+    ld a, d
+    add a, 0
+    call PutChar
+    pop af
+++  add a, $C1                       ; "0"
+    jp PutChar
+
+; DE = the window's first row, HL = the title (length, text): the top frame and the blank row under it
+TopRows:
+    push hl
+    ld a, FRAME_TL
+    ld b, FRAME_H
+    ld c, FRAME_TR
+    ld l, FRAME_ATTR_TOP
+    call BuildFrameRow
+    pop hl
+    push de
+    ld b, (hl)
+    inc hl
+    ex de, hl
+    ld hl, RowBuf + 2 * 2            ; after the corner and one piece of frame
     call PutText
-    ld a, (OptPage)
-    add a, $C2                       ; the digit: "1" is tile $C2
-    ld (RowBuf + (OPT_MID + 1) * 2), a
     pop de
     call DrawRow
-    ret
+    call BuildBlankRow
+    jp DrawRow
 
 ; A = the first option of the page shown
 SelPage:
@@ -1970,4 +2160,502 @@ PutCursorTile:                       ; tile A at the left frame of the cursor's 
     out ($BE), a
     ei
     ret
+.ENDS
+
+; --- TELEPORT --------------------------------------------------------------------------------------
+; The list: the OPTIONS window's layout with 5 places a page under the planet's name; up / down move
+; (past the last row: the next page), left / right turn the page, button 2 goes there, button 1 closes.
+; Places: N_PLACE records of PLACE_SIZE bytes (moved.inc), in planet order.
+.DEFINE PLACE_SIZE 27                ; planet, map, y, x, floor, cell, facing, 20 name tiles
+
+.SECTION "teleport_menu" FREE
+FlyMenu:
+    ld hl, OptBuf
+    ld de, OPT_VRAM
+    ld bc, OPT_ROWS << 8 | (OPT_W * 2)
+    call CopyFromVram
+    call BuildList
+    xor a
+    ld (OptRow), a
+    ld (OptPage), a
+    ld (OptBlink), a
+    ld de, OPT_VRAM
+    call DrawList
+
+@loop:
+    ld a, $08
+    call WaitForVInt
+    ld a, (ListLen)
+    or a
+    call nz, DrawCursor
+    ld a, (Ctrl_1_pressed)
+    bit 4, a                         ; button 1: close
+    jp nz, @close
+    ld c, a
+    ld a, (ListLen)
+    or a
+    jp z, @loop
+    ld a, c
+    and $2F
+    jp z, @loop
+    bit 5, c                         ; button 2: go
+    jr nz, @go
+    bit 2, c
+    jr nz, @left
+    bit 3, c
+    jr nz, @right
+    ld a, FRAME_L
+    call PutCursorTile
+    call ListCount
+    ld b, a                          ; B = places on this page
+    ld a, (OptRow)
+    bit 0, c
+    jr z, @down
+    or a
+    jr z, @upPage
+    dec a
+    jr @move
+@down:
+    inc a
+    cp b
+    jr c, @move
+    call NextPage                    ; past the last row: the next page's first
+    xor a
+    ld (OptRow), a
+    jr @draw
+@upPage:
+    call PrevPage
+    call ListCount
+    dec a
+    ld (OptRow), a
+    jr @draw
+@move:
+    ld (OptRow), a
+    xor a
+    ld (OptBlink), a
+    jp @loop
+@left:
+    call PrevPage
+    jr +
+@right:
+    call NextPage
++   xor a
+    ld (OptRow), a
+@draw:
+    ld de, OPT_VRAM
+    call DrawList
+    xor a
+    ld (OptBlink), a
+    jp @loop
+@go:
+    call ListEntry                   ; A = the place under the cursor
+    ld (WarpPlace), a
+    ld a, 9                          ; the menu closes and takes the Fly path (Stub_Warp)
+    ld ($C2D8), a
+@close:
+    ld a, (ListLen)
+    or a
+    jr z, +
+    ld a, FRAME_L
+    call PutCursorTile
++   ld hl, OptBuf
+    ld de, OPT_VRAM
+    ld bc, OPT_ROWS << 8 | (OPT_W * 2)
+    call CopyToVramAnimated
+    ret
+
+NextPage:
+    ld a, (ListPages)
+    ld b, a
+    ld a, (OptPage)
+    inc a
+    cp b
+    jr c, +
+    xor a
++   ld (OptPage), a
+    ret
+
+PrevPage:
+    ld a, (OptPage)
+    or a
+    jr nz, +
+    ld a, (ListPages)
++   dec a
+    ld (OptPage), a
+    ret
+
+; the list of places to show (VISITED: those with their bit set) and where its pages start
+BuildList:
+    xor a
+    ld (ListLen), a
+    ld (ListPages), a
+    ld c, 0                          ; C = place number
+    ld d, $FF                        ; D = the planet of the page being filled
+    ld e, 0                          ; E = places on it
+@next:
+    ld a, (OptByte5)
+    and $03
+    cp TP_ALL
+    jr z, +
+    ld a, c
+    call VisitedBit                  ; HL, B = the bit's byte and mask
+    ld a, (hl)
+    and b
+    jr z, @skip
++   ld a, c
+    call PlaceAddress
+    ld a, (hl)                       ; its planet
+    cp d
+    jr nz, @newPage
+    ld a, e
+    cp OPT_PAGE
+    jr c, @add
+@newPage:
+    ld a, (hl)
+    ld d, a
+    ld e, 0
+    ld a, (ListPages)
+    ld l, a
+    ld h, 0
+    push de
+    ld de, PageAt
+    add hl, de
+    pop de
+    inc a
+    ld (ListPages), a
+    ld a, (ListLen)
+    ld (hl), a
+@add:
+    inc e
+    ld a, (ListLen)
+    ld l, a
+    ld h, 0
+    push de
+    ld de, ListIdx
+    add hl, de
+    pop de
+    ld (hl), c
+    inc a
+    ld (ListLen), a
+@skip:
+    inc c
+    ld a, c
+    cp N_PLACE
+    jr c, @next
+    ret
+
+; A = places on the page shown (OptPage)
+ListCount:
+    push hl
+    push de
+    ld a, (OptPage)
+    ld e, a
+    ld d, 0
+    ld hl, PageAt
+    add hl, de
+    ld e, (hl)                       ; E = its first
+    inc a
+    ld d, a
+    ld a, (ListPages)
+    cp d
+    jr z, @last
+    inc hl
+    ld a, (hl)
+    jr +
+@last:
+    ld a, (ListLen)
++   sub e
+    pop de
+    pop hl
+    ret
+
+; A = the place in row OptRow of the page shown
+ListEntry:
+    ld a, (OptRow)
+    push hl
+    push de
+    ld d, a
+    ld a, (OptPage)
+    ld l, a
+    ld h, 0
+    ld a, d
+    ld de, PageAt
+    add hl, de
+    add a, (hl)
+    ld l, a
+    ld h, 0
+    ld de, ListIdx
+    add hl, de
+    ld a, (hl)
+    pop de
+    pop hl
+    ret
+
+; HL = the record of place A
+PlaceAddress:
+    push de
+    ld e, a
+    ld d, 0
+    ld h, d
+    ld l, e
+    add hl, hl
+    add hl, de                       ; x 3
+    ld d, h
+    ld e, l
+    add hl, hl
+    add hl, hl
+    add hl, hl                       ; x 24
+    add hl, de                       ; x 27
+    ld de, Places
+    add hl, de
+    pop de
+    ret
+
+; HL = the byte of place A's visited bit, B = its mask; changes A
+VisitedBit:
+    push de
+    ld e, a
+    and $07
+    ld b, a
+    ld a, e
+    rrca
+    rrca
+    rrca
+    and $1F
+    ld e, a
+    ld d, 0
+    ld hl, Visited
+    add hl, de
+    ld a, 1
+    inc b
+    jr +
+-   rlca
++   djnz -
+    ld b, a
+    pop de
+    ret
+
+MarkVisited:                         ; place A
+    call VisitedBit
+    ld a, (hl)
+    or b
+    ld (hl), a
+    ret
+
+; the window (DE = its VRAM address): the top frame with the planet, the page's places with blank rows
+; between them, "< PAGE >", the page number in the bottom frame; one row per frame
+DrawList:
+    ld hl, TxtFly                    ; an empty list: " TELEPORT "
+    ld a, (ListLen)
+    or a
+    jr z, @title
+    ld a, (OptRow)                   ; else the planet of the page's first place
+    push af
+    xor a
+    ld (OptRow), a
+    call ListEntry
+    call PlaceAddress
+    ld a, (hl)
+    add a, a
+    ld c, a
+    ld b, 0
+    ld hl, PlanetTitle
+    add hl, bc
+    ld a, (hl)
+    inc hl
+    ld h, (hl)
+    ld l, a
+    pop af
+    ld (OptRow), a
+@title:
+    call TopRows                     ; HL = the title
+    ld c, 0                          ; C = the row on the page
+@row:
+    push bc
+    push de
+    ld a, (ListLen)
+    or a
+    jr z, @empty
+    call ListCount
+    ld b, a
+    ld a, c
+    cp b
+    jr nc, @blank
+    call BuildBlankRow
+    ld a, (OptRow)
+    push af
+    ld a, c
+    ld (OptRow), a
+    call ListEntry
+    call PlaceAddress
+    ld bc, 7
+    add hl, bc
+    ex de, hl                        ; DE = the name
+    pop af
+    ld (OptRow), a
+    ld hl, RowBuf + 2                ; after the frame
+    ld b, 20
+    call PutText
+    jr @drawn
+@empty:
+    ld a, c
+    or a
+    jr nz, @blank
+    call BuildBlankRow
+    ld de, TxtNone
+    ld hl, RowBuf + 2 * 2
+    ld b, 21
+    call PutText
+    jr @drawn
+@blank:
+    call BuildBlankRow
+@drawn:
+    pop de
+    call DrawRow
+    pop bc
+    inc c
+    ld a, c
+    cp OPT_PAGE
+    jr z, @done
+    push bc
+    call BuildBlankRow
+    call DrawRow
+    pop bc
+    jr @row
+@done:
+    ld a, (OptPage)                  ; "n OF m", both up to two digits
+    inc a
+    ld b, a
+    ld a, (ListPages)
+    ld c, a
+    or a
+    jr nz, +
+    ld b, 0
++   jp BottomRows
+.ENDS
+
+; the jump (Stub_Warp, as the menu closes; the game has set GameMode_LoadMap). Returns HL = the record
+; LABEL_787B takes: (map, y, x) = a town's landing, or the spot outside a dungeon's entrance, where the
+; party comes out again. A dungeon also gets its floor, cell and facing, and GameMode_LoadDungeon.
+.SECTION "far_warp" FREE
+Far_Warp:
+    ld a, ($C2D8)                    ; 9 = our list (8 = the Fly spell: HL = the game's record)
+    cp 9
+    ret nz
+    ld a, (WarpPlace)
+    call PlaceAddress
+    inc hl                           ; map, y, x
+    ld de, WarpRec
+    ld bc, 3
+    ldir
+    ld a, (hl)                       ; floor ($FF = a town)
+    cp $FF
+    jr z, +
+    ld ($C30D), a
+    inc hl
+    ld a, (hl)
+    ld ($C30C), a
+    inc hl
+    ld a, (hl)
+    ld ($C30A), a
+    ld a, $0A
+    ld (GameMode), a
++   ld hl, WarpRec
+    ret
+.ENDS
+
+Far_MenuCount:
+    ld a, (OptByte5)
+    and $03
+    ld a, 5
+    jr z, +
+    inc a
++   ld (OptionTotal), a
+    ret
+
+; visits: the town around the party (each frame on a map: $C308 = the tile set, 4 and up = a town map;
+; the party's screen from the camera) and the dungeon it enters ($C30D floor, $C30C cell)
+.SECTION "far_seen" FREE
+Far_SeenMap:
+    ld a, ($C308)
+    cp 4
+    ret c                            ; a planet
+    ld c, a                          ; C = the tile set
+    ld hl, ($C301)                   ; camera x: the party is 128 pixels right of it
+    ld de, $0080
+    add hl, de
+    ld a, h
+    and $07
+    ld d, a                          ; D = screen column
+    ld a, ($C305)                    ; camera y: 192 lines a screen (the low byte skips $C0-$FF)
+    ld e, a
+    ld a, ($C306)
+    ld b, a
+    ld a, e
+    add a, $60
+    jr c, +
+    cp $C0
+    jr c, ++
++   inc b
+++  ld a, b
+    and $07
+    ld e, a                          ; E = screen row
+    ld hl, PlaceScreens
+@next:
+    ld a, (hl)
+    cp $FF
+    ret z
+    cp c
+    jr nz, @skip
+    push hl
+    inc hl
+    ld a, d
+    cp (hl)                          ; x0
+    jr c, @no
+    inc hl
+    ld a, e
+    cp (hl)                          ; y0
+    jr c, @no
+    inc hl
+    ld a, (hl)                       ; x1
+    cp d
+    jr c, @no
+    inc hl
+    ld a, (hl)                       ; y1
+    cp e
+    jr c, @no
+    inc hl
+    ld a, (hl)
+    pop hl
+    jp MarkVisited
+@no:
+    pop hl
+@skip:
+    push de
+    ld de, 6
+    add hl, de
+    pop de
+    jr @next
+
+Far_SeenDungeon:
+    ld a, ($C30D)
+    ld d, a
+    ld a, ($C30C)
+    ld e, a
+    ld hl, PlaceEntrances
+-   ld a, (hl)
+    cp $FF
+    ret z
+    inc hl
+    ld b, (hl)
+    inc hl
+    ld c, (hl)
+    inc hl
+    cp d
+    jr nz, -
+    ld a, b
+    cp e
+    jr nz, -
+    ld a, c
+    jp MarkVisited
 .ENDS
