@@ -204,7 +204,7 @@ stubs in bank 1 `$7B33-$7BFF` (the `$00` padding before the header).
   `$9F00` + check byte (GAME xor `$A5`). New Game (`$2463`) takes it; a loaded save (`$1601`) with 0 takes it too.
   NORMAL: the pause screen is the game's own. Saves of the original game load, and ours load in it.
 - **Title picture** (`$14C3`): "(C) PLUS 2026" in name-table shadow row 23, columns 21-30, under "(C) SEGA
-  1991": 8 tiles at 256+`$40` in BG color 1 (black on the silhouette, gold once the picture has its colors).
+  1991": 8 tiles at 256+`$A0` (no title phase uses them; the logo has `$140`-`$17D`) in BG color 1 (black on the silhouette, gold once the picture has its colors).
 - **Title menu** (`$1509-$1570` replaced, state 0): NEW GAME / LOAD DATA / OPTIONS; the box `$0877`, the shadow
   copy `$0914` / `$20F5`, fades `$0B53` / `$0AA4`. The BG palette is black there: the window's colors are the
   sprite palette (`$1DEB`), needed again before a fade in. Menu font: A = tile `$D0`, "?" = `$ED`.
