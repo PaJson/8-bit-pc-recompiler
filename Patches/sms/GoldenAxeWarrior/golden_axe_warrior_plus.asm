@@ -90,7 +90,9 @@
 .DEFINE OwnColour   $0982        ; the title menu's cursor (name table word)
 .DEFINE Inside      $18FF        ; an empty cell inside a box
 .DEFINE Outside     $01FA        ; an empty cell of the black screen
-.DEFINE TagTile     $A0          ; 256 + $A0 ..: 8 tiles no phase of the title uses (the logo has $140-$17D)
+; 256 + $C0 = VRAM $3800, name table rows 0-3: the title shows rows 4-27 (scroll 32), so they are free.
+; Every ordinary tile is used by one of the title's phases (the silhouette's cape has $1A0-$1A7).
+.DEFINE TagTile     $C0
 
 ; the pause box: the game has loaded its font at tiles $D0-$FF (A = $D0, '-' = $FE, space = $FF)
 .DEFINE T_SPACE     $FF

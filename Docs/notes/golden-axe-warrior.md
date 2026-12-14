@@ -221,7 +221,9 @@ drops those rows.
   so a step is still 8 pixels and the hero stays on the grid doors need. X4 is about 2.5 times as fast (the
   rounding).
 - **Title picture** (`$14C3`): "(C) PLUS 2026" in name-table shadow row 23, columns 21-30, under "(C) SEGA
-  1991": 8 tiles at 256+`$A0` (no title phase uses them; the logo has `$140`-`$17D`) in the line's own lettering,
+  1991": 8 tiles at 256+`$C0` = VRAM `$3800`, name table rows 0-3, which the title never shows (scroll 32). The
+  title uses every ordinary tile in one phase or another (the silhouette's cape animation has `$1A0`-`$1A7`, the
+  logo `$10C`-`$168`). In the line's own lettering,
   BG color 8 (black on the silhouette, yellow once the picture has its colors); pixel row 0 empty.
 - **Title menu** (`$1509-$1570` replaced, state 0): NEW GAME / LOAD DATA / OPTIONS; the box `$0877`, the shadow
   copy `$0914` / `$20F5`, fades `$0B53` / `$0AA4` (the fade changes BC). The choice goes to `$C0A0` (0 new, 1
