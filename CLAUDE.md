@@ -125,10 +125,8 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
   asks SET DEFAULTS? (GV, PS, MW). All are 512 KB or more: room for in-ROM maps.
 - With every option off a patched game should look and play as released (user, 2026-12-14).
 - Next, in this order:
-  1. Fix a PS Plus window leftover: after some STATS / equipment sequences (seen with random input on map
-     1) a block of an old window stays on screen; the original game does not do this.
-  2. Maybe the same start screen (NORMAL / PLUS, `(C) PLUS` line, SET DEFAULTS row) for GV / MW / GAW Plus: ask.
-  3. PS Plus start-screen PSG / FM (FM: our own patcher ships with the .bps; US ROM plus optionally the
+  1. Maybe the same start screen (NORMAL / PLUS, `(C) PLUS` line, SET DEFAULTS row) for GV / MW / GAW Plus: ask.
+  2. PS Plus start-screen PSG / FM (FM: our own patcher ships with the .bps; US ROM plus optionally the
      Japanese one), maybe a sound test; PS "add item" (ROM and PC).
   - PS item stacking: the user is undecided; do not build it without a yes.
   - MW AUTO BATTLE: only if enemy weaknesses make it possible to pick the right character.
