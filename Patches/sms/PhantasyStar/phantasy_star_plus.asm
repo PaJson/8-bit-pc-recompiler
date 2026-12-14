@@ -160,9 +160,9 @@ SLOT 2 $8000 $4000
 ; buffer (ours is larger and elsewhere), so it is free while the menu is open.
 .DEFINE RowBuf   $D8A4   ; one window row being built (52 bytes, $D8A4-$D8D7)
 .DEFINE ListLen  $D8D8   ; TELEPORT list: how many places, then their numbers
-.DEFINE ListIdx  $D8D9   ; N_PLACE bytes (50: $D8D9-$D90A)
-.DEFINE ListPages $D90B  ; how many pages
-.DEFINE PageAt   $D90C   ; where each page starts in ListIdx (20 bytes: $D90C-$D91F)
+.DEFINE ListIdx  $D8D9   ; N_PLACE bytes (room for 56, one per visited bit: $D8D9-$D910)
+.DEFINE ListPages $D911  ; how many pages
+.DEFINE PageAt   $D912   ; where each page starts in ListIdx (20 bytes: $D912-$D925)
 .DEFINE MenuBuf  $DEB4   ; what the player menu covers: 9 x 15 tiles = 270 bytes ($DEB4-$DFC1), behind
                          ; the OPTIONS window's buffer
 .DEFINE MENU_ROWS 13     ; 6 entries
@@ -1588,9 +1588,11 @@ TxtMotavia: .DB 9
             .ASC " MOTAVIA "
 TxtDezoris: .DB 9
             .ASC " DEZORIS "
+TxtSpecial: .DB 9
+            .ASC " SPECIAL "
 TxtFly:     .DB 10
             .ASC " TELEPORT "
-PlanetTitle: .DW TxtPalma, TxtMotavia, TxtDezoris
+PlanetTitle: .DW TxtPalma, TxtMotavia, TxtDezoris, TxtSpecial
 TxtNone:    .ASC "NO PLACES VISITED YET"
 
 TxtExp:     .ASC "EXPERIENCE        "

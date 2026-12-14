@@ -47,8 +47,9 @@ a page: Up / Down moves (past the last row: the next page), Left / Right turns t
 button 1 closes. It needs no spell, MP or item and also works inside a dungeon. You arrive at the town, or
 inside the dungeon's entrance; walking back out puts you in front of it. VISITED lists the places this save has
 been to (noted from now on, whether the option is on or not: an original save starts with an empty list). ALL
-lists all 50, also places the story has not opened yet, which can put the story out of order. The Fly spell is
-unchanged.
+lists all 50, also places the story has not opened yet, which can put the story out of order. On its last page,
+SPECIAL, ALL also has the Credits Dungeon, the one walked through during the ending: it was never meant to be
+played, so the usual spell and item are your way out, with nothing added to it. The Fly spell is unchanged.
 
 FONT: a change shows at once. The title screen and the name-entry screen keep the game's letters. The row is there only when the font file
 was at hand at build time: `Fonts/zx-origins/pristine/Pristine Bold.ch8`, your own download from

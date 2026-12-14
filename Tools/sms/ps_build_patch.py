@@ -212,7 +212,7 @@ def menu_inc(src):
 # entrances a dungeon has (Common/sms/PhantasyStar/ps_fly.c) and the town screens (ps_worldmap.c). The
 # positions are read from the user's ROM. The order is the list's order and the visited bit of each place
 # (saved in the game's save slots): never reorder, only append.
-PLANETS = ('PALMA', 'MOTAVIA', 'DEZORIS')
+PLANETS = ('PALMA', 'MOTAVIA', 'DEZORIS', 'SPECIAL')
 TOWNS = {   # name: (planet, map)
     'Abion': (0, 10), 'Bortevo': (0, 11), 'Camineet': (0, 4), 'Drasgow': (0, 12), 'Eppi': (0, 8),
     'Gothic': (0, 7), 'Loar': (0, 9), 'Palma Spaceport': (0, 5), 'Parolit': (0, 6), 'Scion': (0, 13),
@@ -240,6 +240,8 @@ DUNGEONS = {   # name: (planet, [(floor, cell), ...]); the first one is where TE
 # count as a visit)
 SCRIPTED = {'Roadpass Jail': (0x15, 0x9C, 1, 'Camineet', []),
             'Governors Palace': (0x21, 0xE6, 0, 'Paseo', [(0x22, 0xE6)])}
+# listed with ALL only, under SPECIAL: no visit is ever noted for them: (name, floor, cell, facing, return town)
+SPECIAL = [('Credits Dungeon', 0x3C, 0xF7, 0, 'Camineet')]
 TOWN_SCREENS = [   # (tile set, x0, y0, x1, y1, place): where the party stands on a town map
     (4, 1, 1, 2, 2, 'Palma Spaceport'), (4, 5, 1, 6, 2, 'Camineet'), (4, 1, 5, 2, 6, 'Parolit'),
     (5, 1, 1, 2, 2, 'Gothic'), (5, 4, 1, 4, 2, 'Eppi'), (5, 6, 1, 6, 2, 'Loar'), (5, 1, 4, 2, 5, 'Abion'),
@@ -324,6 +326,8 @@ def teleport_places(src):
                 out.append((name, planet) + tuple(town_landing(src, town)) + (floor, cell, facing))
             else:
                 out.append((name, planet) + dungeon_record(src, name, *DUNGEONS[name][1][0]))
+    for name, floor, cell, facing, town in SPECIAL:      # appended: the order is the visited bit
+        out.append((name, PLANETS.index('SPECIAL')) + tuple(town_landing(src, town)) + (floor, cell, facing))
     return out
 
 

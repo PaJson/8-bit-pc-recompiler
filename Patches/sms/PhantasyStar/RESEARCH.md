@@ -118,7 +118,7 @@ The window routines save what a window covers with `LABEL_3AA6` (VRAM to RAM). A
 `$D700-$DE95`; `$DE96-$DFFB` is never used (no reference in the ROM, no write in the survey; `$DFFC-$DFFF`
 mirror the mapper registers). Ours: `$DEB4-$DFC1` the player menu's background (9 x 15 tiles; below it,
 `$DE96-$DEB3` belongs to the OPTIONS window's buffer), `$DFC2-$DFCF` the variables listed in the .asm, and
-`$D8A4-$D91F` (the player menu's own old buffer, free while the menu is open) for the window row being built
+`$D8A4-$D925` (the player menu's own old buffer, free while the menu is open) for the window row being built
 and the TELEPORT list.
 While the OPTIONS window is open it borrows `$DB74-$DEB3` for its background (16
 rows of 26 tiles; it must end before the player menu's buffer at `$DEB4`), the buffers of the windows the other entries open (magic
@@ -402,6 +402,9 @@ A seventh player-menu entry, `FLY`, shown with `$C4EF` bits 0-1 = 1 (VISITED) or
   spaceship's landing) and 33 dungeons (an entrance record; floor `$FF` = a town). The table's order is the
   list's order **and the visited bit**: never reorder, only append. The entrance lists run into each other up to
   one `$FF`: a record belongs to the list that starts closest before it.
+- **SPECIAL** (planet 3, listed with ALL only): record 50, the Credits Dungeon (floor `$3C` cell `$F7`, a
+  script-only floor of the ending; way out to Camineet). It has no `PlaceEntrances` row, so its bit is never set.
+  The list's RAM has room for 56 places, one per visited bit.
 - **The jump** is the Fly spell's own path: the list sets `$C2D8 = 9`, the menu closes (LABEL_1C15, any value
   from 8 up) and its last `jp LABEL_787B` (`$1C79`) goes through `Far_Warp`, which gives HL its own record.
   A dungeon also gets `$C30C` / `$C30D` / `$C30A` and game mode `$0A`. LABEL_787B pops one level, which is right
