@@ -257,7 +257,19 @@ def font_inc(src):
         out += ['    .DB ' + ','.join('$%02X' % v for v in data[i:i + 16]) for i in range(0, len(data), 16)]
         out.append('.ENDS')
     out += lower_inc(src, open(FONT_FILES[0], 'rb').read())
+    out += title_words_inc()
     return '\n'.join(out) + '\n'
+
+
+def title_words_inc():
+    """the start screen's START, CONTINUE and OPTIONS in the chosen letters, one 1-bit glyph per cell, for
+    FONT = PRISTINE, POLARIS and PRISTINE with LETTERS = SMALL (bank 33: the start screen's code is there)"""
+    out = bytearray()
+    for font, case in ((0, str.upper), (1, str.upper), (0, str.title)):
+        ch8 = open(FONT_FILES[font], 'rb').read()
+        for c in ''.join(case(w) for w in ('START', 'CONTINUE', 'OPTIONS')):
+            out += ch8[(ord(c) - 32) * 8:(ord(c) - 31) * 8]
+    return db('TitleWords', 33, bytes(out))
 
 
 def word_tiles(word):

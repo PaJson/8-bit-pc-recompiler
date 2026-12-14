@@ -122,8 +122,9 @@ in battle and when selling.
 
 FONT and LETTERS: a change shows at once, also in the intro of a new game. LETTERS = SMALL writes the game in
 capitals and small letters. Messages and the story get capitals at the start of a sentence, on names and on "I";
-menus, windows and lists get a capital at the start of each word (HP, MP and EP stay as they are). The title
-screen's own words stay in capitals. Every character of the original stays.
+menus, windows and lists get a capital at the start of each word (HP, MP and EP stay as they are). On the start
+screen, START, CONTINUE and OPTIONS use the chosen font and letters too (with GAME = PLUS); the line at the
+bottom stays. Every character of the original stays.
 The name-entry screen shows capitals. The row is there only when the font file
 was at hand at build time: `Fonts/zx-origins/pristine/Pristine Bold.ch8`, your own download from
 <https://damieng.com/zx-origins> (not in this repository). Pristine font by DamienG.

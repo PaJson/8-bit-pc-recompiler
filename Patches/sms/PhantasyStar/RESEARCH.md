@@ -403,7 +403,9 @@ tile (HP, MP, EP stay; "of" is all small). The stats rows come from two routines
 (`$302A`, `$362D`). Text written straight to the screen calls `FixRow` itself (the item list's money row). On a
 change of FONT / LETTERS `Far_Screen` converts the 24 rows on screen (rows 24-27 of the name table hold the
 frames' tiles), to capitals before the small tiles are unloaded. `SmallSeen` (`$DFFB`): once small letters have
-been on, restored rows are turned back to capitals when the setting is off; before that the hook does nothing.
+been on, restored rows are turned back to capitals when the setting is off; before that the hook does nothing,
+and a change of FONT skips `Far_Screen`, so the new letters show at once. A FONT change first draws the LETTERS
+row (there or blank), then loads the letters, so the row is never seen with the other font.
 The hook must not run while cartridge RAM is in slot 2, so windows kept there are restored through work RAM
 (`SramLoadRows`, 30 bytes at `$DE96`).
 
@@ -549,6 +551,11 @@ already follows its own option bit, and NORMAL has them all 0.
   (`TitleGlyphs`, 1 bit a pixel) and the title's own (C), S, U are read back from VRAM (`ReadMask`) and recolored.
   Tiles `$100-$108` (empty on the title screen: register 6 points sprites there, and it has none). The line's
   color: palette 0 index 3 (`$0F`, gold; the user's choice of six mock-ups).
+- **START / CONTINUE / OPTIONS in the chosen letters** (`TitleFont`): with GAME = PLUS and FONT not DEFAULT in
+  the kept settings, the three words are written from `TitleWords` (bank 33, one 1-bit glyph per cell from the
+  `.ch8` file, for PRISTINE, POLARIS and PRISTINE small) to tiles `$109-$11C`, color 2, and into the name buffer
+  (rows 16 / 18 / 20 from column 10). The game font cannot be loaded into `$C0-$FF` here: the title's picture
+  and letters use those tiles.
 - **OPTIONS** (`Far_TitleMenu`): as CONTINUE's questions do (`LABEL_64D`): `FadeOut2`, the name table cleared
   (`$035A`), the game's font and frame tiles loaded from packed copies in bank 32 (`GameFontCopy`, `FrameTilesCopy`:
   bank 16 `$BAD8` / `$BD58`, `font_inc`), `FadeInScreen`; then `OptionsMenu` with `TitleCtx` (`$DFF0`) = 1: the

@@ -182,6 +182,9 @@ reveal and sound).
   blips. "Choose" uses the cursor sound `$2A06`: `$2A0C` is a battle effect (noise).
 - **Backdrop:** the title sets VDP register 7 to 0, which is pale yellow (`$2F`) in the game's palette; the title's
   OPTIONS sets it to 2 (black, as in play) before loading that palette, or the blank screen flashes.
+  Both changes wait for the vertical blank (`WaitBlank` polls the line counter, so it works with interrupts
+  off), or a bar of the old palette flashes; our screens switch the display on there too, else a page appears
+  in pieces.
 - **GAME (NORMAL / PLUS):** byte 12 of the settings (`$C4FC`), the first row of the title's OPTIONS only
   (`Page1T`; the title is told apart from Pause by `OptPtr` = `TitleOpts`). Another row changed there sets PLUS;
   SET DEFAULTS (a row on HELPERS, button 2; PAUSE too) keeps GAME. NORMAL = New Game gets all zeros

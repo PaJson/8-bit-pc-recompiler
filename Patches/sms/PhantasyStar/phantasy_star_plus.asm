@@ -3030,31 +3030,38 @@ FontValue:
 +   ld a, c
     ret
 
-; after a change on the screen: FONT and LETTERS load their letters at once, set the case of everything
-; on screen and draw the page again (FONT: the LETTERS row comes and goes)
+; after a change on the screen: FONT and LETTERS load their letters at once and set the case of everything
+; on screen. FONT: the LETTERS row (the one below) comes or goes first, so it is never seen with the other
+; font
 FontChanged:
     call SelOption
     cp OPT_LETTERS
-    jr z, +
+    jr z, LettersChanged
     cp OPT_FONT
     ret nz
-+   call LettersChanged
-    ld de, OPT_VRAM
-    jp DrawPage
+    ld a, OPT_LETTERS
+    call BuildOptionRow              ; (blank with no small letters in this font)
+    ld a, (OptRow)
+    inc a
+    call DrawRowAt
 
 ; load the letters of the setting and set the case of what is on screen: to small letters after their tiles
-; are there, to capitals before those go
+; are there, to capitals before those go (no scan of the screen when there never were small ones)
 LettersChanged:
     ld a, (OptByte4)
     and $03
     cp 3
+    jr z, ++
+    ld a, (SmallSeen)
+    or a
     jr z, +
     ld a, FAR_SCREEN
     call Stub_Far
-    ld a, (OptByte4)
++   ld a, (OptByte4)
     and $03
     jp ShowFont
-+   call ShowFont
+++  ld (SmallSeen), a                ; (A = 3: not 0)
+    call ShowFont
     ld a, FAR_SCREEN
     jp Stub_Far
 .ENDIF
@@ -3107,8 +3114,15 @@ DrawValue:                           ; the cursor's row again (IX = its option),
     push ix
     call SelOption
     call BuildOptionRow
-    ld de, OPT_VRAM + 2 * 64
     ld a, (OptRow)
+    call DrawRowAt
+    pop ix
+    xor a
+    ld (OptBlink), a                 ; the cursor shows at once
+    ret
+
+DrawRowAt:                           ; RowBuf to the page's row A
+    ld de, OPT_VRAM + 2 * 64
     or a
     jr z, +
 -   ld hl, OPT_SPACING * 64
@@ -3116,11 +3130,7 @@ DrawValue:                           ; the cursor's row again (IX = its option),
     ex de, hl
     dec a
     jr nz, -
-+   call DrawRow
-    pop ix
-    xor a
-    ld (OptBlink), a                 ; the cursor shows at once
-    ret
++   jp DrawRow
 
 ; HL = VRAM write address of row A of the page (left frame column)
 RowAddress:
@@ -6503,7 +6513,63 @@ Far_TitleDraw:
     ld de, TitleNames + 22 * 64 + 2 * 2
     ld bc, 23 * 2
     ldir
+.IFDEF HAS_FONT
+    call TitleFont
+.ENDIF
     ret
+
+.IFDEF HAS_FONT
+; with FONT = PRISTINE or POLARIS kept for the start screen (and GAME = PLUS, as for a New Game), START,
+; CONTINUE and OPTIONS are drawn in those letters, one tile per cell from $109; else the title's own stay
+TitleFont:
+    ld hl, TITLE_SRAM
+    ld de, TitleBuf
+    ld bc, 7
+    call SramCopy
+    ld hl, TitleBuf
+    TITLE_SUM
+    ld hl, TitleBuf + 6
+    cp (hl)
+    ret nz
+    ld a, (TitleBuf)
+    rrca
+    ret nc
+    ld a, (TitleBuf + 4)             ; OptByte4: FONT
+    and $03
+    ret z
+    ld hl, TitleWords - 20 * 8
+    ld de, 20 * 8
+-   add hl, de
+    dec a
+    jr nz, -
+    ld de, $4000 | ($109 * 32)
+    ld b, 20
+-   push bc
+    ld c, 2                          ; the color of the title's own letters
+    call PutGlyph
+    pop bc
+    djnz -
+    ld de, TitleNames + 16 * 64 + 10 * 2
+    ld a, $09                        ; tile $109
+    ld b, 5                          ; START
+    call @word
+    ld de, TitleNames + 18 * 64 + 10 * 2
+    ld b, 8                          ; CONTINUE
+    call @word
+    ld de, TitleNames + 20 * 64 + 10 * 2
+    ld b, 7                          ; OPTIONS
+@word:                               ; B cells from DE: tiles $100 + A and up
+-   ld (de), a
+    inc de
+    inc a
+    ld l, a
+    ld a, $01
+    ld (de), a
+    inc de
+    ld a, l
+    djnz -
+    ret
+.ENDIF
 
 PutGlyph:                            ; HL = 8 rows of pixels, C = their color: one tile at VRAM DE; DE += 32
     rst $08
