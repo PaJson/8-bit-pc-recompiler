@@ -54,6 +54,12 @@ with 512 KB ROM, the Sega mapper and battery RAM).
 
 WHAT IS NEW
 -----------
+GAME = NORMAL / PLUS, the first row of the title screen's OPTIONS:
+  NORMAL (the default) is the game as released: every option off, no Pause menu, no AUTO save, no question at
+  Game Over, and CONTINUE asks PASSWORD / SAVE only when a game is already saved.
+  PLUS turns on everything below. A new game takes the setting; a saved game keeps its own (a save without
+  any takes the title screen's).
+
 Title screen: button 1 shows START / OPTIONS. Button 1 = select, button 2 = back.
   START    -> the original NEW GAME / CONTINUE.
   CONTINUE -> PASSWORD (the original password continues) / SAVE (the save slots).
@@ -74,7 +80,8 @@ dungeons PAUSE pauses as before.
 OPTIONS: four pages; * marks the original game's value. The last row is < PAGE >: left / right there turns
 the page. Every save slot keeps its own settings. Title screen -> OPTIONS sets what a new game starts
 with; OPTIONS opened from the Pause screen changes the game you are playing (save it to keep them).
-PAUSE on an OPTIONS page asks SET DEFAULTS?: YES puts every option back to the original game's.
+SET DEFAULTS (last row of EXTRAS, or PAUSE on any page) asks first: YES puts every option back to the original
+game's (GAME stays).
   MULTIPLIERS
     MONEY                 gold dropped by enemies: X0, X0.5, X1 .. X10, X25, X50, X100 (GOLD MAX still counts)
     DAMAGE OUT            your sword's damage: X0, X0.5, X1 .. X10

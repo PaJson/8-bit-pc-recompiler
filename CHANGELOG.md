@@ -26,6 +26,10 @@ Release for the tag `v<version>` (`.github/workflows/release.yml`); a release br
   SHIELD, GREAT SCORPION), wider windows, MESETA in the item list, and a wider message box whose lines break
   where the game's do (a line with a long name grows, up to 25 letters). The full words in the player,
   item, battle and spell menus belong to it too, so with it off they are the game's own again.
+- Golvellius Plus: the title screen's OPTIONS starts with GAME, NORMAL (the game as released, the default) or PLUS
+  (our features: the Pause menu, AUTO save, SAVE THIS GAME? at Game Over). A save keeps its own settings; one
+  without any takes the title screen's. The title also reads (C) PLUS 2026. SET DEFAULTS is now the last row of
+  EXTRAS. After updating, set GAME to PLUS once.
 - New: Golden Axe Warrior Plus, our own patch for "Golden Axe Warrior": the pause box also shows MAP and
   OPTIONS. They do nothing yet. The PC build keeps all its options.
 - New: Miracle Warriors Plus, our own patch for "Miracle Warriors - Seal of the Dark Lord". PAUSE (START on a

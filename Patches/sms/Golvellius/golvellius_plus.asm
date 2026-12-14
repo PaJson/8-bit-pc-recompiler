@@ -27,6 +27,10 @@
 ;   (the hero's screen and position; a used slot asks OVERWRITE?), and after Game Over's password the
 ;   game asks SAVE THIS GAME? (NO first; such a save continues at L14 like LAST GAME CONTINUE).
 ;   Once a slot is used, the title's cursors start on CONTINUE and on SAVE.
+; Start screen: GAME (NORMAL / PLUS) is the first row of the title's OPTIONS. NORMAL is the game as released:
+;   no Pause menu, no AUTO save, no question at Game Over, every option off; CONTINUE asks PASSWORD / SAVE only
+;   when a slot is used. PLUS = OptB3 bit 1. A new game takes the title's settings; a slot keeps its own (one with
+;   none takes the title's). "(C) PLUS 2026" is added beside "(C) COMPILE 1988".
 ; Step 6: OPTIONS (title -> OPTIONS, and the Pause menu's OPTIONS): the four pages all our games
 ;   share (Docs/notes/options-spec.md), a PAGE row (left / right turns the page), '*' marks the original
 ;   game's values. Every save slot keeps its own settings; title -> OPTIONS sets what a new game starts
@@ -156,12 +160,15 @@ MAP ":" = $BB                    ; our own tile (GlyphUp ColonBits): see ColonTi
 .DEFINE OptB1       $C0D2        ; bits 0-2 DAMAGE OUT, 3-5 DAMAGE IN, 6 INFINITE LIFE, 7 FREE SHOPS
 .DEFINE OptB2       $C0D3        ; bit 0 KEEP MONEY ON DEATH, 1 SWORD HIT FIX, 2-3 SWORD REACH,
                                  ; 4-5 EASY CAVE ENTRY, 6 CAVE DOWN SPEED, 7 DINA'S PAYOUT
-.DEFINE OptB3       $C0D4        ; bit 0 NO KNOCKBACK
+.DEFINE OptB3       $C0D4        ; bit 0 NO KNOCKBACK, 1 GAME = PLUS, 2 SET DEFAULTS' row (never set)
+.DEFINE PLUS_BIT    $02          ; OptB3
+.DEFINE OPT_GAME    15           ; GAME: only on the title's first page
+.DEFINE OPT_DEFAULTS 16          ; SET DEFAULTS: the last row of the last page (no value)
 .DEFINE DinaBC      $C0D8        ; 2: what Dina pays (BCD tens, for BC), kept by OptApply
 .DEFINE HalfGold    $C0D6        ; MONEY X0.5: the half (0 / 1) carried to the next drop
 .DEFINE OptKeepRam  $C0D7        ; KEEP MONEY ON DEATH as a byte (the two bank-0 patches test it)
 .DEFINE OPT_BYTES   4
-.DEFINE OPT_COUNT   15
+.DEFINE OPT_COUNT   17
 .DEFINE OPT_PAGES   4
 .DEFINE OptLoaded   $C0F5        ; 1 = OptVals came from the battery RAM (or the defaults) since power-on
 .DEFINE ReachBox    $C0DC        ; 8: SWORD REACH: the box last widened, per sword object ($C120, $C140)
@@ -767,13 +774,37 @@ TopMenuSel:                      ; MenuSel already set
     ei
     jp Exit_TitleWait
 
+; NORMAL with every slot empty: CONTINUE is the game's own (LAST GAME / PASSWORD CONTINUE)
+NoSaveMenu:                      ; -> carry = no PASSWORD / SAVE question
+    call FindNewest
+    ret nc                       ; a used slot
+    ld hl,$8010                  ; the title's GAME, without touching the settings in RAM
+    ld de,Tmp
+    ld bc,OPT_BYTES+1
+    call Stub_Sram
+    ld hl,Tmp
+    call OptSum
+    ld hl,Tmp+OPT_BYTES
+    cp (hl)
+    scf
+    ret nz                       ; none kept: NORMAL
+    ld a,(Tmp+3)
+    and PLUS_BIT
+    ret nz                       ; (and clears the carry)
+    scf
+    ret
+
 ContMenu:                        ; the cursor on SAVE when a slot is used, else on PASSWORD
+    call NoSaveMenu
+    jr c,ContPassword
     call FindNewest
     ld a,0
     jr c,ContMenuSet
     inc a
     jr ContMenuSet
 ContMenuPw:                      ; back from the LAST GAME / PASSWORD CONTINUE menu: on PASSWORD
+    call NoSaveMenu
+    jr c,ContBack
     xor a
 ContMenuSet:
     ld (MenuSel),a
@@ -785,19 +816,20 @@ ContMenuSel:
     call DrawString
     call Menu2
     cp 2
-    jr z,@back
+    jr z,ContBack
     ld a,(MenuSel)
     or a
-    jr nz,@save
+    jr nz,ContSave
+ContPassword:
     call ClearMenuRows           ; PASSWORD
     ld hl,$28C2
     jp Exit_Password
-@save:
+ContSave:
     call SavePage                ; (does not return when a slot is loaded)
     ld a,1
     ld (MenuSel),a
     jr ContMenuSel
-@back:
+ContBack:
     call ClearMenuRows
     ld hl,$28AC                  ; "NEW GAME" / "CONTINUE" (bank 0), as $2806-$280F
     call DrawString
@@ -1170,7 +1202,100 @@ UnpackFont:                      ; (records wholly outside UpLo .. UpEnd-1 are s
     ret
 
 ; --- play time (every frame wait): only while a game runs (modes 5-$12; not the title, not Game Over) ---
+; "(C) PLUS 2026" (gold) beside "(C) COMPILE 1988": whenever the title's own row 20 is up (column 8 = the (C)
+; tile, $16 of the high set), the row is moved left and the tag added. 8 glyphs in title tiles 256+$63.. (kana,
+; unused on the title). The menus keep and restore the row with the tag.
+.DEFINE TagTile     $63
+.DEFINE TAG_COLOR   11           ; the title palette's gold
+TitleTag:
+    ld hl,$3800 + 20*64 + 8*2
+    di
+    ld a,l
+    out ($BF),a
+    ld a,h
+    out ($BF),a                  ; VRAM read address
+    call VdpDelay
+    in a,($BE)
+    ei
+    cp $16
+    ret nz
+    ld hl,(256+TagTile)*32
+    ld de,TagGlyphs
+    ld c,8
+@tile:
+    di
+    call SetVramAddr
+    push hl
+    ld b,8
+@line:
+    ld a,(de)
+    inc de
+    ld h,a
+    ld l,TAG_COLOR
+    push bc
+    ld b,4                       ; the four planes
+@plane:
+    xor a
+    rrc l
+    jr nc,@zero
+    ld a,h
+@zero:
+    call VdpDelay
+    out ($BE),a
+    djnz @plane
+    pop bc
+    djnz @line
+    pop hl
+    ld a,l
+    add a,32
+    ld l,a
+    jr nc,@next
+    inc h
+@next:
+    ei
+    dec c
+    jr nz,@tile
+    ld hl,$3800 + 20*64 + 1*2
+    di
+    call SetVramAddr
+    ld hl,TagRow
+    ld b,30
+@name:
+    call VdpDelay
+    ld a,(hl)
+    out ($BE),a
+    call VdpDelay
+    ld a,1
+    out ($BE),a
+    inc hl
+    djnz @name
+    ei
+    ret
+TagGlyphs:                       ; (C), P, L, U, S, 2, 0, 6 (7 rows, 2-pixel strokes)
+    .DB $3C,$42,$9D,$A1,$9D,$42,$3C,$00
+    .DB $FC,$C6,$C6,$FC,$C0,$C0,$C0,$00
+    .DB $C0,$C0,$C0,$C0,$C0,$C0,$FE,$00
+    .DB $C6,$C6,$C6,$C6,$C6,$C6,$7C,$00
+    .DB $7C,$C6,$C0,$7C,$06,$C6,$7C,$00
+    .DB $3C,$66,$06,$1C,$30,$60,$7E,$00
+    .DB $3C,$66,$66,$66,$66,$66,$3C,$00
+    .DB $3C,$66,$60,$7C,$66,$66,$3C,$00
+TagRow:                          ; columns 1-30: the game's "(C) COMPILE 1988", two spaces, ours
+    .DB $16,$17,$18,$19,$1A,$1B,$1C,$1D,$1E,$1F,$20,$01,$21,$22,$23,$24,$25, $01,$01
+    .DB TagTile,$01,TagTile+1,TagTile+2,TagTile+3,TagTile+4,$01,TagTile+5,TagTile+6,TagTile+5,TagTile+7
+
 PlayTick:
+    ld a,($C802)
+    cp 1                         ; the title
+    jr nz,@notitle
+    push bc                      ; (its waits keep their registers)
+    push de
+    push hl
+    call TitleTag
+    pop hl
+    pop de
+    pop bc
+@notitle:
     ld a,(OptLoaded)             ; the first frame wait after power-on: the options from the battery RAM
     or a
     call z,OptLoad
@@ -1637,6 +1762,8 @@ AbsDiff:                         ; A = |A - E|
 ; each frame of the pause loop on the overworld. The first one opens the menu; with STATS up a button
 ; goes back to it; PAUSE ends the loop (the game's own $C005 test).
 PauseTick:
+    call IsPlus
+    ret z                        ; NORMAL: the original pause
     ld a,($C005)
     inc a
     jr nz,@held
@@ -3664,6 +3791,8 @@ CompactTab:
 ; $293F: the overworld's status screen is drawn, the display still off (the original turns it on here):
 ; only the menu's STATS shows it
 PauseHintH:
+    call IsPlus
+    jp z,ScreenOn                ; NORMAL: the original status screen
     ld a,(PauseView)
     or a
     ret z
@@ -3717,11 +3846,14 @@ OptTable:                                          ; page 1: multipliers
     OPTION 2, 7, $01,  2, ValDina,   LblDina       ; 13
                                                    ; (page 3)
     OPTION 3, 0, $01,  2, ValOnOff,  LblKnock      ; 14
+    OPTION 3, 1, $01,  2, ValGame,   LblGame       ; 15: OPT_GAME
+    OPTION 3, 2, $01,  1, ValGame,   LblDefaults   ; 16: OPT_DEFAULTS
 OptPages:    .DW OptPage0, OptPage1, OptPage2, OptPage3    ; the options on each page, $FF = end
+OptPage0T:   .DB OPT_GAME                                  ; the title's first page: GAME, then as below
 OptPage0:    .DB 0, 1, 2, $FF
 OptPage1:    .DB 3, $FF
 OptPage2:    .DB 4, 14, 5, 6, $FF
-OptPage3:    .DB 7, 8, 9, 10, 11, 12, 13, $FF
+OptPage3:    .DB 7, 8, 9, 10, 11, 12, 13, OPT_DEFAULTS, $FF
 OptTitles:   .DW TtlMult, TtlTravel, TtlHelp, TtlExtras   ; 11 characters each
 
 OptDesc:                         ; A = option -> HL = its OptTable entry (BC, DE kept)
@@ -3843,7 +3975,28 @@ OptSumB:                         ; (B bytes at HL, the map blocks' check byte)
     xor $5A
     ret
 
-OptLoad:                         ; battery RAM -> the settings; missing or damaged = all original
+OptZero:                         ; every setting off, GAME = NORMAL
+    xor a
+    ld hl,OptB0
+    ld b,OPT_BYTES
+@zero:
+    ld (hl),a
+    inc hl
+    djnz @zero
+    jp OptApply
+
+IsPlus:                          ; NZ = GAME is PLUS (only A and the flags change)
+    ld a,(OptB3)
+    and PLUS_BIT
+    ret
+
+OptLoad:                         ; the title's settings for a game: NORMAL = every setting off
+    call OptLoadRaw
+    call IsPlus
+    ret nz
+    jr OptZero
+
+OptLoadRaw:                      ; battery RAM -> the settings; missing or damaged = all original
     ld a,1
     ld (OptLoaded),a
     ld hl,$8010
@@ -3892,7 +4045,7 @@ OptSave:                         ; the settings -> battery RAM (with our header 
 ; game starts with and they are saved on the way out; on the Pause screen they are this game's, which its
 ; next save (or AUTO) keeps.
 OptionsPage:
-    call OptLoad
+    call OptLoadRaw
     call PageOpen
     ld hl,$2000+StarTile*32      ; our '*' (colour 15 = every plane, as the font)
     ld de,StarBits
@@ -3901,6 +4054,7 @@ OptionsPage:
     call PageShow
     call OptLoop
     call OptSave
+    call OptLoad                 ; NORMAL: the values are kept for later, not used
     jp PageClose
 
 ; the same page on the Pause screen (the Pause menu's OPTIONS): the caller has the display off and the
@@ -3999,6 +4153,13 @@ OptLoop:                         ; the keys; returns on button 2 (NtTileOfs <> 0
     jp @loop
 @value:
     call OptIndex
+    cp OPT_DEFAULTS
+    jr nz,@option
+    bit 4,b                      ; SET DEFAULTS: button 1 asks
+    jp z,@loop
+    jp AskDefaults
+@option:
+    ld e,a                       ; the option
     call OptDesc                 ; HL = the option's entry
     push hl
     inc hl
@@ -4022,6 +4183,22 @@ OptLoop:                         ; the keys; returns on button 2 (NtTileOfs <> 0
 @set:
     call OptPut
     call OptApply
+    ld a,(NtTileOfs)             ; the title: another row than GAME makes the game PLUS (else it would not apply)
+    or a
+    jr nz,@redraw
+    ld a,e
+    cp OPT_GAME
+    jr z,@redraw
+    call IsPlus
+    jr nz,@redraw
+    ld hl,OptB3
+    set 1,(hl)
+    ld a,(OptPage)
+    or a
+    jr nz,@redraw
+    xor a
+    call OptDrawRow              ; the GAME row shows it at once
+@redraw:
     ld a,(OptCur)
     call OptDrawRow
     jp @loop
@@ -4088,14 +4265,11 @@ AskDefaults:
     ld a,(Tmp+13)
     or a
     jr z,@no
-    xor a
-    ld hl,OptB0
-    ld b,OPT_BYTES
-@zero:
-    ld (hl),a
-    inc hl
-    djnz @zero
-    call OptApply
+    call IsPlus                  ; GAME stays as it is
+    push af
+    call OptZero
+    pop af
+    ld (OptB3),a
 @no:
     xor a
     ld ($C005),a                 ; the press is used up (the Pause menu would end on it)
@@ -4120,6 +4294,14 @@ AskArrow:                        ; A = the arrow or a space, beside the choice i
 
 OptList:                         ; HL -> the current page's option list (DE changes)
     ld a,(OptPage)
+    or a
+    jr nz,@page
+    ld a,(NtTileOfs)
+    or a
+    ld hl,OptPage0T              ; the title (no tile offset): GAME first
+    ret z
+    xor a
+@page:
     add a,a
     ld e,a
     ld d,0
@@ -4261,6 +4443,9 @@ OptDrawRow:                      ; A = position on the page: its option's label,
     ld h,(hl)
     ld l,a
     call NtPrint                 ; the label
+    ld a,(Tmp+15)
+    cp OPT_DEFAULTS
+    ret z
     ld a,(Tmp+13)
     add a,a
     add a,2
@@ -4345,6 +4530,15 @@ LblDina:     .ASC "DINA'S PAYOUT"
              .DB 0
 ; the values, the original first
 ValOnOff:    .DW StrOff, StrOn
+ValGame:     .DW StrNormal, StrPlus
+StrNormal:   .ASC "NORMAL"
+             .DB 0
+StrPlus:     .ASC "PLUS"
+             .DB 0
+LblGame:     .ASC "GAME"
+             .DB 0
+LblDefaults: .ASC "SET DEFAULTS"
+             .DB 0
 ValGold:     .DW StrX1, StrX2, StrX4, StrX6, StrX8, StrX10, StrX25, StrX50, StrX100, StrX0, StrXHalf
 ValDamage:   .DW StrX1, StrX2, StrX4, StrX6, StrX8, StrX10, StrX0, StrXHalf
 ValWalk:     .DW StrX1, StrX2, StrX4
@@ -4392,7 +4586,7 @@ StrOn:       .ASC "ON"
              .DB 0
 StrOptTitle: .ASC "OPTIONS"
              .DB 0
-StrOptHelp:  .ASC "1:CHANGE 2:BACK PAUSE:DEFAULTS"
+StrOptHelp:  .ASC "1:CHANGE 2:BACK"
              .DB 0
 StrAsk:      .ASC "SET DEFAULTS?"
              .DB 0
@@ -4409,6 +4603,8 @@ ColonBits:   .DB $00, $30, $30, $00, $30, $30, $00, $00   ; our ':' (2 x 2 dots 
 ; position = the cave's entrance cell (where the game puts the hero when he leaves), and a line
 ; above his text box
 AutoSave:
+    call IsPlus
+    ret z
     call SramPrepare
     ld a,($CAD2)                 ; entrance cell = row * 15 + column
     ld b,0
@@ -4850,11 +5046,26 @@ LoadSlot:                        ; SlotBuf (valid) -> the game's RAM, then LAST 
     ld de,$C86E
     ld bc,11
     ldir
-    ld hl,SlotBuf+42             ; the slot's settings
+    ld hl,SlotBuf+42             ; the slot's settings; none (saved before GAME) = the title's
+    ld a,(hl)
+    inc hl
+    or (hl)
+    inc hl
+    or (hl)
+    inc hl
+    or (hl)
+    jr nz,@own
+    call OptLoad
+    jr @settings
+@own:
+    ld hl,SlotBuf+42
     ld de,OptB0
     ld bc,OPT_BYTES
     ldir
+    ld hl,OptB3                  ; a slot with settings is a PLUS game
+    set 1,(hl)
     call OptApply
+@settings:
     ld a,(SaveCur)               ; the slot's map (missing / damaged: the map starts empty)
     call LoadMap
     ld a,1
@@ -5560,6 +5771,8 @@ PauseSave:
 
 ; Game Over: the password was shown and a button pressed (from Stub_GameOver; the font is loaded)
 GameOverAsk:
+    call IsPlus
+    jp z,@done                   ; NORMAL: the original Game Over
     call GameNt
     ld a,($C058)                 ; the question on screen row 22 under the overworld's vertical scroll
     rrca                         ; (reg 9 shadow, 0-223; the original's GAME OVER box follows it too):
