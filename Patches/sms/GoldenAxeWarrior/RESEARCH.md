@@ -1,9 +1,8 @@
 # Golden Axe Warrior - research for an in-ROM OPTIONS menu
 
 The pause menu and the start screen (GAME = NORMAL / PLUS, title OPTIONS) are built (2026-12-14,
-`golden_axe_warrior_plus.asm`); the OPTIONS rows and the map are not. Facts found for the start screen are in
-`Docs/notes/golden-axe-warrior.md`; more settings can take the saved bytes `$C0C5-$C0CD` (no instruction names
-them; `$C0CB` is used).
+`golden_axe_warrior_plus.asm`); the OPTIONS rows and TELEPORT too, the map not. The built layout and sites are in
+`Docs/notes/golden-axe-warrior.md`; the text below is the research that led there.
 First pass, 2026-12-13. ROM facts and the PC build's hooks: `Docs/notes/golden-axe-warrior.md`.
 The pages and values: `Docs/notes/options-spec.md`.
 
@@ -43,7 +42,7 @@ The pages and values: `Docs/notes/options-spec.md`.
 
 ## The rows and their places
 
-Built 2026-12-14 (all but TELEPORT; `golden-axe-warrior.md` has the sites as built).
+Built 2026-12-14 (TELEPORT too; `golden-axe-warrior.md` has the sites as built).
 
 | Row | Site (the PC build's hooks) | Note |
 | --- | --- | --- |

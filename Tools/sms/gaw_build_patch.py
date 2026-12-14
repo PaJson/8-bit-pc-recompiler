@@ -38,12 +38,17 @@ The title menu has a third entry, OPTIONS. Button 2 or left / right = change, bu
 left / right turn the page; PAUSE (START on a controller) asks SET DEFAULTS.
   GAME = NORMAL (the default): the game as released.
   GAME = PLUS: PAUSE pauses as before and the box also shows MAP and OPTIONS. A direction moves the sword
-  between them, button 2 opens OPTIONS; PAUSE or button 1 goes back to the game. MAP does nothing yet.
+  between them, button 2 chooses; PAUSE or button 1 goes back to the game. MAP does nothing yet.
 Pages:
   MULTIPLIERS  MONEY (horns), DAMAGE OUT, DAMAGE IN
-  TRAVEL       WALK SPEED (X1, X2, X4)
-  HELPERS      INFINITE LIFE, INFINITE MAGIC, NO KNOCKBACK, FREE SHOPS, KEEP MONEY ON DEATH, SET DEFAULTS
-  EXTRAS       SWORD WIDTH (4 or 8 pixels more on each side), CRYSTAL RETURN (back to the labyrinth's start)
+  TRAVEL       WALK SPEED (X1, X2, X4), TELEPORT (OFF, VISITED, ALL)
+  HELPERS      INFINITE LIFE, INFINITE MAGIC, NO KNOCKBACK, FREE SHOPS, KEEP MONEY ON DEATH
+  EXTRAS       SWORD WIDTH (4 or 8 pixels more on each side), CRYSTAL RETURN (back to the labyrinth's start),
+               SET DEFAULTS
+TELEPORT (VISITED or ALL): on the overworld the pause box has a TELEPORT entry between MAP and OPTIONS. It
+lists the towns and, on a second page, the labyrinths (left / right turns). Button 2 goes there, button 1
+goes back, PAUSE returns to the game. You arrive in the town, or right below the labyrinth's entrance.
+VISITED lists the towns you have walked into and the labyrinths you have been inside, in this saved game.
 Every option starts as the original game. A new game takes the title screen's settings; a saved game keeps its
 own (a save without one, for example one from the original game, takes the title screen's).
 """

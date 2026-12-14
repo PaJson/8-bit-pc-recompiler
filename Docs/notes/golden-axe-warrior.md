@@ -201,12 +201,15 @@ in bank 1 `$7B33-$7FEF` (the `$00` padding before the header). PC build `Games/s
 the map's and MAP TELEPORT's hooks (the ROM does the other options); `gaw_qol.c` knows the ROM and its overlay
 drops those rows.
 
-- **Settings** (0 = the original), in the saved block and never named by the game: `$C0C5` MONEY, `$C0C6` DAMAGE
-  OUT, `$C0C7` DAMAGE IN (indexes into X1, X2, X4, X6, X8, X10, (X25, X50, X100,) X0, X0.5), `$C0C8` flags (bit 0
-  INFINITE LIFE, 1 INFINITE MAGIC, 2 NO KNOCKBACK, 3 FREE SHOPS, 4 KEEP MONEY ON DEATH, 5 CRYSTAL RETURN),
-  `$C0C9` SWORD WIDTH (0 / 4 / 8 px), `$C0CA` WALK SPEED, `$C0CB` GAME. Work bytes: `$C0CC` the MONEY X0.5 half,
-  `$C0CD` CRYSTAL RETURN's wait. Title value: battery RAM `$9F00-$9F06` = `$C0C5-$C0CB` + check byte `$9F07` (sum
-  xor `$A5`). New Game (`$2463`) takes it; a loaded save (`$1601`) with GAME 0 takes it too. NORMAL: all zero, the
+- **Settings** (0 = the original), in the saved block and not used by the game: `$C0F9` MONEY, `$C0FA` DAMAGE
+  OUT, `$C0FB` DAMAGE IN (indexes into X1, X2, X4, X6, X8, X10, (X25, X50, X100,) X0, X0.5), `$C0FC` flags (bit 0
+  INFINITE LIFE, 1 INFINITE MAGIC, 2 NO KNOCKBACK, 3 FREE SHOPS, 4 KEEP MONEY ON DEATH, 5 CRYSTAL RETURN, bits
+  6-7 TELEPORT), `$C0FD` SWORD WIDTH (0 / 4 / 8 px), `$C0FE` WALK SPEED, `$C0FF` GAME. Work bytes: `$C0C7` the
+  MONEY X0.5 half, `$C0C8` CRYSTAL RETURN's wait. Visited places: `$C0C9-$C0CB` (bit 0 the first village, 1-9
+  the towns, 10-19 labyrinths 1-10). Free: `$C0CC-$C0CD`. Title value: battery RAM `$9F00-$9F06` =
+  `$C0F9-$C0FF` + check byte `$9F07` (sum xor `$A5`). The game does use `$C0C4-$C0C5` (16-bit: the overworld
+  room of the labyrinth you are in, where death continues) and `$C0C6` (an item's use counter, `$3055`): settings
+  stored there were overwritten and broke the continue room. New Game (`$2463`) takes it; a loaded save (`$1601`) with GAME 0 takes it too. NORMAL: all zero, the
   pause screen is the game's own. Saves of the original game load, and ours load in it.
 - **Option hooks** (the PC build's sites, `Hook_*` in bank 1): damage `$277B`; horns `$28F0` / `$295C` (X0.5
   carries the half; damage X0.5 rounds up); magic `$30CE` / `$4FCA` / `$4FEB`; knockback `$386A`; death `$262E`;
@@ -235,11 +238,19 @@ drops those rows.
   they turn, PAUSE asks SET DEFAULTS, button 1 returns. On the title another row than GAME also sets PLUS.
   Drawn in the shadow and copied with `$229C` (rows 0-22; `$20F5` copies only rows 0-19). Font: A = `$D0`, 0 =
   `$F0`, "." = `$EB`; "?" (`$ED`) is in the title's font only.
+- **TELEPORT** (TRAVEL page; `TpScreen`, `TpGo`, `Visit`): a third pause box entry, only with VISITED / ALL and
+  on the overworld (area `$C040` = 0). A full screen of TOWNS (the first village and the nine towns) and one of
+  LABYRINTHS. The jump is made from the pause screen: the font tiles are restored (`$6384`), the music is
+  resumed, the room entered as through a house's exit, and the pause loop's return dropped so state 2 does not
+  set "walking" again. Towns arrive on the PC build's spots; labyrinths 8 px right of its spot, straight under
+  the doorway (walking up goes in). A town counts as visited in the walking loop, a labyrinth when inside it
+  (`$C037`); tracked with GAME = NORMAL too.
 - **Pause** (PLUS): the pause screen is main state 2 (`$00F4`: load the font to tiles `$D0-$FF` `$638D`, print
   "- PAUSE -" `$0812`, show `$229C`, wait for Pause `$010B`, restore `$6384`). Pause itself: NMI sets `$C01C` =
   `$14`, the frame interrupt makes it a button in `$C022 / $C023`. The name table has a shadow at `$D600` (64 bytes
-  a row; the box = rows 20-22). Hooks: `$00F7` (the box with MAP / OPTIONS) and `$010B` (the loop; a direction
-  moves the sword `$EE`, button 1 or Pause leaves; button 2 on OPTIONS opens the pages: the screen's shadow is
+  a row; the box = rows 20-22). Hooks: `$00F7` (the box with its entries) and `$010B` (the loop; a direction
+  moves the sword `$EE`, button 1 or Pause leaves; button 2 on TELEPORT / OPTIONS opens their screens: the screen's
+  shadow is
   kept in battery RAM `$9600-$9BFF` meanwhile and the sprites are off, `$DD40` = `$D0`). MAP does nothing yet.
 - **Tested** (2026-12-14, PC build): pages on the title and in play by screenshot; settings kept across restarts;
   save, LOAD DATA (settings come back; a save without any under a NORMAL and a PLUS title). By pokes: MONEY all
@@ -249,13 +260,14 @@ drops those rows.
   everything off: no misses / stack warnings; a few routes end with sound-driver and counter drift (interrupt
   timing, as `s_1F8`). Not tried by playing: entrances and doors at X2 / X4, a real shop purchase other than the
   inn, a real boss's crystal.
+- TELEPORT test: after New Game poke `C0FF=01` and `C0FC=80` (ALL; `40` = VISITED), Pause, right, button 2;
+  a page turn leaves the cursor on - PAGE -.
 - Scripted tests: the hero is on the map only in state `$C01D` = `$0C`; button 2 swings; swing a few hundred
   frames after a room poke (enemies are spawning until then).
 
 ## Plans
 
-- In Golden Axe Warrior Plus: MAP (the world and labyrinth maps in the ROM; older saves start blank) and
-  TELEPORT (its own pause box entry; RESEARCH.md "Decided").
+- In Golden Axe Warrior Plus: MAP (the world and labyrinth maps in the ROM; older saves start blank).
 
 - Played by the user (fine, 2026-12-11), before INFINITE LIFE / MAGIC and the MAP zoom were added.
 - Ideas not built: continent names (Firewood, Nendoria, Altorulia: their borders are not in the data).
