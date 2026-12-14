@@ -96,7 +96,7 @@ STATS / MAP / OPTIONS close back to the menu. Per game:
 | --- | --- | --- |
 | Phantasy Star | STATS, (MAP), OPTIONS | built: STATS, OPTIONS; no in-ROM map yet |
 | Golvellius | STATS, SAVE, MAP, OPTIONS | built (overworld; caves only freeze, as before). STATS = the inventory screen |
-| Miracle Warriors | STATS, (MAP), OPTIONS | STATS = 2 x 2 boxes with the bars as numbers, EXP to next if possible |
+| Miracle Warriors | STATS, (MAP), OPTIONS | built: STATS, OPTIONS (map, town, cavern; title screen: PAUSE = OPTIONS); no in-ROM map yet |
 | Golden Axe Warrior | MAP, OPTIONS | no STATS |
 
 STATS in PS and MW: a box per character, 2 x 2.

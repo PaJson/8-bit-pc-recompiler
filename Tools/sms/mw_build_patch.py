@@ -1,0 +1,142 @@
+"""Build "Miracle Warriors Plus", our own ROM patch, from the user's ROM with WLA-DX.
+
+    python -I Tools/sms/mw_build_patch.py [<Miracle Warriors ROM>] [--no-rom]
+
+Source: Patches/sms/MiracleWarriors/miracle_warriors_plus.asm (our code only). The ROM (No-Intro "Miracle
+Warriors - Seal of The Dark Lord (USA, Europe, Brazil) (En)", CRC32 0E333B6E; found in ROMs/ by CRC when
+not given) is padded to 512 KB with $FF and used as the WLA-DX background image. Then, as
+gv_build_patch.py does (its functions are used here):
+  - checks: 512 KB, header checksum (the BIOS rule), and lists every changed range inside the original 256 KB
+  - writes build/Miracle Warriors Plus.ips and .bps and verifies both by applying them
+  - writes the patched ROM to ROMs/sms/Patched/ (not with --no-rom), for Games/sms/miracle-warriors-plus
+  - copies the .ips / .bps + a player's readme to ROMs/sms/Patches/Miracle Warriors/Miracle Warriors Plus/
+    (git-ignored) and to Patches/sms/MiracleWarriors/dist/ (COMMITTED: the release ships them)
+  - keeps "# ROM CRC32 XXXXXXXX" in Games/sms/miracle-warriors-plus/game.toml up to date
+"""
+import sys, os, re, shutil
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE); sys.path.insert(0, os.path.dirname(HERE))   # Tools/sms, Tools (apply_patch)
+import apply_patch, sms_checksum
+from gv_build_patch import crc, run, ensure_wla, make_ips, make_bps
+
+ROOT = os.path.dirname(os.path.dirname(HERE))
+SRC_DIR = os.path.join(ROOT, 'Patches', 'sms', 'MiracleWarriors')
+ASM = 'miracle_warriors_plus.asm'
+OUT_DIR = os.path.join(SRC_DIR, 'build')
+NAME = 'Miracle Warriors Plus'
+ROM_NAME = 'Miracle Warriors - Seal of The Dark Lord (USA, Europe, Brazil) (En) [Miracle Warriors Plus].sms'
+CRC_ORIG = 0x0E333B6E
+ORIG_SIZE = 0x40000
+SIZE = 0x80000
+README = """MIRACLE WARRIORS PLUS
+=====================
+
+A patch for "Miracle Warriors - Seal of the Dark Lord" (Sega Master System): a Pause menu with a
+party STATS page and an OPTIONS page. Every option starts at the original game's behaviour.
+
+Base ROM:   Miracle Warriors - Seal of The Dark Lord (USA, Europe, Brazil) (En).sms
+            256 KB, CRC32 %(crc_src)08X (No-Intro). Use the original, unpatched ROM.
+Result:     512 KB, CRC32 %(crc_dst)08X, header checksum $%(sum)04X (valid for the real BIOS).
+
+Apply "Miracle Warriors Plus.bps" (it refuses a wrong base ROM) or "Miracle Warriors Plus.ips" with
+any IPS / BPS patcher (for example Flips). Only one patch, nothing else to apply first.
+
+Needs battery-backed cartridge RAM (every emulator has it; on hardware a flash cart or board
+with 512 KB ROM, the Sega mapper and battery RAM). Saves of the original game load.
+
+WHAT IS NEW
+-----------
+PAUSE (START on a controller) while walking on the map, in a town or in a cavern opens the menu:
+  STATS    one box per character: level, HP, EXP and what is missing to the next level
+  OPTIONS  the OPTIONS pages
+Button 2 = choose, button 1 = back; PAUSE goes straight back to the game from anywhere in it.
+
+PAUSE on the title screen opens OPTIONS for the games you start from then on (NEW GAME). In a game
+the options are your game's own: they are saved and loaded with it.
+
+OPTIONS: three pages. The first value of a row is the original game's. The last row is < PAGE >:
+left / right there turns the page.
+  MULTIPLIERS
+    EXPERIENCE            X1, X2 .. X10, X25, X50, X100, X0, X0.5
+    GUILDERS, FANGS       the reward of a won battle, the same steps
+    DAMAGE OUT            your party's damage: X1, X2 .. X10, X0, X0.5
+    DAMAGE IN             the damage your party takes, the same steps
+    CHARACTER POINTS      points gained (losses are not changed)
+  TRAVEL
+    WALK SPEED            X1, X2, X4
+    BATTLES               NORMAL, DOUBLE, NONE, HALF: how often random battles start
+    RUN AWAY              NORMAL, ALWAYS: retreating always works
+  HELPERS
+    INFINITE LIFE         enemies take no HP from your party
+    FREE SHOPS            buying takes no guilders
+    FREE FANGS            paying or exchanging takes no fangs
+"""
+
+
+def find_rom():
+    for dp, dn, fn in os.walk(os.path.join(ROOT, 'ROMs')):
+        if os.path.basename(dp) in ('Patches',): dn[:] = []; continue
+        for f in fn:
+            if f.lower().endswith('.sms'):
+                p = os.path.join(dp, f)
+                if os.path.getsize(p) == ORIG_SIZE and crc(open(p, 'rb').read()) == CRC_ORIG: return p
+    raise SystemExit('Miracle Warriors ROM (CRC32 %08X) not found in ROMs/' % CRC_ORIG)
+
+
+def main(argv):
+    args = list(argv); write_rom = True
+    if '--no-rom' in args: args.remove('--no-rom'); write_rom = False
+    rom_path = args[0] if args else find_rom()
+    src = open(rom_path, 'rb').read()
+    if crc(src) != CRC_ORIG: raise SystemExit('%s: not the expected ROM (CRC32 %08X)' % (rom_path, CRC_ORIG))
+    wla, link = ensure_wla()
+    os.makedirs(OUT_DIR, exist_ok=True)
+    open(os.path.join(OUT_DIR, 'background.sms'), 'wb').write(src + b'\xFF' * (SIZE - len(src)))
+    shutil.copyfile(os.path.join(SRC_DIR, ASM), os.path.join(OUT_DIR, ASM))
+    run([wla, '-o', 'mwplus.o', ASM], cwd=OUT_DIR)
+    open(os.path.join(OUT_DIR, 'link.txt'), 'w').write('[objects]\nmwplus.o\n')
+    log = run([link, '-v', '-S', 'link.txt', 'mwplus.sms'], cwd=OUT_DIR)
+    open(os.path.join(OUT_DIR, 'link_log.txt'), 'w').write(log)
+    dst = open(os.path.join(OUT_DIR, 'mwplus.sms'), 'rb').read()
+
+    if len(dst) != SIZE: raise SystemExit('linked ROM is %d bytes, expected %d' % (len(dst), SIZE))
+    c = sms_checksum.compute(dst)
+    if c != (dst[0x7FFA] | dst[0x7FFB] << 8): raise SystemExit('header checksum wrong: stored %04X computed %04X' % (dst[0x7FFA] | dst[0x7FFB] << 8, c))
+    print('header: size code $%X, checksum $%04X (BIOS rule, whole 512 KB) OK' % (dst[0x7FFF] & 15, c))
+    ranges = []; o = 0
+    while o < len(src):
+        if src[o] != dst[o]:
+            s = o
+            while o < len(src) and src[o] != dst[o]: o += 1
+            ranges.append((s, o - 1))
+        else: o += 1
+    print('changed inside the original 256 KB: ' + (', '.join('$%05X-$%05X' % r for r in ranges) or 'nothing'))
+    print('new banks 16-31: %d bytes not $FF' % sum(1 for b in dst[ORIG_SIZE:] if b != 0xFF))
+
+    ips = make_ips(src, dst); bps = make_bps(src, dst)
+    pi = os.path.join(OUT_DIR, NAME + '.ips'); pb = os.path.join(OUT_DIR, NAME + '.bps')
+    open(pi, 'wb').write(ips); open(pb, 'wb').write(bps)
+    if apply_patch.apply_ips(ips, src) != dst: raise SystemExit('IPS check failed')
+    if apply_patch.apply_bps(bps, src, False) != dst: raise SystemExit('BPS check failed')
+    print('%s: %d bytes, %s: %d bytes (both re-applied = the linked ROM)' % (os.path.relpath(pi, ROOT), len(ips), os.path.basename(pb), len(bps)))
+    print('patched ROM: CRC32 %08X' % crc(dst))
+    if write_rom:
+        d = os.path.join(ROOT, 'ROMs', 'sms', 'Patched'); os.makedirs(d, exist_ok=True)
+        p = os.path.join(d, ROM_NAME); open(p, 'wb').write(dst)
+        print('wrote %s' % os.path.relpath(p, ROOT))
+
+    for rel in (os.path.join(ROOT, 'ROMs', 'sms', 'Patches', 'Miracle Warriors', NAME), os.path.join(SRC_DIR, 'dist')):
+        os.makedirs(rel, exist_ok=True)
+        shutil.copyfile(pi, os.path.join(rel, NAME + '.ips')); shutil.copyfile(pb, os.path.join(rel, NAME + '.bps'))
+        with open(os.path.join(rel, NAME + '.txt'), 'w', encoding='utf-8', newline='\r\n') as f:
+            f.write(README % {'crc_src': CRC_ORIG, 'crc_dst': crc(dst), 'sum': c})
+    toml = os.path.join(ROOT, 'Games', 'sms', 'miracle-warriors-plus', 'game.toml')
+    if os.path.isfile(toml):
+        t = open(toml, encoding='utf-8', newline='').read()
+        t2 = re.sub(r'# ROM CRC32 [0-9A-F]{8}', '# ROM CRC32 %08X' % crc(dst), t)
+        if t2 != t: open(toml, 'w', encoding='utf-8', newline='').write(t2); print('updated %s' % os.path.relpath(toml, ROOT))
+
+
+if __name__ == '__main__':
+    main(sys.argv[1:])

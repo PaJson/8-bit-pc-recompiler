@@ -102,6 +102,8 @@ static char s_pct_buf[101][6];
 static const char *k_pct[101];
 
 static const char *s_ini = "mw_qol.ini";
+extern uint8_t *glue_rom_image(size_t *size);
+static bool s_plus;                                   /* the ROM is Miracle Warriors Plus */
 
 static void load_config(void)
 {
@@ -141,6 +143,8 @@ static void save_config(void)
     fprintf(f, "fm_sound       = %d     ; sound chip: 0 = PSG (original: Western consoles have no FM unit), 1 = FM (Japanese FM Sound Unit)\n", s_fm_i);
     fprintf(f, "music_volume   = %-5d ; music volume in percent (0..100)\n", s_bgm_i);
     fprintf(f, "sfx_volume     = %-5d ; sound effects volume in percent (0..100)\n", s_sfx_i);
+    if (s_plus) fprintf(f, "; Miracle Warriors Plus: the game options and multipliers are the ROM's own (Pause -> OPTIONS).\n");
+    if (!s_plus) {
     fprintf(f, "walk_speed     = %-5d ; walking speed on the map / in towns: 1 (original), 2 or 4\n", 1 << s_walk_i);
     fprintf(f, "unlimited_guilders  = %-5d ; 1 = paying takes no guilders (what you have stays)\n", s_freegld_i);
     fprintf(f, "unlimited_fangs     = %-5d ; 1 = paying or exchanging takes no fangs (what you have stays)\n", s_freefang_i);
@@ -152,6 +156,7 @@ static void save_config(void)
     fprintf(f, "damage_received     = %-5d ; damage the party receives x N (0..10, 1 = original, 0 = none)\n", s_recv_i);
     fprintf(f, "encounter_percent   = %-5d ; random battle chance per step: 100 = original, 50 = half, 0 = none (0..200)\n", s_enc_i * 10);
     fprintf(f, "retreat_always      = %-5d ; RETREAT in battles: 0 = original (a chance per monster), 1 = always works\n", s_retreat_i);
+    }
     fprintf(f, "side_panel     = %d     ; widescreen window with a side panel: the map around the party + the world map (F2 / pad R1)\n", s_panel_i);
     fprintf(f, "map_reveal     = %d     ; maps (MAP tab, side panel): 0 = the explored part, 1 = the whole map\n", mw_map_reveal);
     fprintf(f, "fast_forward   = %-5g ; speed while TAB / pad R2 is held: 0.5, 1, 2 or 4 (pad L2 = x0.5)\n", k_ff_vals[s_ff_i]);
@@ -397,13 +402,31 @@ int mw_snd_update(void)
     return 0;
 }
 
+/* Miracle Warriors Plus (our ROM patch, Patches/sms/MiracleWarriors) has the game options on its own OPTIONS
+ * pages: the overlay keeps only what the ROM cannot do (display, map, sound). Its game.toml has none of the
+ * option hooks. */
+static const HudOption k_opts_plus[] = {
+    { "FAST FORWARD", k_ff_names, 4, &s_ff_i, on_ff, "Speed while R2 (Tab) is held." },
+};
+static const HudOption k_display_plus[] = {
+    { "SIDE PANEL",   k_onoff, 2, &s_panel_i, on_panel, "Map around the party and the world map. Also R1." },
+    { "MAP REVEAL",   k_reveal, 2, &mw_map_reveal, mw_map_reveal_changed, "The explored part or the whole map." },
+};
+static bool plus_rom(void)
+{
+    size_t n = 0; const uint8_t *rom = glue_rom_image(&n);
+    return rom && n >= 0x40017 && !memcmp(rom + 0x40000, "MIRACLE WARRIORS PLUS\0\1", 23);
+}
+
 void mw_on_post_reset(void)
 {
+    s_plus = plus_rom();
     load_config();
     fm_set_attached(s_fm_i);                          /* before the boot code looks for the unit */
     hud_set_turbo_speed(k_ff_vals[s_ff_i]);
     hud_set_title("MIRACLE WARRIORS - OPTIONS");
-    hud_set_options(k_opts, (int)(sizeof k_opts / sizeof k_opts[0]));
+    if (s_plus) hud_set_options(k_opts_plus, (int)(sizeof k_opts_plus / sizeof k_opts_plus[0]));
+    else hud_set_options(k_opts, (int)(sizeof k_opts / sizeof k_opts[0]));
     hud_set_on_close(on_close);
     {   static bool pages;
         if (!pages) { pages = true;
@@ -414,12 +437,15 @@ void mw_on_post_reset(void)
             for (int i = 0; i < N_MULT; i++) {
                 snprintf(s_mult_buf[i], sizeof s_mult_buf[i], i == 0 ? "X0 (NONE)" : i == 1 ? "X1 (ORIGINAL)" : "X%d", i);
                 k_mult[i] = s_mult_buf[i]; }
-            hud_add_option_page("MULTIPLIERS", k_mult_opts, (int)(sizeof k_mult_opts / sizeof k_mult_opts[0]));
-            hud_add_option_page("DISPLAY", k_display_opts, (int)(sizeof k_display_opts / sizeof k_display_opts[0]));
+            if (!s_plus) {
+                hud_add_option_page("MULTIPLIERS", k_mult_opts, (int)(sizeof k_mult_opts / sizeof k_mult_opts[0]));
+                hud_add_option_page("DISPLAY", k_display_opts, (int)(sizeof k_display_opts / sizeof k_display_opts[0]));
+            } else hud_add_option_page("DISPLAY", k_display_plus, (int)(sizeof k_display_plus / sizeof k_display_plus[0]));
             hud_add_option_page("SOUND", k_sound_opts, (int)(sizeof k_sound_opts / sizeof k_sound_opts[0])); } }
     mw_map_init();                                    /* MAP tab (once) */
     {   static const char *const order[] = { "MAP", "GAMEPLAY", "MULTIPLIERS", "DISPLAY", "SOUND" };
-        hud_set_page_order(order, 5); }
+        static const char *const order_plus[] = { "MAP", "GAMEPLAY", "DISPLAY", "SOUND" };
+        if (s_plus) hud_set_page_order(order_plus, 4); else hud_set_page_order(order, 5); }
     hud_set_open_page(open_page);
     hud_set_panel(mw_map_panel);                      /* map around the party + world map (mw_map.c) */
     hud_set_panel_enabled(s_panel_i != 0);

@@ -6,6 +6,11 @@ Release for the tag `v<version>` (`.github/workflows/release.yml`); a release br
 
 ## Unreleased
 
+- New: Miracle Warriors Plus, our own patch for "Miracle Warriors - Seal of the Dark Lord". PAUSE (START on a
+  controller) on the map, in a town or in a cavern opens a menu: STATS (a box for each character: level, HP,
+  EXP and the EXP left to the next level) and OPTIONS (multipliers, walk speed, battles, run away, infinite
+  life, free shops and fangs). PAUSE on the title screen sets the options of a new game. Saves from the
+  original game load.
 - Export: press E (pad Start) on a game in the launcher to get a folder with the game as a single program,
   beside your ROM, saves and options. It runs without the launcher and can be moved anywhere.
 - Game programs no longer need `SDL2.dll` beside them.

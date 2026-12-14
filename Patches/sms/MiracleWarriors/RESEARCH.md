@@ -1,6 +1,7 @@
 # Miracle Warriors - research for an in-ROM OPTIONS menu
 
-Not built. First pass, 2026-12-13. ROM facts and the PC build's hooks: `Docs/notes/miracle-warriors.md`.
+Built 2026-12-14 (STATS, OPTIONS): how it works is in the note below; this is the research before it.
+First pass, 2026-12-13. ROM facts and the PC build's hooks: `Docs/notes/miracle-warriors.md`.
 The pages and values: `Docs/notes/options-spec.md`.
 
 ## Room
