@@ -432,3 +432,10 @@ A SORT entry in the box for a chosen item; `$C4EF` bits 2-3 = 0 (OFF), 1 (TYPE),
   CheckOptionSelect after it has zeroed the cursor).
 - With more than 8 items, row 0 of the list is the page turn, and left / right turn pages: no button is free
   for sorting, hence the menu entry.
+
+## Full words in the battle menu and spell lists
+
+- Battle menu (LABEL_30C3 / _30D5 / _30E1): 8 x 11 tiles from bank 32; its background goes to `MenuBuf`.
+- Spell lists (LABEL_3478 / _34C9): 11 x 12 tiles; the six lists (bank 27 `$B6DF`) and the blank rows (`$BA3F`)
+  are widened by `words_inc`. The background (264 bytes at `$DB74`) runs into the item list's buffer `$DC04`:
+  the two are never open together.

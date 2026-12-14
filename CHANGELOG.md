@@ -23,6 +23,8 @@ Release for the tag `v<version>` (`.github/workflows/release.yml`); a release br
   an empty VISITED list. ALL also lists places the story has not opened yet, and the Credits Dungeon.
 - Phantasy Star Plus: item sorting. The box for a chosen item has a SORT entry (TYPE: key items first; NAME;
   OFF). Only the list is sorted, not the inventory. The box spells USE, EQUIP, DROP in full.
+- Phantasy Star Plus: the battle menu and the spell lists are in full words (ATTACK, MAGIC, THUNDER, PROTECT,
+  TELEPATHY, TERROR).
 - Phantasy Star: AUTO UNLOCK DOORS (off by default): a button facing a locked door opens it with the
   DUNGNKEY or MIRCLKEY you carry, without the item menu.
 - Golvellius Plus: the OPTIONS page is now the four pages all our patched games share (MULTIPLIERS, TRAVEL,

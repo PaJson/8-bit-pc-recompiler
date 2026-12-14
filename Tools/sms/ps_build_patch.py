@@ -99,6 +99,7 @@ WHAT IS NEW
 -----------
 The player menu is in full words (STATS MAGIC ITEMS SEARCH SAVE OPTIONS). ITEMS: the box USE / EQUIP / DROP
 also has SORT: the list by TYPE (key items first), by NAME, or OFF (the order you got them in).
+The battle menu and the spell lists are in full words too (ATTACK, MAGIC, THUNDER, PROTECT, TELEPATHY).
 OPTIONS has four pages; the
 last row is < PAGE >: left / right there turns the page. Button 2 or right = next value, left = the value
 before, button 1 closes. Each save slot keeps its own settings.
@@ -255,6 +256,40 @@ def item_inc(src):
         out += ['.BANK 32 SLOT 2', '.SECTION "%s" FREE' % label, '%s:' % label]
         out += ['    .DB ' + ','.join('$%02X' % v for v in r) for r in box(words)]
         out.append('.ENDS')
+    return '\n'.join(out) + '\n'
+
+
+# Full words in the windows the game abbreviates: the battle menu and the six spell lists.
+BATTLE_PIC = 27 * 0x4000 + 0x356B   # ATTK MAGC ITEM TALK RUN: 11 rows of 6 tiles
+SPELL_PICS = 27 * 0x4000 + 0x36DF   # six lists (battle and map spells), 12 rows of 6 tiles each
+FULL_WORDS = {'ATTK': 'ATTACK', 'MAGC': 'MAGIC', 'THUN': 'THUNDER', 'PROT': 'PROTECT', 'TELE': 'TELEPATHY',
+              'TERR': 'TERROR'}
+
+
+def widen(row, inner):
+    """a 6-tile window row as frame + `inner` tiles + frame, its word in full"""
+    left, mid, right = row[:2], row[2:10], row[10:]
+    if left[0] in (0xF1,):                          # a frame's top or bottom: one piece repeated
+        return left + mid[:2] * inner + right
+    text = ''.join(' ' if t == 0xC0 else chr(65 + t - 0xCB) for t in mid[::2]).rstrip()
+    if mid[1::2] != bytes([0x10] * 4) or not all(c == ' ' or 'A' <= c <= 'Z' for c in text):
+        raise SystemExit('window row: unexpected tiles')
+    text = FULL_WORDS.get(text, text)
+    assert len(text) <= inner, text
+    return left + b''.join(bytes([0xCB + ord(c) - 65 if c != ' ' else 0xC0, 0x10]) for c in text.ljust(inner)) + right
+
+
+def words_inc(src):
+    out = []
+
+    def picture(label, o, rows, inner):
+        out.extend(['.BANK 32 SLOT 2', '.SECTION "%s" FREE' % label, '%s:' % label])
+        for y in range(rows):
+            out.append('    .DB ' + ','.join('$%02X' % v for v in widen(bytes(src[o + 12 * y:o + 12 * y + 12]), inner)))
+        out.append('.ENDS')
+    picture('BattleMenuPic', BATTLE_PIC, 11, 6)
+    picture('SpellPics', SPELL_PICS, 72, 9)         # one block: list n at 12 * 22 * n
+    picture('SpellBlank', SPELL_PICS + 72 * 12, 12, 9)
     return '\n'.join(out) + '\n'
 
 
@@ -439,7 +474,7 @@ def main(argv):
     wla, link = ensure_wla()
     os.makedirs(OUT_DIR, exist_ok=True)
     open(os.path.join(OUT_DIR, 'background.sms'), 'wb').write(src + b'\xFF' * (SIZE - len(src)))
-    open(os.path.join(OUT_DIR, 'moved.inc'), 'w').write(moved_inc(src) + menu_inc(src) + font_inc(src) + teleport_inc(src) + item_inc(src))
+    open(os.path.join(OUT_DIR, 'moved.inc'), 'w').write(moved_inc(src) + menu_inc(src) + font_inc(src) + teleport_inc(src) + item_inc(src) + words_inc(src))
     shutil.copyfile(os.path.join(SRC_DIR, ASM), os.path.join(OUT_DIR, ASM))
     run([wla, '-o', 'psplus.o', ASM], cwd=OUT_DIR)
     open(os.path.join(OUT_DIR, 'link.txt'), 'w').write('[objects]\npsplus.o\n')

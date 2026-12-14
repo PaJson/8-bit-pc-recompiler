@@ -51,6 +51,11 @@ lists all 50, also places the story has not opened yet, which can put the story 
 SPECIAL, ALL also has the Credits Dungeon, the one walked through during the ending: it was never meant to be
 played, so the usual spell and item are your way out, with nothing added to it. The Fly spell is unchanged.
 
+## Full words
+
+The player menu, the item box, the battle menu and the spell lists spell their words out (the game has ATTK, MAGC,
+EQP, THUN, PROT, TELE ...). Item and enemy names are still the game's 8 letters.
+
 ## Item sorting
 
 In ITEMS, the box for a chosen item reads USE, EQUIP, DROP and SORT. SORT opens TYPE / NAME / OFF:

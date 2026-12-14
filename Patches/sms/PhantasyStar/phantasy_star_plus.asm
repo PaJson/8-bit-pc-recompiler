@@ -235,6 +235,18 @@ SLOT 2 $8000 $4000
 .DEFINE FAR_ITEM_CLOSE 22            ; SORT: put its background back
 .DEFINE FAR_ITEM_OPEN  23            ; SORT: the item list opens
 .DEFINE FAR_ITEM_PICK  24            ; SORT: an item is chosen in it
+.DEFINE FAR_BATTLE_OPEN  25          ; full words: the battle menu ...
+.DEFINE FAR_BATTLE_DRAW  26
+.DEFINE FAR_BATTLE_CLOSE 27
+.DEFINE FAR_SPELL_OPEN   28          ; ... and the spell lists (E = the list, B = its spells)
+.DEFINE FAR_SPELL_CLOSE  29
+.DEFINE BATTLE_BYTES 16              ; 8 tiles, 11 rows
+.DEFINE BATTLE_ROWS  11
+.DEFINE SPELL_BYTES  22              ; 11 tiles, 12 rows
+.DEFINE SPELL_ROWS   12
+.DEFINE SPELL_VRAM   $7A0C
+.DEFINE SpellBuf     $DB74           ; what a spell list covers: 264 bytes, $DB74-$DC7B (the game's buffer
+                                     ; for it, then the item list's, which is not open with it)
 .DEFINE LoadTiles    $03FA           ; LABEL_3FA: packed tiles HL -> VRAM DE
 .DEFINE GameFont     $BAD8           ; the game's font, bank 16
 .DEFINE FONT_TILES   44
@@ -319,6 +331,37 @@ MAP "-" = $EA
 .ORGA $36FB
 .SECTION "hook_menu_close" OVERWRITE
     ld a, MENU_CLOSE
+    jp Stub_Far
+.ENDS
+
+; --- full words: the battle menu and the spell lists ------------------------------------------
+; The battle menu's open / redraw / close (LABEL_30C3 / _30D5 / _30E1: 6 tiles wide) and the spell
+; list's open / close (LABEL_3478 / _34C9: A = the list, B = its spells).
+.BANK 0 SLOT 0
+.ORGA $30C3
+.SECTION "hook_battle_open" OVERWRITE
+    ld a, FAR_BATTLE_OPEN
+    jp Stub_Far
+.ENDS
+.ORGA $30D5
+.SECTION "hook_battle_draw" OVERWRITE
+    ld a, FAR_BATTLE_DRAW
+    jp Stub_Far
+.ENDS
+.ORGA $30E1
+.SECTION "hook_battle_close" OVERWRITE
+    ld a, FAR_BATTLE_CLOSE
+    jp Stub_Far
+.ENDS
+.ORGA $3478
+.SECTION "hook_spell_open" OVERWRITE
+    ld e, a
+    ld a, FAR_SPELL_OPEN
+    jp Stub_Far
+.ENDS
+.ORGA $34C9
+.SECTION "hook_spell_close" OVERWRITE
+    ld a, FAR_SPELL_CLOSE
     jp Stub_Far
 .ENDS
 
@@ -1023,6 +1066,16 @@ Far_Call:
     jp z, Far_ItemOpen
     cp FAR_ITEM_PICK
     jp z, Far_ItemPick
+    cp FAR_BATTLE_OPEN
+    jp z, Far_BattleOpen
+    cp FAR_BATTLE_DRAW
+    jp z, Far_BattleDraw
+    cp FAR_BATTLE_CLOSE
+    jp z, Far_BattleClose
+    cp FAR_SPELL_OPEN
+    jp z, Far_SpellOpen
+    cp FAR_SPELL_CLOSE
+    jp z, Far_SpellClose
     cp FAR_RUN
     jp z, Far_RunAway
     cp FAR_CHEST
@@ -2639,6 +2692,87 @@ Far_Warp:
     ld a, $0A
     ld (GameMode), a
 +   ld hl, WarpRec
+    ret
+.ENDS
+
+; --- full words ------------------------------------------------------------------------------------
+.SECTION "far_words" FREE
+Far_BattleOpen:                      ; (the player menu's buffer: that menu is not open in a battle)
+    ld bc, BATTLE_ROWS << 8 | BATTLE_BYTES
+    ld de, $7842
+    ld hl, MenuBuf
+    call CopyFromVram
+    ld bc, BATTLE_ROWS << 8 | BATTLE_BYTES
+    ld hl, BattleMenuPic
+    ld de, $7842
+    call CopyToVramAnimated
+    ret
+Far_BattleDraw:
+    ld bc, BATTLE_ROWS << 8 | BATTLE_BYTES
+    ld hl, BattleMenuPic
+    ld de, $7842
+    call CopyToVramNow
+    ret
+Far_BattleClose:
+    ld bc, BATTLE_ROWS << 8 | BATTLE_BYTES
+    ld hl, MenuBuf
+    ld de, $7842
+    call CopyToVramAnimated
+    ret
+
+Far_SpellOpen:                       ; E = the list, B = how many spells it has
+    push de
+    push bc
+    ld bc, SPELL_ROWS << 8 | SPELL_BYTES
+    ld de, SPELL_VRAM
+    ld hl, SpellBuf
+    call CopyFromVram
+    pop bc
+    pop de
+    ld a, b
+    or a
+    jr z, @empty
+    add a, a
+    inc a
+    ld b, a                          ; B = rows from the list: the frame and two a spell
+    ld hl, SpellPics
+    ld a, e
+    or a
+    jr z, +
+    ld de, SPELL_ROWS * SPELL_BYTES
+-   add hl, de
+    dec a
+    jr nz, -
++   push bc
+    ld c, SPELL_BYTES
+    ld de, SPELL_VRAM
+    call CopyToVramAnimated          ; DE: past the rows drawn
+    pop bc
+    ld a, SPELL_ROWS
+    sub b
+    ret z
+    ld c, a                          ; C = rows left
+    ld hl, SpellBlank
+    push de
+    ld de, SPELL_BYTES
+-   add hl, de
+    djnz -
+    pop de
+    ld b, c
+    ld c, SPELL_BYTES
+    call CopyToVramAnimated
+    ret
+@empty:
+    ld bc, SPELL_ROWS << 8 | SPELL_BYTES
+    ld hl, SpellBlank
+    ld de, SPELL_VRAM
+    call CopyToVramAnimated
+    ret
+Far_SpellClose:
+    ld bc, SPELL_ROWS << 8 | SPELL_BYTES
+    ld hl, SpellBuf
+    ld de, SPELL_VRAM
+    call CopyToVramAnimated
     ret
 .ENDS
 
