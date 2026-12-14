@@ -339,7 +339,7 @@ font loaded, plus the map data:
   one more. Open choice for that one: draw the digit `0` with the capital `O` tile (recommended), or give up
   capital `Z` (`ZE`, `ZEM`, `ZIS` in the Dezorians' speech).
 
-### Upper and lower case (FONT = LOWERCASE, `$C4EE` bits 0-1 = 3)
+### Upper and lower case (LETTERS = SMALL, `$C4EE` bits 0-1 = 3)
 
 The script stays as it is, in capitals; the case is chosen as each character is drawn, so the patch holds none
 of SEGA's text.
@@ -380,7 +380,9 @@ buffers all widen) and the save list.
 
 ### Built (stage 6)
 
-FONT = DEFAULT / PRISTINE / POLARIS / LOWERCASE (`$C4EE` bits 0-1; Polaris is the font PSRP uses) on the TEXT page. The build tool turns the user's `.ch8` into 44 tiles
+FONT = DEFAULT / PRISTINE / POLARIS (Polaris is the font PSRP uses) and LETTERS = CAPITALS / SMALL on the TEXT
+page. Both are `$C4EE` bits 0-1: SMALL is value 3 (PRISTINE with bit 1), so LETTERS is bit 1 and its row is there
+only while bit 0 is set; another font draws the row blank and the cursor steps over it. The build tool turns the user's `.ch8` into 44 tiles
 (background color 1, letter color 2) in bank 32 (`NewFont1`, `NewFont2`); without the file the row and hooks are left
 out (`HAS_FONT`). It also copies the game's own packed font from the user's ROM into bank 32
 (`GameFontCopy`). Each of the five load sites (`ld hl ; ld de ; call LABEL_3FA`, 9 bytes) is now `ld
