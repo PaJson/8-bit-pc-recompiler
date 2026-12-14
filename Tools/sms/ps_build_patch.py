@@ -102,6 +102,8 @@ items first), by NAME, or OFF (the order you got them in).
 PAUSE on a map or in a dungeon opens a menu: STATS (a box for each character: level, HP, MP, EXP and the
 EXP left to the next level) and OPTIONS. PAUSE again goes straight back to the game. Elsewhere PAUSE pauses
 as before (in battles: see AUTO BATTLE).
+PAUSE in the OPTIONS window asks SET DEFAULTS?: YES puts every option back to the original game's (button 1
+closes the window).
 OPTIONS has five pages; the
 last row is < PAGE >: left / right there turns the page. Button 2 or right = next value, left = the value
 before, button 1 closes. Each save slot keeps its own settings.

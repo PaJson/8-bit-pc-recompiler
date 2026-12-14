@@ -3936,8 +3936,9 @@ OptLoop:                         ; the keys; returns on button 2 (NtTileOfs <> 0
 @title:
     call WaitFrame
 @waited:
-    call PauseHit
-    ret z
+    ld a,($C005)                 ; PAUSE on this page: SET DEFAULTS? (title and Pause screen)
+    inc a
+    jp z,AskDefaults
     call ReadPad
     ld a,(PadNew)
     ld b,a
@@ -4024,6 +4025,98 @@ OptLoop:                         ; the keys; returns on button 2 (NtTileOfs <> 0
     ld a,(OptCur)
     call OptDrawRow
     jp @loop
+
+.DEFINE ASK_COL 14               ; NO / YES, the arrow two columns left
+; NO / YES, NO first (button 1 chooses; button 2 or PAUSE = no). YES: every option back to 0 = the original.
+AskDefaults:
+    ld a,2                       ; the page's rows 2-20 (the title and the two help rows stay)
+@clear:
+    push af
+    ld b,a
+    ld c,1
+    call NtAt
+    ld b,31
+    call NtSpaces
+    pop af
+    inc a
+    cp 21
+    jr c,@clear
+    ld b,7
+    ld hl,StrAsk
+    call NtCentre
+    ld bc,10*256+ASK_COL
+    call NtAt
+    ld hl,StrNo
+    call NtPrint
+    ld bc,12*256+ASK_COL
+    call NtAt
+    ld hl,StrYes
+    call NtPrint
+    xor a
+    ld (Tmp+13),a                ; 0 = NO
+    ld a,$61
+    call AskArrow
+@wait:
+    ld a,(NtTileOfs)
+    or a
+    jr z,@title
+    call WaitPaused
+    jr @waited
+@title:
+    call WaitFrame
+@waited:
+    ld a,($C005)
+    inc a
+    jr z,@no
+    call ReadPad
+    ld a,(PadNew)
+    bit 5,a
+    jr nz,@no
+    bit 4,a
+    jr nz,@chosen
+    and 3
+    jr z,@wait
+    ld a,$40
+    call AskArrow
+    ld a,(Tmp+13)
+    xor 1
+    ld (Tmp+13),a
+    ld a,$61
+    call AskArrow
+    jr @wait
+@chosen:
+    ld a,(Tmp+13)
+    or a
+    jr z,@no
+    xor a
+    ld hl,OptB0
+    ld b,OPT_BYTES
+@zero:
+    ld (hl),a
+    inc hl
+    djnz @zero
+    call OptApply
+@no:
+    xor a
+    ld ($C005),a                 ; the press is used up (the Pause menu would end on it)
+    ld b,7                       ; the question's rows off (columns 1-30; OptDrawPage clears from 3)
+    ld c,1
+    call NtAt
+    ld b,31
+    call NtSpaces
+    call OptDrawPage
+    jp OptLoop
+
+AskArrow:                        ; A = the arrow or a space, beside the choice in Tmp+13
+    push af
+    ld a,(Tmp+13)
+    add a,a
+    add a,10
+    ld b,a
+    ld c,ASK_COL-2
+    call NtAt
+    pop af
+    jp NtChar
 
 OptList:                         ; HL -> the current page's option list (DE changes)
     ld a,(OptPage)
@@ -4299,7 +4392,13 @@ StrOn:       .ASC "ON"
              .DB 0
 StrOptTitle: .ASC "OPTIONS"
              .DB 0
-StrOptHelp:  .ASC "1:CHANGE 2:BACK"
+StrOptHelp:  .ASC "1:CHANGE 2:BACK PAUSE:DEFAULTS"
+             .DB 0
+StrAsk:      .ASC "SET DEFAULTS?"
+             .DB 0
+StrNo:       .ASC "NO"
+             .DB 0
+StrYes:      .ASC "YES"
              .DB 0
 StrOptLegend: .ASC "*:ORIGINAL GAME"
              .DB 0

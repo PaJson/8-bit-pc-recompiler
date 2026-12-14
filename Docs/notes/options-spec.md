@@ -131,8 +131,8 @@ Built in PS Plus (`Patches/sms/PhantasyStar/RESEARCH.md`).
 
 Phantasy Star Plus first (its menu exists), then Golvellius Plus, then research for MW and GAW.
 
-## SET DEFAULTS (decided 2026-12-14, not built)
+## SET DEFAULTS (built 2026-12-14)
 
-Every game's OPTIONS window: START there asks "SET DEFAULTS?" YES / NO (user's choice). START then no longer closes
-that window (button 1 does); elsewhere START is unchanged. Phantasy Star, Golvellius, Miracle Warriors; Golden Axe
-Warrior with its OPTIONS.
+Every game's OPTIONS: PAUSE (START) there asks "SET DEFAULTS?" NO / YES (NO preselected; the user's choice). PAUSE
+then does nothing else in that window: the game's own back button closes it. A hint line names it. In Golvellius,
+Miracle Warriors and Phantasy Star Plus; Golden Axe Warrior Plus gets it with its OPTIONS. PC overlay menus: no.

@@ -55,6 +55,9 @@ Button 2 = choose, button 1 = back; PAUSE goes straight back to the game from an
 PAUSE on the title screen opens OPTIONS for the games you start from then on (NEW GAME). In a game
 the options are your game's own: they are saved and loaded with it.
 
+PAUSE on an OPTIONS page asks SET DEFAULTS?: YES puts every option back to the original game's (on the title
+screen: those of a new game).
+
 OPTIONS: three pages. The first value of a row is the original game's. The last row is < PAGE >:
 left / right there turns the page.
   MULTIPLIERS

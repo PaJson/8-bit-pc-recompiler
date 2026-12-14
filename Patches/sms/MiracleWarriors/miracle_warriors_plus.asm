@@ -1409,7 +1409,7 @@ OptLoop:
     call WaitVbl
     ld a,(PauseReq)
     or a
-    ret nz
+    jp nz,AskDefaults            ; PAUSE on this page: SET DEFAULTS?
     ld a,(PadNew)
     bit 4,a
     jp nz,SfxMove                ; button 1: back
@@ -1492,6 +1492,86 @@ OptTurn:
     ld (Row),a                   ; the cursor stays on < PAGE >
     call OptCursor
     jp OptLoop
+
+.DEFINE ASK_COL     13           ; NO / YES, the cursor one column left
+; NO / YES, NO first (button 2 chooses; button 1 or PAUSE = no). YES: every setting on this screen's set
+; (the game's, or a new game's) back to 0 = the original.
+AskDefaults:
+    xor a
+    ld (PauseReq),a
+    call SfxPick
+    di
+    call DispOff
+    ei
+    ld bc,$0102
+    ld de,$1C15
+    call Box
+    ld bc,7*256+9
+    call NtAt
+    ld hl,StrAsk
+    call PutText
+    ld bc,10*256+ASK_COL
+    call NtAt
+    ld hl,StrNo
+    call PutText
+    ld bc,12*256+ASK_COL
+    call NtAt
+    ld hl,StrYes
+    call PutText
+    xor a
+    ld (Row),a                   ; 0 = NO
+    ld a,T_CURSOR
+    call AskCursor
+    call ShowScreen
+-:  call WaitVbl
+    ld a,(PauseReq)
+    or a
+    jr nz,@no
+    ld a,(PadNew)
+    bit 4,a
+    jr nz,@no
+    bit 5,a
+    jr nz,@chosen
+    and 3
+    jr z,-
+    xor a
+    call AskCursor
+    ld a,(Row)
+    xor 1
+    ld (Row),a
+    ld a,T_CURSOR
+    call AskCursor
+    call SfxMove
+    jr -
+@chosen:
+    ld a,(Row)
+    or a
+    jr z,@no
+    ld hl,(OptPtr)
+    ld b,OPT_BYTES
+    xor a
+-:  ld (hl),a
+    inc hl
+    djnz -
+@no:
+    call SfxPick
+    xor a
+    ld (PauseReq),a
+    ld (PadNew),a
+    ld (Row),a
+    call OptDraw
+    jp OptLoop
+
+AskCursor:                       ; tile A before the choice in (Row)
+    push af
+    ld a,(Row)
+    add a,a
+    add a,10
+    ld b,a
+    ld c,ASK_COL-1
+    call NtAt
+    pop af
+    jp PutChar
 
 PageBase:                        ; -> HL = the page's record
     ld a,(Page)
@@ -1630,6 +1710,10 @@ OptDraw:
     call PutText
     ld a,T_CURSOR
     call PutChar
+    ld bc,19*256+7
+    call NtAt
+    ld hl,StrHint
+    call PutText
     ; n OF 3 in the bottom frame
     ld bc,$1500+13
     call NtAt
@@ -1812,6 +1896,10 @@ StrExp:         TEXT "EXP  "
 StrNext:        TEXT "NEXT "
 StrMax:         TEXT "MAX"
 StrPage:        TEXT " PAGE "
+StrHint:        TEXT "PAUSE FOR DEFAULTS"
+StrAsk:         TEXT "SET DEFAULTS?"
+StrNo:          TEXT "NO"
+StrYes:         TEXT "YES"
 StrMultipliers: TEXT "MULTIPLIERS"
 StrTravel:      TEXT "TRAVEL"
 StrHelpers:     TEXT "HELPERS"
