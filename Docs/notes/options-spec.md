@@ -87,6 +87,11 @@ Page 4 (game-unique rows and fixes):
   FANGS.
 - DAMAGE IN X0 and INFINITE LIFE both stay: the latter also covers damage outside battles.
 
+## ITEM SORT (Phantasy Star only)
+
+Not an OPTIONS row: a SORT entry beside USE / EQUIP / DROP, choosing TYPE / NAME / OFF. Display only.
+Built in PS Plus (`Patches/sms/PhantasyStar/RESEARCH.md`).
+
 ## TELEPORT
 
 - VISITED / ALL: an in-game choice of places (towns, caves, dungeons), free of spell and items.

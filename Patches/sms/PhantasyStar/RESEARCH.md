@@ -415,3 +415,20 @@ A seventh player-menu entry, `FLY`, shown with `$C4EF` bits 0-1 = 1 (VISITED) or
 - **Menu**: 13 or 15 rows (`MenuPicture` / `MenuPictureFly`, buffer `$DEB4-$DFC1`); switching the option while
   the menu is open puts the old background back before saving the new size.
 - **Stubs**: the freed room of bank 1 is full; TELEPORT's stubs sit in bank 0's padding at `$000F-$0037`.
+
+## Item sorting
+
+A SORT entry in the box for a chosen item; `$C4EF` bits 2-3 = 0 (OFF), 1 (TYPE), 2 (NAME). Display only.
+
+- **The list** draws from `ViewIds` (`$DFD0-$DFE7`), a copy of the inventory made when it opens (LABEL_3521),
+  insertion-sorted by a rank table per mode (`RankType`, `RankName`, built by `item_inc`): LABEL_352D's
+  `ld hl,$C4C0` (`$354D`) reads it instead.
+- **The pick** (`$350F`, the end of LABEL_34D5): the id from `ViewIds`, then its first slot in the real
+  inventory goes to `$C29B`. Alike items have no state of their own, so any of their slots is right. Use,
+  equip (the old weapon goes back into that slot), drop, sell and the "inventory full" swap follow from it.
+- **The box** (`$21D6-$21F4`, replaced in place): 9 x 7 tiles with full words; the game's was 7 x 5 (USE, EQP,
+  DRP). Its background and then the sort box's lie in `$D8A4-$D921`. After a choice the item list is closed and
+  opened again (`jp PlayerMenu_Item`). The sort box's cursor starts on the mode in force (`$2D60`, into
+  CheckOptionSelect after it has zeroed the cursor).
+- With more than 8 items, row 0 of the list is the page turn, and left / right turn pages: no button is free
+  for sorting, hence the menu entry.
