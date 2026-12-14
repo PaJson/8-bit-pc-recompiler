@@ -346,8 +346,9 @@ SLOT 2 $8000 $4000
 .DEFINE SPELL_BYTES  22              ; 11 tiles, 12 rows
 .DEFINE SPELL_ROWS   12
 .DEFINE SPELL_VRAM   $7A0C
-.DEFINE SpellBuf     $DB74           ; what a spell list covers: 264 bytes, $DB74-$DC7B (the game's buffer
-                                     ; for it, then the item list's, which is not open with it)
+.DEFINE SpellSave    ListSave        ; what a spell list covers: 264 bytes of cartridge RAM (the item list,
+                                     ; which saves there too, is not open with it). The game's own buffer
+                                     ; $DB74 takes 144; past $DC04 it is the STATS window's
 .DEFINE LoadTiles    $03FA           ; LABEL_3FA: packed tiles HL -> VRAM DE
 .DEFINE GameFont     $BAD8           ; the game's font, bank 16
 .DEFINE FONT_TILES   44
@@ -4024,8 +4025,8 @@ Far_SpellOpen:                       ; E = the list, B = how many spells it has
     push bc
     ld bc, SPELL_ROWS << 8 | SPELL_BYTES
     ld de, SPELL_VRAM
-    ld hl, SpellBuf
-    call CopyFromVram
+    ld hl, SpellSave
+    call SramSave
     pop bc
     pop de
     ld a, b
@@ -4091,10 +4092,9 @@ DrawSpellRows:                       ; B rows of C bytes from HL: ours, or (off)
 
 Far_SpellClose:
     ld bc, SPELL_ROWS << 8 | SPELL_BYTES
-    ld hl, SpellBuf
+    ld hl, SpellSave
     ld de, SPELL_VRAM
-    call CopyToVramAnimated
-    ret
+    jp SramLoad
 .ENDS
 
 ; --- full words: the names, and the windows that show them -----------------------------------------
