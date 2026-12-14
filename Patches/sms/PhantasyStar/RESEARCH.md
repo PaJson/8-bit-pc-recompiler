@@ -524,8 +524,7 @@ already follows its own option bit, and NORMAL has them all 0.
 | `$05DC` (GameMode_Intro, 12 bytes) | `ld a,1 ; ld (Option_total_num),a ; call CheckOptionSelect ; or a ; jp nz,$0634` | `ld a,FAR_TITLE_MENU ; call Stub_Far ; or a ; ret m ; jp nz,$0634`: three entries; OPTIONS runs in `Far_TitleMenu` (bank 32) and returns `$FF` with GameMode_LoadIntro set |
 | `$062E` (LABEL_5E8's end, New Game) | `ld hl,Game_mode ; ld (hl),8 ; ret` | `ld a,FAR_NEW_GAME ; jp Stub_Far`: the start screen's settings into `$C4EA-$C4EF`, mode 8 |
 | `$06B9` (a save is loaded, cartridge RAM off again) | `ld a,($C316) ; cp $0B` | `ld a,FAR_LOADED ; call Stub_Far`: all six bytes 0 = the start screen's settings, else `set 0` (a Plus save, also one from before GAME); then the game's `cp` |
-| `$0751` (GameMode_LoadIntro, interrupts off, 9 bytes) | `call $003E ; call $02ED ; call $035A` (display off, sound all off, names cleared) | `ld a,FAR_TITLE_LOAD ; call Stub_Far ; call nz,$02ED ; nop`: Z after OPTIONS (`TitleBack`, `$DFFB`): the sound is not reset |
-| `$07A1` (its end, display off, 12 bytes) | `xor a ; ld ($C304),a ; ld ($C300),a ; ld a,$81 ; ld ($C004),a` | `ld a,FAR_TITLE_DRAW ; call Stub_Far ; nop` x 7: the same (the music not after OPTIONS), our tiles, the OPTIONS row and the bottom line |
+| `$07A1` (GameMode_LoadIntro, display off, 7 bytes) | `xor a ; ld ($C304),a ; ld ($C300),a` | `ld a,FAR_TITLE_DRAW ; call Stub_Far ; nop ; nop`: the same, our tiles, the OPTIONS row and the bottom line. The sound off and the title music stay the game's own, also back from OPTIONS: music and intro timer then start together. Choosing OPTIONS asks the driver to stop (`$C004` = `$DA`), so the window has sound effects only |
 
 - **The title's picture**: its name table is unpacked to RAM `$D000` (`LABEL_6B62`, 32 x 24 words) and the frame
   interrupt copies it to the screen (the stars change it), so our entries go into that buffer: row 20 columns 10-16

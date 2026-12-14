@@ -230,8 +230,8 @@ drops those rows.
   load), which the load code reads. The BG palette is black there: the window's colors are the sprite palette
   (`$1DEB`), needed again before a fade in.
 - **OPTIONS pages** (bank 16, title and pause): MULTIPLIERS (GAME on the title only, MONEY, DAMAGE OUT / IN),
-  TRAVEL (WALK SPEED), HELPERS (INFINITE LIFE / MAGIC, NO KNOCKBACK, FREE SHOPS, KEEP MONEY ON DEATH, SET
-  DEFAULTS), EXTRAS (SWORD WIDTH, CRYSTAL RETURN). Up / down move, left / right / button 2 change, on - PAGE -
+  TRAVEL (WALK SPEED), HELPERS (INFINITE LIFE / MAGIC, NO KNOCKBACK, FREE SHOPS, KEEP MONEY ON DEATH),
+  EXTRAS (SWORD WIDTH, CRYSTAL RETURN, SET DEFAULTS). Up / down move, left / right / button 2 change, on - PAGE -
   they turn, PAUSE asks SET DEFAULTS, button 1 returns. On the title another row than GAME also sets PLUS.
   Drawn in the shadow and copied with `$229C` (rows 0-22; `$20F5` copies only rows 0-19). Font: A = `$D0`, 0 =
   `$F0`, "." = `$EB`; "?" (`$ED`) is in the title's font only.
