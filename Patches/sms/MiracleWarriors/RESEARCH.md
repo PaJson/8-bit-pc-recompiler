@@ -38,3 +38,15 @@ to 512 KB and put the code in new banks.
 | INFINITE LIFE | the enemy-hit places (as DAMAGE IN) |
 
 Every row of pages 1 and 2 has a known place; MW gets the most rows of page 1 and 2 of all four games.
+
+## The Pause menu (planned: STATS, MAP, OPTIONS; `options-spec.md`)
+
+- **Catching Pause:** the handler at `$0066` is only `retn`, and the reset code follows at `$0068` (reached by
+  `jr` at `$0006`). Point that `jr` at free bytes (`$003B`: `call $3F2B ; jp $006B`), and `$0066` has room for
+  `jp handler`. The handler only notes the press; the menu opens from the main loop.
+- **STATS (2 x 2 boxes, one per character):** all values are in the party blocks `$C500 + $40 n` (level +1,
+  EXP bar +6 of +8, HP +A of +C; name `$C464` / ROM strings). "EXP to the next level" = limit - bar; level 15
+  is the top. No magic meter has been found.
+- **MAP:** no map of our own exists in the ROM yet (the PC build draws one): its own job.
+- **To find first:** where the menu can open safely (overworld / town / cavern handlers), free work RAM (a read /
+  write watch), and how to draw and restore a full screen over the panorama.

@@ -47,3 +47,10 @@ The pages and values: `Docs/notes/options-spec.md`.
 
 About as Golvellius Plus: a menu (window, text, cursor, save) plus ten small hooks. The menu part is the
 unknown; the hooks are known and tested in the PC build.
+
+## The Pause menu (planned: MAP, OPTIONS; `options-spec.md`)
+
+- **Catching Pause:** the handler at `$0066` sets `$C01C` = `$14` if it is 0 (the "-PAUSE-" the game shows); `$0067`
+  and `$01A5` read it. 26 free bytes (`$00`) follow the handler at `$0075`.
+- There is nothing for a STATS page (the inventory screen shows it all). MAP and OPTIONS are both new in-ROM
+  screens, so the menu needs at least one of them built to be worth opening.
