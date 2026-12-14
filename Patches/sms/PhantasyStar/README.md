@@ -51,6 +51,17 @@ lists all 50, also places the story has not opened yet, which can put the story 
 SPECIAL, ALL also has the Credits Dungeon, the one walked through during the ending: it was never meant to be
 played, so the usual spell and item are your way out, with nothing added to it. The Fly spell is unchanged.
 
+## The Pause menu
+
+PAUSE (START on a controller) on a map or in a dungeon opens a small menu:
+
+- **STATS:** a box for each character in the party: level, HP and MP (now and maximum), EXP and NEXT, the EXP
+  still needed for the next level ("-" at level 30). Button 1 or 2 goes back to the menu.
+- **OPTIONS:** the same window as in the player menu. Button 1 goes back to the menu.
+
+Button 1 closes the menu; PAUSE closes it from anywhere inside it. In battles, talks and on the ship PAUSE pauses
+the game as before.
+
 ## Full words
 
 The player menu, the item box, the battle menu and the spell lists spell their words out (the game has ATTK, MAGC,

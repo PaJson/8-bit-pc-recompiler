@@ -439,3 +439,18 @@ A SORT entry in the box for a chosen item; `$C4EF` bits 2-3 = 0 (OFF), 1 (TYPE),
 - Spell lists (LABEL_3478 / _34C9): 11 x 12 tiles; the six lists (bank 27 `$B6DF`) and the blank rows (`$BA3F`)
   are widened by `words_inc`. The background (264 bytes at `$DB74`) runs into the item list's buffer `$DC04`:
   the two are never open together.
+
+## The Pause menu
+
+- **The interrupt** (`$0066`, the game's 31 bytes, plus `$0031-$0037` and `$005C-$0065`, all free before): on a
+  map or in a dungeon (`$C202` = `$09` / `$0B`) it only sets `PauseReq` (`$DFE8`); on the ship and in interaction
+  mode it flips `$C212` as before. The game's pause is not its pause loop: the frame interrupt stops serving while
+  `$C212` is set, so a hook in the loop only fires when the press lands between two frames.
+- **Map**: the per-frame hook sets the held button bit once no step is running, so the game opens its menu the
+  usual way. **Dungeon**: `$6802` (`ld a,($C205) ; and $30`) calls the menu.
+- **The menu** (`$1BE8`, in place of `call $36DD ; call $2ED9`): with `PauseReq` it draws its own 9 x 5 window,
+  runs its own loop (`PauseMenu` `$DFE9` = 1, so the interrupt turns PAUSE into a close request) and leaves
+  through the game's close path (`$C2D8 = $FF`).
+- **STATS**: rows 0-17 are saved to `$D8A4` (1152 bytes, the buffers of windows that are not open then), four
+  16 x 9 boxes. The EXP per level is copied from the ROM's level tables (bank 3: `$B8AF`, `$B99F`, `$BA8F`,
+  `$BB7F`, 8 bytes per level, word +4 of row `level`) into bank 32 (`stats_inc`).

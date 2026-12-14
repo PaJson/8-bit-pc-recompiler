@@ -87,6 +87,20 @@ Page 4 (game-unique rows and fixes):
   FANGS.
 - DAMAGE IN X0 and INFINITE LIFE both stay: the latter also covers damage outside battles.
 
+## The Pause menu (all four games, the user's idea, 2026-12-14)
+
+PAUSE (controller START) opens our own menu inside the game; PAUSE again exits to the game from anywhere in it;
+STATS / MAP / OPTIONS close back to the menu. Per game:
+
+| Game | Entries | Notes |
+| --- | --- | --- |
+| Phantasy Star | STATS, (MAP), OPTIONS | built: STATS, OPTIONS; no in-ROM map yet |
+| Golvellius | STATS, SAVE, MAP, OPTIONS | STATS = the game's inventory screen; the pause sound stays |
+| Miracle Warriors | STATS, (MAP), OPTIONS | STATS = 2 x 2 boxes with the bars as numbers, EXP to next if possible |
+| Golden Axe Warrior | MAP, OPTIONS | no STATS |
+
+STATS in PS and MW: a box per character, 2 x 2.
+
 ## ITEM SORT (Phantasy Star only)
 
 Not an OPTIONS row: a SORT entry beside USE / EQUIP / DROP, choosing TYPE / NAME / OFF. Display only.

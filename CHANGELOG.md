@@ -25,6 +25,9 @@ Release for the tag `v<version>` (`.github/workflows/release.yml`); a release br
   OFF). Only the list is sorted, not the inventory. The box spells USE, EQUIP, DROP in full.
 - Phantasy Star Plus: the battle menu and the spell lists are in full words (ATTACK, MAGIC, THUNDER, PROTECT,
   TELEPATHY, TERROR).
+- Phantasy Star Plus: PAUSE (START on a controller) on a map or in a dungeon opens a menu: STATS (a box for
+  each character: level, HP, MP, EXP and the EXP left to the next level) and OPTIONS. PAUSE again goes back
+  to the game. In battles and talks it pauses as before.
 - Phantasy Star: AUTO UNLOCK DOORS (off by default): a button facing a locked door opens it with the
   DUNGNKEY or MIRCLKEY you carry, without the item menu.
 - Golvellius Plus: the OPTIONS page is now the four pages all our patched games share (MULTIPLIERS, TRAVEL,
