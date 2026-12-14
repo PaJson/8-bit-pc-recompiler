@@ -151,6 +151,7 @@ Patched games (translations and our Plus patches)
   - Golvellius Plus, our own patch (needs the original "Golvellius - Valley of Doom" ROM).
   - Phantasy Star Plus, our own patch (needs "Phantasy Star (USA, Europe) (Rev A)", CRC32 00BEF1D7).
   - Miracle Warriors Plus, our own patch (needs the original "Miracle Warriors" ROM, CRC32 0E333B6E).
+  - Golden Axe Warrior Plus, our own patch (needs the original "Golden Axe Warrior" ROM, CRC32 C7DED988).
   - Phantasy Star Retranslation 2.6.1 by SMS Power! in 7 languages, the zips exactly as released
     (needs the first Japanese "Phantasy Star" ROM, CRC32 6605D36A; the Japanese Rev 1 does not work).
     Terms (their README.md): free of charge, distributed together in original condition, no
@@ -311,7 +312,8 @@ def main():
 
     # 4. patches the launcher can apply
     for game, patch in (("Golvellius", "Golvellius Plus"), ("PhantasyStar", "Phantasy Star Plus"),
-                        ("MiracleWarriors", "Miracle Warriors Plus")):
+                        ("MiracleWarriors", "Miracle Warriors Plus"),
+                        ("GoldenAxeWarrior", "Golden Axe Warrior Plus")):
         src = os.path.join(ROOT, "Patches", "sms", game, "dist")
         for f in os.listdir(src):
             cp(os.path.join(src, f), os.path.join(rel, "ROMs", "sms", "Patches", patch, f))

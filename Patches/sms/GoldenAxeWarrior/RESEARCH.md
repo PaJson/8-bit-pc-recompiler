@@ -1,6 +1,7 @@
 # Golden Axe Warrior - research for an in-ROM OPTIONS menu
 
-Not built. First pass, 2026-12-13. ROM facts and the PC build's hooks: `Docs/notes/golden-axe-warrior.md`.
+The pause menu is built (2026-12-14, `golden_axe_warrior_plus.asm`); the OPTIONS rows and the map are not.
+First pass, 2026-12-13. ROM facts and the PC build's hooks: `Docs/notes/golden-axe-warrior.md`.
 The pages and values: `Docs/notes/options-spec.md`.
 
 ## Room

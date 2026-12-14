@@ -1,0 +1,15 @@
+GOLDEN AXE WARRIOR PLUS
+=======================
+
+A patch for "Golden Axe Warrior" (Sega Master System). So far it only adds a menu to the pause box:
+MAP and OPTIONS. The two entries do nothing yet.
+
+Base ROM:   Golden Axe Warrior (USA, Europe, Brazil) (En).sms
+            256 KB, CRC32 C7DED988 (No-Intro). Use the original, unpatched ROM.
+Result:     512 KB, CRC32 B9A0F30F, header checksum $FB74 (valid for the real BIOS).
+
+Apply "Golden Axe Warrior Plus.bps" (it refuses a wrong base ROM) or "Golden Axe Warrior Plus.ips"
+with any IPS / BPS patcher (for example Flips). Saves of the original game load.
+
+PAUSE (START on a controller) pauses as before; the box now also shows MAP and OPTIONS. A direction
+moves the sword between them. PAUSE or button 1 goes back to the game.

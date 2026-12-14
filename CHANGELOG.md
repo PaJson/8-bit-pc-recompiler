@@ -6,6 +6,8 @@ Release for the tag `v<version>` (`.github/workflows/release.yml`); a release br
 
 ## Unreleased
 
+- New: Golden Axe Warrior Plus, our own patch for "Golden Axe Warrior": the pause box also shows MAP and
+  OPTIONS. They do nothing yet. The PC build keeps all its options.
 - New: Miracle Warriors Plus, our own patch for "Miracle Warriors - Seal of the Dark Lord". PAUSE (START on a
   controller) on the map, in a town or in a cavern opens a menu: STATS (a box for each character: level, HP,
   EXP and the EXP left to the next level) and OPTIONS (multipliers, walk speed, battles, run away, infinite

@@ -193,7 +193,23 @@ Settings: `gaw_qol.ini` in the game folder or `$GAW_QOL_INI`. Every default = th
   the hero's map), `GAW_HUD_OPEN=<frame>`, `GAW_HUD_PAGE`, `GAW_HUD_KEYS` (L / R / U / D / A = confirm / X / Y on the MAP page). Window shots:
   `SMS_WINDOW_SHOT` + `SMS_WINDOW_SHOT_GFRAME` (with the menu open the game pauses: use `SMS_WINDOW_SHOT_FRAME`).
 
+## Golden Axe Warrior Plus (our ROM patch)
+
+`Patches/sms/GoldenAxeWarrior/golden_axe_warrior_plus.asm`, built by `python -I Tools/sms/gaw_build_patch.py`
+(512 KB, `.bps` / `.ips` in `dist/`), PC build `Games/sms/golden-axe-warrior-plus` (same hooks and options as
+the plain build: keep the two `game.toml` files in step). The pause screen is main state 2 (`$00F4`: load the
+font to tiles `$D0-$FF` `$638D`, print "- PAUSE -" `$0812`, show `$229C`, wait for Pause `$010B`, restore
+`$6384`). Pause itself: NMI sets `$C01C` = `$14`, the frame interrupt makes it a button in `$C022 / $C023`.
+The name table has a shadow at `$D600` (64 bytes a row; the box = rows 20-22). Our hooks: `$00F7` (the box
+with MAP / OPTIONS) and `$010B` (the loop; a direction moves the sword `$EE`, button 1 or Pause leaves,
+button 2 does nothing yet). Code in bank 16 (offset 0 = "GOLDEN AXE WARRIOR PLUS"), stubs at `$7B33-$7B4F`;
+no RAM of its own. Tested: screenshots; lockstep with Pause presses (final SAME, skip `DF00-DFFF`); without
+them the RAM / VRAM hashes equal the original ROM's over 3 x 30,000 frames.
+
 ## Plans
+
+- In Golden Axe Warrior Plus: MAP (the world and labyrinth maps in the ROM; older saves start blank) and
+  OPTIONS (RESEARCH.md has the hook places).
 
 - Played by the user (fine, 2026-12-11), before INFINITE LIFE / MAGIC and the MAP zoom were added.
 - Ideas not built: continent names (Firewood, Nendoria, Altorulia: their borders are not in the data).
