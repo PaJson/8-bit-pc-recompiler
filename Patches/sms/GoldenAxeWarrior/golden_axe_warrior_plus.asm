@@ -11,7 +11,7 @@
 ; the title's settings, a save keeps its own (one without any, such as an original save, takes the
 ; title's). With PLUS, the pause box's OPTIONS opens the same pages. Four pages: MULTIPLIERS (MONEY,
 ; DAMAGE OUT / IN), TRAVEL (WALK SPEED), HELPERS (INFINITE LIFE / MAGIC, NO KNOCKBACK, FREE SHOPS,
-; KEEP MONEY ON DEATH, SET DEFAULTS), EXTRAS (SWORD WIDTH, CRYSTAL RETURN).
+; KEEP MONEY ON DEATH), EXTRAS (SWORD WIDTH, CRYSTAL RETURN, SET DEFAULTS).
 ;
 ; Memory: settings $C0C5-$C0CB (and two work bytes to $C0CD) in the saved block ($C0B0-$C2FF), never
 ; named by the game; 0 = the original. Battery RAM $9600-$9BFF = the screen kept under OPTIONS,
@@ -1538,10 +1538,10 @@ Page1:      PAGE_HEAD StrMultipliers, 11, 3
             .dw RowMoney, RowDmgOut, RowDmgIn
 Page2:      PAGE_HEAD StrTravel, 6, 1
             .dw RowWalk
-Page3:      PAGE_HEAD StrHelpers, 7, 6
-            .dw RowLife, RowMagic, RowKnock, RowFree, RowKeep, RowDefaults
-Page4:      PAGE_HEAD StrExtras, 6, 2
-            .dw RowSword, RowCrystal
+Page3:      PAGE_HEAD StrHelpers, 7, 5
+            .dw RowLife, RowMagic, RowKnock, RowFree, RowKeep
+Page4:      PAGE_HEAD StrExtras, 6, 3
+            .dw RowSword, RowCrystal, RowDefaults     ; SET DEFAULTS: the last row of the last page
 
 ; label, byte, flag bit (0 = the byte is the value), values, their names
 .MACRO ROW ARGS LABEL, ADDR, MASK, COUNT, NAMES

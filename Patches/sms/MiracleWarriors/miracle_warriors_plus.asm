@@ -61,6 +61,7 @@ MAP "?" = $3F
 .DEFINE ClearScreen $3DA7        ; sprites off, name table cleared (display off)
 .DEFINE LoadFont    $28D4        ; the font and window tiles (maps bank 3 in slot 2!)
 .DEFINE GamePalette $3DD4
+.DEFINE BackdropBlack $208A     ; VDP register 7 = 2, as the game has it in play
 .DEFINE SfxMove     $2A06        ; the menu cursor sound (also ours for choosing: $2A0C is a battle effect)
 .DEFINE Rand        $243A
 .DEFINE PadNew      $C485        ; bits: 0 up, 1 down, 2 left, 3 right, 4 button 1, 5 button 2
@@ -111,7 +112,6 @@ MAP "?" = $3F
 .DEFINE TitleOpts   $DE50        ; 13: what a new game starts with
 .DEFINE TitleSum    $DE5D        ; its check byte (must follow TitleOpts)
 .DEFINE Count       $DE5E
-.DEFINE TitleBack   $DE5F        ; 1 = the title is drawn again after OPTIONS: its music goes on
 .DEFINE SpriteSave  $DE60        ; 64: the sprites' Y bytes ($C900) as they were when the menu opened
 .DEFINE TitleTiles  $01B4        ; our letters on the title screen: VRAM $3680 (12 tiles, free there) ...
 .DEFINE TagTiles    $01F0        ; ... and 8 over name table rows 24-27 (not shown; the title has no more)
@@ -124,15 +124,6 @@ MAP "?" = $3F
 .ORGA $0006                      ; reset: was jr $0068 (the code after the NMI handler)
 .SECTION "hook_reset" OVERWRITE
     jr ResetStub
-.ENDS
-
-.ORGA $002D                      ; 11 free bytes
-.SECTION "title_music_stub" FORCE
-Hook_TitleMusic:                 ; the title's music, not started again after OPTIONS
-    ld a,(TitleBack)
-    or a
-    ret nz
-    jp $29A0
 .ENDS
 
 .ORGA $003B                      ; 43 free bytes
@@ -318,10 +309,6 @@ SramCopy:                        ; LDIR with the battery RAM in slot 2 (interrup
     call Hook_Gate
     ret nz
     nop
-.ENDS
-.ORGA $6D15                      ; ... its music: was call $29A0
-.SECTION "hook_title_music" OVERWRITE
-    call Hook_TitleMusic
 .ENDS
 .ORGA $6D1F                      ; title drawn (display still off): was call $3DCE
 .SECTION "hook_title_hint" OVERWRITE
@@ -1911,9 +1898,12 @@ TitleLoopH:                      ; -> C = OPTIONS was shown
     call WaitVbl
     di                           ; some 18 frames without the sound driver
     call Silence
+    ld a,$A8                     ; the driver's "stop all": no music here (the title starts it again,
+    ld ($DD03),a                 ; together with its own clock, when it is drawn again)
     call DispOff
     call ClearScreen
     call FontStub
+    call BackdropBlack           ; (the title's color 0 is pale yellow in the game's palette)
     call GamePalette
     ei
     ld hl,TitleOpts
@@ -1930,8 +1920,6 @@ TitleLoopH:                      ; -> C = OPTIONS was shown
     xor a
     ld (PauseReq),a
     ld (PadNew),a
-    inc a
-    ld (TitleBack),a
     call Silence                 ; the title is loaded without the sound driver (some 44 frames)
     scf
     ret
@@ -1972,7 +1960,6 @@ Silence:
 TitleHintH:
     xor a
     ld (PauseReq),a
-    ld (TitleBack),a
     push bc
     push de
     push hl

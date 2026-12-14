@@ -223,7 +223,6 @@ SLOT 2 $8000 $4000
                          ; the next battle)
 .DEFINE AutoMenu $DFEC   ; 1 = the battle menu was drawn and waits: the frame interrupt answers it
                          ; $DFF8-$DFFA: LOWERCASE (below)
-.DEFINE TitleBack $DFFB  ; 1 = the start screen loads again after OPTIONS: its music goes on
 .DEFINE OptRowSave $DFED ; the cursor's row while "SET DEFAULTS?" is asked
 .DEFINE TitleCtx $DFF0   ; 1 while the start screen's OPTIONS window is open (its first page has GAME)
 .DEFINE TitleBuf $DFF1   ; the start screen's settings as read from the cartridge RAM (7 bytes, $DFF1-$DFF7)
@@ -304,7 +303,6 @@ SLOT 2 $8000 $4000
 .DEFINE FAR_CHAR       59              ; a character of the game's text (FONT)
 .DEFINE FAR_SAVE_LIST  60              ; the save slots' window
 .DEFINE FAR_APPLY      61              ; the start screen's settings, already for the intro
-.DEFINE FAR_TITLE_LOAD 62              ; the start screen loads: Z = back from its OPTIONS (no sound reset)
 .DEFINE FAR_TITLE_MENU   58          ; START / CONTINUE / OPTIONS (bank 32: the OPTIONS window)
 .DEFINE FadeOut2         $7B05
 .DEFINE ClearNames       $035A       ; LABEL_35A: the name table all 0
@@ -999,22 +997,10 @@ NameMsgEnd:
     ld a, FAR_LOADED
     call Stub_Far                    ; A and the flags of the game's cp
 .ENDS
-.ORGA $0751                          ; GameMode_LoadIntro, interrupts off: call $003E (display off) ;
-.SECTION "hook_title_load" OVERWRITE  ; call $02ED (sound: all off) ; call $035A (name table cleared)
-    ld a, FAR_TITLE_LOAD
-    call Stub_Far                    ; does the first and the last
-    call nz, $02ED
-    nop
-.ENDS
-.ORGA $07A1                          ; ... its end, display off: xor a ; ld ($C304),a ; ld ($C300),a ;
-.SECTION "hook_title_draw" OVERWRITE  ; ld a,$81 ; ld ($C004),a (the title's music)
+.ORGA $07A1                          ; GameMode_LoadIntro, display off: xor a ; ld ($C304),a ; ld ($C300),a
+.SECTION "hook_title_draw" OVERWRITE  ; (the title's music follows, the game's own)
     ld a, FAR_TITLE_DRAW
     call Stub_Far
-    nop
-    nop
-    nop
-    nop
-    nop
     nop
     nop
 .ENDS
@@ -5227,6 +5213,8 @@ Far_TitleMenu:
     call CheckOptionSelect
     cp 2
     ret c                            ; START, CONTINUE: the game's own way
+    ld a, $DA                        ; the driver's "stop all": our window is silent but for its effects (the
+    ld ($C004), a                    ; start screen loads again after it, with its music)
     call FadeOut2
     di
     call ClearNames
@@ -5283,8 +5271,6 @@ Far_TitleMenu:
     call FadeOut2
     ld a, 2                          ; GameMode_LoadIntro: the start screen again
     ld (GameMode), a
-    ld a, 1                          ; ... with the music left alone
-    ld (TitleBack), a
     ld a, $FF
     ret
 .ENDS
@@ -5660,8 +5646,6 @@ LateDispatch:
 .ENDIF
     cp FAR_APPLY
     jp z, TitleToGame
-    cp FAR_TITLE_LOAD
-    jp z, Far_TitleLoad
     cp FAR_SCALE
     jr z, Far_Scale
     cp FAR_EXP_CAP
@@ -5762,21 +5746,6 @@ TitleToGame:
     djnz -
     ret
 
-; GameMode_LoadIntro's first calls. Back from OPTIONS the sound is not reset (Z); its notes are held while
-; the screen loads (the driver does not run), the noise channel off so that no drum is.
-Far_TitleLoad:
-    call $003E
-    call $035A
-    ld a, (TitleBack)
-    or a
-    jr z, +
-    ld a, $FF
-    out ($7F), a
-    xor a                            ; Z
-    ret
-+   inc a                            ; NZ
-    ret
-
 ; GameMode_LoadIntro, display off and interrupts off: the game's three instructions, then our tiles ($100
 ; and up: nothing uses them on the start screen) and the name table's OPTIONS entry and bottom line
 .DEFINE TAG_COLOR 3                  ; "(C) PLUS 2026": a color of the start screen's palette 0 ...
@@ -5784,13 +5753,7 @@ Far_TitleLoad:
 .DEFINE TAG_ATTR  $01 | TAG_PAL      ; (tiles $100-)
 .DEFINE TitleNames $D000             ; the start screen's name table, unpacked by LABEL_6B62
 Far_TitleDraw:
-    ld a, (TitleBack)
-    or a
-    ld a, $81                        ; the title's music, unless it is still playing
-    jr nz, +
-    ld ($C004), a
-+   xor a
-    ld (TitleBack), a
+    xor a
     ld ($C304), a
     ld ($C300), a
     ld hl, TitleGlyphs
