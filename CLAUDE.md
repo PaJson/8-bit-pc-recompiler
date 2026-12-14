@@ -120,7 +120,7 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
 - Built: four Plus patches, all shipped in the release. Golvellius Plus and Phantasy Star Plus have all their
   option pages and a Pause menu; PS Plus also TELEPORT, item sorting, AUTO BATTLE (PAUSE starts it) and FULL WORDS
   (item / enemy names, wider windows), and a start screen OPTIONS entry with GAME = NORMAL (the released game,
-  default) / PLUS, `<NEXT>` in the item list with PLUS, FONT = LOWERCASE (messages and names). Miracle Warriors Plus: Pause menu with STATS and OPTIONS (title screen:
+  default) / PLUS, `<NEXT>` in the item list with PLUS, LETTERS = SMALL with FONT = PRISTINE (text, menus and windows; STATS window spelled out with FULL WORDS). Miracle Warriors Plus: Pause menu with STATS and OPTIONS (title screen:
   Pause = OPTIONS). Golden Axe Warrior Plus: all four option pages on the start screen and, with
   PLUS, behind the pause box's OPTIONS; MAP there is still empty. PAUSE in OPTIONS
   asks SET DEFAULTS? (GV, PS, MW). All are 512 KB or more: room for in-ROM maps.
@@ -134,7 +134,7 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
   - MW AUTO BATTLE: only if enemy weaknesses make it possible to pick the right character.
 - Later: in-ROM maps (MW, GAW, PS).
 - Built, not yet tried by the user in play: everything under "Unreleased", the Golvellius Plus map page and
-  full-size screen.
+  full-size screen. The user is play testing (findings -> fix, PR); PR #99-#102 are such fixes.
 - Not specifically tried by the user: MW unlimited money in a shop (nor in tests); MW Plus FREE SHOPS / FANGS,
   RUN AWAY and a real cavern (nor in tests); PS Plus FULL WORDS when selling in a shop (nor in tests);
   Golvellius Plus save-slot preview; saving from Game Over (also not re-tested since the in-game OPTIONS entry); a

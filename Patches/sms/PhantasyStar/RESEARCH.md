@@ -394,6 +394,22 @@ the display on).
 Player menu in full words: the window is 9 x 13 tiles (`MENU_W`, picture made by the build tool), its
 background buffer `$DEB4-$DF9D`, our variables `$DFB0-$DFEC`. The OPTIONS window covers the menu's right side.
 
+### Small letters in the windows (LETTERS = SMALL)
+
+Every window reaches the screen through three copy loops (`LABEL_3A68` a row a frame, `LABEL_3A83` at once, our
+`CopyToVramNow` for the menu redraw); each calls `Far_Row` after a row, where the game stepped DE to the next
+row. It reads the row back from video memory and rewrites it: every letter after a word's first becomes its small
+tile (HP, MP, EP stay; "of" is all small). The stats rows come from two routines of their own with the same hook
+(`$302A`, `$362D`). Text written straight to the screen calls `FixRow` itself (the item list's money row). On a
+change of FONT / LETTERS `Far_Screen` converts the 24 rows on screen (rows 24-27 of the name table hold the
+frames' tiles), to capitals before the small tiles are unloaded. `SmallSeen` (`$DFFB`): once small letters have
+been on, restored rows are turned back to capitals when the setting is off; before that the hook does nothing.
+The hook must not run while cartridge RAM is in slot 2, so windows kept there are restored through work RAM
+(`SramLoadRows`, 30 bytes at `$DE96`).
+
+With FULL WORDS the stats window is our own (`Far_Status`, 15 x 15 at row 3, column 16): 14 rows of its background
+in the game's buffer `$DC04-$DDA7`, the last at SRAM `$9E00` (the equipment and spell windows open on top of it).
+
 ## TELEPORT
 
 A seventh player-menu entry, `FLY`, shown with `$C4EF` bits 0-1 = 1 (VISITED) or 2 (ALL).
