@@ -35,7 +35,11 @@ scenarios and test env vars are in each game's notes; engine features in `engine
   handler's unrolled `outi` VRAM copy at the frame boundary), so its frame counters `$C007` / `$C83A` run one
   tick ahead; after 30000 frames ~10 RAM bytes differ (counters, stack, one animation byte), game state
   equal. The IRQ model checks the deadline before an instruction's cycles are added; fixing it needs a core
-  timing-contract change.
+  contract change.
+  The sound driver ticks once per interrupt, so it is one tick ahead too: with `$DFC0-$DFFF` skipped, RAM still
+  differs at nearly every checkpoint, in `$C007`, `$C83A` and the channel data in `$C6xx` (recompiled frame N's
+  sound RAM = interpreter frame N+1's). A song the game starts later lines up again; an idle track keeps a few
+  stale bytes. The original ROM and Golvellius Plus do the same.
   A run can also end "final DIFF" on the one byte `$C879` (random-number accumulator, `$0DAF`: adds `R`), after
   the drift made one call more or less; VRAM / CRAM stay equal (seen in Golvellius Plus, inputs rand1 / 2).
 - **Sonic 1**: RAM drifts (`$C007` off by one), likely a timing input in an idle loop; not analyzed.
