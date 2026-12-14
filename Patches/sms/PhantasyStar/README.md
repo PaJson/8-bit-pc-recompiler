@@ -45,7 +45,8 @@ a window in the middle of the screen with five pages, the first four the same in
 | 4 | HOVERCRAFT ON LAND | NO, YES | the Hovercraft also drives on land; board it anywhere (get out to enter a town) |
 | 4 | AUTO UNLOCK DOORS | NO, YES | a button facing a locked door opens it with the DUNGNKEY or MIRCLKEY you carry (magic doors: MIRCLKEY) |
 | 4 | BUG FIXES | NO, YES | two soft locks of the original game, below |
-| 5 TEXT | FONT | DEFAULT, PRISTINE, POLARIS, LOWERCASE | the game's text in Pristine Bold or Polaris; LOWERCASE: Pristine with capitals and small letters (see below) |
+| 5 TEXT | FONT | DEFAULT, PRISTINE, POLARIS | the game's text in Pristine Bold or Polaris |
+| 5 | LETTERS | CAPITALS, SMALL | there with FONT = PRISTINE only; SMALL: capitals and small letters (see below) |
 | 5 | FULL WORDS | NO, YES | item, enemy and command names spelled out, with wider windows (below) |
 | 5 | SET DEFAULTS | | button 2 asks SET DEFAULTS? NO / YES: every option back to the original (GAME stays) |
 
@@ -118,7 +119,7 @@ Only the list is sorted: the inventory itself is never rearranged, so OFF brings
 saves work with the original game both ways. The choice is saved with the game and also applies to the item list
 in battle and when selling.
 
-FONT: a change shows at once, also in the intro of a new game. LOWERCASE writes the messages, the story and the
+FONT and LETTERS: a change shows at once, also in the intro of a new game. LETTERS = SMALL writes the messages, the story and the
 names in lists and battles with capitals and small letters: capitals at the start of a sentence, on names and
 on "I". The menus, the status windows and save names stay in capitals. Every character of the original stays.
 The name-entry screen shows capitals. The row is there only when the font file

@@ -418,12 +418,13 @@ MAP "?" = $E9
 .INCLUDE "moved.inc"
 
 .IFDEF HAS_FONT
-.DEFINE N_OPT     20                      ; options (PageStart: which page has which)
+.DEFINE N_OPT     21                      ; options (PageStart: which page has which)
 .ELSE
 .DEFINE N_OPT     19
 .ENDIF
 .DEFINE OPT_GAME  0                       ; GAME: only on the start screen's first page
 .DEFINE OPT_FONT  17                      ; FONT's number in OptionTable
+.DEFINE OPT_LETTERS 18                    ; LETTERS: the row is there only with FONT = PRISTINE
 .DEFINE OPT_DEFAULTS N_OPT - 1            ; SET DEFAULTS: the last row of the last page
 
 ; =================================================================================================
@@ -2267,7 +2268,8 @@ OptionTable:                         ; page 1: GAME (on the start screen), multi
     OPTION TxtFixes,   OptByte2, 3, $01, 2, ValNoYes
                                      ; page 5: text
 .IFDEF HAS_FONT
-    OPTION TxtFont,    OptByte4, 0, $03, 4, ValFont, 9
+    OPTION TxtFont,    OptByte4, 0, $03, 3, ValFont, 9    ; 3 = PRISTINE with LETTERS = SMALL
+    OPTION TxtLetters, OptByte4, 1, $01, 2, ValLetters, 8  ; FONT's bit 1, with PRISTINE (bit 0) only
 .ENDIF
     OPTION TxtWords,   OptByte5, 4, $01, 2, ValNoYes
     OPTION TxtDefaults, OptByte0, 1, $01, 1, ValBlank    ; button 2: "SET DEFAULTS?" (no value of its own)
@@ -2314,6 +2316,8 @@ TxtAuto:    .ASC "AUTO BATTLE       "
 TxtDiag:    .ASC "DIAGONAL WALKING  "
 TxtHover:   .ASC "HOVERCRAFT ON LAND"
 TxtFont:    .ASC "FONT              "
+TxtLetters: .ASC "LETTERS           "
+ValLetters: .ASC "CAPITALS", "   SMALL"
 TxtWords:   .ASC "FULL WORDS        "
 TxtTeleport: .ASC "TELEPORT          "
 TxtGame:    .ASC "GAME              "
@@ -2321,7 +2325,7 @@ TxtDefaults: .ASC "SET DEFAULTS      "
 ValGame:    .ASC "NORMAL", "  PLUS"
 ValBlank:   .ASC "      "
 ValTeleport: .ASC "     OFF", " VISITED", "     ALL"
-ValFont:    .ASC "  DEFAULT", " PRISTINE", "  POLARIS", "LOWERCASE"
+ValFont:    .ASC "  DEFAULT", " PRISTINE", "  POLARIS"
 TxtPage:    .ASC "PAGE"                  ; the last row: <PAGE>
 .DEFINE DEF_COL  (OPT_W - 14) / 2       ; (whole cells: WLA does not round)
 TxtAsk:     .ASC "SET DEFAULTS?"
@@ -2380,6 +2384,7 @@ OptionsMenu:
     call PutCursorTile
     call PageCount
     ld b, a                          ; B = options on this page
+@step:
     ld a, (OptRow)
     bit 0, c
     jr z, @down
@@ -2406,6 +2411,14 @@ OptionsMenu:
     xor a
 @move:
     ld (OptRow), a
+.IFDEF HAS_FONT
+    call SelOption
+    cp OPT_LETTERS
+    jr nz, +
+    call LettersOn
+    jr z, @step                      ; hidden: on to the next row
++
+.ENDIF
     xor a
     ld (OptBlink), a                 ; the cursor shows at once on the new row
     jp @loop
@@ -2438,17 +2451,10 @@ OptionsMenu:
     ld a, (ix+6)
     dec a
 +   call SetValue
-.IFDEF HAS_FONT
-    push af
-    call SelOption
-    cp OPT_FONT
-    jr nz, +
-    pop af                           ; the letters on screen change at once
-    push af
-    call ShowFont
-+   pop af
-.ENDIF
     call DrawValue
+.IFDEF HAS_FONT
+    call FontChanged
+.ENDIF
     call AutoPlus
     jp @loop
 @turn:                               ; on PAGE: left = the page before, else the next one
@@ -2886,6 +2892,14 @@ BuildOptionRow:
     inc hl
     ld (hl), FRAME_ATTR_R
     pop af
+.IFDEF HAS_FONT
+    cp OPT_LETTERS
+    ret nz
+    push af
+    call LettersOn
+    call z, BuildBlankRow            ; no small letters in this font: no row
+    pop af
+.ENDIF
     ret
 
 PutText:                             ; B characters from DE to HL as tile, attribute $10
@@ -2931,8 +2945,54 @@ GetValue:
 -   rrca
 +   djnz -
     and (ix+5)
+.IFDEF HAS_FONT
+    call FontValue
+.ENDIF
     pop bc
     ret
+
+.IFDEF HAS_FONT
+; NZ = LETTERS is there: FONT is PRISTINE (1, or 3 with small letters)
+LettersOn:
+    ld a, (OptByte4)
+    and $01
+    ret
+
+; A = option IX's stored value -> the one shown: FONT 3 is PRISTINE
+FontValue:
+    ld c, a
+    ld a, (ix+0)
+    cp <TxtFont
+    jr nz, +
+    ld a, (ix+1)
+    cp >TxtFont
+    jr nz, +
+    ld a, c
+    cp 3
+    ret nz
+    ld a, 1
+    ret
++   ld a, c
+    ret
+
+; after a change on the screen: FONT and LETTERS load their letters at once, and FONT draws the LETTERS row
+; (the row below it) again
+FontChanged:
+    call SelOption
+    cp OPT_LETTERS
+    jr z, @load
+    cp OPT_FONT
+    ret nz
+    call @load
+    ld a, OPT_LETTERS
+    call BuildOptionRow
+    ld de, OPT_VRAM + (2 + OPT_SPACING) * 64
+    jp DrawRow
+@load:
+    ld a, (OptByte4)
+    and $03
+    jp ShowFont
+.ENDIF
 
 ; store A as the value of option IX
 SetValue:

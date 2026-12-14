@@ -139,8 +139,9 @@ game's (GAME stays as it is).
     BUG FIXES             two soft locks of the original game (the Air Castle, the ship)
   TEXT
     FONT                  PRISTINE or POLARIS: the game's text in another font (capitals and digits).
-                          LOWERCASE: Pristine with capitals and small letters, in the messages, the names
-                          in lists and in battle; the menus and save names stay in capitals
+                          
+    LETTERS               with FONT = PRISTINE only. SMALL: capitals and small letters in the messages and the
+                          names in lists and battles; the menus and save names stay in capitals
     FULL WORDS            names spelled out (LACONIAN SHIELD, GREAT SCORPION, ATTACK, MAGIC ...), with wider
                           windows and up to 25 letters a line in the message box
     SET DEFAULTS          button 2: every option back to the original game's
@@ -174,7 +175,7 @@ def packed_size(data, o):
     return o - start
 
 
-# FONT = LOWERCASE (the first font in capitals and small letters). The 64 tiles $C0-$FF hold the blank, the
+# LETTERS = SMALL, stored as FONT = 3 (the first font in capitals and small letters). The 64 tiles $C0-$FF hold the blank, the
 # digits, the capitals except J, ", . ! ? -" and 23 small letters; d and q are b and p mirrored. J j ; " are
 # loaded into tiles $1A0-$1A3 when one is drawn (all four only occur outside battle). RESEARCH.md "Font swap".
 LOWER_SLOTS = [0xD4, 0xE6, 0xEB] + list(range(0xEC, 0x100))     # J's, ;'s, "'s tiles and the free ones
@@ -215,7 +216,7 @@ def db(label, bank, data):
 
 
 def lower_inc(src, ch8):
-    """the LOWERCASE font's tiles, its small letters' name-table words and the capital map"""
+    """the small letters' font tiles, its small letters' name-table words and the capital map"""
     def glyph(c): return b''.join(bytes([~row & 0xFF, row, 0, 0]) for row in ch8[(ord(c) - 32) * 8:(ord(c) - 31) * 8])
     for n in ITEM_NAMES + ENEMY_NAMES:     # the lists never load the extra tiles
         assert not any(w[0] == 'J' or 'j' in w[1:].lower() for w in n.split()) and ';' not in n and '"' not in n, n

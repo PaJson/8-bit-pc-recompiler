@@ -6,7 +6,7 @@ at the original game's behavior, and saves from the original game load.
 
 Base ROM:   Phantasy Star (USA, Europe) (Rev A).sms
             512 KB, CRC32 00BEF1D7 (No-Intro). Use the original, unpatched ROM.
-Result:     1 MB, CRC32 4D7DFFED, header checksum $E47F (valid for the real BIOS).
+Result:     1 MB, CRC32 FA0B338D, header checksum $E40A (valid for the real BIOS).
 
 Apply "Phantasy Star Plus.bps" with any BPS patcher (for example Flips). It refuses a wrong base ROM.
 
@@ -57,8 +57,9 @@ game's (GAME stays as it is).
     BUG FIXES             two soft locks of the original game (the Air Castle, the ship)
   TEXT
     FONT                  PRISTINE or POLARIS: the game's text in another font (capitals and digits).
-                          LOWERCASE: Pristine with capitals and small letters, in the messages, the names
-                          in lists and in battle; the menus and save names stay in capitals
+                          
+    LETTERS               with FONT = PRISTINE only. SMALL: capitals and small letters in the messages and the
+                          names in lists and battles; the menus and save names stay in capitals
     FULL WORDS            names spelled out (LACONIAN SHIELD, GREAT SCORPION, ATTACK, MAGIC ...), with wider
                           windows and up to 25 letters a line in the message box
     SET DEFAULTS          button 2: every option back to the original game's

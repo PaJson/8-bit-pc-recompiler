@@ -6,7 +6,7 @@ party STATS page and an OPTIONS page. Every option starts at the original game's
 
 Base ROM:   Miracle Warriors - Seal of The Dark Lord (USA, Europe, Brazil) (En).sms
             256 KB, CRC32 0E333B6E (No-Intro). Use the original, unpatched ROM.
-Result:     512 KB, CRC32 66D31DAD, header checksum $0903 (valid for the real BIOS).
+Result:     512 KB, CRC32 5D7CC538, header checksum $12F2 (valid for the real BIOS).
 
 Apply "Miracle Warriors Plus.bps" (it refuses a wrong base ROM) or "Miracle Warriors Plus.ips" with
 any IPS / BPS patcher (for example Flips). Only one patch, nothing else to apply first.

@@ -1,6 +1,6 @@
 # game.toml - Phantasy Star (USA, Europe, Rev A) [Phantasy Star Plus]
 # ROM: ROMs/sms/Patched/Phantasy Star (USA, Europe) (Rev A) [Phantasy Star Plus].sms
-#      1024 KB (64 x 16 KB banks), CRC32 4D7DFFED (the runner refuses any other ROM; changes with every patch build)
+#      1024 KB (64 x 16 KB banks), CRC32 FA0B338D (the runner refuses any other ROM; changes with every patch build)
 # Made by Tools/mkgame.py from Tools/sms/templates/ps_reva.game.toml.
 
 [game]

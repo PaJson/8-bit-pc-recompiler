@@ -1123,7 +1123,6 @@ MenuLoop:
     call MenuCursor
     jr MenuLoop
 MenuPick:
-    call SfxMove
     call ScreenBegin
     ld a,(MenuCur)
     or a
@@ -1302,13 +1301,13 @@ StatsScreen:
     ld a,(PadNew)
     and $30
     jr z,-
-    jp SfxMove
+    ret
 
 ; A = member 0-3, B = row, C = column
 StatBox:
     push af
     push bc
-    ld de,$0F0A                  ; 15 wide, 10 high
+    ld de,$0F0B                  ; 15 wide, 11 high
     call Box
     pop bc
     pop af
@@ -1336,6 +1335,7 @@ StatBox:
     ld l,(ix+1)
     ld h,0
     call PutNum
+    inc b
     inc b
     call NtAt
     ld a,(ix+0)
@@ -1365,6 +1365,7 @@ StatBox:
     ld l,(ix+6)
     ld h,(ix+7)
     call PutNum
+    inc b
     inc b
     call NtAt
     ld hl,StrNext
@@ -1503,7 +1504,7 @@ OptLoop:
     jp nz,AskDefaults            ; PAUSE on this page: SET DEFAULTS?
     ld a,(PadNew)
     bit 4,a
-    jp nz,SfxMove                ; button 1: back
+    ret nz                       ; button 1: back
     bit 0,a
     jr nz,OptUp
     bit 1,a
@@ -1915,7 +1916,6 @@ TitleLoopH:                      ; -> C = OPTIONS was shown
     call FontStub
     call GamePalette
     ei
-    call SfxMove                 ; after the load: the driver does not run during it
     ld hl,TitleOpts
     ld (OptPtr),hl
     call OptionsScreen
