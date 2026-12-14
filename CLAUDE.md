@@ -125,7 +125,8 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
   asks SET DEFAULTS? (GV, PS, MW). All are 512 KB or more: room for in-ROM maps.
 - With every option off a patched game should look and play as released (user, 2026-12-14).
 - Next, in this order:
-  1. Maybe the same start screen (NORMAL / PLUS, `(C) PLUS` line, SET DEFAULTS row) for GV / MW / GAW Plus: ask.
+  1. The start screen (NORMAL / PLUS, `(C) PLUS 2026`, SET DEFAULTS row) is built for PS, GV and MW Plus. GAW Plus
+     has no options yet: ask whether it comes now (GAME only) or with GAW's OPTIONS.
   2. PS Plus start-screen PSG / FM (FM: our own patcher ships with the .bps; US ROM plus optionally the
      Japanese one), maybe a sound test; PS "add item" (ROM and PC).
   - PS item stacking: the user is undecided; do not build it without a yes.
