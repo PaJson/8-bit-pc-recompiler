@@ -2,7 +2,7 @@
 # Tools/sms/mw_build_patch.py). Z80, 512 KB ROM (32 x 16KB banks: 0-15 = the original, 16-31 = the patch).
 # Copied from Games/sms/miracle-warriors (same code addresses); the game options are in the ROM here.
 
-# ROM CRC32 830FAE24 (the patched ROM; written by Tools/sms/mw_build_patch.py)
+# ROM CRC32 01BB064F (the patched ROM; written by Tools/sms/mw_build_patch.py)
 
 [game]
 output_prefix = "miracle_warriors_plus"

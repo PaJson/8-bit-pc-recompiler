@@ -29,7 +29,8 @@ For "Phantasy Star (USA, Europe) (Rev A)".
   open with the key you carry, and fixes for two places where the original game can get stuck.
 - PAUSE opens STATS (level, HP, MP and EXP to the next level for each character) and OPTIONS.
 - Items can be sorted by type or name.
-- FONT: two other fonts, one of them also in capitals and small letters, in the text, the menus and the windows.
+- FONT: two other fonts, one of them also in capitals and small letters, in the text, the menus and the windows,
+  and in START, CONTINUE and OPTIONS on the title screen.
   FULL WORDS: item, enemy, spell, command and status words spelled out, in wider windows.
 - A character gets every level earned in a battle at once.
 

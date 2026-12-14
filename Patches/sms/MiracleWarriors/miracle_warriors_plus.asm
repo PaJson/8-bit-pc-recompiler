@@ -1252,10 +1252,19 @@ ScreenEnd:
     call DispOn
     ei
     ret
-ShowScreen:
+ShowScreen:                      ; in the vertical blank: the screen appears whole
     di
+    call WaitBlank
     call DispOn
     ei
+    ret
+; the first line of the vertical blank, read from the line counter (works with interrupts off)
+WaitBlank:
+    push af
+-:  in a,($7E)
+    cp $C0
+    jr nz,-
+    pop af
     ret
 
 ; ---- STATS: a box per character -------------------------------------------------------------
@@ -1482,8 +1491,7 @@ OptionsScreen:
     xor a
     ld (Page),a
     ld (Row),a
-    call OptDraw
-    call ShowScreen
+    call OptDraw                 ; (shows it)
 OptLoop:
     call WaitVbl
     ld a,(PauseReq)
@@ -1903,6 +1911,7 @@ TitleLoopH:                      ; -> C = OPTIONS was shown
     call DispOff
     call ClearScreen
     call FontStub
+    call WaitBlank               ; border color and palette between two pictures, else a bar flashes
     call BackdropBlack           ; (the title's color 0 is pale yellow in the game's palette)
     call GamePalette
     ei
