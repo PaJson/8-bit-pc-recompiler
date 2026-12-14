@@ -23,12 +23,11 @@
 ;   LAST GAME CONTINUE with the start screen and position replaced (AUTO: in front of Winkle's
 ;   cave, where the game puts the hero when he leaves it). Play time: our own counter (the game
 ;   has none), one tick per frame the game waits ($07C3) while a game runs (mode 5-$12).
-; Step 5: saving into SLOT 1-5: on the overworld's Pause (status) screen button 1 opens SAVE GAME
+; Step 5: saving into SLOT 1-5: the Pause menu's SAVE opens SAVE GAME
 ;   (the hero's screen and position; a used slot asks OVERWRITE?), and after Game Over's password the
 ;   game asks SAVE THIS GAME? (NO first; such a save continues at L14 like LAST GAME CONTINUE).
-;   The status screen says "1 SAVE" and "2 MAP" under its frame (letters in tiles the unpause reloads).
 ;   Once a slot is used, the title's cursors start on CONTINUE and on SAVE.
-; Step 6: OPTIONS (title -> OPTIONS, and Pause -> SAVE GAME -> OPTIONS): the four pages all our games
+; Step 6: OPTIONS (title -> OPTIONS, and the Pause menu's OPTIONS): the four pages all our games
 ;   share (Docs/notes/options-spec.md), a PAGE row (left / right turns the page), '*' marks the original
 ;   game's values. Every save slot keeps its own settings; title -> OPTIONS sets what a new game starts
 ;   with (battery RAM, loaded at power-on, so the intro demo uses it too). Every default = the original.
@@ -46,7 +45,9 @@
 ;                  area 4 / 8 pixels wider on every side), EASY CAVE ENTRY (in line with the entrance on
 ;                  one axis: HALF; up to 8 px off on both: QUARTER), CAVE DOWN SPEED (X2: down in
 ;                  top-down caves), DINA'S PAYOUT (150 or 2600 gold).
-; The map: the overworld's Pause screen + button 2 = a 13 x 14 grid of the screens seen in this game
+; The Pause menu: PAUSE on the overworld opens STATS (the game's status screen; button 1 / 2 = back),
+;   SAVE, MAP, OPTIONS; button 2 on the menu or PAUSE anywhere in it goes back to the game.
+; The map: the Pause menu's MAP = a 13 x 14 grid of the screens seen in this game
 ;   (area colours; once a square's cave was entered a mark in its corner: white = a cave, black =
 ;   Winkle, white with a black centre = a dungeon; your screen blinks), button 1 on a square = its
 ;   page (area, a half-size picture, what its cave holds, the advice text; only for caves entered),
@@ -193,7 +194,6 @@ MAP ":" = $BB                    ; our own tile (GlyphUp ColonBits): see ColonTi
 .DEFINE MapTry      $CB92
 .DEFINE MapK        $CB93
 ; the Pause hint ("1 SAVE", "2 MAP" placed to the pixel)
-.DEFINE HintGlyphs  $CB94        ; 88: the glyphs of both texts (8 bytes per character)
 .DEFINE CentreCol   $CBEC        ; NtCentre: the column the last centred text started at (SubDraw's cursors)
 .DEFINE OptCur      $CBED        ; OPTIONS page: the cursor's position on the page (OPT_PAGEPOS = the PAGE row)
 .DEFINE OptPage     $CBEE        ; OPTIONS page: 0-3
@@ -228,13 +228,6 @@ MAP ":" = $BB                    ; our own tile (GlyphUp ColonBits): see ColonTi
 .DEFINE PicT0       MT0          ; output tiles $3A..$7A (the map squares' tiles: MapTiles makes them again)
 .DEFINE PIC_ROW     1            ; the picture: rows 1-12, columns 8-22
 .DEFINE PIC_COL     8
-.DEFINE HINT_LINE   4            ; their top line inside row 22 (176 + 4 = line 180)
-.DEFINE HintTile    $C0F8        ; the next tile to write
-.DEFINE HintGP      $C0F9        ; 2: the glyphs of the text being drawn
-.DEFINE HintSh      $C0FB        ; its pixel offset inside a column (x & 7)
-.DEFINE HintCol     $C0FC        ; its first column
-.DEFINE HintN       $C0FD        ; its number of characters
-.DEFINE HintMask    $C0FE        ; $FF >> HintSh
 .DEFINE MT0         $3A          ; map tiles (Pause screen, low set): per colour k = 0..8: L, L + cave / Winkle / dungeon mark, R (45 tiles, $3A-$66)
 .DEFINE MT_CUR      MT0+45       ; the cursor: L, R
 
@@ -248,6 +241,9 @@ MAP ":" = $BB                    ; our own tile (GlyphUp ColonBits): see ColonTi
 .DEFINE DrawString  $02FC        ; HL -> column, row, text, 0 (name table $3800, high tile byte = $C047)
 .DEFINE TileHigh    $C047
 .DEFINE MenuCursor  $2899        ; A = tile at column 10, row 20 + 2 * (MenuSel); needs carry clear
+.DEFINE PauseView   $C0DA        ; 1 = the Pause menu's STATS (the status screen) is up
+.DEFINE PauseCur    $C0DB        ; the Pause menu's entry (0-3)
+.DEFINE PAUSE_ROW   9            ; its first entry's row, two rows apart
 .DEFINE ScreenOff   $0D1A        ; (display off / on requests, each waits a frame)
 .DEFINE ScreenOn    $0D20
 .DEFINE VdpReg2     $C051        ; the game's copy of VDP register 2 (name table address), written by $0114 only
@@ -663,20 +659,15 @@ Stub_Unpause72:                  ; asset $72 (bank 7 $82C2: VRAM $1800 -> name t
     ld a,$72
     call $2996                   ; the game's `call $0E0B ; jp (hl)`
     jp Map16
-Stub_PauseWait:                  ; from $2942: the wait (paused: no play time), button 1 on the status screen = SAVE GAME
+Stub_PauseWait:                  ; from $2942: the wait (paused: no play time), then the Pause menu
     xor a
     ld ($C005),a
     call $07C7
     ld a,($C802)
     cp 6                         ; only the overworld has the status screen
     ret nz
-    call ReadPad
-    ld a,(PadNew)
-    and $30                      ; button 1 = SAVE GAME, button 2 = the map
-    ret z
-    pop hl                       ; (back into the pause loop later by jp $291F)
     call Map16
-    jp PauseButton
+    jp PauseTick
 Stub_Winkle:                     ; from bank 7 $9138: the password, then the AUTO save
     ld a,7                       ; (bank 7 is in slot 2 already: says so for the recompiler)
     ld ($FFFF),a
@@ -1643,11 +1634,176 @@ AbsDiff:                         ; A = |A - E|
 ; $9E48 (low nibble, 0 = the previous screen's); bank 7: people $8CDA, offers / advice $8C8F, prices
 ; $8D87, herb caves $944A, texts $967C, boss names $933C (length-prefixed DESPA .. HAIDEE).
 
-PauseButton:                     ; the Pause (status) screen: button 1 = SAVE GAME, button 2 = the map
+; each frame of the pause loop on the overworld. The first one opens the menu; with STATS up a button
+; goes back to it; PAUSE ends the loop (the game's own $C005 test).
+PauseTick:
+    ld a,($C005)
+    inc a
+    jr nz,@held
+    ld a,(PauseView)             ; PAUSE: with STATS up the display is on, else turn it on first (that
+    or a                         ; waits a frame and clears $C005: set it again)
+    jr nz,@end
+    call ScreenOn
+    ld a,$FF
+    ld ($C005),a
+@end:
+    xor a
+    ld (PauseView),a
+    ret
+@held:
+    ld a,(PauseView)
+    or a
+    jr z,@menu
+    call ReadPad
     ld a,(PadNew)
-    and $10
-    jp nz,PauseSave
-    jp PauseMap
+    and $30
+    ret z
+    xor a
+    ld (PauseView),a
+@menu:
+    pop hl                       ; (the menu's ways back into the loop jump there)
+    jp PauseMenuPage
+
+PauseMenuPage:
+    call ScreenOff
+    call PauseFont
+    call SaveClearNt
+    ld b,5
+    ld hl,StrPauseTitle
+    call NtCentre
+    ld b,PAUSE_ROW
+    ld hl,StrPauseStats
+    call PauseEntry
+    ld b,PAUSE_ROW+2
+    ld hl,StrPauseSave
+    call PauseEntry
+    ld b,PAUSE_ROW+4
+    ld hl,StrPauseMap
+    call PauseEntry
+    ld b,PAUSE_ROW+6
+    ld hl,StrPauseOpt
+    call PauseEntry
+    ld hl,StrPauseHelp
+    ld (HelpText),hl
+    call DrawHelp
+    call PauseArrow
+    call ScreenOn
+@loop:
+    call WaitPaused
+    ld a,($C005)
+    inc a
+    jr z,PauseQuit
+    call ReadPad
+    ld a,(PadNew)
+    ld b,a
+    bit 5,b
+    jr nz,PauseQuit
+    bit 4,b
+    jr nz,@choose
+    ld a,(PauseCur)
+    bit 0,b
+    jr z,@notup
+    dec a
+    jr @move
+@notup:
+    bit 1,b
+    jr z,@loop
+    inc a
+@move:
+    and 3
+    ld (PauseCur),a
+    call PauseArrow
+    jr @loop
+@choose:
+    ld a,(PauseCur)
+    or a
+    jr z,@stats
+    dec a
+    jp z,PauseSave
+    dec a
+    jp z,PauseMap
+    call ScreenOff
+    call PauseOptions
+    ld a,($C005)
+    inc a
+    jr z,PauseQuit
+    jp PauseMenuPage
+@stats:
+    ld a,1
+    ld (PauseView),a
+    call ScreenOff
+    call Stub_Unpause72          ; the overworld's name table back to $3800, then the status screen
+    jp $291F
+
+PauseQuit:                       ; button 2 / PAUSE: the pause loop's own end ($2945 tests $C005)
+    xor a
+    ld (PauseView),a
+    ld a,$FF
+    ld ($C005),a
+    jp $2945
+
+PauseEntry:                      ; B = row, HL -> text
+    ld c,13
+    call NtAt
+    jp NtPrint
+
+PauseArrow:                      ; the arrow at column 11 of the entry under the cursor
+    ld d,0
+@each:
+    ld a,d
+    add a,a
+    add a,PAUSE_ROW
+    ld b,a
+    ld c,11
+    call NtAt
+    ld a,(PauseCur)
+    cp d
+    ld a,$40
+    jr nz,@put
+    ld a,$61
+@put:
+    push de
+    call NtChar
+    pop de
+    inc d
+    ld a,d
+    cp 4
+    jr c,@each
+    ret
+
+PauseHit:                        ; Z = PAUSE was pressed and this is the Pause screen
+    ld a,(NtTileOfs)
+    or a
+    jr z,@no
+    ld a,($C005)
+    cp $FF
+    ret
+@no:
+    inc a
+    ret
+
+PauseFont:                       ; the game's font for text on the Pause screen
+    call GameNt
+    ld a,$C0                     ; characters $40-$6F -> tiles $00-$2F, digits -> $30-$39: only inside the
+    ld (NtTileOfs),a             ; status screen's tiles ($0000-$07FF, reloaded below and on unpause). VRAM
+    ld a,$30                     ; $1800-$1F3F holds the overworld's name table + sprite rows (asset $71):
+    ld (NtDigit0),a              ; the whole font (to $1D1F at $0800) would overwrite them
+    ld hl,0
+    ld (UpLo),hl
+    ld hl,48*8
+    ld (UpCnt),hl
+    ld hl,$0000
+    ld (UpDst),hl
+    call UnpackFont
+    ld hl,($DF-$40)*8
+    ld (UpLo),hl
+    ld hl,80
+    ld (UpCnt),hl
+    ld hl,$0600
+    ld (UpDst),hl
+    call UnpackFont
+    ld hl,(ColonTile-$40)*32
+    jp ColonUp
 
 BitPtr:                          ; A = screen, HL = a bit set -> HL = its byte, A = its mask (BC, DE kept)
     push bc
@@ -3505,108 +3661,13 @@ CompactTab:
     .DB $C, $C, $D, $D, $C, $C, $D, $D, $E, $E, $F, $F, $E, $E, $F, $F
     .DB $C, $C, $D, $D, $C, $C, $D, $D, $E, $E, $F, $F, $E, $E, $F, $F
 
-; $293F: the overworld's status screen is drawn, the display still off: "1 SAVE" centred under the
-; left half of the frame (x 16-127), "2 MAP" under the right half (x 128-239), lines 180-186 = in the
-; middle of the black border (lines 175-191). Placed to the pixel: the font characters A..V and the
-; digits 1, 2 are unpacked to tiles $74-$8B, every character of both texts is read back into HintGlyphs
-; (4 planes ORed), then each column of a text is put together in Tmp (16 lines = its tiles in rows 22
-; and 23) and written to tiles $74.. (2 per column, 24 in all). The status screen uses tiles $00-$73;
-; unpausing reloads $0000-$13BF (asset $B0).
+; $293F: the overworld's status screen is drawn, the display still off (the original turns it on here):
+; only the menu's STATS shows it
 PauseHintH:
-    call GameNt
-    ld hl,8                      ; font characters $41-$56 (A..V) -> tiles $74-$89
-    ld (UpLo),hl
-    ld hl,22*8
-    ld (UpCnt),hl
-    ld hl,$74*32
-    ld (UpDst),hl
-    call UnpackFont
-    ld hl,($E0-$40)*8            ; the digits 1 and 2 (font tiles $E0, $E1) -> tiles $8A, $8B
-    ld (UpLo),hl
-    ld hl,16
-    ld (UpCnt),hl
-    ld hl,$8A*32
-    ld (UpDst),hl
-    call UnpackFont
-    ld de,HintGlyphs             ; the glyphs of both texts first: their tiles are reused below
-    ld hl,StrHintL+1
-    call HintRead
-    ld hl,StrHintR+1
-    call HintRead
-    ld hl,HintGlyphs
-    ld (HintGP),hl
-    ld a,$74
-    ld (HintTile),a
-    ld hl,StrHintL
-    call HintText
-    ld hl,StrHintR
-    call HintText
-    jp ScreenOn
-
-HintRead:                        ; HL -> characters, 0: their glyphs to DE.. (8 bytes each; a space = 0)
-    ld a,(hl)
-    inc hl
+    ld a,(PauseView)
     or a
     ret z
-    push hl
-    cp $40
-    jr z,@space
-    cp ColonTile
-    jr z,@colon
-    cp $B0
-    jr c,@letter
-    add a,$8A-$B1                ; '1', '2' -> tiles $8A, $8B
-    jr @tile
-@letter:
-    add a,$74-$41                ; 'A'..'V' -> tiles $74..$89
-@tile:
-    ld l,a
-    ld h,0
-    add hl,hl
-    add hl,hl
-    add hl,hl
-    add hl,hl
-    add hl,hl
-    di
-    ld a,l
-    out ($BF),a
-    ld a,h
-    out ($BF),a                  ; VRAM read address (bit 6 clear)
-    ld b,8
-@line:
-    ld c,0
-    call @plane
-    call @plane
-    call @plane
-    call @plane
-    ld a,c
-    ld (de),a
-    inc de
-    djnz @line
-    ei
-    pop hl
-    jr HintRead
-@plane:
-    call VdpDelay
-    in a,($BE)
-    or c
-    ld c,a
-    ret
-@space:
-    xor a
-    ld b,8
-@zero:
-    ld (de),a
-    inc de
-    djnz @zero
-    pop hl
-    jr HintRead
-@colon:
-    ld hl,ColonBits
-    ld bc,8
-    ldir
-    pop hl
-    jr HintRead
+    jp ScreenOn
 
 ColonUp:                         ; HL = VRAM address: our ':'
     ld de,ColonBits
@@ -3626,165 +3687,6 @@ GlyphUp:                         ; HL = VRAM address, DE -> 8 lines: one tile in
     inc de
     djnz @line
     ei
-    ret
-
-HintText:                        ; HL -> x, characters, 0 (glyphs from HintGP, which advances; tiles from HintTile)
-    ld a,(hl)
-    inc hl
-    ld c,a
-    and 7
-    ld (HintSh),a                ; the pixel offset inside a column
-    ld b,a
-    ld a,$FF
-    inc b
-    jr @mgo
-@mask:
-    srl a
-@mgo:
-    djnz @mask
-    ld (HintMask),a              ; $FF >> offset: the bits of a glyph that stay in its own column
-    ld a,c
-    rrca
-    rrca
-    rrca
-    and 31
-    ld (HintCol),a
-    ld b,0
-@count:
-    ld a,(hl)
-    or a
-    jr z,@counted
-    inc b
-    inc hl
-    jr @count
-@counted:
-    ld a,b
-    ld (HintN),a
-    ld a,(HintSh)
-    or a
-    jr z,@cols
-    inc b                        ; a shifted text reaches into one more column
-@cols:
-    ld c,0                       ; C = column of the text, B = columns left
-@col:
-    push bc
-    ld hl,Tmp
-    ld b,16
-    xor a
-@clear:
-    ld (hl),a
-    inc hl
-    djnz @clear
-    pop bc
-    push bc
-    ld a,(HintN)
-    ld b,a
-    ld a,c
-    cp b
-    jr nc,@noleft
-    call @glyph                  ; character C: its left part
-    ld a,(HintMask)
-    ld c,a
-    call HintPart
-@noleft:
-    pop bc
-    push bc
-    ld a,(HintSh)
-    or a
-    jr z,@noright
-    ld a,c
-    or a
-    jr z,@noright
-    dec a                        ; character C-1: the part that spills over
-    call @glyph
-    ld a,(HintMask)
-    cpl
-    ld c,a
-    call HintPart
-@noright:
-    ld a,(HintTile)              ; the two tiles (rows 22, 23) follow each other in VRAM
-    ld l,a
-    ld h,0
-    add hl,hl
-    add hl,hl
-    add hl,hl
-    add hl,hl
-    add hl,hl
-    di
-    call SetVramAddr
-    ld hl,Tmp
-    ld b,16
-@out:
-    ld a,(hl)
-    out ($BE),a
-    call VdpDelay
-    out ($BE),a
-    call VdpDelay
-    out ($BE),a
-    call VdpDelay
-    out ($BE),a
-    inc hl
-    djnz @out
-    ei
-    pop bc
-    push bc
-    ld a,(HintCol)
-    add a,c
-    ld c,a
-    ld b,22
-    call NtAt
-    ld a,(HintTile)
-    call NtTile
-    ld b,23
-    call NtAt
-    ld a,(HintTile)
-    inc a
-    call NtTile
-    ld a,(HintTile)
-    add a,2
-    ld (HintTile),a
-    pop bc
-    inc c
-    dec b
-    jp nz,@col
-    ld a,(HintN)                 ; the next text's glyphs
-    call @glyph
-    ld (HintGP),hl
-    ret
-@glyph:                          ; A = character number -> HL = HintGP + 8 A
-    add a,a
-    add a,a
-    add a,a
-    ld hl,(HintGP)
-    add a,l
-    ld l,a
-    ret nc
-    inc h
-    ret
-
-HintPart:                        ; HL -> glyph: each line rotated right by HintSh, AND C, ORed into Tmp + HINT_LINE
-    ld de,Tmp+HINT_LINE
-    ld b,8
-@line:
-    push bc
-    ld a,(HintSh)
-    ld b,a
-    ld a,(hl)
-    inc b
-    jr @go
-@rot:
-    rrca
-@go:
-    djnz @rot
-    pop bc
-    and c
-    ex de,hl
-    or (hl)
-    ld (hl),a
-    ex de,hl
-    inc hl
-    inc de
-    djnz @line
     ret
 
 ; --- OPTIONS: the settings in RAM = OptB0-OptB3; battery RAM $8010 = the settings a new game starts with
@@ -4001,7 +3903,7 @@ OptionsPage:
     call OptSave
     jp PageClose
 
-; the same page on the Pause screen (SAVE GAME's OPTIONS entry): the caller has the display off and the
+; the same page on the Pause screen (the Pause menu's OPTIONS): the caller has the display off and the
 ; Pause font loaded (PauseSave), NtTileOfs = $C0 there; the display is on when this returns
 PauseOptions:
     ld hl,(StarTile-$40)*32      ; our '*' at tile $7A (':' is $7B, loaded by PauseSave)
@@ -4034,6 +3936,8 @@ OptLoop:                         ; the keys; returns on button 2 (NtTileOfs <> 0
 @title:
     call WaitFrame
 @waited:
+    call PauseHit
+    ret z
     call ReadPad
     ld a,(PadNew)
     ld b,a
@@ -4563,18 +4467,7 @@ DrawCursors:                     ; the arrow at column 1 of the slot under the c
     pop af
     dec a
     jp p,@each
-    ld a,(NtTileOfs)
-    or a
-    ret z
-    ld bc,1+256*20               ; the OPTIONS entry's arrow (Pause screen)
-    call NtAt
-    ld a,(SaveCur)
-    cp 6
-    ld a,$40
-    jr nz,@opt
-    ld a,$61
-@opt:
-    jp NtChar
+    ret
 
 DrawHelp:                        ; row HelpRow: HelpText, centred (columns 1-30 cleared)
     ld a,(HelpRow)
@@ -4801,8 +4694,14 @@ SubCursor:
 @b:
     jp NtChar
 
-SubKeys:                         ; one frame: Z = nothing; NZ + carry = button 2; NZ + no carry = button 1
-    call WaitFrame
+SubKeys:                         ; one frame: Z = nothing; NZ + carry = button 2 (or PAUSE on the Pause
+    call WaitFrame               ; screen); NZ + no carry = button 1
+    call PauseHit
+    jr nz,@pad
+    or a
+    scf
+    ret
+@pad:
     call ReadPad
     ld a,(PadNew)
     ld b,a
@@ -4885,6 +4784,8 @@ SaveMenu:                        ; (the caller set the name table / font: GameNt
     call ScreenOn
 @loop:
     call WaitPaused
+    call PauseHit
+    ret z
     call ReadPad
     ld a,(PadNew)
     ld b,a
@@ -4898,25 +4799,13 @@ SaveMenu:                        ; (the caller set the name table / font: GameNt
     jr z,@notup
     dec a
     jr nz,@move
-    ld a,(NtTileOfs)             ; (the Pause screen has the OPTIONS entry as position 6)
-    or a
     ld a,5
-    jr z,@move
-    inc a
     jr @move
 @notup:
     bit 1,b
     jr z,@loop
     inc a
-    ld c,a
-    ld a,(NtTileOfs)
-    or a
-    ld b,6
-    jr z,@lim
-    inc b
-@lim:
-    ld a,c
-    cp b
+    cp 6
     jr c,@move
     ld a,1
 @move:
@@ -4924,9 +4813,6 @@ SaveMenu:                        ; (the caller set the name table / font: GameNt
     call DrawCursors
     jr @loop
 @select:
-    ld a,(SaveCur)
-    cp 6
-    jp z,@options
     call ReadSlot
     jr c,@save                   ; empty: save at once
     xor a                        ; used: OVERWRITE? (NO first)
@@ -4942,6 +4828,8 @@ SaveMenu:                        ; (the caller set the name table / font: GameNt
     jr nz,@save
 @no:
     call DrawHelp
+    call PauseHit
+    ret z
     jr @loop
 @save:
     ld a,(SvY)
@@ -4967,13 +4855,6 @@ SaveMenu:                        ; (the caller set the name table / font: GameNt
     pop bc
     djnz @show
     ret
-@options:                        ; the options page, then this page again (cursor stays on OPTIONS)
-    call ScreenOff
-    call PauseOptions
-    call ScreenOff
-    call SaveDraw
-    call ScreenOn
-    jp @loop
 
 SaveClearNt:                     ; the name table $3800, rows 0-23: spaces
     ld hl,$3800
@@ -4993,8 +4874,7 @@ SaveClearNt:                     ; the name table $3800, rows 0-23: spaces
     ei
     ret
 
-SaveDraw:                        ; the whole page (display off); SaveCur = the cursor. The Pause screen
-                                 ; (NtTileOfs <> 0) has an OPTIONS entry under slot 5 (row 21, position 6)
+SaveDraw:                        ; the whole page (display off); SaveCur = the cursor
     call SaveClearNt
     call SramPrepare
     ld bc,11+256*1
@@ -5016,14 +4896,6 @@ SaveDraw:                        ; the whole page (display off); SaveCur = the c
     pop af
     dec a
     jp p,@slots
-    ld a,(NtTileOfs)
-    or a
-    jr z,@cursors
-    ld bc,3+256*20
-    call NtAt
-    ld hl,StrOptTitle
-    call NtPrint
-@cursors:
     jp DrawCursors
 
 GameNt:                          ; text on the game's own screen: name table $3800, its low-set font, and
@@ -5570,27 +5442,7 @@ StrH:                            ; $0306 TEXT FIXES in the credits: A = the char
 ; the overworld's Pause screen, button 1 (from Stub_PauseWait)
 PauseSave:
     call ScreenOff
-    call GameNt
-    ld a,$C0                     ; characters $40-$6F -> tiles $00-$2F, digits -> $30-$39: only inside the
-    ld (NtTileOfs),a             ; status screen's tiles ($0000-$07FF, reloaded below and on unpause). VRAM
-    ld a,$30                     ; $1800-$1F3F holds the overworld's name table + sprite rows (asset $71):
-    ld (NtDigit0),a              ; the whole font (to $1D1F at $0800) would overwrite them
-    ld hl,0
-    ld (UpLo),hl
-    ld hl,48*8
-    ld (UpCnt),hl
-    ld hl,$0000
-    ld (UpDst),hl
-    call UnpackFont
-    ld hl,($DF-$40)*8
-    ld (UpLo),hl
-    ld hl,80
-    ld (UpCnt),hl
-    ld hl,$0600
-    ld (UpDst),hl
-    call UnpackFont
-    ld hl,(ColonTile-$40)*32
-    call ColonUp
+    call PauseFont
     ld a,($C80D)
     ld (SvScreen),a
     ld a,($C101)
@@ -5600,9 +5452,12 @@ PauseSave:
     ld a,($C84C)
     ld (SvFlag),a
     call SaveMenu
+    ld a,($C005)
+    inc a
+    jp z,PauseQuit
     call ScreenOff
     call Stub_Unpause72          ; the overworld's name table back to $3800 (as on unpause), so that
-    jp $291F                     ; the status screen ($71 saves it again) is drawn and the pause loop waits
+    jp $291F                     ; the status screen ($71 saves it again) is drawn and the menu opens
 
 ; Game Over: the password was shown and a button pressed (from Stub_GameOver; the font is loaded)
 GameOverAsk:
@@ -5697,11 +5552,17 @@ StrOverwrite:  .ASC "OVERWRITE?    NO    YES"
                .DB 0, 12, 18
 StrSaved:      .ASC "SAVED."
                .DB 0
-StrHintL:      .DB 48                    ; x of the first character cell ("1" is drawn from x + 1): ink 49-94
-               .ASC "1:SAVE"
+StrPauseTitle: .ASC "PAUSE"
                .DB 0
-StrHintR:      .DB 164                   ; ink 164-202
-               .ASC "2:MAP"
+StrPauseStats: .ASC "STATS"
+               .DB 0
+StrPauseSave:  .ASC "SAVE"
+               .DB 0
+StrPauseMap:   .ASC "MAP"
+               .DB 0
+StrPauseOpt:   .ASC "OPTIONS"
+               .DB 0
+StrPauseHelp:  .ASC "1:CHOOSE 2:BACK"
                .DB 0
 StrWorldMap:   .ASC "WORLD MAP"
                .DB 0

@@ -60,12 +60,17 @@ Title screen: button 1 shows START / OPTIONS. Button 1 = select, button 2 = back
   Once a game is saved, the cursor starts on CONTINUE, then on SAVE, then on the newest save.
 Save slots: AUTO + 5.
   - AUTO is written whenever Winkle tells you the password ("GAME SAVED TO AUTO.").
-  - Pause on the overworld (the status screen shows "1:SAVE  2:MAP" under its frame), then button 1:
-    SAVE GAME into slot 1-5. Its last entry, OPTIONS (under slot 5), opens the OPTIONS page
-    (below) while you play.
+  - The Pause menu's SAVE: SAVE GAME into slot 1-5.
   - Game Over asks "SAVE THIS GAME?" under the password (you continue at the start house).
   - SAVE page: button 1 on a slot = LOAD / DELETE. A loaded game starts where it was saved.
   - Each slot shows its screen, play time, gold, power and crystals.
+The Pause menu: PAUSE (START on a controller) on the overworld opens it.
+  STATS    the game's inventory screen (button 1 or 2: back to the menu)
+  SAVE     SAVE GAME, slots 1-5
+  MAP      the world map (below)
+  OPTIONS  the OPTIONS pages, while you play
+Button 1 = choose, button 2 = back; PAUSE goes straight back to the game from anywhere in it. In caves and
+dungeons PAUSE pauses as before.
 OPTIONS: four pages; * marks the original game's value. The last row is < PAGE >: left / right there turns
 the page. Every save slot keeps its own settings. Title screen -> OPTIONS sets what a new game starts
 with; OPTIONS opened from the Pause screen changes the game you are playing (save it to keep them).
@@ -90,7 +95,7 @@ with; OPTIONS opened from the Pause screen changes the game you are playing (sav
     CAVE DOWN SPEED       walking down in top-down caves X2
     DINA'S PAYOUT         what Dina pays: 150 (original) or 2600 gold
 
-THE MAP (Pause on the overworld, then button 2): every screen you have seen, in its area's colour
+THE MAP (the Pause menu's MAP): every screen you have seen, in its area's colour
 (a mark in the upper left corner once you have been inside its cave: white = a cave, black =
 Winkle's, white with a black centre = a dungeon), your screen blinks. Button 1 on a square: a picture of
 that screen (half size, drawn from your ROM) and what is there (the cave's person, item and price,
