@@ -93,7 +93,8 @@ Page 4 (game-unique rows and fixes):
 - OFF: the original game (Phantasy Star's Fly spell unchanged).
 - Phantasy Star: an in-game list, grouped by planet. It replaces the overlay's FLY LIST and FLY COST. The
   jumps are the ones `ps_fly.c` makes. It opens from its own `FLY` entry in the player menu, shown with
-  VISITED / ALL. Open: whether a seventh entry fits the menu, and where the visited places are saved.
+  VISITED / ALL. ALL = every place, whether the story has opened it or not. Built in PS Plus
+  (`Patches/sms/PhantasyStar/RESEARCH.md`).
 - Golvellius: the Plus map page can carry the choice. MW and GAW: decide after research.
 
 ## To check before building

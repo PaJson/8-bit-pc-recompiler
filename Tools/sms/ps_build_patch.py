@@ -107,6 +107,9 @@ before, button 1 closes. Each save slot keeps its own settings.
     WALK SPEED            X1, X2, X4 (vehicles X2 at most)
     BATTLES               how often random battles start: NORMAL, DOUBLE, NONE, HALF
     RUN AWAY              ALWAYS: RUN always gets away, except from the five bosses
+    TELEPORT              VISITED / ALL: a FLY entry in the player menu lists towns, caves and dungeons by
+                          planet (up / down, left / right = page, button 2 goes there). No spell or item
+                          needed. ALL also lists places the story has not opened yet.
   HELPERS
     INFINITE LIFE, INFINITE MAGIC
     FREE SHOPS            shops, healers and other fees take no meseta
@@ -198,6 +201,156 @@ def menu_inc(src):
            '.DEFINE FRAME_ATTR_BOTTOM $%02X' % bot[1],
            '.BANK 32 SLOT 2', '.SECTION "menu_picture" FREE', 'MenuPicture:']
     out += ['    .DB ' + ','.join('$%02X' % v for v in r) for r in pic]
+    # with TELEPORT on: a seventh entry, FLY, before the bottom frame
+    out.append('MenuPictureFly:')
+    out += ['    .DB ' + ','.join('$%02X' % v for v in r) for r in pic[:-1] + [wide(blank, space), wide(side, word_tiles('FLY')), pic[-1]]]
+    out.append('.ENDS')
+    return '\n'.join(out) + '\n'
+
+
+# TELEPORT: the places of the in-game list. Ours: the names, which map a town is, which (floor, cell)
+# entrances a dungeon has (Common/sms/PhantasyStar/ps_fly.c) and the town screens (ps_worldmap.c). The
+# positions are read from the user's ROM. The order is the list's order and the visited bit of each place
+# (saved in the game's save slots): never reorder, only append.
+PLANETS = ('PALMA', 'MOTAVIA', 'DEZORIS')
+TOWNS = {   # name: (planet, map)
+    'Abion': (0, 10), 'Bortevo': (0, 11), 'Camineet': (0, 4), 'Drasgow': (0, 12), 'Eppi': (0, 8),
+    'Gothic': (0, 7), 'Loar': (0, 9), 'Palma Spaceport': (0, 5), 'Parolit': (0, 6), 'Scion': (0, 13),
+    'Casba': (1, 17), 'Motavia Spaceport': (1, 16), 'Paseo': (1, 14), 'Sopia': (1, 18), 'Uzo': (1, 15),
+    'Skure': (2, 21), 'Twintown': (2, 22),
+}
+DUNGEONS = {   # name: (planet, [(floor, cell), ...]); the first one is where TELEPORT goes
+    'Abion Warehouse': (0, [(0x02, 0x12), (0x02, 0xDE)]), 'Air Castle': (0, [(0x39, 0xD6)]),
+    'Baya Malay Pass': (0, [(0x00, 0x15), (0x00, 0x5A)]), 'Baya Malay Prison': (0, [(0x14, 0xCB), (0x14, 0x21)]),
+    'Baya Malay Tower': (0, [(0x0B, 0xB9)]), 'Bortevo Pass': (0, [(0x16, 0x21), (0x16, 0xDE)]),
+    'Camineet Warehouse': (0, [(0x02, 0x5E)]), 'Dr. Mads Lab': (0, [(0x15, 0xD8)]),
+    'Drasgow Warehouse': (0, [(0x15, 0xD1)]), 'Gothic Tunnel': (0, [(0x00, 0x2E)]), 'Iala Cave': (0, [(0x13, 0xDE)]),
+    'Island Tower': (0, [(0x17, 0xD7)]), 'Medusa Cave': (0, [(0x00, 0xDC)]), 'Medusa Tower': (0, [(0x04, 0xD8)]),
+    'Naula Cave': (0, [(0x13, 0x13)]), 'Roadpass Jail': (0, []), 'Triada Prison': (0, [(0x01, 0xD2)]),
+    'Casba Cave': (1, [(0x27, 0xD3), (0x27, 0xDC)]), 'Governors Palace': (1, []), 'Maharu Cave': (1, [(0x1E, 0x69)]),
+    'Path to Governor': (1, [(0x21, 0x61), (0x21, 0xD4)]), 'Tarzimal Cave': (1, [(0x24, 0xD9)]),
+    'Aeroprism Cave': (2, [(0x3A, 0xDD)]), 'Corona Tower': (2, [(0x2B, 0xD1)]),
+    'Dezoris Path 1': (2, [(0x2F, 0xD2), (0x2F, 0xDD)]), 'Dezoris Path 2': (2, [(0x30, 0x87), (0x30, 0xED)]),
+    'Dezoris Path 3': (2, [(0x32, 0x59), (0x32, 0xDB)]), 'Dezoris Path 4': (2, [(0x31, 0x1C), (0x31, 0xE2)]),
+    'Dezoris Path 5': (2, [(0x30, 0x2E), (0x30, 0x79)]), 'Fort Guaron': (2, [(0x2A, 0xDD)]),
+    'Laconian Shield Cave': (2, [(0x34, 0xD3)]), 'Skure Tunnel': (2, [(0x28, 0x23), (0x28, 0x6B)]),
+    'Twintown Tunnel': (2, [(0x28, 0xDD), (0x28, 0x87)]),
+}
+# places only a script enters: (floor, cell, facing, the town whose landing is the way out, extra cells that
+# count as a visit)
+SCRIPTED = {'Roadpass Jail': (0x15, 0x9C, 1, 'Camineet', []),
+            'Governors Palace': (0x21, 0xE6, 0, 'Paseo', [(0x22, 0xE6)])}
+TOWN_SCREENS = [   # (tile set, x0, y0, x1, y1, place): where the party stands on a town map
+    (4, 1, 1, 2, 2, 'Palma Spaceport'), (4, 5, 1, 6, 2, 'Camineet'), (4, 1, 5, 2, 6, 'Parolit'),
+    (5, 1, 1, 2, 2, 'Gothic'), (5, 4, 1, 4, 2, 'Eppi'), (5, 6, 1, 6, 2, 'Loar'), (5, 1, 4, 2, 5, 'Abion'),
+    (5, 4, 4, 4, 5, 'Bortevo'), (6, 1, 1, 2, 2, 'Drasgow'), (6, 4, 4, 6, 7, 'Scion'), (7, 1, 1, 2, 2, 'Paseo'),
+    (7, 1, 4, 2, 5, 'Motavia Spaceport'), (7, 4, 1, 5, 2, 'Uzo'), (7, 4, 4, 5, 5, 'Casba'), (7, 7, 4, 7, 4, 'Sopia'),
+    (8, 1, 1, 1, 1, 'Skure'), (8, 3, 1, 3, 1, 'Twintown'), (9, 1, 1, 2, 2, 'Twintown'), (9, 5, 1, 6, 2, 'Skure'),
+    (10, 1, 1, 2, 2, 'Air Castle'),
+]
+OTHER_MAP = {('Skure', 8): 19, ('Twintown', 8): 20}     # both towns have two maps (two tile sets)
+ENTRANCES = 0x0DF1        # 14 bytes per tile set, +12 = its entrance list in bank 3 (6-byte records, $FF ends)
+CHURCH_SPOTS = 0x1C7C     # Fly: 9 x (map, y, x)
+SHIP_ROUTES = 0x0ABF      # 8 x 9 bytes, +6 = the town the ship lands at (map, y, x)
+NAME_LEN = 20
+
+
+def entrance_list(src, tileset):
+    """file offset of a tile set's entrance list"""
+    p = ENTRANCES + tileset * 14 + 12
+    return 3 * 0x4000 + (src[p] | src[p + 1] << 8) - 0x8000
+
+
+def entrance_records(src, tileset):
+    o = entrance_list(src, tileset)
+    while src[o] != 0xFF:
+        yield src[o:o + 6]
+        o += 6
+
+
+def town_landing(src, name):
+    """(map, y, x): where Fly lands, else the town's gate, else the spaceport's landing"""
+    m = TOWNS[name][1]
+    for k in range(9):
+        if src[CHURCH_SPOTS + 3 * k] == m: return bytes(src[CHURCH_SPOTS + 3 * k:CHURCH_SPOTS + 3 * k + 3])
+    for t in range(4):
+        for r in entrance_records(src, t):
+            if r[2] == 0x08 and r[3] == m: return bytes(r[3:6])
+    for k in range(8):
+        if src[SHIP_ROUTES + 9 * k + 6] == m: return bytes(src[SHIP_ROUTES + 9 * k + 6:SHIP_ROUTES + 9 * k + 9])
+    raise SystemExit('TELEPORT: no landing for %s' % name)
+
+
+def step_back(y, x, facing):
+    """the map cell one step before the entrance: where the party comes out again"""
+    row, col = ((y >> 4) & 7) * 12 + (y & 15), x & 0x7F
+    if facing == 0: row += 1
+    elif facing == 2: row -= 1
+    elif facing == 1: col -= 1
+    else: col += 1
+    row %= 96; col &= 0x7F
+    return (row // 12) << 4 | row % 12, col
+
+
+def dungeon_record(src, name, floor, cell):
+    """(map, y, x, floor, cell, facing) of the entrance record. The lists run into each other up to one
+    $FF: a record belongs to the list that starts closest before it."""
+    starts = [entrance_list(src, t) for t in range(11)]
+    for t in range(11):
+        o = starts[t]
+        for r in entrance_records(src, t):
+            own = max(range(11), key=lambda u: (starts[u] if starts[u] <= o else -1, -u))
+            o += 6
+            if own != t or not (r[2] == 0x0A and r[3] == floor and r[4] == cell): continue
+            y, x = step_back(r[0], r[1], r[5] & 3)
+            if t < 4: return (t, y, x, floor, cell, r[5] & 3)
+            sx, sy = (r[1] & 0x7F) >> 4, (r[0] >> 4) & 7
+            near = [(max(x0 - sx, sx - x1, y0 - sy, sy - y1, 0), n) for n, (ts, x0, y0, x1, y1, _) in enumerate(TOWN_SCREENS) if ts == t]
+            town = TOWN_SCREENS[min(near)[1]][5]
+            m = OTHER_MAP.get((town, t), TOWNS[town][1] if town in TOWNS else 23)     # 23: the Air Castle's map
+            return (m, y, x, floor, cell, r[5] & 3)
+    raise SystemExit('TELEPORT: no entrance record for %s' % name)
+
+
+def teleport_places(src):
+    """[(name, planet, map, y, x, floor, cell, facing)]; floor $FF = a town"""
+    out = []
+    for planet in range(3):
+        for name in sorted([n for n, v in TOWNS.items() if v[0] == planet] + [n for n, v in DUNGEONS.items() if v[0] == planet]):
+            if name in TOWNS:
+                out.append((name, planet) + tuple(town_landing(src, name)) + (0xFF, 0, 0))
+            elif name in SCRIPTED:
+                floor, cell, facing, town, _ = SCRIPTED[name]
+                out.append((name, planet) + tuple(town_landing(src, town)) + (floor, cell, facing))
+            else:
+                out.append((name, planet) + dungeon_record(src, name, *DUNGEONS[name][1][0]))
+    return out
+
+
+def teleport_inc(src):
+    places = teleport_places(src)
+    index = {p[0]: i for i, p in enumerate(places)}
+    out = ['.DEFINE N_PLACE %d' % len(places), '.BANK 32 SLOT 2', '.SECTION "teleport_places" FREE', 'Places:'
+           '                             ; planet, map, y, x, floor, cell, facing, name']
+    for name, planet, m, y, x, floor, cell, facing in places:
+        text = name.upper()
+        assert len(text) <= NAME_LEN, name
+        tiles = [0xC0 if c == ' ' else 0xE7 if c == '.' else 0xC1 + int(c) if c.isdigit() else 0xCB + ord(c) - 65
+                 for c in text.ljust(NAME_LEN)]
+        out.append('    .DB %d,%d,$%02X,$%02X,$%02X,$%02X,%d' % (planet, m, y, x, floor, cell, facing))
+        out.append('    .DB ' + ','.join('$%02X' % t for t in tiles) + '   ; %s' % name)
+    out.append('PlaceScreens:                       ; tile set, x0, y0, x1, y1, place; $FF ends')
+    for ts, x0, y0, x1, y1, name in TOWN_SCREENS:
+        out.append('    .DB %d,%d,%d,%d,%d,%d' % (ts, x0, y0, x1, y1, index[name]))
+    out.append('    .DB $FF')
+    out.append('PlaceEntrances:                     ; floor, cell, place; $FF ends')
+    for name, (planet, cells) in DUNGEONS.items():
+        if name in SCRIPTED:
+            floor, cell, _, _, extra = SCRIPTED[name]
+            cells = [(floor, cell)] + extra
+        for floor, cell in cells:
+            out.append('    .DB $%02X,$%02X,%d' % (floor, cell, index[name]))
+    out.append('    .DB $FF')
     out.append('.ENDS')
     return '\n'.join(out) + '\n'
 
@@ -232,7 +385,7 @@ def main(argv):
     wla, link = ensure_wla()
     os.makedirs(OUT_DIR, exist_ok=True)
     open(os.path.join(OUT_DIR, 'background.sms'), 'wb').write(src + b'\xFF' * (SIZE - len(src)))
-    open(os.path.join(OUT_DIR, 'moved.inc'), 'w').write(moved_inc(src) + menu_inc(src) + font_inc(src))
+    open(os.path.join(OUT_DIR, 'moved.inc'), 'w').write(moved_inc(src) + menu_inc(src) + font_inc(src) + teleport_inc(src))
     shutil.copyfile(os.path.join(SRC_DIR, ASM), os.path.join(OUT_DIR, ASM))
     run([wla, '-o', 'psplus.o', ASM], cwd=OUT_DIR)
     open(os.path.join(OUT_DIR, 'link.txt'), 'w').write('[objects]\npsplus.o\n')
