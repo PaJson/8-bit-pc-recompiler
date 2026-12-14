@@ -152,11 +152,26 @@ Pristine and Polaris fonts by DamienG https://damieng.com/zx-origins
 """
 
 
+def font_rows(ch8, c):
+    """c's 8 rows in the font. The game writes " in the tile row above the letters, its own glyph at the
+    bottom of that tile; a font's quote sits at the top, far from its word and against the line above, so it
+    is moved down to the comma's height"""
+    def rows(c): return ch8[(ord(c) - 32) * 8:(ord(c) - 31) * 8]
+    r = rows(c)
+    if c == '"':
+        first = lambda g: next(i for i, v in enumerate(g) if v)
+        n = first(rows(',')) - first(r)
+        if n > 0:
+            assert not any(r[8 - n:]), 'the quote glyph does not fit lower'
+            r = bytes(n) + r[:8 - n]
+    return r
+
+
 def font_tiles(ch8):
     """8 x 8 one-bit glyphs (ASCII from 32) as the game's tiles: background colour 1, letter colour 2"""
     out = bytearray()
     for c in FONT_CHARS:
-        for row in ch8[(ord(c) - 32) * 8:(ord(c) - 31) * 8]:
+        for row in font_rows(ch8, c):
             out += bytes([~row & 0xFF, row, 0, 0])
     return bytes(out)
 
@@ -203,6 +218,7 @@ def cap_map(src):
         for name in NAMES_LONG + NAMES_SHORT:
             for m in re.finditer(re.escape(name.encode()), d):
                 if name in NAMES_LONG or not letter(m.start() - 1): hits.append(m.start())
+        hits += [m.start() for m in re.finditer(rb"(?<=[ `a-z])I(?=[`a-z?!,.'])", d)]     # I, then a line break or a mark
         hits += [m.start() for m in re.finditer(rb"(?<![A-Z])I(?=[ @])|(?<![A-Z])O(?=\.K\.)|(?<=O\.)K(?=\.)|(?<![A-Z])D(?=R\.)", d)]
         for i in hits: bits[i >> 3] |= 1 << (i & 7)
         out += bits
@@ -217,7 +233,7 @@ def db(label, bank, data):
 
 def lower_inc(src, ch8):
     """the small letters' font tiles, its small letters' name-table words and the capital map"""
-    def glyph(c): return b''.join(bytes([~row & 0xFF, row, 0, 0]) for row in ch8[(ord(c) - 32) * 8:(ord(c) - 31) * 8])
+    def glyph(c): return b''.join(bytes([~row & 0xFF, row, 0, 0]) for row in font_rows(ch8, c))
     for n in ITEM_NAMES + ENEMY_NAMES:     # the lists never load the extra tiles
         assert not any(w[0] == 'J' or 'j' in w[1:].lower() for w in n.split()) and ';' not in n and '"' not in n, n
     block = {0xC0 + i: glyph(c) for i, c in enumerate(FONT_CHARS)}

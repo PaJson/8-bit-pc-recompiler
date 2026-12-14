@@ -409,6 +409,15 @@ row (there or blank), then loads the letters, so the row is never seen with the 
 The hook must not run while cartridge RAM is in slot 2, so windows kept there are restored through work RAM
 (`SramLoadRows`, 30 bytes at `$DE96`).
 
+Converting a row takes longer than the screen takes to draw one. `CopyToVramNow` writes several rows without
+waiting for frames, so with LETTERS = SMALL it starts when the beam has passed the first row (`WaitRowDrawn`,
+the line counter): the beam stays ahead and the next picture shows the whole window. It lets interrupts in
+between two rows. Without this a frame could show a menu half in capitals.
+
+Font glyphs (`ps_build_patch.py` `font_rows`): the script's `"` is drawn in the tile row above the letters, so
+the font's quote is moved down to the comma's height. The capital map marks the pronoun I before a space, `@`,
+and (after a space or line break) before a line break code or a mark.
+
 With FULL WORDS the stats window is our own (`Far_Status`, 15 x 15 at row 3, column 16): 14 rows of its background
 in the game's buffer `$DC04-$DDA7`, the last at SRAM `$9E00` (the equipment and spell windows open on top of it).
 

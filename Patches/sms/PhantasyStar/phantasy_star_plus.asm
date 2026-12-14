@@ -1769,6 +1769,16 @@ SaveUnderMenu:                       ; B rows of C bytes under the menu -> MenuB
 ; (CopyToVramAnimated starts with push bc: a `ld bc,n ; jp` to it would look to the PC recompiler like
 ; a jump with the continuation n pushed, so our code calls it.)
 CopyToVramNow:                       ; HL = source, DE = VRAM write address, B rows of C bytes
+.IFDEF HAS_FONT
+    ld a, (OptByte4)                 ; small letters take longer a row than the screen takes to draw one:
+    and $03                          ; start when the beam has passed the first row, so it stays ahead and
+    cp 3                             ; the next picture shows the whole window, never capitals
+    jr nz, +
+    ld a, b
+    cp 2
+    call nc, WaitRowDrawn
++
+.ENDIF
     di
 -   push bc
     rst $08
@@ -1779,6 +1789,14 @@ CopyToVramNow:                       ; HL = source, DE = VRAM write address, B r
 .IFDEF HAS_FONT
     ld a, FAR_ROW                    ; the row's letters (LETTERS), then DE on to the next row
     call Stub_Far
+    ld a, (OptByte4)                 ; (so long with interrupts off would delay the frame's: let it in
+    and $03                          ; between two rows)
+    cp 3
+    jr nz, +
+    ei
+    nop
+    di
++
 .ELSE
     ex de, hl
     ld bc, $0040
@@ -1789,6 +1807,31 @@ CopyToVramNow:                       ; HL = source, DE = VRAM write address, B r
     djnz -
     ei
     ret
+
+.IFDEF HAS_FONT
+WaitRowDrawn:                        ; DE = a VRAM write address: waits until the beam has left its row
+    push hl
+    ld a, e
+    rlca
+    rlca
+    and $03
+    ld l, a
+    ld a, d
+    and $07
+    add a, a
+    add a, a
+    or l                             ; the screen row
+    add a, a
+    add a, a
+    add a, a
+    add a, 8                         ; the line below it
+    ld l, a
+-   in a, ($7E)
+    cp l
+    jr nz, -
+    pop hl
+    ret
+.ENDIF
 .ENDS
 
 ; DAMAGE OUT / IN, for add a,(ix+1) with A = 256 - damage and IX = the target's record: the party
