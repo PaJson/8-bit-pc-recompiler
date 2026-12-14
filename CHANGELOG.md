@@ -6,6 +6,14 @@ Release for the tag `v<version>` (`.github/workflows/release.yml`); a release br
 
 ## Unreleased
 
+- Phantasy Star Plus: the title screen has OPTIONS, the settings for a new game, kept also after power off. Its
+  first row, GAME, is NORMAL (the game as released, the default) or PLUS (our features). A save keeps its own
+  settings; a save from the original game takes the title screen's, so it can be played with PLUS. The title
+  also reads (C) PLUS 2026.
+- Phantasy Star Plus: with GAME = NORMAL the player menu, the item box, PAUSE and level-ups are the original
+  game's; the OPTN and SORT entries, the Pause menu and every-level level-ups belong to PLUS.
+- Phantasy Star Plus: SET DEFAULTS is now the last row of the OPTIONS window (PAUSE still works there too); the
+  hint line is gone and the PAGE row is tidier.
 - Golvellius Plus, Phantasy Star Plus, Miracle Warriors Plus: PAUSE (START) in OPTIONS asks SET DEFAULTS?; YES puts
   every option back to the original game's.
 - Phantasy Star Plus: AUTO BATTLE (EXTRAS page, off by default): PAUSE (START) in a battle makes the party

@@ -201,8 +201,8 @@ state, RESEARCH = menu design, hooks, RAM and what the map needs), the map later
 entry `OPTN`, nine options per save slot), stage 4 (the four common pages of `options-spec.md`) and stage 5
 (INFINITE LIFE / MAGIC, DIAGONAL WALKING, HOVERCRAFT ON LAND) and stage 6 (FONT DEFAULT / PRISTINE, the player
 menu in full words; 14 options) are built; TELEPORT, item sorting, the Pause menu, AUTO BATTLE (starts on
-PAUSE) and FULL WORDS (names and wider windows; 16 options, five pages) too; next options from the title screen
-and upper and lower case. With every option off the game must look as released (user, 2026-12-14). The other 16 PS builds do not have INFINITE LIFE / MAGIC in
+PAUSE), FULL WORDS (names and wider windows) and the start screen's OPTIONS with GAME = NORMAL / PLUS (NORMAL =
+the released game) too; next upper and lower case. With every option off the game must look as released (user, 2026-12-14). The other 16 PS builds do not have INFINITE LIFE / MAGIC in
 their overlay yet. PC build `Games/sms/ps-plus`, whose overlay
 hides the options the ROM has (`ps_qol.c` `s_plus`). User's decisions for the map so far: base Rev A; dungeon maps first, then planets; open with Pause and / or a MAP
 entry in the player menu (PSRP grew that menu to 6 entries via `$33B8`; what Pause does today is not

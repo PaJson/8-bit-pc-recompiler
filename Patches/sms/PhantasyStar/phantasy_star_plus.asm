@@ -148,8 +148,8 @@ SLOT 2 $8000 $4000
 ; 56 test scenarios). Cleared by New Game (LABEL_5E8 clears $C300-$C6FF). 0 = original everywhere.
 ; DAMAGE OUT / IN store 0-7 = X1, X2, X4, X6, X8, X10, X0, X0.5; EXPERIENCE and MONEY 0-10 = X1, X2,
 ; X4, X6, X8, X10, X25, X50, X100, X0, X0.5.
-.DEFINE OptByte0 $C4EA   ; bits 0-5 free (stage 2 kept EXPERIENCE / MESETA here), 6-7 BATTLES
-                         ; (NORMAL / DOUBLE / NONE / HALF)
+.DEFINE OptByte0 $C4EA   ; bit 0 GAME (NORMAL / PLUS), bit 1 SET DEFAULTS' row (never set), bits 2-5 free,
+                         ; 6-7 BATTLES (NORMAL / DOUBLE / NONE / HALF)
 .DEFINE OptByte1 $C4EB   ; bits 0-2 DAMAGE OUT, 3-5 DAMAGE IN, 6 FREE SHOPS, 7 AUTO BATTLE
 .DEFINE OptByte2 $C4EC   ; bits 0-1 WALK SPEED (X1 / X2 / X4), 2 RUN AWAY, 3 BUG FIXES,
                          ; 4 INFINITE LIFE, 5 INFINITE MAGIC, 6 DIAGONAL WALKING, 7 HOVERCRAFT
@@ -158,6 +158,13 @@ SLOT 2 $8000 $4000
 .DEFINE OptByte5 $C4EF   ; bits 0-1 TELEPORT (OFF / VISITED / ALL), 2-3 SORT (items)
 .DEFINE Visited  $C4F1   ; TELEPORT: a bit per place, 7 bytes ($C4F1-$C4F7). The game never uses
                          ; $C4F1-$C4FF (RESEARCH.md); it only copies them with the save block
+.DEFINE PLUS_BIT $01     ; OptByte0: GAME = PLUS (our menu entries, the Pause menu, every level the EXP
+                         ; reaches). Clear = NORMAL: the game as released, every option off
+; The start screen's settings (its OPTIONS entry) are kept in the cartridge RAM outside the save slots: the
+; six option bytes and a check byte. A New Game takes them, and so does a save with every option byte 0 (an
+; original save or a NORMAL one); a Plus save keeps its own. Zeros (an empty cartridge) = NORMAL.
+.DEFINE TITLE_SRAM $9F00
+.DEFINE TITLE_CHECK $5A  ; the check byte = $5A + the six bytes
 .DEFINE SORT_MASK $0C    ; OptByte5: how the item list is shown
 .DEFINE SORT_TYPE $04    ; (0 = OFF)
 .DEFINE SORT_NAME $08
@@ -191,6 +198,7 @@ SLOT 2 $8000 $4000
                          ; the OPTIONS window's buffer
 .DEFINE MENU_ROWS 13     ; 6 entries
 .DEFINE MENU_ROWS_FLY 15 ; with FLY
+.DEFINE MENU_ROWS_NORMAL 11 ; GAME = NORMAL: the game's five entries
 .DEFINE MENU_W    9      ; tiles: the frame and 7 letters ("OPTIONS")
 .DEFINE MENU_W_SHORT 6   ; FULL WORDS off: the game's width
 .DEFINE OptRow   $DFC2   ; the window cursor's row on the page (OPT_PAGE = the PAGE row)
@@ -214,7 +222,10 @@ SLOT 2 $8000 $4000
 .DEFINE AutoOff  $DFEB   ; AUTO BATTLE: 0 = the party attacks by itself (PAUSE; until a button or
                          ; the next battle)
 .DEFINE AutoMenu $DFEC   ; 1 = the battle menu was drawn and waits: the frame interrupt answers it
-                         ; $DFED-$DFFB: free
+                         ; $DFF8-$DFFB: free
+.DEFINE OptRowSave $DFED ; the cursor's row while "SET DEFAULTS?" is asked
+.DEFINE TitleCtx $DFF0   ; 1 while the start screen's OPTIONS window is open (its first page has GAME)
+.DEFINE TitleBuf $DFF1   ; the start screen's settings as read from the cartridge RAM (7 bytes, $DFF1-$DFF7)
 .DEFINE StatsBuf $D8A4   ; the STATS boxes: what rows 0-17 showed (1152 bytes, $D8A4-$DD23; the buffers of
 .DEFINE StatRow  $DD30   ; windows that are not open with them), one row being built ($DD30-$DD6F)
 .DEFINE CursorCell $DD70 ; and the menu's cursor tile (2 bytes)
@@ -284,6 +295,18 @@ SLOT 2 $8000 $4000
 .DEFINE FAR_FOE_SAVE     50          ; ... the enemy's name in a battle
 .DEFINE FAR_FOE_DRAW     51
 .DEFINE FAR_FOE_CLOSE    52
+.DEFINE FAR_SCALE        53          ; BATTLES: B = the chance of a battle -> A (bank 33, as the ones above)
+.DEFINE FAR_EXP_CAP      54          ; an EXP sum over 65535: HL = 65535, carry = NORMAL (no level check)
+.DEFINE FAR_NEW_GAME     55          ; the start screen's settings into a New Game ...
+.DEFINE FAR_LOADED       56          ; ... and into a loaded save with every option byte 0
+.DEFINE FAR_TITLE_DRAW   57          ; the start screen: the OPTIONS entry and our line under it
+.DEFINE FAR_TITLE_MENU   58          ; START / CONTINUE / OPTIONS (bank 32: the OPTIONS window)
+.DEFINE FadeOut2         $7B05
+.DEFINE ClearNames       $035A       ; LABEL_35A: the name table all 0
+.DEFINE FrameTilesVram   $7E00       ; the frames' and cursor's tiles ($1F0-)
+.DEFINE ItemBoxOpen      $3759       ; LABEL_3759: the game's USE / EQP / DRP box ...
+.DEFINE ItemBoxClose     $376B       ; ... and its close
+.DEFINE ARROW_TILE       $FF         ; our PAGE arrows (free while text is up; RESEARCH.md "Font swap")
 .DEFINE SetVramWrite     $0008       ; rst $08: DE = the VRAM write address
 .DEFINE NameTiles        $7D17       ; 2 tiles a character from $20: the row above, the letter
 .DEFINE Money            $C4E0
@@ -335,7 +358,7 @@ SLOT 2 $8000 $4000
 .DEFINE OPT_VALCOL OPT_LABEL + 1          ; the value's column in the window
 .DEFINE OPT_VRAM  $7800 + 1 * 64 + (32 - OPT_W) / 2 * 2  ; row 1, centered
 .DEFINE CURSOR    $F0                     ; the game's menu cursor tile (LABEL_2E62); it points right
-.DEFINE OPT_MID   (OPT_W - 8) / 2         ; the column of "< PAGE >" and of " n OF m " below it: centered
+.DEFINE PAGE_COL  (OPT_W - 6) / 2         ; the column of "<PAGE>" and of "n OF m" below it: centered
 
 ; text in the game's font (name table tile numbers, attribute $10)
 .ASCIITABLE
@@ -361,11 +384,13 @@ MAP "?" = $E9
 .INCLUDE "moved.inc"
 
 .IFDEF HAS_FONT
-.DEFINE N_OPT     18                      ; options (PageStart: which page has which)
+.DEFINE N_OPT     20                      ; options (PageStart: which page has which)
 .ELSE
-.DEFINE N_OPT     17
+.DEFINE N_OPT     19
 .ENDIF
-.DEFINE OPT_FONT  15                      ; FONT's number in OptionTable
+.DEFINE OPT_GAME  0                       ; GAME: only on the start screen's first page
+.DEFINE OPT_FONT  17                      ; FONT's number in OptionTable
+.DEFINE OPT_DEFAULTS N_OPT - 1            ; SET DEFAULTS: the last row of the last page
 
 ; =================================================================================================
 ; Hooks in the game's code (each the same length as what it replaces)
@@ -408,14 +433,15 @@ MAP "?" = $E9
 
 ; --- PAUSE ---------------------------------------------------------------------------------------
 ; The game's PAUSE interrupt flips Paused, and the frame interrupt then draws nothing: that is the pause.
-; On a map or in a dungeon ours only notes the press (PauseReq) and the game keeps running, until the
-; map / dungeon code opens the Pause menu; a PAUSE while that menu is open asks it to close. The handler
-; takes the game's 31 bytes and two gaps before it.
+; On a map or in a dungeon (GAME = PLUS) ours only notes the press (PauseReq) and the game keeps running,
+; until the map / dungeon code opens the Pause menu; a PAUSE while that menu is open asks it to close. The
+; handler takes the game's 30 bytes ($0066-$0083: MainSetup starts at $0084) and two gaps before it.
 .BANK 0 SLOT 0
 .ORGA $0031                          ; 7 unused bytes before the frame interrupt's vector
 .SECTION "stub_pause_note" OVERWRITE
 PauseNote:
     ld (PauseReq), a                 ; (A is never 0 here)
+PauseOut:
     pop af
     retn
 .ENDS
@@ -435,17 +461,15 @@ PauseToggle:
     or a
     jr nz, PauseNote
     ld a, (GameMode)
-    cp $09                           ; map
-    jr z, PauseNote
-    cp $0B                           ; dungeon
-    jr z, PauseNote
     cp $05                           ; ship
     jr z, PauseToggle
     cp $0D                           ; interaction (talk, battle)
     jr z, PauseToggle
-    pop af
-    retn
-    .DB 0, 0
+    cp $09                           ; map
+    jr z, +
+    cp $0B                           ; dungeon
+    jr nz, PauseOut
++   jp Stub_PausePlus                ; PLUS: noted, NORMAL: the game's pause
 .ENDS
 .ORGA $1BE8                          ; LABEL_1BE1: call LABEL_36DD ; call LABEL_2ED9
 .SECTION "hook_menu_enter" OVERWRITE
@@ -895,12 +919,44 @@ Stub_ShopCursor:
 ; --- level-up: CalculateExp (LABEL_1754), once per living character after a battle ------------------
 ; The original gives one level per battle, so with EXPERIENCE above X1 the EXP runs past the next
 ; thresholds (the church then shows a wrapped number); and an EXP sum over 65535 is stored as 65535
-; and skips the level check (ret c), for good once the EXP is there.
+; and skips the level check (ret c), for good once the EXP is there. Both stay as they were with
+; GAME = NORMAL.
 .BANK 0 SLOT 0
-.ORGA $177F                          ; after ld (iy+exp),hl: ret c
+.ORGA $1774                          ; add hl,de ; jr nc,+ ; ld hl,$FFFF ; + ld (iy+exp),hl ; ret c
 .SECTION "hook_exp_overflow" OVERWRITE
+    call c, Stub_ExpCap              ; HL = 65535, carry kept only for NORMAL
+    nop
     nop
 .ENDS
+; --- the start screen: START / CONTINUE / OPTIONS, and its settings into the game ---------------------
+.ORGA $05DC                          ; GameMode_Intro: ld a,1 ; ld (Option_total_num),a ; call CheckOptionSelect ;
+.SECTION "hook_title_menu" OVERWRITE ; or a ; jp nz,LABEL_634 (12 bytes)
+    ld a, FAR_TITLE_MENU
+    call Stub_Far                    ; 0 START, 1 CONTINUE, $FF = after OPTIONS (GameMode_LoadIntro is set)
+    or a
+    ret m
+    jp nz, $0634
+    nop
+    nop
+.ENDS
+.ORGA $062E                          ; LABEL_5E8's end (New Game): ld hl,Game_mode ; ld (hl),8 ; ret
+.SECTION "hook_new_game" OVERWRITE
+    ld a, FAR_NEW_GAME
+    jp Stub_Far
+.ENDS
+.ORGA $06B9                          ; a save is loaded (the cartridge RAM is off again): ld a,($C316) ; cp $0B
+.SECTION "hook_game_loaded" OVERWRITE
+    ld a, FAR_LOADED
+    call Stub_Far                    ; A and the flags of the game's cp
+.ENDS
+.ORGA $07A1                          ; GameMode_LoadIntro, display off: xor a ; ld ($C304),a ; ld ($C300),a
+.SECTION "hook_title_draw" OVERWRITE
+    ld a, FAR_TITLE_DRAW
+    call Stub_Far
+    nop
+    nop
+.ENDS
+
 .ORGA $17A2                          ; inc (iy+level), after the "level up" text; bank 3 in slot 2
 .SECTION "hook_level_up" OVERWRITE
     jp Stub_LevelUp                  ; on to LevelSpellCheck, or back to LevelUpText for one more level
@@ -1093,6 +1149,9 @@ Stub_Far:
 .SECTION "stub_level_up" FREE
 Stub_LevelUp:
     inc (iy+5)
+    ld a, (OptByte0)
+    rrca                             ; carry = PLUS_BIT
+    jp nc, LevelSpellCheck           ; NORMAL: one level, as the game
     ld a, (iy+5)
     cp MAX_LEVEL
     jp nc, LevelSpellCheck
@@ -1326,50 +1385,47 @@ Stub_RandomBattle:
 ; same way. The map scales before the vehicle quarter, as the PC build scales the table.
 .SECTION "stub_battles" FREE
 Stub_MapRate:                        ; for ld b,(hl) ; ld a,(VehicleType)
-    ld a, (hl)
-    call ScaleRate
+    ld b, (hl)
+    ld a, FAR_SCALE
+    call Stub_Far
     ld b, a
     ld a, (VehicleType)
     ret
 
 Stub_DungeonRate:                    ; for ld a,($C2E3) ; ld b,a
     ld a, (DungeonEncounterRate)
-    call ScaleRate
+    ld b, a
+    ld a, FAR_SCALE
+    call Stub_Far
     ld b, a
     ret
+.ENDS
 
-ScaleRate:                           ; A = chance -> A scaled by BATTLES; changes F only
-    push bc
-    ld b, a
+; PAUSE on a map or in a dungeon: GAME = PLUS notes it (A is not 0 after the rrca), NORMAL pauses
+.SECTION "stub_pause_plus" FREE
+Stub_PausePlus:
     ld a, (OptByte0)
-    rlca
-    rlca
-    and $03                          ; bits 6-7
-    jr z, @normal
-    dec a
-    jr z, @double
-    dec a
-    jr z, @none
-    ld a, b                          ; HALF: (chance + 1) / 2, 255 -> 128
-    add a, 1
-    rra
-    pop bc
-    ret
-@double:
-    ld a, b
-    add a, a
-    jr nc, +
-    ld a, $FF
-+   pop bc
-    ret
-@none:
-    xor a
-    pop bc
-    ret
-@normal:
-    ld a, b
-    pop bc
-    ret
+    rrca
+    jp nc, PauseToggle
+    jp PauseNote
+.ENDS
+
+; BC bytes from HL to DE with the cartridge RAM in slot 2 (for code in our banks: they are out of sight
+; meanwhile, and this runs from the fixed bank)
+.SECTION "stub_sram_copy" FREE
+SramCopy:
+    ld a, $08
+    ld ($FFFC), a
+    ldir
+    jp SramDone
+.ENDS
+
+; an EXP sum over 65535 (CalculateExp, with the carry of the add): HL = 65535; carry = NORMAL, so the game's
+; ret c skips the level check as it always did
+.SECTION "stub_exp_cap" FREE
+Stub_ExpCap:
+    ld a, FAR_EXP_CAP
+    jp Stub_Far
 .ENDS
 
 ; FREE SHOPS, for or a ; sbc hl,de (HL = meseta, DE = price; A may be in use): YES = no subtraction
@@ -1400,7 +1456,9 @@ Stub_Pay:
 Far_Call:
     cp FAR_PAD                       ; (every frame: first)
     jp z, Far_Pad
-    cp FAR_MSG_OPEN                  ; full names: bank 33
+    cp FAR_TITLE_MENU
+    jp z, Far_TitleMenu
+    cp FAR_MSG_OPEN                  ; full names and the rest from there: bank 33
     jp nc, NameCall
     cp FAR_BATTLE_BEGIN
     jp z, Far_BattleBegin
@@ -1525,7 +1583,13 @@ Far_Call:
     ret
 
 MenuHeight:                          ; B = the menu's rows, C = its bytes per row, HL = its picture
-    ld a, (OptByte5)
+    ld a, (OptByte0)
+    rrca
+    jr c, +
+    ld bc, MENU_ROWS_NORMAL << 8 | (MENU_W_SHORT * 2)
+    ld hl, MenuPictureNormal         ; NORMAL: the game's window, five entries
+    ret
++   ld a, (OptByte5)
     and WORDS_BIT
     jr nz, @full
     ld bc, MENU_ROWS << 8 | (MENU_W_SHORT * 2)
@@ -2065,7 +2129,8 @@ Far_ShipDone:
 .DEFINE OPT_SIZE 10
 
 .SECTION "options_data" FREE
-OptionTable:                         ; page 1: multipliers
+OptionTable:                         ; page 1: GAME (on the start screen), multipliers
+    OPTION TxtGame,    OptByte0, 0, $01, 2, ValGame
     OPTION TxtExp,     OptByte3, 0, $0F, N_REWARD, ValReward
     OPTION TxtMoney,   OptByte3, 4, $0F, N_REWARD, ValReward
     OPTION TxtDmgOut,  OptByte1, 0, $07, 8, ValMult
@@ -2090,8 +2155,10 @@ OptionTable:                         ; page 1: multipliers
     OPTION TxtFont,    OptByte4, 0, $03, 3, ValFont, 8
 .ENDIF
     OPTION TxtWords,   OptByte5, 4, $01, 2, ValNoYes
+    OPTION TxtDefaults, OptByte0, 1, $01, 1, ValBlank    ; button 2: "SET DEFAULTS?" (no value of its own)
 
-PageStart:  .DB 0, 4, 8, 11, 16, N_OPT   ; the first option of each page, and the end of the last
+PageStart:  .DB 1, 5, 9, 12, 17, N_OPT   ; the first option of each page, and the end of the last (the
+                                         ; start screen's first page starts with GAME, option 0)
 PageTitle:  .DW TxtMult, TxtTravel, TxtHelp, TxtExtras, TxtTextPage
 TxtTextPage: .DB 6
             .ASC " TEXT "
@@ -2134,12 +2201,14 @@ TxtHover:   .ASC "HOVERCRAFT ON LAND"
 TxtFont:    .ASC "FONT              "
 TxtWords:   .ASC "FULL WORDS        "
 TxtTeleport: .ASC "TELEPORT          "
+TxtGame:    .ASC "GAME              "
+TxtDefaults: .ASC "SET DEFAULTS      "
+ValGame:    .ASC "NORMAL", "  PLUS"
+ValBlank:   .ASC "      "
 ValTeleport: .ASC "     OFF", " VISITED", "     ALL"
 ValFont:    .ASC " DEFAULT", "PRISTINE", " POLARIS"
-TxtPage:    .ASC "PAGE"                  ; the last row: < PAGE >
-.DEFINE HINT_COL (OPT_W - 16) / 2
+TxtPage:    .ASC "PAGE"                  ; the last row: <PAGE>
 .DEFINE DEF_COL  (OPT_W - 14) / 2       ; (whole cells: WLA does not round)
-TxtHint:    .ASC "PAUSE - DEFAULTS"
 TxtAsk:     .ASC "SET DEFAULTS?"
 TxtNo:      .ASC "     NO      "
 TxtYes:     .ASC "     YES     "
@@ -2233,7 +2302,13 @@ OptionsMenu:
     cp OPT_PAGE
     jr z, @turn
     call SelOption
-    call OptionDesc                  ; IX = the option
+    cp OPT_DEFAULTS
+    jr nz, +
+    bit 5, c                         ; SET DEFAULTS: button 2 asks
+    jp z, @loop
+    call AskDefaults
+    jp @loop
++   call OptionDesc                  ; IX = the option
     call GetValue                    ; A = value
     bit 2, c
     jr nz, @prev
@@ -2259,6 +2334,7 @@ OptionsMenu:
 +   pop af
 .ENDIF
     call DrawValue
+    call AutoPlus
     jp @loop
 @turn:                               ; on PAGE: left = the page before, else the next one
     ld a, (OptPage)
@@ -2292,9 +2368,12 @@ OptionsMenu:
     ld (PauseReq), a
     ret
 
-; PAUSE in the window: "SET DEFAULTS?" NO / YES (button 2 chooses, button 1 or PAUSE = no). YES puts
-; every option back to the original game's value. Then the page again.
+; SET DEFAULTS (its row, or PAUSE in the window): "SET DEFAULTS?" NO / YES (button 2 chooses, button 1 or
+; PAUSE = no). YES puts every option back to the original game's value. Then the page again, the cursor
+; where it was.
 AskDefaults:
+    ld a, (OptRow)
+    ld (OptRowSave), a
     ld de, DEF_TOP
     ld b, OPT_ROWS - 2
 -   push bc
@@ -2373,16 +2452,21 @@ AskDefaults:
 @no:
     xor a
     ld (PauseReq), a
-    ld (OptRow), a
     ld (OptBlink), a
+    ld a, (OptRowSave)
+    ld (OptRow), a
     ld de, OPT_VRAM
     call DrawPage
     ret
 
-SetDefaults:                         ; every option = 0 = the original
-    xor a
+SetDefaults:                         ; every option = 0 = the original; GAME stays as it is
     ld hl, OptByte0
-    ld b, 6
+    ld a, (hl)
+    and PLUS_BIT
+    ld (hl), a
+    inc hl
+    xor a
+    ld b, 5
 -   ld (hl), a
     inc hl
     djnz -
@@ -2447,23 +2531,13 @@ DrawPage:
     inc a
     ld b, a
     ld c, N_PAGE
-    push de
-    call BottomRows
-    pop de                           ; its first blank row: the hint
-    push de
-    call BuildBlankRow
-    ld de, TxtHint
-    ld hl, RowBuf + HINT_COL * 2
-    ld b, 16
-    call PutText
-    pop de
-    call DrawRow
-    ret
+    jp BottomRows
 
-; the rows below a page's entries: two blank rows, "< PAGE >" (the arrows are the cursor, the left one
-; mirrored), a blank row and the bottom frame with " B OF C " (DE = the VRAM row)
+; the rows below a page's entries: two blank rows, "<PAGE>" (our arrow tile, the left one mirrored), a
+; blank row and the bottom frame with " B OF C " (DE = the VRAM row). Both 6 cells wide, centered.
 BottomRows:
     push bc
+    call LoadArrow
     call BuildBlankRow
     call DrawRow
     call BuildBlankRow
@@ -2471,17 +2545,17 @@ BottomRows:
     call BuildBlankRow
     push de
     ld de, TxtPage
-    ld hl, RowBuf + (OPT_MID + 2) * 2
+    ld hl, RowBuf + (PAGE_COL + 1) * 2
     ld b, 4
     call PutText
-    ld hl, RowBuf + OPT_MID * 2
-    ld (hl), CURSOR
+    ld hl, RowBuf + PAGE_COL * 2
+    ld (hl), ARROW_TILE
     inc hl
-    ld (hl), FRAME_ATTR_L | $02
-    ld hl, RowBuf + (OPT_MID + 7) * 2
-    ld (hl), CURSOR
+    ld (hl), $10 | $02
+    ld hl, RowBuf + (PAGE_COL + 5) * 2
+    ld (hl), ARROW_TILE
     inc hl
-    ld (hl), FRAME_ATTR_L
+    ld (hl), $10
     pop de
     call DrawRow
     call BuildBlankRow
@@ -2493,7 +2567,7 @@ BottomRows:
     call BuildFrameRow
     pop bc
     push de
-    ld hl, RowBuf + (OPT_MID - 1) * 2
+    ld hl, RowBuf + (PAGE_COL - 1) * 2
     ld a, $C0
     call PutChar
     ld a, b
@@ -2556,11 +2630,19 @@ TopRows:
     call BuildBlankRow
     jp DrawRow
 
-; A = the first option of the page shown
+; A = the first option of the page shown (the start screen's first page: GAME, option 0)
 SelPage:
+    ld a, (OptPage)
+    or a
+    jr nz, PageEntry
+    ld a, (TitleCtx)
+    or a
+    ld a, OPT_GAME
+    ret nz
+    xor a
+PageEntry:                           ; A = PageStart[A]
     push hl
     push de
-    ld a, (OptPage)
     ld e, a
     ld d, 0
     ld hl, PageStart
@@ -2572,18 +2654,63 @@ SelPage:
 
 ; A = the number of options on the page shown
 PageCount:
-    push hl
-    push de
+    push bc
+    call SelPage
+    ld c, a
     ld a, (OptPage)
-    ld e, a
-    ld d, 0
-    ld hl, PageStart + 1
-    add hl, de
-    ld a, (hl)
-    dec hl
-    sub (hl)
-    pop de
+    inc a
+    call PageEntry
+    sub c
+    pop bc
+    ret
+
+; the PAGE row's arrow (a small triangle, pointing right) into tile ARROW_TILE, in the font's colors
+LoadArrow:
+    push bc
+    push de
+    push hl
+    ld de, $4000 | (ARROW_TILE * 32)
+    ld hl, ArrowTile
+    ld b, 32
+    di
+    rst $08
+    ld c, $BE
+-   outi
+    jr nz, -                         ; (28 cycles a byte: safe with the display on)
+    ei
     pop hl
+    pop de
+    pop bc
+    ret
+ArrowTile:
+    .DB $FF, $00, $00, $00,  $BF, $40, $00, $00,  $9F, $60, $00, $00,  $8F, $70, $00, $00
+    .DB $9F, $60, $00, $00,  $BF, $40, $00, $00,  $FF, $00, $00, $00,  $FF, $00, $00, $00
+
+; the start screen: another option than GAME makes the game PLUS (else it would not apply); the GAME row
+; on the first page shows it at once
+AutoPlus:
+    ld a, (TitleCtx)
+    or a
+    ret z
+    call SelOption
+    or a                             ; (OPT_GAME)
+    ret z
+    ld hl, OptByte0
+    bit 0, (hl)
+    ret nz
+    set 0, (hl)
+    ld a, (OptPage)
+    or a
+    ret nz
+    ld a, (OptRow)
+    push af
+    xor a
+    ld (OptRow), a
+    call OptionDesc                  ; IX = GAME
+    call GetValue
+    call DrawValue
+    pop af
+    ld (OptRow), a
     ret
 
 ; A = the option under the cursor (not on the PAGE row)
@@ -3927,6 +4054,8 @@ NameDispatch:                        ; A = FAR_* from FAR_MSG_OPEN up (from Name
     pop ix
     ret
 @go:
+    cp FAR_SCALE
+    jp nc, LateDispatch
     cp FAR_SHOP_ROW
     jp z, Far_ShopRow
     cp FAR_MSG_OPEN
@@ -4620,7 +4749,20 @@ Far_ItemPick:                        ; L = the row on the page; returns A = the 
     ret
 
 Far_ItemBox:
-    ld b, ITEM_ROWS
+    ld a, (OptByte0)
+    rrca
+    jr c, +
+    call ItemBoxOpen                 ; NORMAL: the game's box and its choice (no SORT)
+    ld hl, $7A72
+    ld (CursorPos), hl
+    ld a, 2
+    ld (OptionTotal), a
+    call CheckOptionSelect
+    bit 4, c
+    ret z
+    ld a, $FF
+    ret
++   ld b, ITEM_ROWS
     ld hl, ItemBox
     ld a, (OptByte5)
     and WORDS_BIT
@@ -4696,6 +4838,9 @@ ShowBox:                             ; B rows, HL = the picture: save what it co
     ret
 
 Far_ItemClose:
+    ld a, (OptByte0)
+    rrca
+    jp nc, ItemBoxClose
     ld b, ITEM_ROWS
 HideBox:                             ; B rows back
     call BoxPlace
@@ -4715,6 +4860,10 @@ BoxPlace:                            ; -> DE = the box's VRAM, C = its bytes per
 .ENDS
 
 Far_MenuCount:
+    ld a, (OptByte0)
+    rrca
+    ld a, 4                          ; NORMAL: the game's five entries (the last one's number)
+    jr nc, +
     ld a, (OptByte5)
     and $03
     ld a, 5
@@ -4821,4 +4970,303 @@ Far_SeenDungeon:
     jr nz, -
     ld a, c
     jp MarkVisited
+.ENDS
+
+; =================================================================================================
+; The start screen: START / CONTINUE / OPTIONS. OPTIONS opens our OPTIONS window on a screen of its own
+; (as CONTINUE's questions: the game's letters and frames on black), with GAME (NORMAL / PLUS) at the top
+; of its first page; the settings go to the cartridge RAM (TITLE_SRAM), and the start screen comes again.
+; =================================================================================================
+; the check byte of the six bytes at HL (A = TITLE_CHECK + their sum)
+.MACRO TITLE_SUM
+    push hl
+    push bc
+    ld b, 6
+    ld a, TITLE_CHECK
+-   add a, (hl)
+    inc hl
+    djnz -
+    pop bc
+    pop hl
+.ENDM
+
+.BANK 32 SLOT 2
+.SECTION "far_title_menu" FREE
+Far_TitleMenu:
+    ld a, 2
+    ld (OptionTotal), a
+    call CheckOptionSelect
+    cp 2
+    ret c                            ; START, CONTINUE: the game's own way
+    call FadeOut2
+    di
+    call ClearNames
+    ei
+    ld hl, GameFontCopy
+    ld de, $5800
+    call LoadTiles
+    ld hl, FrameTilesCopy
+    ld de, FrameTilesVram
+    call LoadTiles
+    ld hl, TITLE_SRAM                ; the settings: as kept, or all off
+    ld de, TitleBuf
+    ld bc, 7
+    call SramCopy
+    ld hl, TitleBuf
+    TITLE_SUM
+    ld de, TitleBuf + 6
+    ex de, hl
+    cp (hl)
+    ex de, hl
+    ld de, OptByte0
+    ld bc, 6
+    jr nz, +
+    ldir
+    jr ++
++   ld b, 6
+    xor a
+-   ld (de), a
+    inc de
+    djnz -
+++
+.IFDEF HAS_FONT
+    ld a, (OptByte4)                 ; the letters chosen
+    and $03
+    call nz, ShowFont
+.ENDIF
+    call FadeInScreen
+    ld a, 1
+    ld (TitleCtx), a
+    call OptionsMenu
+    xor a
+    ld (TitleCtx), a
+    ld hl, OptByte0                  ; kept for the next start (and the next power-on)
+    ld de, TitleBuf
+    ld bc, 6
+    ldir
+    ld hl, TitleBuf
+    TITLE_SUM
+    ld (TitleBuf + 6), a
+    ld hl, TitleBuf
+    ld de, TITLE_SRAM
+    ld bc, 7
+    call SramCopy
+    call FadeOut2
+    ld a, 2                          ; GameMode_LoadIntro: the start screen again
+    ld (GameMode), a
+    ld a, $FF
+    ret
+.ENDS
+
+; --- bank 33: the rest (from NameDispatch: FAR_SCALE and up) ---------------------------------------
+.BANK 33 SLOT 2
+.SECTION "far_late" FREE
+LateDispatch:
+    cp FAR_SCALE
+    jr z, Far_Scale
+    cp FAR_EXP_CAP
+    jr z, Far_ExpCap
+    cp FAR_NEW_GAME
+    jr z, Far_NewGame
+    cp FAR_LOADED
+    jr z, Far_Loaded
+    jp Far_TitleDraw
+
+; BATTLES: B = the chance of a battle (x / 256) -> A. DOUBLE = x 2, 255 at most; NONE = 0; HALF =
+; (chance + 1) / 2 (255 -> 128); as the PC option at 200 / 0 / 50 %, rounded the same way.
+Far_Scale:
+    ld a, (OptByte0)
+    rlca
+    rlca
+    and $03                          ; bits 6-7
+    jr z, @normal
+    dec a
+    jr z, @double
+    dec a
+    jr z, @none
+    ld a, b
+    add a, 1
+    rra
+    ret
+@double:
+    ld a, b
+    add a, a
+    ret nc
+    ld a, $FF
+    ret
+@none:
+    xor a
+    ret
+@normal:
+    ld a, b
+    ret
+
+; an EXP sum over 65535: HL = 65535 (the game's value); carry = NORMAL
+Far_ExpCap:
+    ld hl, $FFFF
+    ld a, (OptByte0)
+    rrca
+    ccf
+    ret
+
+Far_NewGame:                         ; LABEL_5E8 has cleared the save block
+    call TitleToGame
+    ld a, $08                        ; GameMode_LoadMap, as the game
+    ld (GameMode), a
+    ret
+
+; a save has been loaded: every option byte 0 (an original save, or a NORMAL one) = the start screen's
+; settings; else it is a Plus save (also one from before GAME) and keeps its own, as PLUS. Then the game's
+; ld a,($C316) ; cp $0B.
+Far_Loaded:
+    ld hl, OptByte0
+    ld b, 6
+    xor a
+-   or (hl)
+    inc hl
+    djnz -
+    jr nz, +
+    call TitleToGame
+    jr ++
++   ld hl, OptByte0
+    set 0, (hl)
+++  ld a, ($C316)
+    cp $0B
+    ret
+
+; the start screen's settings -> OptByte0-5: all 0 for NORMAL or when none are kept
+TitleToGame:
+    ld hl, TITLE_SRAM
+    ld de, TitleBuf
+    ld bc, 7
+    call SramCopy
+    ld hl, TitleBuf
+    TITLE_SUM
+    ld hl, TitleBuf + 6
+    cp (hl)
+    jr nz, @off
+    ld a, (TitleBuf)
+    rrca
+    jr nc, @off
+    ld hl, TitleBuf
+    ld de, OptByte0
+    ld bc, 6
+    ldir
+    ret
+@off:
+    ld hl, OptByte0
+    ld b, 6
+    xor a
+-   ld (hl), a
+    inc hl
+    djnz -
+    ret
+
+; GameMode_LoadIntro, display off and interrupts off: the game's three instructions, then our tiles ($100
+; and up: nothing uses them on the start screen) and the name table's OPTIONS entry and bottom line
+.DEFINE TAG_COLOR 3                  ; "(C) PLUS 2026": a color of the start screen's palette 0 ...
+.DEFINE TAG_PAL   $00                ; ... (or $08: palette 1, as "(C) SEGA 1988")
+.DEFINE TAG_ATTR  $01 | TAG_PAL      ; (tiles $100-)
+.DEFINE TitleNames $D000             ; the start screen's name table, unpacked by LABEL_6B62
+Far_TitleDraw:
+    xor a
+    ld ($C304), a
+    ld ($C300), a
+    ld hl, TitleGlyphs
+    ld de, $4000 | ($100 * 32)
+    ld b, (TitleCopies - TitleGlyphs) / 9
+-   push bc
+    ld c, (hl)
+    inc hl
+    call PutGlyph
+    pop bc
+    djnz -
+    ld b, 3                          ; the start screen's own (C), S and U in the line's color
+-   push bc
+    ld a, (hl)
+    inc hl
+    push hl
+    call ReadMask
+    ld hl, RowBuf
+    ld c, TAG_COLOR
+    call PutGlyph
+    pop hl
+    pop bc
+    djnz -
+    ld de, TitleNames + 20 * 64 + 10 * 2    ; (the frame interrupt copies the buffer to the screen)
+    ld hl, TitleOptionsRow
+    ld bc, 7 * 2
+    ldir
+    ld de, TitleNames + 22 * 64 + 2 * 2
+    ld bc, 23 * 2
+    ldir
+    ret
+
+PutGlyph:                            ; HL = 8 rows of pixels, C = their color: one tile at VRAM DE; DE += 32
+    rst $08
+    ld b, 8
+@row:
+    push bc
+    ld a, (hl)
+    inc hl
+    push de
+    ld d, a
+    ld b, 4
+@plane:
+    xor a
+    rrc c
+    jr nc, +
+    ld a, d
++   out ($BE), a
+    djnz @plane
+    pop de
+    pop bc
+    djnz @row
+    push hl
+    ld hl, 32
+    add hl, de
+    ex de, hl
+    pop hl
+    ret
+
+ReadMask:                            ; tile A's letter pixels (color 2 = plane 1) -> RowBuf; keeps DE
+    push de
+    ld l, a
+    ld h, 0
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    ex de, hl
+    rst $08                          ; (a read address: bits 14-15 clear)
+    ld hl, RowBuf
+    ld b, 8
+-   in a, ($BE)
+    in a, ($BE)
+    ld (hl), a
+    inc hl
+    in a, ($BE)
+    in a, ($BE)
+    djnz -
+    pop de
+    ret
+
+; our letters in the start screen's style (7 rows, 2-pixel strokes): the color, then 8 rows
+TitleGlyphs:
+    .DB 2,         $FC, $C6, $C6, $FC, $C0, $C0, $C0, $00   ; $100 P (OPTIONS)
+    .DB TAG_COLOR, $FC, $C6, $C6, $FC, $C0, $C0, $C0, $00   ; $101 P
+    .DB TAG_COLOR, $C0, $C0, $C0, $C0, $C0, $C0, $FE, $00   ; $102 L
+    .DB TAG_COLOR, $3C, $66, $06, $1C, $30, $60, $7E, $00   ; $103 2
+    .DB TAG_COLOR, $3C, $66, $66, $66, $66, $66, $3C, $00   ; $104 0
+    .DB TAG_COLOR, $3C, $66, $60, $7C, $66, $66, $3C, $00   ; $105 6
+TitleCopies:
+    .DB $CB, $C1, $F2                                        ; $106 (C), $107 S, $108 U
+TitleOptionsRow:                     ; row 20, columns 10-16: OPTIONS under CONTINUE
+    .DB $C6, 0, $00, 1, $C2, 0, $C8, 0, $C6, 0, $C7, 0, $C1, 0
+TitleBottomRow:                      ; row 22, columns 2-24: (C) SEGA 1988  (C) PLUS 2026
+    .DB $CB, $08, 0, 0, $C1, $08, $CC, $08, $CD, $08, $C3, $08, 0, 0, $CE, $08, $FC, $08, $FD, $08, $FD, $08
+    .DB 0, 0
+    .DB $06, TAG_ATTR, 0, 0, $01, TAG_ATTR, $02, TAG_ATTR, $08, TAG_ATTR, $07, TAG_ATTR, 0, 0
+    .DB $03, TAG_ATTR, $04, TAG_ATTR, $03, TAG_ATTR, $05, TAG_ATTR
 .ENDS
