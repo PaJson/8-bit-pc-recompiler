@@ -148,4 +148,5 @@ entries, the Pause menu and the every-level level-ups off); PLUS turns those on,
 PLUS. Kept in the cartridge RAM outside the save slots. The start screen also shows `(C) PLUS 2026` (gold) beside
 `(C) SEGA 1988` (user's mock-up and color choice). Golvellius Plus has the same (user, 2026-12-14: all four
 games get it; details in `golvellius-plus.md`), and Miracle Warriors Plus (OPTIONS stays on PAUSE there;
-`miracle-warriors.md`); GAW Plus: still to be built.
+`miracle-warriors.md`) and Golden Axe Warrior Plus (OPTIONS is a third entry of NEW GAME / LOAD DATA; its page
+has only GAME and SET DEFAULTS so far; `golden-axe-warrior.md`).
