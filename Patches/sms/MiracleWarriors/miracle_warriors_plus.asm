@@ -113,9 +113,8 @@ MAP "?" = $3F
 .DEFINE Count       $DE5E
 .DEFINE TitleBack   $DE5F        ; 1 = the title is drawn again after OPTIONS: its music goes on
 .DEFINE SpriteSave  $DE60        ; 64: the sprites' Y bytes ($C900) as they were when the menu opened
-.DEFINE TitleTiles  $01B4        ; our glyphs on the title screen: VRAM $3680
-.DEFINE TagTiles    $01F0        ; "(C) PLUS 2026": 8 tiles over name table rows 24-27 (not shown; the title has
-.DEFINE TAG_COLOR   13           ; no other free tiles), in gold
+.DEFINE TitleTiles  $01B4        ; our letters on the title screen: VRAM $3680 (12 tiles, free there) ...
+.DEFINE TagTiles    $01F0        ; ... and 8 over name table rows 24-27 (not shown; the title has no more)
 .DEFINE SramTitle   $9A00        ; battery RAM $1A00 (the game's saves end at $19FF)
 
 ; =============================================================================================
@@ -1948,101 +1947,79 @@ TitleHintH:
     push de
     push hl
     call TitleLoad               ; (interrupts are off here: the screen is being drawn)
-    ; glyphs: 8 rows of 1 bit, written as colour 10 (the title's small white text)
+    ; our tiles: the game's title letters ("PAUSE: OPTIONS" as START / CONTINUE, the tag as the copyright
+    ; lines, in gold), 4 planes each
     ld de,$4000+TitleTiles*32
-    call SetVram
-    ld hl,Glyphs
-    ld b,10*8
--:  ld a,(hl)
-    inc hl
-    ld c,a
-    xor a
-    out ($BE),a
-    push af
-    pop af
-    ld a,c
-    out ($BE),a
-    push af
-    pop af
-    xor a
-    out ($BE),a
-    push af
-    pop af
-    ld a,c
-    out ($BE),a
-    push af
-    pop af
-    djnz -
-    ; the tag's glyphs, in gold
+    ld hl,TitleGlyphs
+    ld bc,TITLE_LOW*32
+    call @tiles
     ld de,$4000+TagTiles*32
-    call SetVram
-    ld hl,TagGlyphs
-    ld b,8*8
--:  ld a,(hl)
-    inc hl
-    ld c,a
-    ld d,TAG_COLOR
-    ld e,4                       ; the four planes
---: xor a
-    rrc d
-    jr nc,+
-    ld a,c
-+:  out ($BE),a
-    push af
-    pop af
-    dec e
-    jr nz,--
-    djnz -
-    ; name table: row 19, "PAUSE: OPTIONS" from column 2, the tag from column 19
-    ld de,$7800+19*64+2*2
-    call SetVram
-    ld hl,HintRow
-    ld b,28
--:  ld a,(hl)
-    inc hl
-    ld c,1
-    cp $FF
-    jr nz,+
-    xor a
-    ld c,0
-+:  out ($BE),a
-    push af
-    pop af
-    ld a,c
-    out ($BE),a
-    push af
-    pop af
-    djnz -
+    ld bc,TITLE_HIGH*32          ; (HL goes on)
+    call @tiles
+    ld de,$7800+19*64+9*2        ; row 19, "PAUSE: OPTIONS" from column 9
+    ld bc,14*2
+    call @tiles
+    ld de,$7800+22*64+11*2       ; row 22, "(C)PLUS 2026" from column 11
+    ld bc,10*2
+    call @tiles
     pop hl
     pop de
     pop bc
     ret
-.DEFINE HG <TitleTiles
-.DEFINE TG <TagTiles
-HintRow:     .db HG+0, HG+1, HG+2, HG+3, HG+4, HG+9, $FF, HG+5, HG+0, HG+6, HG+7, HG+5, HG+8, HG+3
-             .db $FF, $FF, $FF
-             .db TG+0, $FF, TG+1, TG+2, TG+3, TG+4, $FF, TG+5, TG+6, TG+5, TG+7
-TagGlyphs:                       ; (C), P, L, U, S, 2, 0, 6
-    .db $3C,$42,$9D,$A1,$9D,$42,$3C,$00
-    .db $7C,$66,$66,$7C,$60,$60,$60,$00
-    .db $60,$60,$60,$60,$60,$60,$7E,$00
-    .db $66,$66,$66,$66,$66,$66,$3C,$00
-    .db $3C,$66,$60,$3C,$06,$66,$3C,$00
-    .db $3C,$66,$06,$1C,$30,$60,$7E,$00
-    .db $3C,$66,$66,$66,$66,$66,$3C,$00
-    .db $3C,$66,$60,$7C,$66,$66,$3C,$00
-; letters P A U S E O T I N and a colon
-Glyphs:
-    .db $7C,$66,$66,$7C,$60,$60,$60,$00      ; P
-    .db $18,$3C,$66,$66,$7E,$66,$66,$00      ; A
-    .db $66,$66,$66,$66,$66,$66,$3C,$00      ; U
-    .db $3C,$66,$60,$3C,$06,$66,$3C,$00      ; S
-    .db $7E,$60,$60,$7C,$60,$60,$7E,$00      ; E
-    .db $3C,$66,$66,$66,$66,$66,$3C,$00      ; O
-    .db $7E,$18,$18,$18,$18,$18,$18,$00      ; T
-    .db $3C,$18,$18,$18,$18,$18,$3C,$00      ; I
-    .db $66,$76,$7E,$7E,$6E,$66,$66,$00      ; N
-    .db $00,$18,$18,$00,$00,$18,$18,$00      ; :
+@tiles:                          ; BC bytes from HL to VRAM (DE = the address command)
+    call SetVram
+-:  ld a,(hl)
+    inc hl
+    out ($BE),a
+    dec bc
+    ld a,b
+    or c
+    jr nz,-
+    ret
+.DEFINE TITLE_LOW   12
+.DEFINE TITLE_HIGH  6
+TitleGlyphs:                     ; TITLE_LOW tiles for TitleTiles, then TITLE_HIGH for TagTiles
+    .db $00,$FE,$00,$FE,$00,$83,$00,$FF,$62,$9D,$62,$FF,$62,$9D,$00,$9D
+    .db $7C,$83,$7C,$FF,$00,$9E,$00,$FE,$60,$F0,$00,$90,$00,$F0,$00,$F0
+    .db $00,$3C,$00,$3C,$00,$66,$00,$7E,$24,$DB,$24,$FF,$62,$9D,$00,$9D
+    .db $7E,$81,$7E,$FF,$00,$9D,$00,$FF,$62,$F7,$00,$95,$00,$F7,$00,$F7
+    .db $00,$F7,$00,$F7,$00,$95,$00,$F7,$62,$95,$62,$F7,$62,$95,$00,$95
+    .db $62,$95,$62,$F7,$00,$9D,$00,$FF,$3C,$FF,$00,$C3,$00,$7E,$00,$7E
+    .db $00,$7E,$00,$7E,$00,$C3,$00,$FF,$62,$9D,$62,$FF,$38,$C6,$00,$C6
+    .db $04,$7B,$04,$7F,$00,$9D,$00,$FF,$3C,$FF,$00,$C3,$00,$7E,$00,$7E
+    .db $00,$FF,$00,$FF,$00,$81,$00,$FF,$60,$9F,$60,$FF,$7C,$82,$00,$82
+    .db $60,$9E,$60,$FE,$00,$9F,$00,$FF,$7E,$FF,$00,$81,$00,$FF,$00,$FF
+    .db $00,$00,$00,$00,$00,$78,$00,$78,$30,$48,$30,$78,$30,$48,$00,$48
+    .db $00,$78,$00,$78,$00,$48,$00,$78,$30,$78,$00,$48,$00,$78,$00,$78
+    .db $00,$7E,$00,$7E,$00,$C3,$00,$FF,$62,$9D,$62,$FF,$62,$9D,$00,$9D
+    .db $62,$9D,$62,$FF,$00,$9D,$00,$FF,$3C,$FF,$00,$C3,$00,$7E,$00,$7E
+    .db $00,$FF,$00,$FF,$00,$81,$00,$FF,$18,$E7,$18,$FF,$18,$24,$00,$24
+    .db $18,$24,$18,$3C,$00,$24,$00,$3C,$18,$3C,$00,$24,$00,$3C,$00,$3C
+    .db $00,$7E,$00,$7E,$00,$42,$00,$7E,$18,$66,$18,$7E,$18,$24,$00,$24
+    .db $18,$24,$18,$3C,$00,$66,$00,$7E,$3C,$7E,$00,$42,$00,$7E,$00,$7E
+    .db $00,$F7,$00,$F7,$00,$9D,$00,$FF,$72,$8D,$72,$FF,$6A,$95,$00,$95
+    .db $66,$99,$66,$FF,$00,$95,$00,$F7,$62,$F7,$00,$95,$00,$F7,$00,$F7
+    .db $00,$7E,$00,$7E,$3C,$C3,$3C,$FF,$5A,$A5,$5A,$FF,$62,$9D,$62,$FF
+    .db $00,$9D,$00,$FF,$00,$A5,$00,$FF,$00,$C3,$00,$FF,$00,$7E,$00,$7E
+    .db $00,$FE,$00,$FE,$7C,$83,$7C,$FF,$62,$9D,$62,$FF,$62,$9D,$62,$FF
+    .db $00,$83,$00,$FF,$00,$9E,$00,$FE,$00,$90,$00,$F0,$00,$F0,$00,$F0
+    .db $00,$F0,$00,$F0,$60,$90,$60,$F0,$60,$90,$60,$F0,$60,$90,$60,$F0
+    .db $00,$90,$00,$F0,$00,$9F,$00,$FF,$00,$81,$00,$FF,$00,$FF,$00,$FF
+    .db $00,$F7,$00,$F7,$62,$95,$62,$F7,$62,$95,$62,$F7,$62,$95,$62,$F7
+    .db $00,$95,$00,$F7,$00,$9D,$00,$FF,$00,$C3,$00,$FF,$00,$7E,$00,$7E
+    .db $00,$7E,$00,$7E,$3C,$C3,$3C,$FF,$62,$9D,$62,$FF,$38,$C6,$38,$FE
+    .db $00,$7B,$00,$7F,$00,$9D,$00,$FF,$00,$C3,$00,$FF,$00,$7E,$00,$7E
+    .db $00,$7E,$00,$7E,$3C,$C3,$3C,$FF,$66,$99,$66,$FF,$0C,$F3,$0C,$FF
+    .db $00,$66,$00,$7E,$00,$CF,$00,$FF,$00,$81,$00,$FF,$00,$FF,$00,$FF
+    .db $00,$7E,$00,$7E,$3C,$C3,$3C,$FF,$62,$9D,$62,$FF,$62,$9D,$62,$FF
+    .db $00,$9D,$00,$FF,$00,$9D,$00,$FF,$00,$C3,$00,$FF,$00,$7E,$00,$7E
+    .db $00,$7E,$00,$7E,$3C,$C2,$3C,$FE,$60,$9E,$60,$FE,$7C,$83,$7C,$FF
+    .db $00,$99,$00,$FF,$00,$99,$00,$FF,$00,$C3,$00,$FF,$00,$7E,$00,$7E
+; the two name table runs (must follow the tiles)
+    .db $B4,$01,$B5,$01,$B6,$01,$B7,$01,$B8,$01,$B9,$01,$00,$00,$BA,$01
+    .db $B4,$01,$BB,$01,$BC,$01,$BA,$01,$BD,$01,$B7,$01
+    .db $BE,$01,$BF,$01,$F0,$01,$F1,$01,$F2,$01,$00,$00,$F3,$01,$F4,$01
+    .db $F3,$01,$F5,$01
 
 ; ---- texts ----------------------------------------------------------------------------------
 .MACRO TEXT

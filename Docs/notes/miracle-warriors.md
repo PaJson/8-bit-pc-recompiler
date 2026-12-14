@@ -172,7 +172,7 @@ reveal and sound).
   it are moved off). STATS / OPTIONS are full screens of name table only (the walking screen's font, window
   tiles and palette), put back with `$3D39`. Button 2 chooses, button 1 goes back, PAUSE leaves.
 - **Title:** PAUSE (`$6D26`) opens OPTIONS (font loaded with `$28D4`); "PAUSE: OPTIONS" is written at `$6D1F`
-  with our own glyphs in tiles `$1B4-$1BD`. The values go to battery RAM `$1A00` (12 bytes + check) and are
+  in the title's own letters (below). The values go to battery RAM `$1A00` (12 bytes + check) and are
   copied into the game by New Game (`$02AE`).
 - **Sound around it:** the font load runs some 18 frames with interrupts off, so the sound driver stands still and a
   sound's current step is held: our cursor sound starts after the load and the noise channel is muted before it.
@@ -183,9 +183,10 @@ reveal and sound).
   SET DEFAULTS (a row on HELPERS, button 2; PAUSE too) keeps GAME. NORMAL = New Game gets all zeros
   (`TitleToGame`) and `PauseCheck` ignores Pause. A loaded save (`$6FA4`, `LoadedH`): all 13 bytes 0 = the
   title's, else it keeps them and is PLUS.
-- **Title tag:** row 19 reads "PAUSE: OPTIONS" (from column 2) and "(C) PLUS 2026" in gold (palette color 13,
-  from column 19). No tiles are free on the title, so the tag's 8 glyphs sit in tiles `$1F0-$1F7` = name-table
-  rows 24-27 (not shown; the game clears them with the next screen).
+- **Title tag:** row 19 "PAUSE: OPTIONS" (from column 9) in the letters and colors of START / CONTINUE, row 22
+  "(C)PLUS 2026" (from column 11) in the copyright lines' letters, in gold; 18 tiles, 4 planes each
+  (`TitleGlyphs`). Free tiles there: `$1B4-$1BF` and `$1F0-$1F7` (= name-table rows 24-27, not shown; the game
+  clears them with the next screen).
 - **Settings:** one byte each at `$C4F0-$C4FC` (0 = original; inside the saved block, never written by the
   game, so original saves load with the original values). Order: EXPERIENCE, GUILDERS, FANGS, DAMAGE OUT,
   DAMAGE IN, CHARACTER POINTS, WALK SPEED, BATTLES, RUN AWAY, INFINITE LIFE, FREE SHOPS, FREE FANGS, GAME. The
