@@ -227,8 +227,14 @@ static bool has_ext(const char *f, const char *ext) { size_t l = strlen(f), e = 
 
 /* ROM index: every .sms / .gg in ROMs/ (3 subfolder levels, not ROMs/Patches) with its CRC32. Games are
    matched by CRC32, so the file names do not matter. */
-typedef struct { char path[MAX_PATH]; uint32_t crc; } RomFile;
+/* mcrc: the CRC32 of a 1 MB ROM with its bank FM_BANK filled with $FF (Phantasy Star Plus: the bank the Japanese sound
+   driver goes into, see game.toml `crc_mask_bank`); hasfm: that bank holds the driver. drv_*: where a ROM with the
+   driver is (the first one found; every copy of the bank is the same bytes). */
+#define FM_BANK 44
+#define DRV_CRC 0xCFACAEB8u
+typedef struct { char path[MAX_PATH]; uint32_t crc, mcrc; bool hasfm; } RomFile;
 static RomFile *g_romidx; static int g_nromidx, g_caproms;
+static char g_drv_path[MAX_PATH]; static int g_drv_bank = -1;
 
 static void index_roms(const char *dir, int depth)
 {
@@ -249,11 +255,25 @@ static void index_roms(const char *dir, int depth)
         RomFile *r = &g_romidx[g_nromidx++];
         GetFullPathNameA(p, MAX_PATH, r->path, NULL);
         r->crc = crc32_buf(0, b, n);
+        r->mcrc = 0; r->hasfm = false;
+        if (n == 0x100000) {
+            static const uint8_t ff[0x4000] = { [0 ... 0x3FFF] = 0xFF };
+            uint32_t c = crc32_buf(0, b, FM_BANK * 0x4000u);
+            c = crc32_buf(c, ff, 0x4000);
+            r->mcrc = crc32_buf(c, b + (FM_BANK + 1) * 0x4000u, n - (FM_BANK + 1) * 0x4000u);
+            r->hasfm = crc32_buf(0, b + FM_BANK * 0x4000u, 0x4000) == DRV_CRC;
+        }
+        if (g_drv_bank < 0)
+            for (size_t k = 0; k + 0x4000 <= n; k += 0x4000)
+                if (crc32_buf(0, b + k, 0x4000) == DRV_CRC) { snprintf(g_drv_path, sizeof g_drv_path, "%s", r->path); g_drv_bank = (int)(k / 0x4000); break; }
         free(b);
     } while (FindNextFileA(h, &fd));
     FindClose(h);
 }
 static const RomFile *rom_by_crc(uint32_t crc) { for (int i = 0; i < g_nromidx; i++) if (g_romidx[i].crc == crc) return &g_romidx[i]; return NULL; }
+/* a ROM with a masked bank (game.toml crc_mask_bank): the profile's CRC32 is the one with that bank empty; the ROM
+   with the sound driver in it matches too */
+static const RomFile *rom_by_crc_masked(uint32_t crc) { const RomFile *r = rom_by_crc(crc); for (int i = 0; !r && i < g_nromidx; i++) if (g_romidx[i].mcrc == crc) r = &g_romidx[i]; return r; }
 static const RomFile *rom_by_path(const char *p) { for (int i = 0; i < g_nromidx; i++) if (!_stricmp(g_romidx[i].path, p)) return &g_romidx[i]; return NULL; }
 
 /* ---------------- patches: IPS / BPS files in ROMs/Patches, loose or inside a .zip ---------------- */
@@ -462,6 +482,8 @@ typedef struct {
     uint32_t crc;                                /* the ROM this build is made for */
     /* a patched ROM the launcher can make (game.toml patch_* keys): base ROM + patch, out = ROMs/<platform>/Patched/<rom_name> */
     uint32_t base_crc, patch_crc; char patch_name[160], patch_from[260], rom_name[200], base_rom[MAX_PATH];
+    bool fm_mask;                                /* game.toml crc_mask_bank: the ROM may hold the Japanese sound driver */
+    bool fm_add;                                 /* the ROM is here without it and a ROM that has it too: Play adds it */
 } Game;
 static Game *g_games; static int g_ngames, g_capgames;
 
@@ -514,7 +536,7 @@ static void add_unprofiled_roms(void)
     for (int r = 0; r < g_nromidx; r++) {
         const RomFile *rf = &g_romidx[r];
         bool used = false;
-        for (int i = 0; i < g_ngames && !used; i++) used = g_games[i].state != ST_NO_PROFILE && (g_games[i].crc == rf->crc || g_games[i].base_crc == rf->crc);
+        for (int i = 0; i < g_ngames && !used; i++) used = g_games[i].state != ST_NO_PROFILE && (g_games[i].crc == rf->crc || g_games[i].base_crc == rf->crc || (g_games[i].fm_mask && g_games[i].crc == rf->mcrc));
         if (used) continue;
         const char *base = strrchr(rf->path, '\\'); base = base ? base + 1 : rf->path;
         if (!has_ext(base, ".sms")) continue;
@@ -608,9 +630,10 @@ static void scan_games(void)
                 }
             }
             if (!have_crc) continue;
-            const RomFile *rf = rom_by_crc(crc);
+            int mb = -1; bool fm_mask = toml_int(toml, "crc_mask_bank", &mb) && mb == FM_BANK;
+            const RomFile *rf = fm_mask ? rom_by_crc_masked(crc) : rom_by_crc(crc);
             Game tmp; memset(&tmp, 0, sizeof tmp);
-            tmp.crc = crc;
+            tmp.crc = crc; tmp.fm_mask = fm_mask;
             if (rf) snprintf(tmp.rom, sizeof tmp.rom, "%s", rf->path);
             else if (romfull[0]) snprintf(tmp.rom, sizeof tmp.rom, "%s", romfull);
             int st = -1;
@@ -623,6 +646,10 @@ static void scan_games(void)
                 toml_str(toml, "patch_from", tmp.patch_from, sizeof tmp.patch_from);
                 if (!toml_str(toml, "rom_name", tmp.rom_name, sizeof tmp.rom_name)) snprintf(tmp.rom_name, sizeof tmp.rom_name, "%s.sms", fd.cFileName);
                 st = patch_by_crc(tmp.patch_crc) ? ST_PATCH : ST_NEEDS_PATCH;
+            }
+            if (st < 0 && fm_mask && rf && !rf->hasfm && g_drv_bank >= 0 && rf->crc == crc) {
+                tmp.fm_add = true; st = ST_PATCH;             /* a ROM with the sound driver turned up: the ROM gets it, the program is built again */
+                toml_str(toml, "rom_name", tmp.rom_name, sizeof tmp.rom_name);
             }
             Game *g = add_game(); *g = tmp;
             snprintf(g->slug, sizeof g->slug, "%s", fd.cFileName);
@@ -1115,7 +1142,7 @@ static void draw_ui(void)
         if (nl > cut) { const char *r = g->name + cut; while (*r == ' ') r++; fit_text(line, sizeof line, r, chars, true); text(tx, dy + 10 * sc, line, 0xFFFFFFFF, sc); }
         const char *st = g->state == ST_NO_PROFILE ? "No build profile for this ROM yet."
                        : g->state == ST_READY ? "Ready to play."
-                       : g->state == ST_PATCH ? "Play makes the patched ROM first."
+                       : g->state == ST_PATCH ? (g->fm_add ? "Play adds the FM sound to the ROM first." : "Play makes the patched ROM first.")
                        : g->state == ST_NEEDS_PATCH ? "Needs the patch file in the Patches folder:"
                        : "Not built yet: Play builds it first.";
         char qst[64];
@@ -1405,21 +1432,42 @@ static void render(void)
 static void set_error(const char *msg) { snprintf(g_status, sizeof g_status, "%s", msg); g_status_col = 0xFFFF6060; }
 
 /* base ROM + patch -> ROMs/<platform>/Patched/<rom_name>, checked against the build's CRC32; then rescans */
+/* the Japanese sound driver (bank DRV_CRC) from the first ROM that has it into bank FM_BANK of a Plus ROM (1 MB):
+   the same bytes as Tools/sms/ps_fm.py */
+static bool add_fm_driver(uint8_t *rom, size_t n)
+{
+    if (n != 0x100000 || g_drv_bank < 0) return false;
+    size_t dn; uint8_t *d = read_file(g_drv_path, 8u << 20, &dn);
+    bool ok = d && (size_t)(g_drv_bank + 1) * 0x4000 <= dn && crc32_buf(0, d + (size_t)g_drv_bank * 0x4000, 0x4000) == DRV_CRC;
+    if (ok) memcpy(rom + FM_BANK * 0x4000u, d + (size_t)g_drv_bank * 0x4000, 0x4000);
+    free(d);
+    return ok;
+}
+
 static bool make_patched_rom(Game *g)
 {
-    const PatchFile *pf = patch_by_crc(g->patch_crc);
-    if (!pf) { set_error("The patch file is missing."); return false; }
-    size_t sn, pn, on = 0; const char *err = "applying the patch failed";
-    uint8_t *src = read_file(g->base_rom, 8u << 20, &sn), *p = patch_load(pf, &pn), *out = NULL;
-    if (src && p) out = has_ext(pf->entry[0] ? pf->entry : pf->path, ".bps") ? apply_bps(src, sn, p, pn, &on, &err) : apply_ips(src, sn, p, pn, &on);
-    else err = !src ? "cannot read the base ROM" : "cannot read the patch file";
-    free(src); free(p);
+    size_t on = 0; const char *err = "applying the patch failed"; uint8_t *out = NULL;
+    if (g->fm_add) {                                           /* the ROM is here; it only lacks the sound driver */
+        out = read_file(g->rom, 8u << 20, &on);
+        if (!out) err = "cannot read the ROM";
+    } else {
+        const PatchFile *pf = patch_by_crc(g->patch_crc);
+        if (!pf) { set_error("The patch file is missing."); return false; }
+        size_t sn, pn;
+        uint8_t *src = read_file(g->base_rom, 8u << 20, &sn), *p = patch_load(pf, &pn);
+        if (src && p) out = has_ext(pf->entry[0] ? pf->entry : pf->path, ".bps") ? apply_bps(src, sn, p, pn, &on, &err) : apply_ips(src, sn, p, pn, &on);
+        else err = !src ? "cannot read the base ROM" : "cannot read the patch file";
+        free(src); free(p);
+    }
     if (out && crc32_buf(0, out, on) != g->crc) { free(out); out = NULL; err = "the patched ROM is not the one this build is made for"; }
+    if (out && g->fm_mask) add_fm_driver(out, on);           /* with FM when a ROM that has the driver is here */
     if (!out) { char m[200]; snprintf(m, sizeof m, "Patch failed: %s.", err); set_error(m); return false; }
     char dir[MAX_PATH], path[MAX_PATH], tmp[MAX_PATH + 4];
     snprintf(dir, sizeof dir, "%s\\ROMs\\%s", g_root, g->platform[0] ? g->platform : "sms"); CreateDirectoryA(dir, NULL);
     { size_t dl = strlen(dir); snprintf(dir + dl, sizeof dir - dl, "\\Patched"); } CreateDirectoryA(dir, NULL);
-    snprintf(path, sizeof path, "%s\\%s", dir, g->rom_name); snprintf(tmp, sizeof tmp, "%s.tmp", path);
+    snprintf(path, sizeof path, "%s\\%s", dir, g->rom_name);
+    if (g->fm_add) snprintf(path, sizeof path, "%s", g->rom);   /* in place */
+    snprintf(tmp, sizeof tmp, "%s.tmp", path);
     bool replaces = is_file(path);       /* an older patched ROM (a new release's patch): the program built from it is stale */
     FILE *f = fopen(tmp, "wb");
     bool ok = f && fwrite(out, 1, on, f) == on;

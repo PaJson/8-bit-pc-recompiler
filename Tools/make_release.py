@@ -149,7 +149,8 @@ A game on its own (Export)
 Patched games (translations and our Plus patches)
   They need the original ROM and the patch file in ROMs\\sms\\Patches\\. Included:
   - Golvellius Plus, our own patch (needs the original "Golvellius - Valley of Doom" ROM).
-  - Phantasy Star Plus, our own patch (needs "Phantasy Star (USA, Europe) (Rev A)", CRC32 00BEF1D7).
+  - Phantasy Star Plus, our own patch (needs "Phantasy Star (USA, Europe) (Rev A)", CRC32 00BEF1D7). With a ROM that
+    has the Japanese sound driver in ROMs\\sms too (Japan, Japan Rev 1, SEGA AGES, Korea) it also plays FM sound.
   - Miracle Warriors Plus, our own patch (needs the original "Miracle Warriors" ROM, CRC32 0E333B6E).
   - Golden Axe Warrior Plus, our own patch (needs the original "Golden Axe Warrior" ROM, CRC32 C7DED988).
   - Phantasy Star Retranslation 2.6.1 by SMS Power! in 7 languages, the zips exactly as released
@@ -317,6 +318,15 @@ def main():
         src = os.path.join(ROOT, "Patches", "sms", game, "dist")
         for f in os.listdir(src):
             cp(os.path.join(src, f), os.path.join(rel, "ROMs", "sms", "Patches", patch, f))
+    # the Phantasy Star Plus ROM maker for people without the launcher's patching: a window, Python 3 + tkinter
+    tool = os.path.join(rel, "Tools", "Phantasy Star Plus ROM maker")
+    for src_, name in ((os.path.join(ROOT, "Tools", "sms", "ps_plus_tool.py"), "ps_plus_tool.py"),
+                       (os.path.join(ROOT, "Tools", "sms", "ps_fm.py"), "ps_fm.py"),
+                       (os.path.join(ROOT, "Tools", "apply_patch.py"), "apply_patch.py"),
+                       (os.path.join(ROOT, "Patches", "sms", "PhantasyStar", "dist", "Phantasy Star Plus.bps"), "Phantasy Star Plus.bps")):
+        cp(src_, os.path.join(tool, name))
+    with open(os.path.join(tool, "Start.cmd"), "w", newline="\r\n") as f:
+        f.write('@echo off\r\npython "%~dp0ps_plus_tool.py"\r\nif errorlevel 1 pause\r\n')
     tp = os.path.join(ROOT, "ThirdParty", "sms", "Patches")
     for dp, _, files in os.walk(tp):
         for f in files:
@@ -423,7 +433,12 @@ def release_game(plat, slug, gdir, toml_path, rel, patches):
         rp = os.path.normpath(os.path.join(gdir, rm.group(1)))
         if os.path.isfile(rp):
             with open(rp, "rb") as f:
-                got = crc_bytes(f.read())
+                data = f.read()
+            got = crc_bytes(data)
+            mb = re.search(r'^\s*crc_mask_bank\s*=\s*(\d+)', text, re.M)
+            if mb and got != crc:                # a ROM with an optional import (the sound driver): the CRC32 is the one without it
+                b = int(mb.group(1))
+                got = crc_bytes(data[:b * 0x4000] + b"\xFF" * 0x4000 + data[(b + 1) * 0x4000:])
             if got != crc:
                 sys.exit("%s: game.toml says CRC32 %08X, the ROM %s is %08X" % (toml_path, crc, rp, got))
     with open(os.path.join(gdir, "CMakeLists.txt"), encoding="utf-8") as f:

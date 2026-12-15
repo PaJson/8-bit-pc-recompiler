@@ -190,6 +190,26 @@ One option, four parts (all hooks only observe):
   line names the West (wrong in one village).
 - FLY COST = FREE also gets out of both soft locks.
 
+## Sound of Phantasy Star Plus (in the ROM)
+
+- The Plus ROM has its own SOUND = PSG / FM row (TEXT page, option byte `SndByte` = `$C4F8` bit 0; start screen and
+  in-game OPTIONS; kept in the cartridge RAM at `TITLE_SRAM + 7` as `$50 | FM`, global, read again after a New Game
+  or a load; bit 7 = FM possible; SET DEFAULTS = PSG; changing it does not set GAME = PLUS). Not per save.
+- The three sound shims (`$02E5 / $02ED / $02F5`) map the driver bank named by `$C000` (0 = the game's, bank 12;
+  `$20` = bank 44 = the Japanese driver, which reads any nonzero `$C000` as "FM unit") and jump in. `Snd_Update` (fixed
+  bank, in the room freed by moving the name screen's cursor routines to bank 33) compares `SndByte` with `$C000` every
+  update: a change mutes the old driver, `Far_SndSet` sets `$C000` and port `$F2`, the new one starts and the last song
+  is started again (`SndLast / SndPrev / SndCmd` = `$C4F9-$C4FB`, `Far_SndNote` follows `$C004` as `ps_sound.c` does).
+- Bank 44 is `$FF` in the patch (the .bps has no SEGA data); `Tools/sms/ps_fm.py` (the build tool, the launcher in C,
+  `Tools/sms/ps_plus_tool.py` in a window) copy the bank (CRC32 `CFACAEB8`) into it: byte-identical ROMs. The header
+  checksum covers 256 KB and does not change. `Far_SndLoad` finds the bank by its first byte not being `$FF` and the unit
+  by the JP code's test (`$F2` written and read back 7 times, `$3E` bit 2 set meanwhile); without either the row is hidden
+  (`OptHidden`) and the setting is PSG.
+- PC build `ps-plus`: `game.toml` `[sound] fm_unit = true` (engine: unit plugged in from power-on, the ROM decides by its
+  `$F2` writes), `[game] crc_mask_bank = 44` (the runner accepts the ROM with or without the bank), `banked` entries and
+  jump tables for banks 12 and 44; generate from the ROM WITH FM. The `ps_sound.c` hooks stay off there (the shims no
+  longer match). The launcher builds the program again when it adds the driver to a ROM.
+
 ## Sound (`ps_sound.c`)
 
 - PS's sound system is one self-contained 16 KB bank (driver + music) reached through 3 shims in bank 0

@@ -57,6 +57,9 @@ SLOT 2 $8000 $4000
 .UNBACKGROUND $80000 $FFFFF        ; banks 32-63: free for our sections
 .UNBACKGROUND $04034 $040C4        ; bank 1: GameMode_LoadNameInput (moved)
 .UNBACKGROUND $04166 $042AB        ; bank 1: the name screen layout (moved)
+.UNBACKGROUND $040CA $04116        ; bank 1: the name screen's cursor sprites (moved: three entry stubs stay, at
+.UNBACKGROUND $0411C $0414E        ; $40C5, $4117 and $414F; the rest is room for our stubs)
+.UNBACKGROUND $04157 $04165
 
 ; Header: the original values (export SMS, size code $0 = 256 KB, which is what Rev A declares:
 ; the BIOS only checks that range, so the new banks do not change the size code). WLA writes the
@@ -158,6 +161,12 @@ SLOT 2 $8000 $4000
 .DEFINE OptByte5 $C4EF   ; bits 0-1 TELEPORT (OFF / VISITED / ALL), 2-3 SORT (items)
 .DEFINE Visited  $C4F1   ; TELEPORT: a bit per place, 7 bytes ($C4F1-$C4F7). The game never uses
                          ; $C4F1-$C4FF (RESEARCH.md); it only copies them with the save block
+.DEFINE SndByte $C4F8   ; SOUND (global: read from the cartridge RAM again after a New Game or a load): bit 0 = FM, bit 7 =
+                         ; FM can be played (the driver bank is in this ROM and a unit answers)
+.DEFINE SndLast  $C4F9   ; the song that plays ($81-$94, 0 = none), for the driver switch
+.DEFINE SndPrev  $C4FA   ; the one before it (command $D9 plays it again)
+.DEFINE SndCmd   $C4FB   ; the last command seen in $C004
+.DEFINE FM_BANK  44      ; the Japanese sound driver: copied into this bank from another ROM (Tools/ps_fm.py), $FF without
 .DEFINE PLUS_BIT $01     ; OptByte0: GAME = PLUS (our menu entries, the Pause menu, every level the EXP
                          ; reaches). Clear = NORMAL: the game as released, every option off
 ; The start screen's settings (its OPTIONS entry) are kept in the cartridge RAM outside the save slots: the
@@ -308,6 +317,13 @@ SLOT 2 $8000 $4000
 .DEFINE FAR_ROW12      64              ; a stats row (its template and number) has reached the screen
 .DEFINE FAR_STATUS     65              ; the stats window: NZ = drawn here (FULL WORDS)
 .DEFINE FAR_STATUS_END 66              ; ... and taken away (both layouts)
+.DEFINE FAR_SND_NOTE     70          ; SOUND: a command is seen in $C004 (the song to play again after a switch)
+.DEFINE FAR_SND_SET      71          ; ... the driver (West / Japanese) and port $F2 for the setting
+.DEFINE FAR_SND_LOAD     72          ; ... the setting from the cartridge RAM, and whether FM can be played
+.DEFINE FAR_SND_SAVE     73          ; ... the setting to the cartridge RAM
+.DEFINE FAR_CUR_A        67          ; the name screen's cursor: Moved_NameCursor's three entries (stubs at $40C5, $4117, $414F)
+.DEFINE FAR_CUR_B        68
+.DEFINE FAR_CUR_C        69
 .DEFINE FAR_TITLE_MENU   58          ; START / CONTINUE / OPTIONS (bank 32: the OPTIONS window)
 .DEFINE FadeOut2         $7B05
 .DEFINE ClearNames       $035A       ; LABEL_35A: the name table all 0
@@ -409,6 +425,12 @@ MAP "?" = $E9
     .DB $9F, $60, $00, $00,  $BF, $40, $00, $00,  $FF, $00, $00, $00,  $FF, $00, $00, $00
 .ENDM
 
+.BANK 44 SLOT 2
+.ORG $0000
+.SECTION "fm_driver_bank" FORCE      ; room for the Japanese sound driver (the FM import writes it; empty = no FM)
+    .DSB $4000, $FF
+.ENDS
+
 .BANK 32 SLOT 2
 .ORG $0000
 .SECTION "id_block" FORCE
@@ -422,10 +444,11 @@ MAP "?" = $E9
 .INCLUDE "moved.inc"
 
 .IFDEF HAS_FONT
-.DEFINE N_OPT     21                      ; options (PageStart: which page has which)
+.DEFINE N_OPT     22                      ; options (PageStart: which page has which)
 .ELSE
-.DEFINE N_OPT     19
+.DEFINE N_OPT     20
 .ENDIF
+.DEFINE OPT_SOUND N_OPT - 2               ; SOUND: the row before SET DEFAULTS, hidden without FM
 .DEFINE OPT_GAME  0                       ; GAME: only on the start screen's first page
 .DEFINE OPT_FONT  17                      ; FONT's number in OptionTable
 .DEFINE OPT_LETTERS 18                    ; LETTERS: the row is there only with FONT = PRISTINE
@@ -1206,6 +1229,27 @@ Stub_LowerFont:                      ; from bank 32: the LOWERCASE tiles, which 
 ; option on; Far_Warp keeps HL unless our list chose a place; the two Seen stubs run the routine they
 ; replaced after marking.
 .BANK 0 SLOT 0
+.BANK 1 SLOT 1
+.ORGA $40C5
+.SECTION "stub_cursor_a" OVERWRITE
+    ld a, FAR_CUR_A
+    jp Stub_Far
+.ENDS
+.ORGA $4117
+.SECTION "stub_cursor_b" OVERWRITE
+    ld a, FAR_CUR_B
+    jp Stub_Far
+.ENDS
+.ORGA $414F
+.SECTION "stub_cursor_c" OVERWRITE
+    push af                          ; this one takes A: Far_CurC reads it from the stack
+    ld a, FAR_CUR_C
+    call Stub_Far
+    pop af
+    ret
+.ENDS
+
+.BANK 0 SLOT 0
 .ORGA $000F
 .SECTION "stub_teleport" OVERWRITE
 Stub_Fly:
@@ -1589,6 +1633,75 @@ Stub_Pay:
     ret
 +   pop af
     or a
+    ret
+.ENDS
+
+
+; =================================================================================================
+; SOUND: PSG (the game's own driver, bank 12) or FM (the Japanese driver, FM_BANK, copied in from another
+; ROM by the build tool). The three sound shims at $02E5 (update), $02ED (init) and $02F5 (mute) map the
+; driver that $C000 names and jump into it: $C000 = 0 is the game's driver; $20 is FM, and as the Japanese
+; driver reads its $C000 as "an FM unit is there" (nonzero), no other byte tells it. The setting is SndByte
+; (bit 0); every update compares it with $C000, and a change mutes the driver that plays, switches the
+; unit (port $F2) and starts the new one with the song that was playing. The shims are called from the
+; interrupt (update) and from the main program; the drivers keep their own registers as before.
+; =================================================================================================
+.BANK 0 SLOT 0
+.ORGA $02E5
+.SECTION "shim_snd_update" OVERWRITE
+    jp Snd_Update
+.ENDS
+.ORGA $02ED
+.SECTION "shim_snd_init" OVERWRITE
+    call SndMap
+    jp $8000
+.ENDS
+.ORGA $02F5
+.SECTION "shim_snd_mute" OVERWRITE
+    call SndMap
+    jp $801F
+.ENDS
+
+.BANK 1 SLOT 1
+.SECTION "snd_map" FREE
+SndMap:                              ; the playing driver's bank into slot 2 (12, or 12 + $20); A = the bank
+    ld a, ($C000)
+    add a, 12
+    ld ($FFFF), a
+    ret
+.ENDS
+
+.SECTION "snd_update" FREE
+Snd_Update:
+    ld a, (SndByte)
+    and 1
+    rrca
+    rrca
+    rrca                             ; A = $20 for FM, 0 for the game's driver
+    ld hl, $C000
+    cp (hl)
+    call nz, Snd_Switch
+    ld a, ($C004)
+    ld hl, SndCmd
+    cp (hl)
+    jr z, +
+    ld (hl), a
+    ld a, FAR_SND_NOTE
+    call Stub_Far
++   call SndMap
+    cp 12
+    jp z, $8043                      ; the game's driver
+    jp $8052                         ; the Japanese one
+
+Snd_Switch:                          ; the driver in $C000 stops, the one in SndByte starts (from the song it played)
+    call $02F5
+    ld a, FAR_SND_SET
+    call Stub_Far
+    call $02ED
+    ld a, (SndLast)
+    or a
+    ret z
+    ld ($C004), a
     ret
 .ENDS
 
@@ -2370,6 +2483,7 @@ OptionTable:                         ; page 1: GAME (on the start screen), multi
     OPTION TxtLetters, OptByte4, 1, $01, 2, ValLetters, 8  ; FONT's bit 1, with PRISTINE (bit 0) only
 .ENDIF
     OPTION TxtWords,   OptByte5, 4, $01, 2, ValNoYes
+    OPTION TxtSound,   SndByte, 0, $01, 2, ValSound      ; only with the FM driver in the ROM (OptHidden)
     OPTION TxtDefaults, OptByte0, 1, $01, 1, ValBlank    ; button 2: "SET DEFAULTS?" (no value of its own)
 
 PageStart:  .DB 1, 5, 9, 12, 17, N_OPT   ; the first option of each page, and the end of the last (the
@@ -2416,6 +2530,8 @@ TxtHover:   .ASC "HOVERCRAFT ON LAND"
 TxtFont:    .ASC "FONT              "
 TxtLetters: .ASC "LETTERS           "
 ValLetters: .ASC "CAPITALS", "   SMALL"
+TxtSound:   .ASC "SOUND             "
+ValSound:   .ASC "   PSG", "    FM"
 TxtWords:   .ASC "FULL WORDS        "
 TxtTeleport: .ASC "TELEPORT          "
 TxtGame:    .ASC "GAME              "
@@ -2509,14 +2625,9 @@ OptionsMenu:
     xor a
 @move:
     ld (OptRow), a
-.IFDEF HAS_FONT
     call SelOption
-    cp OPT_LETTERS
-    jr nz, +
-    call LettersOn
+    call OptHidden
     jr z, @step                      ; hidden: on to the next row
-+
-.ENDIF
     xor a
     ld (OptBlink), a                 ; the cursor shows at once on the new row
     jp @loop
@@ -2585,7 +2696,8 @@ OptionsMenu:
     ld (PauseMenu), a
     xor a
     ld (PauseReq), a
-    ret
+    ld a, FAR_SND_SAVE               ; SOUND is kept apart from the game's options
+    jp Stub_Far
 
 ; SET DEFAULTS (its row, or PAUSE in the window): "SET DEFAULTS?" NO / YES (button 2 chooses, button 1 or
 ; PAUSE = no). YES puts every option back to the original game's value. Then the page again, the cursor
@@ -2689,6 +2801,8 @@ SetDefaults:                         ; every option = 0 = the original; GAME sta
 -   ld (hl), a
     inc hl
     djnz -
+    ld hl, SndByte
+    res 0, (hl)                      ; SOUND = PSG
 .IFDEF HAS_FONT
     call LettersChanged              ; (FONT 0: the game's letters again)
 .ENDIF
@@ -2896,6 +3010,8 @@ AutoPlus:
     call SelOption
     or a                             ; (OPT_GAME)
     ret z
+    cp OPT_SOUND                     ; (the sound is the console's, not a Plus feature)
+    ret z
     ld hl, OptByte0
     bit 0, (hl)
     ret nz
@@ -2990,14 +3106,24 @@ BuildOptionRow:
     inc hl
     ld (hl), FRAME_ATTR_R
     pop af
+    push af
+    call OptHidden
+    call z, BuildBlankRow            ; no small letters in this font, no FM driver: no row
+    pop af
+    ret
+
+; Z = option A is not there: LETTERS with a font that has no small letters, SOUND with no FM
+OptHidden:
 .IFDEF HAS_FONT
     cp OPT_LETTERS
-    ret nz
-    push af
-    call LettersOn
-    call z, BuildBlankRow            ; no small letters in this font: no row
-    pop af
+    jp z, LettersOn
 .ENDIF
+    cp OPT_SOUND
+    jr nz, +
+    ld a, (SndByte)
+    and $80
+    ret
++   or 1
     ret
 
 PutText:                             ; B characters from DE to HL as tile, attribute $10
@@ -4596,7 +4722,28 @@ SramLoadRows32:
 
 .BANK 33 SLOT 2
 .SECTION "far_names" FREE
+Far_CurC:                            ; the stub at $414F pushed AF (A = the character): above our return, the far call's
+    push ix                          ; saved bank and BC, and the stub's return
+    ld ix, 0
+    add ix, sp
+    ld a, (ix+11)
+    pop ix
+    jp Moved_NameCursor + $414F - $40C5
 NameDispatch:                        ; A = FAR_* from FAR_MSG_OPEN up (from NameCall)
+    cp FAR_SND_NOTE
+    jp z, Far_SndNote
+    cp FAR_SND_SET
+    jp z, Far_SndSet
+    cp FAR_SND_LOAD
+    jp z, Far_SndLoad
+    cp FAR_SND_SAVE
+    jp z, Far_SndSave
+    cp FAR_CUR_A                     ; the name screen's cursor (its routines are in this bank): A, HL, DE as called
+    jp z, Moved_NameCursor
+    cp FAR_CUR_B
+    jp z, Moved_NameCursor + $4117 - $40C5
+    cp FAR_CUR_C
+    jp z, Far_CurC
 .IFDEF HAS_FONT
     cp FAR_ROW                       ; (first: it reads the stack)
     jp z, Far_Row
@@ -5712,6 +5859,150 @@ Far_TitleMenu:
 ; text is drawn), when the script's byte is marked in CapMap (names, the word I: banks 2, 3, 12), or, for
 ; a name put into the text from elsewhere, when a word starts. Otherwise the small letter.
 .BANK 33 SLOT 2
+
+; --- SOUND (the fixed part is above) ---------------------------------------------------------------
+; FAR_SND_NOTE: the command in $C004. Songs $81-$94 are remembered (the one before it too: $D9 plays it again),
+; $80 and the effects ($A0-$D6) change nothing, anything else (stop, fade, a reset) forgets the song.
+.SECTION "far_sound" FREE
+Far_SndNote:
+    ld a, ($C004)
+    cp $80
+    ret z
+    jr c, @forget
+    cp $95
+    jr c, @song
+    cp $A0
+    jr c, @forget
+    cp $D7
+    ret c
+    cp $D9
+    jr z, @swap
+@forget:
+    xor a
+    ld (SndLast), a
+    ret
+@song:
+    ld hl, SndLast
+    cp (hl)
+    ret z
+    ld b, (hl)
+    ld (hl), a
+    ld a, b
+    ld (SndPrev), a
+    ret
+@swap:
+    ld a, (SndLast)
+    ld hl, SndPrev
+    ld b, (hl)
+    ld (hl), a
+    ld a, b
+    ld (SndLast), a
+    ret
+
+; FAR_SND_SET: $C000 and port $F2 for SndByte (bit 0 is only ever set when the unit is there: Far_SndLoad)
+Far_SndSet:
+    ld a, (SndByte)
+    and 1
+    rrca
+    rrca
+    rrca                             ; $20 for FM, else 0
+    ld ($C000), a
+    rlca
+    rlca
+    rlca                             ; $20 -> 1
+    and 1
+    out ($F2), a                     ; bit 0 = the unit sounds, bit 1 (PSG off) stays clear
+    ret
+
+; FAR_SND_LOAD: the setting from the cartridge RAM (a byte $50 | FM; anything else = PSG), bit 7 = FM can be
+; played: the driver's bank holds code and a unit answers on port $F2 (without one the setting is PSG)
+Far_SndLoad:
+    xor a
+    ld (SndByte), a
+    ld hl, TITLE_SRAM + 7
+    ld de, SndByte
+    ld bc, 1
+    call SramCopy
+    ld a, (SndByte)
+    ld b, a
+    and $F0
+    cp $50
+    ld a, 0
+    jr nz, +
+    ld a, b
+    and 1
++   ld (SndByte), a
+    ld a, i                          ; is the driver in this ROM? slot 1 shows its first byte for a moment
+    push af
+    di
+    ld a, FM_BANK
+    ld ($FFFE), a
+    ld a, ($4000)
+    ld b, a
+    ld a, 1
+    ld ($FFFE), a
+    pop af
+    jp po, +
+    ei
++   ld a, b
+    inc a                            ; $FF = empty
+    jr z, @none
+    call FmDetect
+    jr z, @none
+    ld hl, SndByte
+    set 7, (hl)
+    ret
+@none:
+    ld hl, SndByte
+    res 0, (hl)
+    ret
+
+; FAR_SND_SAVE: SndByte's bit 0 to the cartridge RAM
+Far_SndSave:
+    ld a, (SndByte)
+    and 1
+    or $50
+    ld c, a
+    push bc                          ; the byte, on the stack (work RAM: SramCopy reads it with the cartridge RAM in)
+    ld hl, 0
+    add hl, sp
+    ld de, TITLE_SRAM + 7
+    ld bc, 1
+    call SramCopy
+    pop bc
+    ret
+
+; NZ = something answers on port $F2 as the FM unit does: what is written to it is read back. The console's own
+; ports answer there too unless its I/O chip is off for the moment ($3E bit 2; the other bits as a game that
+; set them itself would: cartridge and RAM on, the rest off).
+FmDetect:
+    ld a, i
+    push af
+    di
+    ld a, $AC
+    out ($3E), a
+    ld bc, 7 << 8                    ; B = tries, C = matches
+-   ld a, b
+    and 1
+    ld d, a
+    out ($F2), a
+    in a, ($F2)
+    and 7
+    cp d
+    jr nz, +
+    inc c
++   djnz -
+    ld a, $A8
+    out ($3E), a
+    xor a
+    out ($F2), a                     ; the unit off again
+    pop af
+    jp po, +
+    ei
++   ld a, c
+    cp 7
+    ret
+.ENDS
 .SECTION "sram_rows_33" FREE
 SramLoadRows:
     SRAM_LOAD_ROWS
@@ -6491,6 +6782,8 @@ Far_ExpCap:
     ret
 
 Far_NewGame:                         ; LABEL_5E8 has cleared the save block
+    ld a, FAR_SND_LOAD
+    call Stub_Far
     call TitleToGame
     ld a, $08                        ; GameMode_LoadMap, as the game
     ld (GameMode), a
@@ -6500,6 +6793,8 @@ Far_NewGame:                         ; LABEL_5E8 has cleared the save block
 ; settings; else it is a Plus save (also one from before GAME) and keeps its own, as PLUS. Then the game's
 ; ld a,($C316) ; cp $0B.
 Far_Loaded:
+    ld a, FAR_SND_LOAD
+    call Stub_Far
     ld hl, OptByte0
     ld b, 6
     xor a
@@ -6550,6 +6845,8 @@ TitleToGame:
 .DEFINE TAG_ATTR  $01 | TAG_PAL      ; (tiles $100-)
 .DEFINE TitleNames $D000             ; the start screen's name table, unpacked by LABEL_6B62
 Far_TitleDraw:
+    ld a, FAR_SND_LOAD
+    call Stub_Far
     xor a
     ld ($C304), a
     ld ($C300), a

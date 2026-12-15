@@ -35,6 +35,9 @@ Games/sms/<slug>/play.ps1 [-Scale 3] [-Speed 1.0]    # saves in Games/sms/<slug>
   `gg`), `rom`; `[mapper] kind = "sega"`; `[ram_layout]` (optional per-game RAM addresses).
 - `[hooks]` `on_post_reset`, `on_frame_pre`, `on_frame_post` = C functions of the game's hook code, called
   from the runner (`g_game_spec`).
+- `[game] crc_mask_bank = N`: the generator also stores the CRC32 with 16 KB bank N filled with `$FF`; the runner accepts a ROM
+  whose CRC32 or masked CRC32 matches (a patch with an optional import: Phantasy Star Plus, bank 44). The launcher matches ROMs
+  the same way (`mcrc`) and adds the import (`add_fm_driver`).
 - `[sound] fm_unit = true`: an FM unit is plugged in from power-on (before `on_post_reset`) and the ROM decides by its
   own `$F2` writes whether to use it (the Plus ROMs with SOUND = FM). Default: no unit (`fm_set_attached`).
 - `[jump_tables]` `addr`, `bank`, `count`, optional `page` (>= 0 = a 256-byte **byte table**: target =
