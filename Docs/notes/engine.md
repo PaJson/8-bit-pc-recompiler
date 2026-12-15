@@ -35,6 +35,8 @@ Games/sms/<slug>/play.ps1 [-Scale 3] [-Speed 1.0]    # saves in Games/sms/<slug>
   `gg`), `rom`; `[mapper] kind = "sega"`; `[ram_layout]` (optional per-game RAM addresses).
 - `[hooks]` `on_post_reset`, `on_frame_pre`, `on_frame_post` = C functions of the game's hook code, called
   from the runner (`g_game_spec`).
+- `[sound] fm_unit = true`: an FM unit is plugged in from power-on (before `on_post_reset`) and the ROM decides by its
+  own `$F2` writes whether to use it (the Plus ROMs with SOUND = FM). Default: no unit (`fm_set_attached`).
 - `[jump_tables]` `addr`, `bank`, `count`, optional `page` (>= 0 = a 256-byte **byte table**: target =
   `(page << 8) | byte`). `bank` = the bank mapped at the table: **-1 for fixed-slot targets**, the slot-2
   bank otherwise; a wrong bank makes bogus `func_XXXX_bN` copies. A table in slot 2 may point into slots
