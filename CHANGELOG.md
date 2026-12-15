@@ -84,6 +84,9 @@ For "Golden Axe Warrior".
 - Export: press E (pad Start) on a game to get a folder with that game as a single program, beside your ROM,
   saves and options. It runs without the launcher and can be moved anywhere.
 - Game programs no longer need `SDL2.dll` beside them.
+- R (pad Y) on a game whose patched ROM is not made yet (or lacks the FM sound) now makes the ROM and then builds
+  the game; before, it only made the ROM.
+- The scroll arrows of the game list sit at the panel's right edge, clear of the game count.
 
 ### Upgrading
 
