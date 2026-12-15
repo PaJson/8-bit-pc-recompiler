@@ -1126,8 +1126,13 @@ static void draw_ui(void)
         text(tx + 7 * sc, y, nm, col, sc);
     }
     /* at the right edge (the count above ends 8 sc from it; the arrow's cell is 6 sc wide) */
-    if (g_top > 0) text(L.x1 - 7 * sc, L.row_y - 8 * sc, "^", 0xFF60D0FF, sc);
-    if (g_top + L.rows < g_ngames) text(L.x1 - 7 * sc, L.row_y + L.rows * L.row_h - 2 * sc, "v", 0xFF60D0FF, sc);
+    /* filled triangles (5 x 3 units of sc), not the letters ^ and v */
+    for (int k = 0; k < 3; k++) {
+        if (g_top > 0) fill(L.x1 - 7 * sc + (2 - k) * sc, L.row_y - 7 * sc + k * sc,
+                            L.x1 - 7 * sc + (3 + k) * sc, L.row_y - 6 * sc + k * sc, 0xFF60D0FF);
+        if (g_top + L.rows < g_ngames) fill(L.x1 - 7 * sc + k * sc, L.row_y + L.rows * L.row_h - sc + k * sc,
+                            L.x1 - 7 * sc + (5 - k) * sc, L.row_y + L.rows * L.row_h + k * sc, 0xFF60D0FF);
+    }
     /* details */
     int dy = L.y1 - 72 * sc;                                       /* name, state, status, bar, 2 help lines */
     int sep = L.logo_h ? L.logo_y - 4 * sc : dy - 4 * sc;

@@ -200,6 +200,9 @@ One option, four parts (all hooks only observe):
   bank, in the room freed by moving the name screen's cursor routines to bank 33) compares `SndByte` with `$C000` every
   update: a change mutes the old driver, `Far_SndSet` sets `$C000` and port `$F2`, the new one starts and the last song
   is started again (`SndLast / SndPrev / SndCmd` = `$C4F9-$C4FB`, `Far_SndNote` follows `$C004` as `ps_sound.c` does).
+  The driver's init clears `$C004`: `Snd_Switch` keeps a command the game gave since the last update (the start screen's
+  music, SndCmd differs) and only else re-issues `SndLast`. LETTERS = SMALL (`FixRow`) keeps HP, MP, EP, FM and PSG
+  in capitals (`IsKeep`; add a word there if an option text gets another initialism).
 - Bank 44 is `$FF` in the patch (the .bps has no SEGA data); `Tools/sms/ps_fm.py` (the build tool, the launcher in C,
   `Tools/sms/ps_plus_tool.py` in a window) copy the bank (CRC32 `CFACAEB8`) into it: byte-identical ROMs. The header
   checksum covers 256 KB and does not change. `Far_SndLoad` finds the bank by its first byte not being `$FF` and the unit

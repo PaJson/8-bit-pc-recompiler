@@ -1694,11 +1694,20 @@ Snd_Update:
     jp $8052                         ; the Japanese one
 
 Snd_Switch:                          ; the driver in $C000 stops, the one in SndByte starts (from the song it played)
+    ld a, ($C004)
+    push af
     call $02F5
     ld a, FAR_SND_SET
     call Stub_Far
     call $02ED
-    ld a, (SndLast)
+    pop bc                           ; B = the command in $C004 before: the init clears it
+    ld a, (SndCmd)
+    cp b
+    jr z, +
+    ld a, b                          ; a new one the game has just given (the start screen's music): keep it
+    ld ($C004), a
+    ret
++   ld a, (SndLast)
     or a
     ret z
     ld ($C004), a
@@ -6122,12 +6131,7 @@ FixRow:
     ld a, c
     or a
     jr z, @first
-    cp 1
-    jr nz, @lower
-    ld a, d
-    cp $DA                           ; P: HP, MP, EP stay capitals
-    jr nz, @lower
-    call IsAcronym
+    call IsKeep                      ; HP, MP, EP, FM, PSG stay capitals
     jr z, @count
 @lower:
     call ToSmall
@@ -6159,6 +6163,96 @@ FixRow:
     inc hl
     djnz @cell
     pop de
+    ret
+
+; Z = the letter at HL (D = its tile, C = the letters before it in the word, B = cells left, this one too) is a
+; capital that stays: the P of HP, MP, EP, the M of FM, the S and the G of PSG. Keeps HL, DE, B, C.
+IsKeep:
+    ld a, c
+    cp 2
+    jr z, @third
+    cp 1
+    ret nz
+    ld a, d
+    cp $DA
+    jp z, IsAcronym
+    push de
+    cp $D7                           ; M
+    jr z, @m
+    cp $DD                           ; S
+    jr nz, @no
+    ld a, b                          ; PSG: a P before, a G after it, then no letter
+    cp 2
+    jr c, @no
+    ld a, -1
+    call TileAt
+    ld a, d
+    cp $DA
+    jr nz, @no
+    ld a, 1
+    call TileAt
+    ld a, d
+    cp $D1
+    jr nz, @no
+    ld a, 2
+    call NoLetterAt
+    jr @out
+@m:                                  ; FM: an F before, no letter after
+    ld a, -1
+    call TileAt
+    ld a, d
+    cp $D0
+    jr nz, @no
+    ld a, 1
+    call NoLetterAt
+    jr @out
+@third:                              ; PSG's G: an S, a P before, no letter after
+    ld a, d
+    cp $D1
+    ret nz
+    push de
+    ld a, -1
+    call TileAt
+    ld a, d
+    cp $DD
+    jr nz, @no
+    ld a, -2
+    call TileAt
+    ld a, d
+    cp $DA
+    jr nz, @no
+    ld a, 1
+    call NoLetterAt
+    jr @out
+@no:
+    or 1
+@out:
+    pop de                           ; (the flags stay)
+    ret
+
+; D = tile, E = attribute of the cell A cells from HL (-2 to 2). Keeps HL, BC.
+TileAt:
+    push hl
+    add a, a
+    ld e, a
+    add a, a                         ; the sign
+    sbc a, a
+    ld d, a
+    add hl, de
+    call ReadCell
+    pop hl
+    ret
+
+; Z = the cell A cells on (1 or 2) holds no letter, or is past the row's end (B cells left). Keeps HL, BC.
+NoLetterAt:
+    cp b
+    jr c, +
+    xor a
+    ret
++   call TileAt
+    call IsLetter
+    sbc a, a                         ; $FF = a letter
+    or a
     ret
 
 ; HL = a cell's write address -> D = tile, E = attribute
