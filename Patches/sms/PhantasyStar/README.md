@@ -187,3 +187,11 @@ FIXES, DIAGONAL WALKING, HOVERCRAFT ON LAND, AUTO UNLOCK DOORS); they stay at th
 | 11 | The start screen's OPTIONS and GAME (NORMAL / PLUS); SET DEFAULTS; the `(C) PLUS 2026` line | built |
 | 12 | Upper and lower case | not started (research: RESEARCH.md "Font swap") |
 | Later | In-game map | prepared for, see RESEARCH.md |
+
+## FM sound (optional)
+
+Bank 44 of the Plus ROM is empty (`$FF`); the patch holds none of SEGA's data. With the Japanese sound driver
+(the 16 KB bank with CRC32 `CFACAEB8` of Phantasy Star Japan, Japan Rev 1, SEGA AGES English or Japanese, or Korea)
+copied into it, the OPTIONS TEXT page has SOUND = PSG / FM. `Tools/sms/ps_fm.py` (the build and a command line),
+`Tools/sms/ps_plus_tool.py` (a window) and the launcher do it, and make the same ROM. Details:
+`Docs/notes/phantasy-star-options.md`.

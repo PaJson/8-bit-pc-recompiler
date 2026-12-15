@@ -34,6 +34,12 @@ For "Phantasy Star (USA, Europe) (Rev A)".
   FULL WORDS: item, enemy, spell, command and status words spelled out, in wider windows.
 - A character gets every level earned in a battle at once.
 - BUG FIXES also moves a misplaced period: "Odin." reads "Odin".
+- SOUND = PSG or FM (the TEXT page of OPTIONS, also on the title screen; kept apart from the saves). FM is the
+  Japanese FM sound unit's music. It needs a ROM that has the Japanese sound driver (Phantasy Star Japan, Japan
+  Rev 1, SEGA AGES English or Japanese, Korea) beside your Rev A ROM: the launcher then makes the Plus ROM with
+  FM, also later, when you add such a ROM (the game is built again). The row is not there without it.
+  For people who use an emulator or a cartridge there is a small window tool (`Tools\Phantasy Star Plus ROM
+  maker`, Python 3) that makes the same ROM.
 
 ### Golvellius Plus
 

@@ -17,7 +17,7 @@ code is in the repository. Then:
 import sys, os, re, shutil
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE); sys.path.insert(0, os.path.dirname(HERE))   # Tools/sms, Tools (apply_patch)
-import apply_patch, sms_checksum
+import apply_patch, sms_checksum, ps_fm
 from gv_build_patch import crc, run, ensure_wla, make_ips, make_bps
 
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -37,10 +37,16 @@ MOVED = [
     ('Moved_LoadNameEntry', 0x4034, 0x40C4,
      [0x4063, 0x4086, 0x4089, 0x4097, 0x40A5],
      {0x40BD: (b'\xC3\xFD\x02', b'\xC9\xFF\xFF')}),     # jp $02FD -> ret (our stub jumps there)
+    ('Moved_NameCursor', 0x40C5, 0x4165,                 # the name screen's cursor sprites; entries 40C5, 4117, 414F
+     [0x40C5, 0x410B, 0x4110, 0x414F],
+     {}),
     ('Moved_NameLayout', 0x4166, 0x42AB,
      [0x4166, 0x4171, 0x4193, 0x41A8, 0x41AF, 0x41BF, 0x41DB, 0x41EF],
      {}),
 ]
+
+
+MOVED_BANK = {'Moved_NameCursor': 33}      # bank 32 is full; the others stay there
 
 
 def moved_inc(src):
@@ -55,7 +61,7 @@ def moved_inc(src):
         for at, (old, new) in rewrites.items():
             if bytes(data[at - a:at - a + len(old)]) != old: raise SystemExit('$%04X: unexpected bytes' % at)
             data[at - a:at - a + len(new)] = new
-        out += ['.BANK 32 SLOT 2', '.SECTION "%s" FREE' % name, '%s:' % name]
+        out += ['.BANK %d SLOT 2' % MOVED_BANK.get(name, 32), '.SECTION "%s" FREE' % name, '%s:' % name]
         o = 0
         while o < len(data):
             at = a + o
@@ -91,6 +97,11 @@ Base ROM:   Phantasy Star (USA, Europe) (Rev A).sms
 Result:     1 MB, CRC32 %(crc_dst)08X, header checksum $%(sum)04X (valid for the real BIOS).
 
 Apply "Phantasy Star Plus.bps" with any BPS patcher (for example Flips). It refuses a wrong base ROM.
+
+FM sound: bank 44 of the result is empty. With the Japanese sound driver (the 16 KB bank, CRC32 CFACAEB8, of
+Phantasy Star Japan, Japan Rev 1, SEGA AGES or Korea) copied into it, OPTIONS has a SOUND row: PSG or FM (the
+FM sound unit of a Japanese console, or an emulator's). The launcher of the PC version and the tool
+Tools\\Phantasy Star Plus ROM maker do this for you; without the driver the row is not there.
 
 Needs battery-backed cartridge RAM (every emulator has it; on hardware a flash cart or board with 1 MB
 ROM, the Sega mapper and battery RAM).
@@ -753,7 +764,14 @@ def main(argv):
             print('updated %s: CRC32 (then: ps_find_hooks.py --update, build.ps1)' % os.path.relpath(gt, ROOT))
     if write_rom:
         d = os.path.join(ROOT, 'ROMs', 'sms', 'Patched'); os.makedirs(d, exist_ok=True)
-        p = os.path.join(d, ROM_NAME); open(p, 'wb').write(dst)
+        out_rom = dst
+        fm = ps_fm.find_driver_rom(os.path.join(ROOT, 'ROMs'))       # the Japanese sound driver: FM for the PC build
+        if fm:
+            out_rom = ps_fm.add_fm(dst, fm[1])
+            print('FM: the Japanese sound driver from %s into bank %d (CRC32 %08X)' % (os.path.basename(fm[0]), ps_fm.FM_BANK, crc(out_rom)))
+        else:
+            print('no ROM with the Japanese sound driver in ROMs/: the Plus ROM has PSG only')
+        p = os.path.join(d, ROM_NAME); open(p, 'wb').write(out_rom)
         print('wrote %s' % os.path.relpath(p, ROOT))
     return 0
 
