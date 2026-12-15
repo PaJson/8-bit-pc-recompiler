@@ -1125,8 +1125,9 @@ static void draw_ui(void)
         if (g->state != ST_NO_PROFILE) fill(tx, y + sc, tx + 4 * sc, y + 5 * sc, state_col(g->state));   /* status marker */
         text(tx + 7 * sc, y, nm, col, sc);
     }
-    if (g_top > 0) text(L.x1 - 14 * sc, L.row_y - 11 * sc, "^", 0xFF60D0FF, sc);
-    if (g_top + L.rows < g_ngames) text(L.x1 - 14 * sc, L.row_y + L.rows * L.row_h - 2 * sc, "v", 0xFF60D0FF, sc);
+    /* at the right edge (the count above ends 8 sc from it; the arrow's cell is 6 sc wide) */
+    if (g_top > 0) text(L.x1 - 7 * sc, L.row_y - 8 * sc, "^", 0xFF60D0FF, sc);
+    if (g_top + L.rows < g_ngames) text(L.x1 - 7 * sc, L.row_y + L.rows * L.row_h - 2 * sc, "v", 0xFF60D0FF, sc);
     /* details */
     int dy = L.y1 - 72 * sc;                                       /* name, state, status, bar, 2 help lines */
     int sep = L.logo_h ? L.logo_y - 4 * sc : dy - 4 * sc;
@@ -1655,8 +1656,7 @@ static void play_selected(bool force_build)
     if (g->state == ST_NEEDS_PATCH) { char m[200]; snprintf(m, sizeof m, "Put %s into ROMs\\<platform>\\Patches first.", g->patch_name[0] ? g->patch_name : "the patch"); set_error(m); return; }
     if (g->state == ST_PATCH) {
         if (!make_patched_rom(g)) return;
-        g = &g_games[g_sel];
-        if (force_build) return;
+        g = &g_games[g_sel];                       /* R: the ROM is made, then built (not just made) */
     }
     if ((force_build || g->state == ST_NOT_BUILT) && !has_build_script(g) && !has_release_kit(g)) {
         set_error("Cannot build: no build.ps1 and no Engine folder of a release here.");
