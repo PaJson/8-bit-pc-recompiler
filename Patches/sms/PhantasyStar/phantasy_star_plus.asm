@@ -6003,8 +6003,11 @@ FmDetect:
 +   djnz -
     ld a, $A8
     out ($3E), a
-    xor a
-    out ($F2), a                     ; the unit off again
+    ld a, ($C000)                    ; the unit as it was: on while the Japanese driver plays ($C000 = $20), else off
+    or a
+    jr z, +
+    ld a, 1
++   out ($F2), a
     pop af
     jp po, +
     ei
