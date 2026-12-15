@@ -5948,7 +5948,7 @@ Far_SndLoad:
     inc a                            ; $FF = empty
     jr z, @none
     call FmDetect
-    jr z, @none
+    jr nz, @none
     ld hl, SndByte
     set 7, (hl)
     ret
@@ -5972,7 +5972,7 @@ Far_SndSave:
     pop bc
     ret
 
-; NZ = something answers on port $F2 as the FM unit does: what is written to it is read back. The console's own
+; Z = something answers on port $F2 as the FM unit does (all 7 tries read back; NZ = no unit): what is written to it is read back. The console's own
 ; ports answer there too unless its I/O chip is off for the moment ($3E bit 2; the other bits as a game that
 ; set them itself would: cartridge and RAM on, the rest off).
 FmDetect:
