@@ -126,9 +126,20 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
   asks SET DEFAULTS? (GV, PS, MW). All are 512 KB or more: room for in-ROM maps.
 - With every option off a patched game should look and play as released (user, 2026-12-14).
 - Next, in this order:
-  1. PS Plus start-screen PSG / FM (FM: our own patcher ships with the .bps; US ROM plus optionally the
-     Japanese one), maybe a sound test; PS "add item" (ROM and PC). Ask before building: the patcher's form
-     (HTML page, launcher step or both; it changes the release) and what "add item" offers and where.
+  1. PS Plus PSG / FM (user's plan, 2026-12-15; he allows commit / PR / merge for it): our Plus is built WITH
+     FM when the launcher finds the US Rev A ROM and a ROM carrying the Japanese sound bank (Japan, Japan Rev 1,
+     SEGA AGES En / Ja, Korea; identify the bank by CRC32, `CFACAEB8`), and rebuilt when such a ROM appears later.
+     Also a small Python GUI (tkinter, stdlib only) outside the launcher: US ROM + optional Japanese ROM -> Plus
+     .sms (applies the .bps with `Tools/apply_patch.py`); launcher (C) and tool give byte-identical ROMs. The
+     .bps holds none of SEGA's data. SOUND = PSG (default) / FM in the start screen OPTIONS and also in the
+     in-game OPTIONS (switch like the PC build's: mute, init the other driver, re-issue the last song; global
+     setting, not per save; PSG when there is no FM unit). Needs an engine change first (the runner attaches an
+     FM unit only for its own SOUND CHIP mode; it must also follow the ROM's own `$F2` writes): engine branch + PR,
+     then the submodule here. FM level vs PSG is a guess: the user listens.
+  2. SOUND TEST page in the start screen OPTIONS (song `$81-$94`, effect `$A0-$D4`, both chips), with or just
+     after 1.
+  3. PS "add item": an ADD ITEM row in the in-game OPTIONS (free slot check, list of all 64 items, one per press;
+     ask whether to hide quest items); in the PC build the F1 overlay, not the launcher.
   - PS item stacking: the user is undecided; do not build it without a yes.
   - MW AUTO BATTLE: only if enemy weaknesses make it possible to pick the right character.
 - Later: in-ROM maps (MW, PS).
