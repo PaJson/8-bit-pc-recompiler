@@ -11,7 +11,7 @@
 ; the title's settings, a save keeps its own (one without any, such as an original save, takes the
 ; title's). With PLUS, the pause box's OPTIONS opens the same pages. Four pages: MULTIPLIERS (MONEY,
 ; DAMAGE OUT / IN), TRAVEL (WALK SPEED, TELEPORT), HELPERS (INFINITE LIFE / MAGIC, NO KNOCKBACK, FREE SHOPS,
-; KEEP MONEY ON DEATH), EXTRAS (SWORD WIDTH, CRYSTAL RETURN, SET DEFAULTS).
+; KEEP MONEY ON DEATH), EXTRAS (SWORD WIDTH, CRYSTAL RETURN, AUTO TORCH, RUST FREE, SET DEFAULTS).
 ; TELEPORT (VISITED or ALL, on the overworld): the pause box lists the towns and the labyrinths'
 ; entrances; the chosen one is entered as through a house's exit.
 ;
@@ -74,7 +74,10 @@
 .DEFINE OptDmgOut   $C0FA        ; ... DamageMul
 .DEFINE OptDmgIn    $C0FB
 .DEFINE OptFlags    $C0FC        ; FL_*, bits 6-7 = TELEPORT
-.DEFINE SwordWidth  $C0FD        ; 0 off, 1 = 4 px, 2 = 8 px
+.DEFINE SwordWidth  $C0FD        ; bits 0-1: 0 off, 1 = 4 px, 2 = 8 px; bit 4 AUTO TORCH, bit 5 RUST FREE
+.DEFINE SW_MASK     $03
+.DEFINE SW_TORCH    $10
+.DEFINE SW_RUST     $20
 .DEFINE WalkSpeed   $C0FE        ; 0 = X1 (the game's), 1 = X2, 2 = X4
 .DEFINE GamePlus    $C0FF
 .DEFINE SETTINGS    7
@@ -820,7 +823,7 @@ ExtY:
     ld d,12
 Ext:
     ld a,(SwordWidth)
-    or a
+    and SW_MASK
     jr z,@out
     push hl
     push iy
@@ -836,6 +839,7 @@ Ext:
     cp 2
     jr nc,@no
     ld a,(SwordWidth)
+    and SW_MASK
     add a,a
     add a,a
     pop hl
@@ -891,6 +895,31 @@ Hook_Tick:
     jr z,+
     ld a,($C0DA)
     ld ($C318),a
++:  ld a,(SwordWidth)
+    and SW_RUST
+    jr z,+
+    xor a
+    ld ($C0BF),a                 ; RUST FREE: the armor never stays rusty
++:  ld a,(SwordWidth)
+    and SW_TORCH
+    jr z,+
+    ld a,($C072)                 ; a dark room ...
+    or a
+    jr z,+
+    ld a,($C0AD)                 ; ... not lit yet ...
+    or a
+    jr nz,+
+    ld a,($C0E3)                 ; ... with the torch in the pack ...
+    or a
+    jr z,+
+    ld a,($C300)
+    cp 2
+    jr nz,+                      ; ... and the hero walking: the torch item's own routine
+    ld a,($FFFF)
+    push af
+    call $2FD2
+    pop af
+    ld ($FFFF),a
 +:  ld a,(CrystalWait)
     or a
     jr z,@done
@@ -2189,7 +2218,7 @@ PlaceNames:
 ; ---- the title picture's tag -----------------------------------------------------------------
 ; "(C) PLUS 2026" in the letters of "(C) SEGA 1991": 8 tiles in color 8 (yellow once the picture has its
 ; colors) on color 0, and row 23 of the shadow (screen row 23, under "(C) SEGA 1991"), columns 21-30.
-; Pixel row 0 is empty, so the two lines do not touch.
+; The (C) is the game's own glyph (8 rows, touching the line above); the letters and digits leave pixel row 0 empty.
 TagDraw:
     di
     ld a,<(TagTile*32+$2000)     ; VRAM write at tile 256 + TagTile
@@ -2224,7 +2253,7 @@ TagRow:                          ; (C) P L U S _ 2 0 2 6
     .db TagTile,1, TagTile+1,1, TagTile+2,1, TagTile+3,1, TagTile+4,1, 0,0
     .db TagTile+5,1, TagTile+6,1, TagTile+5,1, TagTile+7,1
 TagGlyphs:
-    .db $00,$7C,$C6,$BA,$A2,$BA,$C6,$7C   ; (C)
+    .db $7C,$C6,$BA,$A2,$A2,$BA,$C6,$7C   ; (C): the game's own, all 8 rows (tile $F2)
     .db $00,$FC,$66,$66,$7C,$60,$60,$F0   ; P
     .db $00,$F0,$60,$60,$60,$62,$66,$FE   ; L
     .db $00,$EE,$44,$C6,$C6,$C6,$C6,$7C   ; U
@@ -2572,6 +2601,10 @@ RowGet:                          ; -> A = the value of record IX
     rlca
     rlca
     jr @out
++:  cp SW_MASK
+    jr nz,+
+    and (hl)                     ; SWORD WIDTH: the two low bits
+    jr @out
 +:
     and (hl)
     jr z,@out
@@ -2596,6 +2629,12 @@ RowSet:                          ; A = the new value of record IX
     jr nz,@flag
     ld (hl),d
     jr @out
+@low:                            ; SWORD WIDTH: the value into the low two bits
+    ld a,(hl)
+    and $FC
+    or d
+    ld (hl),a
+    jr @out
 @two:                            ; TELEPORT: the value into the top two bits
     ld a,d
     rrca
@@ -2609,6 +2648,8 @@ RowSet:                          ; A = the new value of record IX
 @flag:
     cp TP_MASK
     jr z,@two
+    cp SW_MASK
+    jr z,@low
     ld e,a
     ld a,d
     or a
@@ -2786,8 +2827,8 @@ Page2:      PAGE_HEAD StrTravel, 6, 2
             .dw RowWalk, RowTp
 Page3:      PAGE_HEAD StrHelpers, 7, 5
             .dw RowLife, RowMagic, RowKnock, RowFree, RowKeep
-Page4:      PAGE_HEAD StrExtras, 6, 3
-            .dw RowSword, RowCrystal, RowDefaults     ; SET DEFAULTS: the last row of the last page
+Page4:      PAGE_HEAD StrExtras, 6, 5
+            .dw RowSword, RowCrystal, RowTorch, RowRust, RowDefaults     ; SET DEFAULTS: the last row of the last page
 
 ; label, byte, flag bit (0 = the byte is the value), values, their names
 .MACRO ROW ARGS LABEL, ADDR, MASK, COUNT, NAMES
@@ -2807,8 +2848,10 @@ RowKnock:    ROW StrKnock,    OptFlags,   FL_KNOCK,   2,  OnOffNames
 RowFree:     ROW StrFree,     OptFlags,   FL_FREE,    2,  OnOffNames
 RowKeep:     ROW StrKeep,     OptFlags,   FL_KEEP,    2,  OnOffNames
 RowDefaults: ROW StrDefaults, 0,          0,          0,  0
-RowSword:    ROW StrSword,    SwordWidth, 0,          3,  SwordNames
+RowSword:    ROW StrSword,    SwordWidth, SW_MASK,    3,  SwordNames
 RowCrystal:  ROW StrCrystal,  OptFlags,   FL_CRYSTAL, 2,  OnOffNames
+RowTorch:    ROW StrTorch,    SwordWidth, SW_TORCH,   2,  OnOffNames
+RowRust:     ROW StrRust,     SwordWidth, SW_RUST,    2,  OnOffNames
 
 GameNames:   .dw StrNormal, StrPlus
 MultNames11: .dw StrX1, StrX2, StrX4, StrX6, StrX8, StrX10, StrX25, StrX50, StrX100, StrX0, StrHalf
@@ -2846,6 +2889,8 @@ StrKeep:    TEXT "KEEP MONEY ON DEATH"
 StrDefaults: TEXT "SET DEFAULTS"
 StrSword:   TEXT "SWORD WIDTH"
 StrCrystal: TEXT "CRYSTAL RETURN"
+StrTorch:   TEXT "AUTO TORCH"
+StrRust:    TEXT "RUST FREE"
 StrNormal:  TEXT "NORMAL"
 StrPlus:    TEXT "PLUS"
 StrOff:     TEXT "OFF"

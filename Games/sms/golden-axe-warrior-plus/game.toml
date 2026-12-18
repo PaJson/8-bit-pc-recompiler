@@ -3,7 +3,7 @@
 # Copied from Games/sms/golden-axe-warrior (same code addresses and hooks: the patch only changes the pause
 # screen; keep the two files' hooks and tables the same).
 
-# ROM CRC32 2C9B58AC (the patched ROM; written by Tools/sms/gaw_build_patch.py)
+# ROM CRC32 1C7D2175 (the patched ROM; written by Tools/sms/gaw_build_patch.py)
 
 [game]
 output_prefix = "goldenaxewarrior_plus"
