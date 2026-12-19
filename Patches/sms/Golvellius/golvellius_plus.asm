@@ -31,24 +31,25 @@
 ;   no Pause menu, no AUTO save, no question at Game Over, every option off; CONTINUE asks PASSWORD / SAVE only
 ;   when a slot is used. PLUS = OptB3 bit 1. A new game takes the title's settings; a slot keeps its own (one with
 ;   none takes the title's). "(C) PLUS 2026" is added beside "(C) COMPILE 1988".
-; Step 6: OPTIONS (title -> OPTIONS, and the Pause menu's OPTIONS): the four pages all our games
+; Step 6: OPTIONS (title -> OPTIONS, and the Pause menu's OPTIONS): the pages all our games
 ;   share (Docs/notes/options-spec.md), a PAGE row (left / right turns the page), '*' marks the original
 ;   game's values. Every save slot keeps its own settings; title -> OPTIONS sets what a new game starts
 ;   with (battery RAM, loaded at power-on, so the intro demo uses it too). Every default = the original.
-;     MULTIPLIERS  MONEY (gold dropped by enemies), DAMAGE OUT (sword), DAMAGE IN (healing unchanged);
-;                  X0.5 money carries the half to the next drop, half damage is rounded up.
+;     MULTIPLIERS  MONEY (gold dropped by enemies), DAMAGE OUT (sword), DAMAGE IN (healing unchanged),
+;                  DINA'S PAYOUT (150 or 2600 gold); X0.5 money carries the half to the next drop, half
+;                  damage is rounded up.
 ;     TRAVEL       WALK SPEED X1 / X2 / X4 = the hero's 1-pixel overworld step runs 1 / 2 / 4 times per
-;                  frame, with every check of the game.
-;     HELPERS      INFINITE LIFE (no touch takes power), FREE SHOPS (shops, Randar and Enny take no
-;                  gold), KEEP MONEY ON DEATH (a continue does not halve the gold).
-;     EXTRAS       TEXT FIXES (the 5 typos of the English ROM: PASSWARD, 3 x GOLD for FIND, DESGINED in
+;                  frame, with every check of the game; CAVE DOWN SPEED (X2: down in top-down caves).
+;     HELPERS      SWORD REACH (hit area 4 / 8 pixels wider on every side), EASY CAVE ENTRY (in line with
+;                  the entrance on one axis: HALF; up to 8 px off on both: QUARTER).
+;     CHEATS       INFINITE LIFE (no touch takes power), NO KNOCKBACK, FREE SHOPS (shops, Randar and Enny
+;                  take no gold), KEEP MONEY ON DEATH (a continue does not halve the gold).
+;     FIXES        TEXT FIXES (the 5 typos of the English ROM: PASSWARD, 3 x GOLD for FIND, DESGINED in
 ;                  the credits), MAP FIXES (the SMS Power bug fix: screen C5's own room, screen H4's cave
 ;                  graphic), SWORD HIT FIX (every swing can hit: an enemy's hit cooldown counts down only
 ;                  while the sword touches it, so what a swing leaves of it used to swallow the next
-;                  swing's hit; now the first contact of each new swing starts at 0), SWORD REACH (hit
-;                  area 4 / 8 pixels wider on every side), EASY CAVE ENTRY (in line with the entrance on
-;                  one axis: HALF; up to 8 px off on both: QUARTER), CAVE DOWN SPEED (X2: down in
-;                  top-down caves), DINA'S PAYOUT (150 or 2600 gold).
+;                  swing's hit; now the first contact of each new swing starts at 0).
+;     OTHER        SET DEFAULTS (always the last row).
 ; The Pause menu: PAUSE on the overworld opens STATS (the game's status screen; button 1 / 2 = back),
 ;   SAVE, MAP, OPTIONS; button 2 on the menu or PAUSE anywhere in it goes back to the game.
 ; The map: the Pause menu's MAP = a 13 x 14 grid of the screens seen in this game
@@ -169,7 +170,7 @@ MAP ":" = $BB                    ; our own tile (GlyphUp ColonBits): see ColonTi
 .DEFINE OptKeepRam  $C0D7        ; KEEP MONEY ON DEATH as a byte (the two bank-0 patches test it)
 .DEFINE OPT_BYTES   4
 .DEFINE OPT_COUNT   17
-.DEFINE OPT_PAGES   4
+.DEFINE OPT_PAGES   6
 .DEFINE OptLoaded   $C0F5        ; 1 = OptVals came from the battery RAM (or the defaults) since power-on
 .DEFINE ReachBox    $C0DC        ; 8: SWORD REACH: the box last widened, per sword object ($C120, $C140)
 .DEFINE SwingNo     $C0E4        ; SWORD HIT FIX: counts the swings (1..255)
@@ -203,7 +204,7 @@ MAP ":" = $BB                    ; our own tile (GlyphUp ColonBits): see ColonTi
 ; the Pause hint ("1 SAVE", "2 MAP" placed to the pixel)
 .DEFINE CentreCol   $CBEC        ; NtCentre: the column the last centred text started at (SubDraw's cursors)
 .DEFINE OptCur      $CBED        ; OPTIONS page: the cursor's position on the page (OPT_PAGEPOS = the PAGE row)
-.DEFINE OptPage     $CBEE        ; OPTIONS page: 0-3
+.DEFINE OptPage     $CBEE        ; OPTIONS page: 0-5
 .DEFINE CaveLastX   $CBEF        ; EASY CAVE ENTRY: the hero's position at the previous step
 .DEFINE CaveLastY   $CBF0
 .DEFINE OPT_PAGEPOS 9            ; the PAGE row (screen row 20)
@@ -3840,7 +3841,7 @@ OptTable:                                          ; page 1: multipliers
     OPTION 1, 6, $01,  2, ValOnOff,  LblLife       ; 4
     OPTION 1, 7, $01,  2, ValOnOff,  LblShops      ; 5
     OPTION 2, 0, $01,  2, ValOnOff,  LblKeep       ; 6
-                                                   ; page 4: extras
+                                                   ; (the pages are the lists below)
     OPTION 0, 6, $01,  2, ValOnOff,  LblText       ; 7
     OPTION 0, 7, $01,  2, ValOnOff,  LblMap        ; 8
     OPTION 2, 1, $01,  2, ValOnOff,  LblSword      ; 9
@@ -3852,13 +3853,15 @@ OptTable:                                          ; page 1: multipliers
     OPTION 3, 0, $01,  2, ValOnOff,  LblKnock      ; 14
     OPTION 3, 1, $01,  2, ValGame,   LblGame       ; 15: OPT_GAME
     OPTION 3, 2, $01,  1, ValGame,   LblDefaults   ; 16: OPT_DEFAULTS
-OptPages:    .DW OptPage0, OptPage1, OptPage2, OptPage3    ; the options on each page, $FF = end
+OptPages:    .DW OptPage0, OptPage1, OptPage2, OptPage3, OptPage4, OptPage5   ; the options on each page, $FF = end
 OptPage0T:   .DB OPT_GAME                                  ; the title's first page: GAME, then as below
-OptPage0:    .DB 0, 1, 2, $FF
-OptPage1:    .DB 3, $FF
-OptPage2:    .DB 4, 14, 5, 6, $FF
-OptPage3:    .DB 7, 8, 9, 10, 11, 12, 13, OPT_DEFAULTS, $FF
-OptTitles:   .DW TtlMult, TtlTravel, TtlHelp, TtlExtras   ; 11 characters each
+OptPage0:    .DB 0, 1, 2, 13, $FF                          ; MULTIPLIERS: MONEY, DAMAGE OUT / IN, DINA'S PAYOUT
+OptPage1:    .DB 3, 12, $FF                                ; TRAVEL: WALK SPEED, CAVE DOWN SPEED
+OptPage2:    .DB 10, 11, $FF                               ; HELPERS: SWORD REACH, EASY CAVE ENTRY
+OptPage3:    .DB 4, 14, 5, 6, $FF                          ; CHEATS: INFINITE LIFE, NO KNOCKBACK, FREE SHOPS, KEEP MONEY ON DEATH
+OptPage4:    .DB 7, 8, 9, $FF                              ; FIXES: TEXT FIXES, MAP FIXES, SWORD HIT FIX
+OptPage5:    .DB OPT_DEFAULTS, $FF                         ; OTHER
+OptTitles:   .DW TtlMult, TtlTravel, TtlHelp, TtlCheats, TtlFixes, TtlOther   ; 11 characters each
 
 OptDesc:                         ; A = option -> HL = its OptTable entry (BC, DE kept)
     push de
@@ -4044,7 +4047,7 @@ OptSave:                         ; the settings -> battery RAM (with our header 
 
 ; the page: the page's title on row 0, page option n on row 2 + 2n (label column 3, value column 23, arrow column 1, '*' at
 ; column 31 when the value is the original game's), the PAGE row (< PAGE >) on row 20, help on row 22, the '*'
-; legend and "n OF 4" on row 23. Up / down = row, left = previous value, right / button 1 = next value (on the PAGE row: the
+; legend and "n OF 6" on row 23. Up / down = row, left = previous value, right / button 1 = next value (on the PAGE row: the
 ; next page; left: the one before), button 2 = back. From the title the settings shown are the ones a new
 ; game starts with and they are saved on the way out; on the Pause screen they are this game's, which its
 ; next save (or AUTO) keeps.
@@ -4146,12 +4149,18 @@ OptLoop:                         ; the keys; returns on button 2 (NtTileOfs <> 0
     ld a,(OptPage)               ; the PAGE row: left = the page before, else the next one
     bit 2,b
     jr z,@fwd
+    or a
+    jr nz,@back
+    ld a,OPT_PAGES
+@back:
     dec a
     jr @turned
 @fwd:
     inc a
+    cp OPT_PAGES
+    jr c,@turned
+    xor a
 @turned:
-    and OPT_PAGES-1
     ld (OptPage),a
     call OptDrawPage
     jp @loop
@@ -4398,7 +4407,7 @@ OptDrawPage:                     ; the title, rows 2-20: this page's options, th
     ld (NtAttr),a
     ld hl,StrPage
     call NtPrint
-    ld bc,25+256*23              ; "n OF 4": the page's footer, on the legend's row
+    ld bc,25+256*23              ; "n OF 6": the page's footer, on the legend's row
     call NtAt
     ld a,(OptPage)
     inc a
@@ -4492,7 +4501,7 @@ OptDrawRow:                      ; A = position on the page: its option's label,
 
 StrPage:     .ASC " PAGE "
              .DB $61,0                   ; the right arrow (the cursor's glyph)
-StrOf:       .ASC " OF 4"
+StrOf:       .ASC " OF 6"
              .DB 0
 TtlMult:     .ASC "MULTIPLIERS"
              .DB 0
@@ -4500,7 +4509,11 @@ TtlTravel:   .ASC "TRAVEL     "
              .DB 0
 TtlHelp:     .ASC "HELPERS    "
              .DB 0
-TtlExtras:   .ASC "EXTRAS     "
+TtlCheats:   .ASC "CHEATS     "
+             .DB 0
+TtlFixes:    .ASC "FIXES      "
+             .DB 0
+TtlOther:    .ASC "OTHER      "
              .DB 0
 LblMoney:    .ASC "MONEY"
              .DB 0
