@@ -38,15 +38,15 @@ jobs:
       - uses: msys2/setup-msys2@v2
         id: msys2
         with:
-          msystem: MINGW64
+          msystem: UCRT64
           release: false
           update: true
           install: >-
-            mingw-w64-x86_64-gcc
-            mingw-w64-x86_64-cmake
-            mingw-w64-x86_64-ninja
-            mingw-w64-x86_64-SDL2
-            mingw-w64-x86_64-mesa
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-SDL2
+            mingw-w64-ucrt-x86_64-mesa
 
       - uses: actions/setup-python@v7
         with:
@@ -84,9 +84,9 @@ jobs:
           SMS_SELFTEST_SKIP_GPU: "1"
         run: |
           mkdir -p build_selftest
-          ls /mingw64/bin | grep -i -E "^(opengl32|libgallium|libglapi)" || true
+          ls /ucrt64/bin | grep -i -E "^(opengl32|libgallium|libglapi)" || true
           for f in opengl32.dll libgallium_wgl.dll libglapi.dll; do
-            if [ -f /mingw64/bin/$f ]; then cp -f /mingw64/bin/$f build_selftest/; fi
+            if [ -f /ucrt64/bin/$f ]; then cp -f /ucrt64/bin/$f build_selftest/; fi
           done
           sh tests/run_selftests.sh build_selftest
 

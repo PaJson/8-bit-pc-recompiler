@@ -95,14 +95,14 @@ FLIPS; output byte-identical.
 
 ## Setting up a new PC / fresh clone
 
-1. MSYS2 in `C:\msys64` with `mingw-w64-x86_64-gcc cmake ninja SDL2`; Python 3 for `Tools/`; `gh` for
+1. MSYS2 in `C:\msys64` with `mingw-w64-ucrt-x86_64-gcc cmake ninja SDL2`; Python 3 for `Tools/`; `gh` for
    GitHub.
 2. `git config --global core.longpaths true` (a wla-dx test file has a 140-character name).
 3. `git clone --recursive https://github.com/PaJson/8-bit-pc-recompiler.git` (or `git submodule update
    --init --recursive` after a plain clone).
 4. Recompiler: in `Recomp/smsggrecomp/recompiler`: `cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
-   -DCMAKE_C_COMPILER=C:/msys64/mingw64/bin/gcc.exe -DCMAKE_MAKE_PROGRAM=C:/msys64/mingw64/bin/ninja.exe`,
-   then `cmake --build build` (PATH with `C:\msys64\mingw64\bin` first).
+   -DCMAKE_C_COMPILER=C:/msys64/ucrt64/bin/gcc.exe -DCMAKE_MAKE_PROGRAM=C:/msys64/ucrt64/bin/ninja.exe`,
+   then `cmake --build build` (PATH with `C:\msys64\ucrt64\bin` first).
 5. ROMs into `ROMs/sms/` (matched by CRC32), then `Games/sms/<slug>/build.ps1` or `Launcher.cmd`.
 
 ### Moving the development setup to another PC

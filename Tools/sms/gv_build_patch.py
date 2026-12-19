@@ -17,7 +17,7 @@ patched ROM (header + checksum by .SMSHEADER). Then:
     Patches/sms/Golvellius/dist/ (COMMITTED: the release ships them; built on GitHub without a ROM)
   - keeps "# ROM CRC32 XXXXXXXX" in Games/sms/golvellius-plus/game.toml up to date (make_release.py)
 WLA-DX is the git submodule External/wla-dx (the user's fork); it is built on first use into
-External/build/wla-dx with the MSYS2 tool chain (C:/msys64/mingw64).
+External/build/wla-dx with the MSYS2 tool chain (C:/msys64/ucrt64).
 """
 import sys, os, re, shutil, subprocess, zlib
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -34,7 +34,7 @@ CRC_ORIG = 0xA51376FE
 SIZE = 0x80000
 WLA_SRC = os.path.join(ROOT, 'External', 'wla-dx')
 WLA_BUILD = os.path.join(ROOT, 'External', 'build', 'wla-dx')
-MSYS = r'C:\msys64\mingw64\bin'
+MSYS = r'C:\msys64\ucrt64\bin'
 REL_DIR = 'Golvellius Plus'
 README = """GOLVELLIUS PLUS
 ===============

@@ -115,8 +115,8 @@ the rules, decisions and pitfalls.
   CMakeLists), `optimization` (O1 for both Golvellius), `rom_name`, the patch recipe from the BPS footers of
   the SHIPPED patch files; plus the family's data files (`ps_item_names.txt`).
 - `Engine/SmsRecomp.exe`; `Engine/Compiler/` = **complete MSYS2 packages** (user decision, no trimmed copy):
-  `Tools/make_toolchain.py` copies the pacman dependency closure of `mingw-w64-x86_64-gcc` + `-SDL2` (21
-  packages) to `Engine/Compiler/mingw64/` (the folder MUST be named `mingw64`: gcc finds headers via its
+  `Tools/make_toolchain.py` copies the pacman dependency closure of `mingw-w64-ucrt-x86_64-gcc` + `-SDL2` (21
+  packages) to `Engine/Compiler/ucrt64/` (the folder MUST be named `ucrt64`: gcc finds headers via its
   sysroot) + `SOURCES.txt` (versions, where the sources are); self test builds an SDL2 probe with PATH =
   Windows only. The release stops if the runtime's license files are missing.
 - `Engine/sms/`: `build.txt` (recompiler, cflags = `-DNDEBUG` + the runner's definitions, libs), `include/`
@@ -149,9 +149,9 @@ Japan ROM (CRC32 `6605D36A`), not Japan Rev 1.
   CHANGELOG section with wrapped lines joined: GitHub shows every line break, + the "unzip, put your ROMs
   ..." line); fails without the section. The zip is uploaded as `8-bit-PC-Recompiler-v<version>.zip`
   (GitHub turns spaces into dots) with the label `8-bit PC Recompiler v<version>.zip` (`"file#label"`).
-- Both use `msys2/setup-msys2` (MINGW64, with `release: false` for Check), checkout with submodules, Python
-  3.12, actions at v7. Open: setup-msys2 warns "MINGW64 is deprecated, migrate to UCRT64" (dev PC,
-  workflows, bundled compiler; planned).
+- Both use `msys2/setup-msys2` (UCRT64, with `release: false` for Check), checkout with submodules, Python
+  3.12, actions at v7. MSYS2 deprecated MINGW64 (2026) and dropped mesa / SDL2 from it, so
+  everything uses UCRT64 (`mingw-w64-ucrt-x86_64-*`, `C:\msys64\ucrt64`).
 
 ## Release flow
 

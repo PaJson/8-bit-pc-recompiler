@@ -30,7 +30,7 @@ target_sources(%(proj)s PRIVATE ../../../Common/%(plat)s/PhantasyStar/ps_automap
 BUILD = r'''# Regenerate C from the ROM, build the runner. Usage: ./build.ps1 [-Jobs 4]
 param([int]$Jobs=4)
 $ErrorActionPreference='Stop'
-$env:PATH="C:\msys64\mingw64\bin;$env:PATH"
+$env:PATH="C:\msys64\ucrt64\bin;$env:PATH"
 Set-Location $PSScriptRoot
 $fw = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..\Recomp\%(engine)s')).Path
 $rom = (Resolve-Path (Join-Path $PSScriptRoot '%(rompath)s')).Path

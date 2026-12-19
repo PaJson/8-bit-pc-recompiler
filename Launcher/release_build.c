@@ -5,7 +5,7 @@
  * build scripts. It ships, per platform, a build kit (Tools/make_release.py):
  *
  *   Engine\<recompiler>.exe               e.g. SmsRecomp.exe: ROM + game.toml -> generated\*.c
- *   Engine\Compiler\mingw64\              whole MSYS2 gcc packages (Tools/make_toolchain.py)
+ *   Engine\Compiler\ucrt64\              whole MSYS2 gcc packages (Tools/make_toolchain.py)
  *   Engine\<platform>\build.txt           how to build: `recompiler`, `cflags`, `libs` (see below)
  *   Engine\<platform>\include\            the headers the generated C includes
  *   Engine\<platform>\lib\                libsmsgg_runner.a, libhooks_<Family>.a, app_icon.o
@@ -20,7 +20,7 @@
  *   2 compile <prefix>_full.c, _dispatch.c, _layout.c at the same time -> build\obj\
  *   3 link -> build\<exe> (SDL linked in: no DLL beside it)
  *   4 done
- * The compiler runs with Engine\Compiler\mingw64\bin first in PATH (its DLLs live there).
+ * The compiler runs with Engine\Compiler\ucrt64\bin first in PATH (its DLLs live there).
  * Exit code 0 = the program exists.
  */
 #define WIN32_LEAN_AND_MEAN
@@ -117,7 +117,7 @@ int release_build(const char *root, const char *gdir, const char *rom)
         || !kv(buildtxt, "libs", libs, sizeof libs)) { say("missing or incomplete %s\n", buildtxt); return 1; }
 
     char gcc[MAX_PATH], binpath[MAX_PATH], inc[MAX_PATH], lib[MAX_PATH], recomp_exe[MAX_PATH];
-    snprintf(binpath, sizeof binpath, "%s\\Compiler\\mingw64\\bin", engine);
+    snprintf(binpath, sizeof binpath, "%s\\Compiler\\ucrt64\\bin", engine);
     snprintf(gcc, sizeof gcc, "%s\\gcc.exe", binpath);
     snprintf(inc, sizeof inc, "%s\\%s\\include", engine, plat);
     snprintf(lib, sizeof lib, "%s\\%s\\lib", engine, plat);
