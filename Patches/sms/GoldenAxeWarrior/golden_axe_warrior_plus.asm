@@ -9,9 +9,9 @@
 ; Title: "(C) PLUS 2026" below "(C) SEGA 1991"; the NEW GAME / LOAD DATA box gets OPTIONS: GAME
 ; (NORMAL = the game as released, PLUS), WALK SPEED (X1, X2, X4) and SET DEFAULTS. A new game takes
 ; the title's settings, a save keeps its own (one without any, such as an original save, takes the
-; title's). With PLUS, the pause box's OPTIONS opens the same pages. Four pages: MULTIPLIERS (MONEY,
-; DAMAGE OUT / IN), TRAVEL (WALK SPEED, TELEPORT), HELPERS (INFINITE LIFE / MAGIC, NO KNOCKBACK, FREE SHOPS,
-; KEEP MONEY ON DEATH), EXTRAS (SWORD WIDTH, CRYSTAL RETURN, AUTO TORCH, RUST FREE, SET DEFAULTS).
+; title's). With PLUS, the pause box's OPTIONS opens the same pages. Five pages (options-spec.md): MULTIPLIERS (MONEY,
+; DAMAGE OUT / IN), TRAVEL (WALK SPEED, TELEPORT), HELPERS (AUTO TORCH, SWORD WIDTH, CRYSTAL RETURN), CHEATS (INFINITE
+; LIFE / MAGIC, NO KNOCKBACK, FREE SHOPS, KEEP MONEY ON DEATH, RUST FREE), OTHER (SET DEFAULTS).
 ; TELEPORT (VISITED or ALL, on the overworld): the pause box lists the towns and the labyrinths'
 ; entrances; the chosen one is entered as through a house's exit.
 ;
@@ -2709,7 +2709,7 @@ OptDraw:                         ; the whole page C with the cursor on row B
     ex de,hl
     pop hl
     call PutText
-    ; the footer: n OF 4
+    ; the footer: n OF 5
     ld a,c
     add a,$F1
     ld (Shadow+(WIN_T+20)*64+13*2),a
@@ -2813,22 +2813,24 @@ DrawRow:                         ; IX = its record, B = the row: the label and t
     ret
 
 ; ---- the pages ----
-.DEFINE PAGES       4
+.DEFINE PAGES       5
 .MACRO PAGE_HEAD ARGS TEXT, LEN, COUNT
     .dw TEXT
     .db (32-LEN)/2, COUNT
 .ENDM
-PageList:   .dw Page1, Page2, Page3, Page4
+PageList:   .dw Page1, Page2, Page3, Page4, Page5
 Page1T:     PAGE_HEAD StrMultipliers, 11, 4
             .dw RowGame, RowMoney, RowDmgOut, RowDmgIn
 Page1:      PAGE_HEAD StrMultipliers, 11, 3
             .dw RowMoney, RowDmgOut, RowDmgIn
 Page2:      PAGE_HEAD StrTravel, 6, 2
             .dw RowWalk, RowTp
-Page3:      PAGE_HEAD StrHelpers, 7, 5
-            .dw RowLife, RowMagic, RowKnock, RowFree, RowKeep
-Page4:      PAGE_HEAD StrExtras, 6, 5
-            .dw RowSword, RowCrystal, RowTorch, RowRust, RowDefaults     ; SET DEFAULTS: the last row of the last page
+Page3:      PAGE_HEAD StrHelpers, 7, 3
+            .dw RowTorch, RowSword, RowCrystal
+Page4:      PAGE_HEAD StrCheats, 6, 6
+            .dw RowLife, RowMagic, RowKnock, RowFree, RowKeep, RowRust
+Page5:      PAGE_HEAD StrOther, 5, 1
+            .dw RowDefaults                                              ; SET DEFAULTS: the last row of the last page
 
 ; label, byte, flag bit (0 = the byte is the value), values, their names
 .MACRO ROW ARGS LABEL, ADDR, MASK, COUNT, NAMES
@@ -2873,9 +2875,10 @@ StrLoadData: TEXT "LOAD DATA"
 StrMultipliers: TEXT "MULTIPLIERS"
 StrTravel:  TEXT "TRAVEL"
 StrHelpers: TEXT "HELPERS"
-StrExtras:  TEXT "EXTRAS"
+StrCheats:  TEXT "CHEATS"
+StrOther:   TEXT "OTHER"
 StrPage:    TEXT "- PAGE -"
-StrOf:      TEXT " OF 4"
+StrOf:      TEXT " OF 5"
 StrGame:    TEXT "GAME"
 StrMoney:   TEXT "MONEY"
 StrDmgOut:  TEXT "DAMAGE OUT"
