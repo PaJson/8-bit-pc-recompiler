@@ -23,8 +23,8 @@ setting PLUS on the start screen before loading it.
 ## The OPTIONS window
 
 With GAME = PLUS the player menu (button 2 on a map or in a dungeon) has a sixth entry, OPTIONS. OPTIONS opens
-a window in the middle of the screen with five pages, the first four the same in all our games
-(`Docs/notes/options-spec.md`):
+a window in the middle of the screen with six pages (seven on the start screen, which adds SOUND TEST), the page scheme
+the same in all our games (`Docs/notes/options-spec.md`):
 
 | Page | Option | Values (first = original) | What it does |
 | --- | --- | --- | --- |
@@ -35,24 +35,27 @@ a window in the middle of the screen with five pages, the first four the same in
 | 1 | DAMAGE IN | the same | damage the party takes (X0: none) |
 | 2 TRAVEL | WALK SPEED | X1, X2, X4 | faster walking on the planets and in towns (vehicles X2 at most) |
 | 2 | BATTLES | NORMAL, DOUBLE, NONE, HALF | how often random battles start (planets and dungeons) |
-| 2 | RUN AWAY | NORMAL, ALWAYS | ALWAYS: RUN always gets away, except from the five bosses the game never lets you flee |
 | 2 | TELEPORT | OFF, VISITED, ALL | a FLY entry in the player menu that takes you to a town, cave or dungeon (below) |
-| 3 HELPERS | INFINITE LIFE | NO, YES | the party loses no HP: battles, lava, gas, chest traps; nobody is petrified |
-| 3 | INFINITE MAGIC | NO, YES | spells cost no MP (a spell still needs enough MP to be cast) |
-| 3 | FREE SHOPS | NO, YES | shops, healers and other fees take no meseta |
-| 4 EXTRAS | AUTO BATTLE | NO, YES | PAUSE in a battle: the party attacks by itself (below) |
-| 4 | DIAGONAL WALKING | NO, YES | two directions held walk a staircase of whole cells (original: up / down first) |
-| 4 | HOVERCRAFT ON LAND | NO, YES | the Hovercraft also drives on land; board it anywhere (get out to enter a town) |
-| 4 | AUTO UNLOCK DOORS | NO, YES | a button facing a locked door opens it with the DUNGNKEY or MIRCLKEY you carry (magic doors: MIRCLKEY) |
-| 4 | BUG FIXES | NO, YES | two soft locks of the original game, below |
-| 5 TEXT | FONT | DEFAULT, PRISTINE, POLARIS | the game's text in Pristine Bold or Polaris |
-| 5 | LETTERS | CAPITALS, SMALL | there with FONT = PRISTINE only; SMALL: capitals and small letters (see below) |
-| 5 | FULL WORDS | NO, YES | item, enemy and command names spelled out, with wider windows (below) |
-| 5 | SET DEFAULTS | | button 2 asks SET DEFAULTS? NO / YES: every option back to the original (GAME stays) |
+| 3 HELPERS | AUTO BATTLE | NO, YES | PAUSE in a battle: the party attacks by itself (below) |
+| 3 | RUN AWAY | NORMAL, ALWAYS | ALWAYS: RUN always gets away, except from the five bosses the game never lets you flee |
+| 3 | DIAGONAL WALKING | NO, YES | two directions held walk a staircase of whole cells (original: up / down first) |
+| 3 | HOVERCRAFT ON LAND | NO, YES | the Hovercraft also drives on land; board it anywhere (get out to enter a town) |
+| 3 | AUTO UNLOCK DOORS | NO, YES | a button facing a locked door opens it with the DUNGNKEY or MIRCLKEY you carry (magic doors: MIRCLKEY) |
+| 4 CHEATS | INFINITE LIFE | NO, YES | the party loses no HP: battles, lava, gas, chest traps; nobody is petrified |
+| 4 | INFINITE MAGIC | NO, YES | spells cost no MP (a spell still needs enough MP to be cast) |
+| 4 | FREE SHOPS | NO, YES | shops, healers and other fees take no meseta |
+| 4 | ADD ITEM | | in game only: a list of all 64 items by kind, button 2 adds one |
+| 5 FIXES | BUG FIXES | NO, YES | two soft locks of the original game, below |
+| 6 SOUND TEST | SONG, EFFECT, STOP, SOUND | | the start screen's window only: button 2 plays |
+| 7 OTHER | FONT | DEFAULT, PRISTINE, POLARIS | the game's text in Pristine Bold or Polaris |
+| 7 | LETTERS | CAPITALS, SMALL | there with FONT = PRISTINE only; SMALL: capitals and small letters (see below) |
+| 7 | FULL WORDS | NO, YES | item, enemy and command names spelled out, with wider windows (below) |
+| 7 | SOUND | PSG, FM | with the Japanese sound driver in the ROM (below) |
+| 7 | SET DEFAULTS | | button 2 asks SET DEFAULTS? NO / YES: every option back to the original (GAME stays) |
 
 INFINITE LIFE and MAGIC keep what the party has: they do not heal or refill.
 
-Up / Down picks a row of the page; the last row is `<PAGE>` (our own arrow tile, `$19F`), and `n OF 5` stands
+Up / Down picks a row of the page; the last row is `<PAGE>` (our own arrow tile, `$19F`), and `n OF 6` stands
 centered under it in the window's bottom frame. Right or button 2 shows the next value (on `<PAGE>`: the next
 page), Left the one before, button 1 closes the window. Right goes up, Left goes down, and the lists wrap round,
 so the original value always sits between the two directions. PAUSE anywhere in the window also asks SET
@@ -192,6 +195,6 @@ FIXES, DIAGONAL WALKING, HOVERCRAFT ON LAND, AUTO UNLOCK DOORS); they stay at th
 
 Bank 44 of the Plus ROM is empty (`$FF`); the patch holds none of SEGA's data. With the Japanese sound driver
 (the 16 KB bank with CRC32 `CFACAEB8` of Phantasy Star Japan, Japan Rev 1, SEGA AGES English or Japanese, or Korea)
-copied into it, the OPTIONS TEXT page has SOUND = PSG / FM. `Tools/sms/ps_fm.py` (the build and a command line),
+copied into it, the OPTIONS OTHER page has SOUND = PSG / FM. `Tools/sms/ps_fm.py` (the build and a command line),
 `Tools/sms/ps_plus_tool.py` (a window) and the launcher do it, and make the same ROM. Details:
 `Docs/notes/phantasy-star-options.md`.
