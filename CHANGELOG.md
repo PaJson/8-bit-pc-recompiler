@@ -16,7 +16,7 @@ carts; the patch files are in `ROMs\sms\Patches\`.
   the game as released; PLUS turns on our features. The title also reads (C) PLUS 2026.
 - The same option pages in every game (a page with nothing on it is left out): MULTIPLIERS (amounts and rates), TRAVEL
   (getting around), HELPERS (they change or automate something), CHEATS (they add or remove something), FIXES (bug
-  fixes), SOUND TEST (Phantasy Star's title screen) and OTHER, whose last row is SET DEFAULTS. Every option starts as the
+  fixes), SOUND TEST (the title screen of Phantasy Star and Miracle Warriors) and OTHER, whose last row is SET DEFAULTS. Every option starts as the
   original game. The F1 menu of the other builds groups its options the same way.
 - With PLUS you can change them while you play, from the menu PAUSE (START on a controller) opens.
 - Every saved game keeps its own settings. Saves from the original game load and take the title screen's.
@@ -66,6 +66,8 @@ For "Miracle Warriors - Seal of the Dark Lord".
   character) and OPTIONS. On the title screen PAUSE opens OPTIONS.
 - Multipliers for experience, guilders, fangs, character points and damage; walk speed; fewer, more or no
   battles; RUN AWAY always; infinite life; free shops and fangs.
+- SOUND TEST (a page of OPTIONS on the title screen): play any of the 8 songs or 31 sound effects with button 2;
+  STOP silences it.
 
 ### Golden Axe Warrior Plus (new)
 

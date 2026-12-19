@@ -79,6 +79,9 @@ left / right there turns the page.
     INFINITE LIFE         enemies take no HP from your party
     FREE SHOPS            buying takes no guilders
     FREE FANGS            paying or exchanging takes no fangs
+  SOUND TEST (the title screen's OPTIONS only)
+    SONG, EFFECT          left / right pick the number (8 songs, 31 sound effects), button 2 plays it
+    STOP                  button 2 silences everything
 """
 
 

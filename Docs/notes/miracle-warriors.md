@@ -187,7 +187,15 @@ reveal and sound).
   in pieces.
 - **OPTIONS pages** (the scheme of `options-spec.md`, `PageTable`): MULTIPLIERS (EXPERIENCE, GUILDERS, FANGS, DAMAGE OUT,
   DAMAGE IN, CHARACTER POINTS, BATTLES; GAME first on the title: 8 rows, so `PAGE_ROW` = 20), TRAVEL (WALK SPEED, TELEPORT), HELPERS
-  (RUN AWAY), CHEATS (INFINITE LIFE, FREE SHOPS, FREE FANGS), OTHER (SET DEFAULTS). No FIXES page yet (no row); AUTO BATTLE is not built.
+  (RUN AWAY), CHEATS (INFINITE LIFE, FREE SHOPS, FREE FANGS), SOUND TEST (title only, below), OTHER (SET DEFAULTS). No FIXES page yet (no row); AUTO BATTLE is not built.
+- **SOUND TEST** (`PageSnd`, raw page 4 of `PAGES` = 6, before OTHER; on the title's OPTIONS only: `OptTurn` skips it when
+  `OptPtr` is not `TitleOpts`, and the footer counts 5 pages in game): rows SONG 01-08 (requests `$81-$88`), EFFECT 01-31
+  (`$89-$A7`) and STOP (`$A8`, stop all). The rows have no setting byte: their option ids `OPT_SONG / OPT_EFFECT / OPT_STOP`
+  (`$FD / $FE / $FC`) send `OptChange` to `SoundRow` and `OptValueA` draws the number; the numbers live in `SndSong / SndEff`
+  (`$DEC0 / $DEC1`, not saved). Left / Right pick the number, button 2 writes the request to `$DD03` (the driver runs
+  during OPTIONS: the screen is entered with interrupts on). Leaving OPTIONS sends `$A8` and waits two frames, so a test song
+  does not run into the title (which then restarts its own music). Tested by driving the title (RAM: slots playing after
+  button 2, all zero after STOP, the title music back after leaving); the in-game skip of the page only by reading the code.
 - **GAME (NORMAL / PLUS):** byte 12 of the settings (`$C4FC`), the first row of the title's OPTIONS only
   (`Page1T`; the title is told apart from Pause by `OptPtr` = `TitleOpts`). Another row changed there sets PLUS;
   SET DEFAULTS (the OTHER page, button 2; PAUSE too) keeps GAME. NORMAL = New Game gets all zeros

@@ -133,8 +133,8 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
      the Japanese sound driver imported into bank 44 by the launcher (also later, when such a ROM turns up: the game is built
      again), `Tools/sms/ps_fm.py` and the window tool `Tools/sms/ps_plus_tool.py`; details in `phantasy-star-options.md` "Sound of
      Phantasy Star Plus". Engine: `[sound] fm_unit`, `[game] crc_mask_bank`. FM level vs PSG is a guess: the user listens.
-  2. SOUND TEST page in the start screen OPTIONS: DONE for PS; Golvellius, GAW and MW do not have one yet (GV: bank 1 has no free byte
-     for a play stub; MW: sound request `$DD03`, songs `$81-$88`; GAW: bank 6 driver). Done (2026-12-19, branch `ps-plus/sound-test`; details in
+  2. SOUND TEST page in the start screen OPTIONS: DONE for PS; MW too (2026-12-19, branch `mw-plus/sound-test`); Golvellius and GAW do not have one yet (GV: bank 1 has no free byte
+     for a play stub; GAW: bank 6 driver). Done (2026-12-19, branch `ps-plus/sound-test`; details in
      `phantasy-star-options.md`). Tested by driving the start screen (RAM / audio), the user has not tried it.
   3. PS "add item": ROM side DONE (2026-12-19, branch `ps-plus/add-item`): ADD ITEM row on the CHEATS page of the in-game
      OPTIONS (all 64 items by category, none hidden, one per press, free slot check; `phantasy-star-options.md`); the F1 overlay

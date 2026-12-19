@@ -97,6 +97,9 @@ MAP "?" = $3F
 .DEFINE OPT_VIS1    15           ; ... bit 0 of this byte (= place 8) .. bit 2 (the cavern, place 10)
 .DEFINE OPT_BYTES   16
 .DEFINE OPT_DEFAULTS $FF         ; the SET DEFAULTS row (no byte, no value)
+.DEFINE OPT_EFFECT  $FE          ; SOUND TEST rows (title only): no setting byte, the numbers are in SndSong / SndEff
+.DEFINE OPT_SONG    $FD
+.DEFINE OPT_STOP    $FC
 
 ; ---- our work RAM (unused by the game; the boot code clears it) ----
 .DEFINE PauseReq    $DE40        ; 1 = PAUSE was pressed
@@ -122,6 +125,8 @@ MAP "?" = $3F
 .DEFINE TeleCur     $DEA6
 .DEFINE TeleSel     $DEA7        ; the place chosen ($FF = none)
 .DEFINE TeleMap     $DEA8        ; 11: the places shown, by place number
+.DEFINE SndSong     $DEC0        ; SOUND TEST: the song's number, 0-7 (shown 01-08)
+.DEFINE SndEff      $DEC1        ; and the effect's, 0-30 (shown 01-31)
 .DEFINE TitleTiles  $01B4        ; our letters on the title screen: VRAM $3680 (12 tiles, free there) ...
 .DEFINE TagTiles    $01F0        ; ... and 8 over name table rows 24-27 (not shown; the title has no more)
 .DEFINE SramTitle   $9A00        ; battery RAM $1A00 (the game's saves end at $19FF)
@@ -1691,8 +1696,9 @@ PutName:
 
 ; ---- OPTIONS --------------------------------------------------------------------------------
 ; page: title, rows; a row: label, option, value list
-.DEFINE PAGES  5
-PageTable:   .dw Page1, Page2, Page3, Page4, Page5
+.DEFINE PAGES  6                 ; the title has all of them, the Pause menu all but SOUND TEST
+.DEFINE PAGE_SND 4
+PageTable:   .dw Page1, Page2, Page3, Page4, PageSnd, Page5
 Page1T:                          ; the title's first page: GAME, then as Page1
     .db 8
     .dw StrMultipliers
@@ -1750,6 +1756,15 @@ Page4:
     .dw StrShops, ValOnOff
     .db OPT_FREEF
     .dw StrFreeFangs, ValOnOff
+PageSnd:                         ; the sound driver's requests $81-$88 (songs), $89-$A7 (effects), $A8 (stop all)
+    .db 3
+    .dw StrSoundTest
+    .db OPT_SONG
+    .dw StrSong, 0
+    .db OPT_EFFECT
+    .dw StrEffect, 0
+    .db OPT_STOP
+    .dw StrStop, 0
 Page5:
     .db 1
     .dw StrOther
@@ -1850,7 +1865,9 @@ OptChange:
     bit 5,a
     jp nz,AskDefaults
     jp OptLoop
-+:  call OptAddr                 ; HL = its byte
++:  cp OPT_STOP
+    jp nc,SoundRow               ; SOUND TEST
+    call OptAddr                 ; HL = its byte
     ld e,(iy+3)
     ld d,(iy+4)                  ; DE = value list
     ld a,(de)
@@ -1890,6 +1907,7 @@ OptChange:
     jp OptLoop
 OptTurn:
     ld a,(Page)
+@again:
     add a,c
     cp $FF
     jr nz,+
@@ -1897,11 +1915,65 @@ OptTurn:
 +:  cp PAGES
     jr c,+
     xor a
-+:  ld (Page),a
++:  cp PAGE_SND                  ; SOUND TEST: on the title only
+    jr nz,@turned
+    ld b,a
+    ld a,(OptPtr)
+    cp <TitleOpts
+    ld a,b
+    jr nz,@again
+@turned:
+    ld (Page),a
     call OptDraw
     call PageRows
     ld (Row),a                   ; the cursor stays on < PAGE >
     call OptCursor
+    jp OptLoop
+
+; SOUND TEST (the title's OPTIONS; the driver runs meanwhile): Left / Right pick the number, button 2 plays it
+; (STOP: stops everything). A = the row's option
+SoundRow:
+    ld b,a
+    ld a,(PadNew)
+    bit 5,a
+    jr nz,@play
+    ld a,b
+    cp OPT_STOP
+    jp z,OptLoop
+    ld hl,SndSong
+    ld d,8
+    cp OPT_SONG
+    jr z,+
+    ld hl,SndEff
+    ld d,31
++:  ld a,(hl)
+    add a,c
+    cp $FF
+    jr nz,+
+    ld a,d
+    dec a
++:  cp d
+    jr c,+
+    xor a
++:  ld (hl),a
+    call OptValue
+    jp OptLoop
+@play:
+    ld a,b
+    cp OPT_STOP
+    ld a,$A8                     ; stop all
+    jr z,@send
+    ld a,b
+    cp OPT_SONG
+    jr nz,@eff
+    ld a,(SndSong)
+    add a,$81
+    jr @send
+@eff:
+    ld a,(SndEff)
+    add a,$89
+@send:
+    ld ($DD03),a
     jp OptLoop
 
 .DEFINE ASK_COL     13           ; NO / YES, the cursor one column left
@@ -2055,10 +2127,37 @@ OptValueA:
     ld a,(iy+0)
     cp OPT_DEFAULTS
     ret z
+    cp OPT_STOP
+    ret z
     ld a,b
     call RowNumber
     ld c,VAL_COL
     call NtAt
+    ld a,(iy+0)
+    cp OPT_SONG
+    jr c,@list
+    ld a,(SndSong)               ; SOUND TEST: the number, two digits, then blanks
+    jr z,+
+    ld a,(SndEff)
++:  inc a
+    ld b,$46
+-:  cp 10
+    jr c,+
+    sub 10
+    inc b
+    jr -
++:  push af
+    ld a,b
+    call PutChar
+    pop af
+    add a,$46
+    call PutChar
+    ld b,4
+-:  xor a
+    call PutChar
+    djnz -
+    ret
+@list:
     call OptAddr
     ld e,(iy+3)
     ld d,(iy+4)
@@ -2136,12 +2235,21 @@ OptDraw:
     ; n OF PAGES in the bottom frame
     ld bc,$1600+13
     call NtAt
+    ld a,(OptPtr)
+    cp <TitleOpts
     ld a,(Page)
-    add a,$47
+    ld d,PAGES
+    jr z,+
+    dec d                        ; in game: no SOUND TEST page
+    cp PAGE_SND
+    jr c,+
+    dec a
++:  add a,$47
     call PutChar
     ld hl,StrOf
     call PutText
-    ld a,PAGES+$46
+    ld a,d
+    add a,$46
     call PutChar
     call OptCursor
     jp ShowScreen
@@ -2217,6 +2325,10 @@ TitleLoopH:                      ; -> C = OPTIONS was shown
     ld hl,TitleOpts
     ld (OptPtr),hl
     call OptionsScreen
+    ld a,$A8                     ; a test song / effect: stopped (the driver runs two frames more)
+    ld ($DD03),a
+    call WaitVbl
+    call WaitVbl
     call TitleSumOf
     ld (TitleSum),a
     di
@@ -2384,6 +2496,10 @@ StrTegea:       TEXT "TEGEA"
 StrEratia:      TEXT "ERATIA"
 StrCavern:      TEXT "CAVERN"
 StrOther:       TEXT "OTHER"
+StrSoundTest:   TEXT "SOUND TEST"
+StrSong:        TEXT "SONG"
+StrEffect:      TEXT "EFFECT"
+StrStop:        TEXT "STOP"
 StrExperience:  TEXT "EXPERIENCE"
 StrGuilders:    TEXT "GUILDERS"
 StrFangs:       TEXT "FANGS"
