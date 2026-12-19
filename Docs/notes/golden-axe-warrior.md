@@ -92,7 +92,7 @@ headers repeat the ROM facts they use). Game folder `Games/sms/golden-axe-warrio
   $DEA0 / $DED0`, effects `$DF00 / $DF30 / $DF60`; +0 bit 7 playing, +1 PSG channel (`$80 / $A0 / $C0 /
   $E0`). Requests `$DE08`.
 
-## Options (menu pages MAP, GAMEPLAY, MULTIPLIERS, DISPLAY, SOUND)
+## Options (menu pages MAP, MULTIPLIERS, TRAVEL, HELPERS, CHEATS, DISPLAY, SOUND; the scheme of `options-spec.md`)
 
 Settings: `gaw_qol.ini` in the game folder or `$GAW_QOL_INI`. Every default = the original game.
 

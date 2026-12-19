@@ -256,19 +256,24 @@ static int open_page(void)
     return hud_page_index(t ? t : "MAP");
 }
 static void on_ff(void) { hud_set_turbo_speed(k_ff_vals[s_ff_i]); }
-/* the game options first, in the order of the Golvellius Plus OPTIONS page, then the PC-only ones */
-static HudOption k_opts[] = {          /* not const: TEXT FIXES gets k_notfound on another ROM */
+/* the option pages follow Docs/notes/options-spec.md (the rows are the Golvellius Plus OPTIONS rows, then the PC-only ones) */
+static const HudOption k_travel_opts[] = {   /* TRAVEL */
+    { "OVERWORLD SPEED", k_speed,   3, &s_walk_i,   NULL, "Walking speed on the overworld." },
+    { "CAVE DOWN SPEED", k_speed,   3, &s_down_i,   NULL, "Moving down in the top-down caves." },
+    { "MAP TELEPORT",   k_tp,       3, &s_tp_i,     NULL, "Teleport from the map: zoom a screen, then A." },
+};
+static const HudOption k_helper_opts[] = {   /* HELPERS */
+    { "SWORD REACH",    k_reach,    3, &s_reach_i,  NULL, "A wider area for the sword's hits." },
+    { "EASY CAVE ENTRY", k_easy,    3, &s_easy_i,   NULL, "Enter a cave without lining up exactly." },
+    { "PASSWORD SAVE SLOTS", k_onoff, 2, &s_pw_i,   NULL, "Passwords saved with their maps. X / Y: slot." },
+};
+static const HudOption k_cheat_opts[] = {    /* CHEATS */
+    { "KEEP GOLD",      k_onoff,    2, &s_keep_i,   NULL, "A continue keeps all the gold (original: half)." },
+};
+static HudOption k_fix_opts[] = {            /* FIXES; not const: TEXT FIXES gets k_notfound on another ROM */
     { "TEXT FIXES",     k_onoff,    2, &s_tfix_i,   on_typo, "Fixes five typos in the game's texts." },
     { "MAP FIXES",      k_onoff,    2, &s_mapfix_i, on_map_fix, "Own room for screen C5, right cave picture on H5." },
     { "SWORD HIT FIX",  k_onoff,    2, &s_hitfix_i, NULL, "Every swing can hit (original: every other stuns)." },
-    { "SWORD REACH",    k_reach,    3, &s_reach_i,  NULL, "A wider area for the sword's hits." },
-    { "CAVE DOWN SPEED", k_speed,   3, &s_down_i,   NULL, "Moving down in the top-down caves." },
-    { "OVERWORLD SPEED", k_speed,   3, &s_walk_i,   NULL, "Walking speed on the overworld." },
-    { "EASY CAVE ENTRY", k_easy,    3, &s_easy_i,   NULL, "Enter a cave without lining up exactly." },
-    { "KEEP GOLD",      k_onoff,    2, &s_keep_i,   NULL, "A continue keeps all the gold (original: half)." },
-    { "PASSWORD SAVE SLOTS", k_onoff, 2, &s_pw_i,   NULL, "Passwords saved with their maps. X / Y: slot." },
-    { "DINA'S PAYOUT",  k_dina,     2, &s_dina_i,   NULL, "What Dina pays." },
-    { "MAP TELEPORT",   k_tp,       3, &s_tp_i,     NULL, "Teleport from the map: zoom a screen, then A." },
 };
 static const HudOption k_display_opts[] = {
     { "SIDE PANEL",     k_onoff,    2, &s_panel_i,  on_panel, "Surroundings, gold and power. Also R1." },
@@ -281,9 +286,10 @@ static const HudOption k_mult_opts[] = {
     { "GOLD DROPS",      k_mult, 11, &s_gold_i,  NULL, "Gold dropped by enemies. X1 is the original." },
     { "DAMAGE DEALT",    k_mult, 11, &s_dealt_i, NULL, "Sword damage to enemies." },
     { "DAMAGE RECEIVED", k_mult, 11, &s_recv_i,  NULL, "Damage you take." },
+    { "DINA'S PAYOUT",  k_dina,     2, &s_dina_i,   NULL, "What Dina pays." },
 };
 /* Golvellius Plus: only what the ROM cannot do (the rest is on its title -> OPTIONS page) */
-static HudOption k_opts_plus[] = {
+static HudOption k_travel_plus[] = {
     { "MAP TELEPORT",   k_tp,       3, &s_tp_i,     NULL, "Teleport from the map: zoom a screen, then A." },
 };
 static bool s_music_dirty;
@@ -949,28 +955,33 @@ void gv_on_post_reset(void)
         typo_init();
         if (!s_typo_ok) {
             s_tfix_i = 0;
-            for (unsigned i = 0; i < sizeof k_opts / sizeof k_opts[0]; i++)
-                if (k_opts[i].value == &s_tfix_i) { k_opts[i].choices = k_notfound; k_opts[i].nchoices = 1; }
+            for (unsigned i = 0; i < sizeof k_fix_opts / sizeof k_fix_opts[0]; i++)
+                if (k_fix_opts[i].value == &s_tfix_i) { k_fix_opts[i].choices = k_notfound; k_fix_opts[i].nchoices = 1; }
         }
         apply_typos();
     }
     hud_set_turbo_speed(k_ff_vals[s_ff_i]);
     hud_set_title("GOLVELLIUS - OPTIONS");
-    if (s_plus) hud_set_options(k_opts_plus, (int)(sizeof k_opts_plus / sizeof k_opts_plus[0]));
-    else hud_set_options(k_opts, (int)(sizeof k_opts / sizeof k_opts[0]));
+    if (s_plus) hud_set_options_page("TRAVEL", k_travel_plus, (int)(sizeof k_travel_plus / sizeof k_travel_plus[0]));
+    else hud_set_options_page("TRAVEL", k_travel_opts, (int)(sizeof k_travel_opts / sizeof k_travel_opts[0]));
     hud_set_on_close(on_close);
     gv_map_init();
     { static bool once; if (!once) { once = true; atexit(gv_cave_save);
         extern void gv_slots_init(void); extern void gv_slots_exit(void); gv_slots_init(); atexit(gv_slots_exit); } }
     {   static bool pages;
         if (!pages) { pages = true;
-            if (!s_plus) hud_add_option_page("MULTIPLIERS", k_mult_opts, (int)(sizeof k_mult_opts / sizeof k_mult_opts[0]));
+            if (!s_plus) {
+                hud_add_option_page("MULTIPLIERS", k_mult_opts, (int)(sizeof k_mult_opts / sizeof k_mult_opts[0]));
+                hud_add_option_page("HELPERS", k_helper_opts, (int)(sizeof k_helper_opts / sizeof k_helper_opts[0]));
+                hud_add_option_page("CHEATS", k_cheat_opts, (int)(sizeof k_cheat_opts / sizeof k_cheat_opts[0]));
+                hud_add_option_page("FIXES", k_fix_opts, (int)(sizeof k_fix_opts / sizeof k_fix_opts[0]));
+            }
             for (int i = 0; i <= 100; i++) { snprintf(s_pct_buf[i], sizeof s_pct_buf[i], "%d%%", i); k_pct[i] = s_pct_buf[i]; }
             hud_add_option_page("DISPLAY", k_display_opts, (int)(sizeof k_display_opts / sizeof k_display_opts[0]));
             if (!s_plus) hud_set_shortcuts(k_shortcuts, 1);
             hud_add_option_page("SOUND", k_sound_opts, (int)(sizeof k_sound_opts / sizeof k_sound_opts[0])); } }
-    {   static const char *const order[] = { "MAP", "GAMEPLAY", "MULTIPLIERS", "DISPLAY", "SOUND" };
-        hud_set_page_order(order, 5); }
+    {   static const char *const order[] = { "MAP", "MULTIPLIERS", "TRAVEL", "HELPERS", "CHEATS", "FIXES", "DISPLAY", "SOUND" };
+        hud_set_page_order(order, 8); }
     find_pw_caves();
     music_names();
     hud_set_open_page(open_page);

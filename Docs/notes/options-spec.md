@@ -101,6 +101,7 @@ and `PAGE` row for the rows it had before; what each game does today is in its o
 | 7 Other | game text rows (PS: FONT, LETTERS, FULL WORDS, SOUND) | | | | x |
 | | SET DEFAULTS (always last) | x | x | x | x |
 
+- The PC overlay (F1) groups its rows by the same rules: MULTIPLIERS, TRAVEL, HELPERS, CHEATS, FIXES (empty pages are left out), then DISPLAY and SOUND, which are PC-only. Its row names are its own (EXP, UNLIMITED MESETA ...).
 - A row that does not fit a page's definition cleanly stays where the user put it: TELEPORT (adds a function, but it is
   travel; set to ALL it is a cheat), CRYSTAL RETURN (travel or helper: helper), RUN AWAY (helper).
 - At most 7 rows a page (Phantasy Star's window holds 5). MW's MULTIPLIERS has 7.

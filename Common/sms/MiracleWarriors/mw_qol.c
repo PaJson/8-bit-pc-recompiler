@@ -201,10 +201,14 @@ static const char *const k_walk[] = { "1X (ORIGINAL)", "2X", "4X" };
 static const char *const k_onoff[] = { "OFF", "ON" };
 static const char *const k_reveal[] = { "EXPLORED PART", "WHOLE MAP" };
 static const char *const k_retreat[] = { "ORIGINAL", "ALWAYS WORKS" };
-static const HudOption k_opts[] = {          /* GAMEPLAY */
+/* the option pages follow Docs/notes/options-spec.md */
+static const HudOption k_travel_opts[] = {   /* TRAVEL */
     { "WALK SPEED",   k_walk, 3, &s_walk_i, NULL, "Faster walking." },
-    { "ENCOUNTERS",   k_enc, N_ENC, &s_enc_i, NULL, "How often battles start." },
+};
+static const HudOption k_helper_opts[] = {   /* HELPERS */
     { "RETREAT",      k_retreat, 2, &s_retreat_i, NULL, "Whether retreating always works." },
+};
+static const HudOption k_cheat_opts[] = {    /* CHEATS */
     { "UNLIMITED GUILDERS", k_onoff, 2, &s_freegld_i, NULL, "Paying takes no guilders; yours stay." },
     { "UNLIMITED FANGS",    k_onoff, 2, &s_freefang_i, NULL, "Paying takes no fangs; yours stay." },
 };
@@ -220,6 +224,7 @@ static const HudOption k_mult_opts[] = {
     { "CHARACTER POINTS", k_mult, N_MULT, &s_pts_i, NULL, "Character points gained (losses unchanged)." },
     { "DAMAGE DEALT",     k_mult, N_DMG, &s_dealt_i, NULL, "Damage your party does." },
     { "DAMAGE RECEIVED",  k_mult, N_DMG, &s_recv_i, NULL, "Damage your party takes." },
+    { "ENCOUNTERS",   k_enc, N_ENC, &s_enc_i, NULL, "How often battles start." },
 };
 static const char *k_chip[] = { "PSG (ORIGINAL)", "FM" };
 static HudOption k_sound_opts[] = {
@@ -405,11 +410,9 @@ int mw_snd_update(void)
 /* Miracle Warriors Plus (our ROM patch, Patches/sms/MiracleWarriors) has the game options on its own OPTIONS
  * pages: the overlay keeps only what the ROM cannot do (display, map, sound). Its game.toml has none of the
  * option hooks. */
-static const HudOption k_opts_plus[] = {
-    { "FAST FORWARD", k_ff_names, 4, &s_ff_i, on_ff, "Speed while R2 (Tab) is held." },
-};
 static const HudOption k_display_plus[] = {
     { "SIDE PANEL",   k_onoff, 2, &s_panel_i, on_panel, "Map around the party and the world map. Also R1." },
+    { "FAST FORWARD", k_ff_names, 4, &s_ff_i, on_ff, "Speed while R2 (Tab) is held." },
     { "MAP REVEAL",   k_reveal, 2, &mw_map_reveal, mw_map_reveal_changed, "The explored part or the whole map." },
 };
 static bool plus_rom(void)
@@ -425,8 +428,8 @@ void mw_on_post_reset(void)
     fm_set_attached(s_fm_i);                          /* before the boot code looks for the unit */
     hud_set_turbo_speed(k_ff_vals[s_ff_i]);
     hud_set_title("MIRACLE WARRIORS - OPTIONS");
-    if (s_plus) hud_set_options(k_opts_plus, (int)(sizeof k_opts_plus / sizeof k_opts_plus[0]));
-    else hud_set_options(k_opts, (int)(sizeof k_opts / sizeof k_opts[0]));
+    if (s_plus) hud_set_options_page("TRAVEL", NULL, 0);     /* (the ROM has the game options) */
+    else hud_set_options_page("TRAVEL", k_travel_opts, (int)(sizeof k_travel_opts / sizeof k_travel_opts[0]));
     hud_set_on_close(on_close);
     {   static bool pages;
         if (!pages) { pages = true;
@@ -439,13 +442,15 @@ void mw_on_post_reset(void)
                 k_mult[i] = s_mult_buf[i]; }
             if (!s_plus) {
                 hud_add_option_page("MULTIPLIERS", k_mult_opts, (int)(sizeof k_mult_opts / sizeof k_mult_opts[0]));
+                hud_add_option_page("HELPERS", k_helper_opts, (int)(sizeof k_helper_opts / sizeof k_helper_opts[0]));
+                hud_add_option_page("CHEATS", k_cheat_opts, (int)(sizeof k_cheat_opts / sizeof k_cheat_opts[0]));
                 hud_add_option_page("DISPLAY", k_display_opts, (int)(sizeof k_display_opts / sizeof k_display_opts[0]));
             } else hud_add_option_page("DISPLAY", k_display_plus, (int)(sizeof k_display_plus / sizeof k_display_plus[0]));
             hud_add_option_page("SOUND", k_sound_opts, (int)(sizeof k_sound_opts / sizeof k_sound_opts[0])); } }
     mw_map_init();                                    /* MAP tab (once) */
-    {   static const char *const order[] = { "MAP", "GAMEPLAY", "MULTIPLIERS", "DISPLAY", "SOUND" };
-        static const char *const order_plus[] = { "MAP", "GAMEPLAY", "DISPLAY", "SOUND" };
-        if (s_plus) hud_set_page_order(order_plus, 4); else hud_set_page_order(order, 5); }
+    {   static const char *const order[] = { "MAP", "MULTIPLIERS", "TRAVEL", "HELPERS", "CHEATS", "DISPLAY", "SOUND" };
+        static const char *const order_plus[] = { "MAP", "TRAVEL", "DISPLAY", "SOUND" };
+        if (s_plus) hud_set_page_order(order_plus, 4); else hud_set_page_order(order, 7); }
     hud_set_open_page(open_page);
     hud_set_panel(mw_map_panel);                      /* map around the party + world map (mw_map.c) */
     hud_set_panel_enabled(s_panel_i != 0);
