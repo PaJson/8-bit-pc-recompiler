@@ -204,7 +204,7 @@ drops those rows.
 - **Settings** (0 = the original), in the saved block and not used by the game: `$C0F9` MONEY, `$C0FA` DAMAGE
   OUT, `$C0FB` DAMAGE IN (indexes into X1, X2, X4, X6, X8, X10, (X25, X50, X100,) X0, X0.5), `$C0FC` flags (bit 0
   INFINITE LIFE, 1 INFINITE MAGIC, 2 NO KNOCKBACK, 3 FREE SHOPS, 4 KEEP MONEY ON DEATH, 5 CRYSTAL RETURN, bits
-  6-7 TELEPORT), `$C0FD` SWORD WIDTH (0 / 4 / 8 px), `$C0FE` WALK SPEED, `$C0FF` GAME. Work bytes: `$C0C7` the
+  6-7 TELEPORT), `$C0FD` SWORD WIDTH (bits 0-1: 0 / 4 / 8 px) with AUTO TORCH (bit 4) and RUST FREE (bit 5), `$C0FE` WALK SPEED, `$C0FF` GAME. Work bytes: `$C0C7` the
   MONEY X0.5 half, `$C0C8` CRYSTAL RETURN's wait. Visited places: `$C0C9-$C0CB` (bit 0 the first village, 1-9
   the towns, 10-19 labyrinths 1-10). Free: `$C0CC-$C0CD`. Title value: battery RAM `$9F00-$9F06` =
   `$C0F9-$C0FF` + check byte `$9F07` (sum xor `$A5`). The game does use `$C0C4-$C0C5` (16-bit: the overworld
@@ -226,15 +226,24 @@ drops those rows.
 - **Title picture** (`$14C3`): "(C) PLUS 2026" in name-table shadow row 23, columns 21-30, under "(C) SEGA
   1991": 8 tiles at 256+`$C0` = VRAM `$3800`, name table rows 0-3, which the title never shows (scroll 32). The
   title uses every ordinary tile in one phase or another (the silhouette's cape animation has `$1A0`-`$1A7`, the
-  logo `$10C`-`$168`). In the line's own lettering,
-  BG color 8 (black on the silhouette, yellow once the picture has its colors); pixel row 0 empty.
+  logo `$10C`-`$168`). In the line's own lettering
+  (the (C) is the game's tile `$F2`, all 8 rows: `7C C6 BA A2 A2 BA C6 7C`, so it touches the line above; the letters
+  and digits leave pixel row 0 empty), BG color 8 (black on the silhouette, yellow once the picture has its colors).
+- **Light and rust** (ROM): the torch is item 3 (`$C0DF`; owned = `$C0E0` + item, so `$C0E3`), its routine `$2FD2`:
+  in a dark room (`$C072` = 1: a labyrinth room whose low byte is in the list bank 5 `$BF68`) with `$C0AD` = 0 it sets
+  `$C0AD` = 1, plays `$A9` and fades the colors in (`$BDBE`, 40 frames); entering a room clears `$C0AD`
+  (`$2260`) and `$BE78` sets `$C072`. Rust = `$C0BF` (set by touch at `$5000`; read only for the hero's picture
+  `$2C9A` and the status bar `$1E01`; cleared by Magic Oil = item 2 `$2FBE`, owned `$C0E2`, and `$6310` / `$6447`).
+  AUTO TORCH (`Hook_Tick`): option on, `$C072`, no `$C0AD`, `$C0E3` owned, hero object `$C300` = 2: `call $2FD2` (bank
+  of slot 2 kept). RUST FREE: `$C0BF` = 0 every frame. Tested by poke (room `$154`, `$C0E3`, `$C0BF`): on = lit and
+  clean, off = dark and rusty.
 - **Title menu** (`$1509-$1570` replaced, state 0): NEW GAME / LOAD DATA / OPTIONS; the box `$0877`, the shadow
   copy `$0914` / `$20F5`, fades `$0B53` / `$0AA4` (the fade changes BC). The choice goes to `$C0A0` (0 new, 1
   load), which the load code reads. The BG palette is black there: the window's colors are the sprite palette
   (`$1DEB`), needed again before a fade in.
 - **OPTIONS pages** (bank 16, title and pause): MULTIPLIERS (GAME on the title only, MONEY, DAMAGE OUT / IN),
   TRAVEL (WALK SPEED), HELPERS (INFINITE LIFE / MAGIC, NO KNOCKBACK, FREE SHOPS, KEEP MONEY ON DEATH),
-  EXTRAS (SWORD WIDTH, CRYSTAL RETURN, SET DEFAULTS). Up / down move, left / right / button 2 change, on - PAGE -
+  EXTRAS (SWORD WIDTH, CRYSTAL RETURN, AUTO TORCH, RUST FREE, SET DEFAULTS). Up / down move, left / right / button 2 change, on - PAGE -
   they turn, PAUSE asks SET DEFAULTS, button 1 returns. On the title another row than GAME also sets PLUS.
   Drawn in the shadow and copied with `$229C` (rows 0-22; `$20F5` copies only rows 0-19). Font: A = `$D0`, 0 =
   `$F0`, "." = `$EB`; "?" (`$ED`) is in the title's font only.

@@ -65,6 +65,8 @@ For "Golden Axe Warrior".
 - Multipliers for money (horns) and damage; walk speed (X4 is about two and a half times as fast).
 - Infinite life and magic, no knockback, free shops, keep your money when you die, a wider sword swing, and
   CRYSTAL RETURN (back to the labyrinth's first room when you take its crystal).
+- AUTO TORCH (the torch lights a dark labyrinth room by itself when you carry it) and RUST FREE (the armor never
+  rusts, so no Magic Oil is needed).
 - TELEPORT: a new entry in the pause box takes you to towns and to the labyrinths' entrances, the ones you
   have visited or all of them.
 - MAP in the game: the rooms you have been in, the world by terrain and each labyrinth with its doors, kept with
