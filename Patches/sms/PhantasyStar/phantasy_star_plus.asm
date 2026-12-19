@@ -222,6 +222,8 @@ SLOT 2 $8000 $4000
 .DEFINE MenuShown $DFCB  ; the height of the player menu on screen (MENU_ROWS / MENU_ROWS_FLY)
 .DEFINE WarpPlace $DFCC  ; TELEPORT: the chosen place
 .DEFINE WarpRec  $DFCD   ; its (map, y, x) for LABEL_787B ($DFCD-$DFCF)
+.DEFINE SndTestSong $DFCC ; SOUND TEST (start screen only, where TELEPORT is not in use): the song's number, 0-19
+.DEFINE SndTestEff  $DFCD ; and the effect's, 0-52
 .DEFINE ViewIds  $DFD0   ; the item list as shown: a copy of the inventory, sorted when SORT is on
                          ; ($DFD0-$DFE7)
 .DEFINE PauseReq $DFE8   ; 1 = the next player menu is the Pause menu
@@ -377,7 +379,7 @@ SLOT 2 $8000 $4000
 
 ; --- the OPTIONS window (name table at $3800, VRAM write address $7800 + row * 64 + column * 2) ----
 .DEFINE OPT_PAGE  5                       ; option rows of the window: as many as the longest page has
-.DEFINE N_PAGE    5                       ; pages
+.DEFINE N_PAGE    5                       ; pages (+ 1: SOUND TEST on the start screen, PageTotal)
 .DEFINE OPT_SPACING 2                     ; rows per option: the game's font fills its 8 pixels, so its
                                           ; menus leave a blank row between entries (1 = the mockup)
 .DEFINE OPT_ROWS  (OPT_PAGE - 1) * OPT_SPACING + 8   ; + the frames, a blank row inside each of them,
@@ -444,15 +446,20 @@ MAP "?" = $E9
 .INCLUDE "moved.inc"
 
 .IFDEF HAS_FONT
-.DEFINE N_OPT     22                      ; options (PageStart: which page has which)
+.DEFINE N_BASE    22                      ; options of the five pages every window has (PageStart: which page has which)
 .ELSE
-.DEFINE N_OPT     20
+.DEFINE N_BASE    20
 .ENDIF
-.DEFINE OPT_SOUND N_OPT - 2               ; SOUND: the row before SET DEFAULTS, hidden without FM
+.DEFINE N_OPT     N_BASE + 4              ; + the SOUND TEST page (start screen only): SONG, EFFECT, STOP, SOUND
+.DEFINE OPT_SOUND N_BASE - 2              ; SOUND: the row before SET DEFAULTS, hidden without FM
+.DEFINE OPT_SONG  N_BASE + 0              ; SOUND TEST: button 2 plays the song / effect, or stops
+.DEFINE OPT_EFFECT N_BASE + 1
+.DEFINE OPT_STOP  N_BASE + 2
+.DEFINE OPT_SOUND2 N_BASE + 3             ; SOUND again (the same setting), hidden without FM
 .DEFINE OPT_GAME  0                       ; GAME: only on the start screen's first page
 .DEFINE OPT_FONT  17                      ; FONT's number in OptionTable
 .DEFINE OPT_LETTERS 18                    ; LETTERS: the row is there only with FONT = PRISTINE
-.DEFINE OPT_DEFAULTS N_OPT - 1            ; SET DEFAULTS: the last row of the last page
+.DEFINE OPT_DEFAULTS N_BASE - 1           ; SET DEFAULTS: the last row of the TEXT page
 
 ; =================================================================================================
 ; Hooks in the game's code (each the same length as what it replaces)
@@ -1771,9 +1778,9 @@ Far_Call:
     cp FAR_RUN
     jp z, Far_RunAway
     cp FAR_CHEST
-    jp z, Far_CastleChest
+    jp z, NameCall                   ; (Far_CastleChest: in bank 33, to make room here)
     cp FAR_SHIP
-    jp z, Far_ShipDone
+    jp z, NameCall                   ; (Far_ShipDone: in bank 33, to make room here)
     cp FAR_EXP
     jp z, Far_StoreExp
     cp FAR_MESETA
@@ -1781,15 +1788,15 @@ Far_Call:
     cp MENU_OPTIONS
     jp z, OptionsMenu
     cp FAR_PETRIFY
-    jp z, Far_Petrify
+    jp z, NameCall                   ; (Far_Petrify: in bank 33, to make room here)
     cp FAR_MAGIC
-    jp z, Far_SpellCost
+    jp z, NameCall                   ; (Far_SpellCost: in bank 33, to make room here)
     cp FAR_TRAP
-    jp z, Far_ChestTrap
+    jp z, NameCall                   ; (Far_ChestTrap: in bank 33, to make room here)
     cp FAR_DIAG
-    jp z, Far_DiagStep
+    jp z, NameCall                   ; (Far_DiagStep: in bank 33, to make room here)
     cp FAR_FACE
-    jp z, Far_DiagFace
+    jp z, NameCall                   ; (Far_DiagFace: in bank 33, to make room here)
     cp FAR_DOOR
     jp z, Far_Door
 .IFDEF HAS_FONT
@@ -2044,6 +2051,7 @@ DamageFactors:                       ; by stored value, below X0
 .ENDS
 
 ; INFINITE LIFE, petrification: Z = stopped, as by Odin's Mirror Shield (the game's own test)
+.BANK 33 SLOT 2
 .SECTION "far_infinite" FREE
 Far_Petrify:
     ld a, (OptByte2)
@@ -2093,6 +2101,7 @@ Far_ChestTrap:
     cp $3D
     ret
 .ENDS
+.BANK 32 SLOT 2
 
 .SECTION "far_name_entry" FREE         ; the name screen shows capitals, J ; " too: under LOWERCASE their
 Far_NameEntry:                        ; tiles hold small letters, so it gets Pristine's capitals
@@ -2165,6 +2174,7 @@ LoadNewFont:                         ; font A: 1, 2 into the letters' tiles $C0-
 
 ; DIAGONAL WALKING: Z = the step is as the game's (one direction held, or the up / down step's turn),
 ; NZ = try A = 6 (left) / 8 (right). Keeps HL.
+.BANK 33 SLOT 2
 .SECTION "far_diagonal" FREE
 Far_DiagStep:
     xor a
@@ -2211,6 +2221,7 @@ Far_DiagFace:
     and $0F
     ret
 .ENDS
+.BANK 32 SLOT 2
 
 ; EXPERIENCE and MONEY x1 / 2 / 4 / 6 / 8 / 10 / 25 / 50 / 100 (65535 at most, as the game's own
 ; 16-bit values), x0 or x0.5, for ld (CurrentBattle_EXPReward),hl / ld (BattleMeseta),hl with HL =
@@ -2372,6 +2383,7 @@ Far_Door:
 ; TranCarpet, and there is no inn up there. If none of them is left, the chest of the Lassic battle,
 ; or of any later battle at the castle, holds a TranCarpet (the game's own chest texts and full-
 ; inventory prompt follow). Keeps DE.
+.BANK 33 SLOT 2
 .SECTION "far_castle_chest" FREE
 Far_CastleChest:
     ld a, (OptByte2)
@@ -2430,10 +2442,12 @@ Far_CastleChest:
     ld (BattleChestItem), a
     ret
 .ENDS
+.BANK 32 SLOT 2
 
 ; The ship: when the Luveno is finished the spaceports close, so with Paseo (Motavia) as the last
 ; church, Fly or a TranCarpet would leave the party on Motavia and the ship on Palma. The last church
 ; becomes Camineet's. Then the game's own ld a,7 ; ld (ShipProgress),a.
+.BANK 33 SLOT 2
 .SECTION "far_ship_done" FREE
 Far_ShipDone:
     ld a, (OptByte2)
@@ -2448,6 +2462,7 @@ Far_ShipDone:
     ld (ShipProgress), a
     ret
 .ENDS
+.BANK 32 SLOT 2
 
 
 ; one option: label (18 characters, less when the values are wider than OPT_VALUE), settings byte, shift,
@@ -2494,10 +2509,17 @@ OptionTable:                         ; page 1: GAME (on the start screen), multi
     OPTION TxtWords,   OptByte5, 4, $01, 2, ValNoYes
     OPTION TxtSound,   SndByte, 0, $01, 2, ValSound      ; only with the FM driver in the ROM (OptHidden)
     OPTION TxtDefaults, OptByte0, 1, $01, 1, ValBlank    ; button 2: "SET DEFAULTS?" (no value of its own)
+                                     ; page 6 (start screen only): sound test
+    OPTION TxtSong,    SndTestSong, 0, $FF, 20, 0         ; (values 0 = shown as the number 01-20)
+    OPTION TxtEffect,  SndTestEff, 0, $FF, 53, 0         ; (01-53)
+    OPTION TxtStop,    SndTestSong, 0, $00, 1, ValBlank     ; button 2: all sound off (no value)
+    OPTION TxtSound,   SndByte, 0, $01, 2, ValSound
 
-PageStart:  .DB 1, 5, 9, 12, 17, N_OPT   ; the first option of each page, and the end of the last (the
+PageStart:  .DB 1, 5, 9, 12, 17, N_BASE, N_OPT   ; the first option of each page, and the end of the last (the
                                          ; start screen's first page starts with GAME, option 0)
-PageTitle:  .DW TxtMult, TxtTravel, TxtHelp, TxtExtras, TxtTextPage
+PageTitle:  .DW TxtMult, TxtTravel, TxtHelp, TxtExtras, TxtTextPage, TxtSoundTest
+TxtSoundTest: .DB 12
+            .ASC " SOUND TEST "
 TxtTextPage: .DB 6
             .ASC " TEXT "
 TxtMult:    .DB 13                  ; in the top frame: length, text
@@ -2542,6 +2564,9 @@ ValLetters: .ASC "CAPITALS", "   SMALL"
 TxtSound:   .ASC "SOUND             "
 ValSound:   .ASC "   PSG", "    FM"
 TxtWords:   .ASC "FULL WORDS        "
+TxtSong:    .ASC "SONG              "
+TxtEffect:  .ASC "EFFECT            "
+TxtStop:    .ASC "STOP              "
 TxtTeleport: .ASC "TELEPORT          "
 TxtGame:    .ASC "GAME              "
 TxtDefaults: .ASC "SET DEFAULTS      "
@@ -2654,7 +2679,33 @@ OptionsMenu:
     jp z, @loop
     call AskDefaults
     jp @loop
-+   call OptionDesc                  ; IX = the option
++   cp OPT_SONG
+    jr c, @normal
+    cp OPT_SOUND2
+    jr nc, @normal                   ; (SOUND again: as on the TEXT page)
+    bit 5, c
+    jr nz, @play                     ; SOUND TEST: button 2 plays, Left / Right pick the number
+    cp OPT_STOP
+    jp z, @loop                      ; (nothing to turn on STOP)
+    jr @normal
+@play:                               ; A = SONG, EFFECT or STOP
+    ld hl, SndTestSong
+    ld b, $81                        ; songs $81-$94
+    cp OPT_SONG
+    jr z, +
+    ld hl, SndTestEff
+    ld b, $A0                        ; effects $A0-$D4
+    cp OPT_EFFECT
+    jr z, +
+    ld a, $DA                        ; STOP: the driver's "stop all"
+    jr @send
++   ld a, (hl)
+    add a, b
+@send:
+    ld ($C004), a
+    jp @loop
+@normal:
+    call OptionDesc                  ; IX = the option
     call GetValue                    ; A = value
     bit 2, c
     jr nz, @prev
@@ -2680,13 +2731,17 @@ OptionsMenu:
     bit 2, c
     jr nz, +
     inc a
-    cp N_PAGE
-    jr c, ++
+    ld b, a
+    call PageTotal
+    cp b
+    ld a, b
+    jr nz, ++
     xor a
     jr ++
 +   sub 1
     jr nc, ++
-    ld a, N_PAGE - 1
+    call PageTotal
+    dec a
 ++  ld (OptPage), a
     ld de, OPT_VRAM                  ; title, rows and page number, one row per frame
     call DrawPage
@@ -2872,8 +2927,15 @@ DrawPage:
     ld a, (OptPage)
     inc a
     ld b, a
-    ld c, N_PAGE
+    call PageTotal
+    ld c, a
     jp BottomRows
+
+; A = the number of pages: the SOUND TEST page is there on the start screen only
+PageTotal:
+    ld a, (TitleCtx)
+    add a, N_PAGE
+    ret
 
 ; the rows below a page's entries: two blank rows, "<PAGE>" (our arrow tile, the left one mirrored), a
 ; blank row and the bottom frame with " B OF C " (DE = the VRAM row). Both 6 cells wide, centered.
@@ -3021,6 +3083,8 @@ AutoPlus:
     ret z
     cp OPT_SOUND                     ; (the sound is the console's, not a Plus feature)
     ret z
+    cp OPT_SONG                      ; (nor is the sound test)
+    ret nc
     ld hl, OptByte0
     bit 0, (hl)
     ret nz
@@ -3128,11 +3192,13 @@ OptHidden:
     jp z, LettersOn
 .ENDIF
     cp OPT_SOUND
-    jr nz, +
-    ld a, (SndByte)
+    jr z, +
+    cp OPT_SOUND2
+    jr nz, ++
++   ld a, (SndByte)
     and $80
     ret
-+   or 1
+++  or 1
     ret
 
 PutText:                             ; B characters from DE to HL as tile, attribute $10
@@ -3271,7 +3337,41 @@ SetValue:
 ValueText:
     push hl
     push bc
-    ld e, (ix+7)
+    ld c, a
+    ld a, (ix+9)
+    or a
+    ld a, c
+    jr nz, +
+    inc a                            ; no text list (SOUND TEST): the number A + 1, "    NN", in ListIdx
+    ld b, 0
+-   cp 10
+    jr c, ++
+    sub 10
+    inc b
+    jr -
+++  ld c, a
+    ld hl, ListIdx
+    ld a, $C0
+    ld (hl), a
+    inc hl
+    ld (hl), a
+    inc hl
+    ld (hl), a
+    inc hl
+    ld (hl), a
+    inc hl
+    ld a, b
+    add a, $C1                       ; (two digits always: 01)
+    ld (hl), a
+    inc hl
+    ld a, c
+    add a, $C1
+    ld (hl), a
+    ld de, ListIdx
+    pop bc
+    pop hl
+    ret
++   ld e, (ix+7)
     ld d, 0
     ld hl, 0
     or a
@@ -4738,7 +4838,21 @@ Far_CurC:                            ; the stub at $414F pushed AF (A = the char
     ld a, (ix+11)
     pop ix
     jp Moved_NameCursor + $414F - $40C5
-NameDispatch:                        ; A = FAR_* from FAR_MSG_OPEN up (from NameCall)
+NameDispatch:                        ; A = FAR_* from FAR_MSG_OPEN up, and the routines moved here (from NameCall)
+    cp FAR_CHEST
+    jp z, Far_CastleChest
+    cp FAR_SHIP
+    jp z, Far_ShipDone
+    cp FAR_PETRIFY
+    jp z, Far_Petrify
+    cp FAR_MAGIC
+    jp z, Far_SpellCost
+    cp FAR_TRAP
+    jp z, Far_ChestTrap
+    cp FAR_DIAG
+    jp z, Far_DiagStep
+    cp FAR_FACE
+    jp z, Far_DiagFace
     cp FAR_SND_NOTE
     jp z, Far_SndNote
     cp FAR_SND_SET
@@ -5840,11 +5954,16 @@ Far_TitleMenu:
     call nz, ShowFont
 .ENDIF
     call FadeInScreen
-    ld a, 1
+    xor a
+    ld (SndTestSong), a              ; SOUND TEST: SONG 01, EFFECT 01
+    ld (SndTestEff), a
+    inc a
     ld (TitleCtx), a
     call OptionsMenu
     xor a
     ld (TitleCtx), a
+    ld a, $DA                        ; a test sound must not play on into the start screen
+    ld ($C004), a
     ld hl, OptByte0                  ; kept for the next start (and the next power-on)
     ld de, TitleBuf
     ld bc, 6

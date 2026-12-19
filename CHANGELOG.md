@@ -40,6 +40,8 @@ For "Phantasy Star (USA, Europe) (Rev A)".
   FM, also later, when you add such a ROM (the game is built again). The row is not there without it.
   For people who use an emulator or a cartridge there is a small window tool (`Tools\Phantasy Star Plus ROM
   maker`, Python 3) that makes the same ROM.
+- SOUND TEST (a sixth page of OPTIONS on the title screen): pick any of the 20 songs or 53 sound effects and play it
+  with button 2, with the PSG or the FM sound. STOP silences it.
 
 ### Golvellius Plus
 
