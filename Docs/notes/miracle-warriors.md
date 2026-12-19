@@ -185,9 +185,13 @@ reveal and sound).
   Both changes wait for the vertical blank (`WaitBlank` polls the line counter, so it works with interrupts
   off), or a bar of the old palette flashes; our screens switch the display on there too, else a page appears
   in pieces.
+- **OPTIONS pages** (the scheme of `options-spec.md`, `PageTable`): MULTIPLIERS (EXPERIENCE, GUILDERS, FANGS, DAMAGE OUT,
+  DAMAGE IN, CHARACTER POINTS, BATTLES; GAME first on the title: 8 rows, so `PAGE_ROW` = 20), TRAVEL (WALK SPEED), HELPERS
+  (RUN AWAY), CHEATS (INFINITE LIFE, FREE SHOPS, FREE FANGS), OTHER (SET DEFAULTS). No FIXES page yet (no row), TELEPORT
+  and AUTO BATTLE are not built.
 - **GAME (NORMAL / PLUS):** byte 12 of the settings (`$C4FC`), the first row of the title's OPTIONS only
   (`Page1T`; the title is told apart from Pause by `OptPtr` = `TitleOpts`). Another row changed there sets PLUS;
-  SET DEFAULTS (a row on HELPERS, button 2; PAUSE too) keeps GAME. NORMAL = New Game gets all zeros
+  SET DEFAULTS (the OTHER page, button 2; PAUSE too) keeps GAME. NORMAL = New Game gets all zeros
   (`TitleToGame`) and `PauseCheck` ignores Pause. A loaded save (`$6FA4`, `LoadedH`): all 13 bytes 0 = the
   title's, else it keeps them and is PLUS.
 - **Title tag:** row 19 "PAUSE: OPTIONS" (from column 9) in the letters and colors of START / CONTINUE, row 22

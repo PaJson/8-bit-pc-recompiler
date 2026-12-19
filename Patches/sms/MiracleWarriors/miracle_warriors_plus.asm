@@ -1405,10 +1405,10 @@ PutName:
 
 ; ---- OPTIONS --------------------------------------------------------------------------------
 ; page: title, rows; a row: label, option, value list
-.DEFINE PAGES  3
-PageTable:   .dw Page1, Page2, Page3
+.DEFINE PAGES  5
+PageTable:   .dw Page1, Page2, Page3, Page4, Page5
 Page1T:                          ; the title's first page: GAME, then as Page1
-    .db 7
+    .db 8
     .dw StrMultipliers
     .db OPT_GAME
     .dw StrGame, ValGame
@@ -1424,8 +1424,10 @@ Page1T:                          ; the title's first page: GAME, then as Page1
     .dw StrDamageIn, ValDmg
     .db OPT_POINTS
     .dw StrPoints, ValMult
+    .db OPT_BATTLES
+    .dw StrBattles, ValBattles
 Page1:
-    .db 6
+    .db 7
     .dw StrMultipliers
     .db OPT_EXP
     .dw StrExperience, ValMult
@@ -1439,24 +1441,30 @@ Page1:
     .dw StrDamageIn, ValDmg
     .db OPT_POINTS
     .dw StrPoints, ValMult
+    .db OPT_BATTLES
+    .dw StrBattles, ValBattles
 Page2:
-    .db 3
+    .db 1
     .dw StrTravel
     .db OPT_WALK
     .dw StrWalk, ValWalk
-    .db OPT_BATTLES
-    .dw StrBattles, ValBattles
+Page3:
+    .db 1
+    .dw StrHelpers
     .db OPT_RUN
     .dw StrRun, ValRun
-Page3:
-    .db 4
-    .dw StrHelpers
+Page4:
+    .db 3
+    .dw StrCheats
     .db OPT_LIFE
     .dw StrLife, ValOnOff
     .db OPT_SHOPS
     .dw StrShops, ValOnOff
     .db OPT_FREEF
     .dw StrFreeFangs, ValOnOff
+Page5:
+    .db 1
+    .dw StrOther
     .db OPT_DEFAULTS
     .dw StrDefaults, ValOnOff
 
@@ -1485,7 +1493,7 @@ ValGame:
 
 .DEFINE OPT_COL     4            ; the cursor's column; the name follows
 .DEFINE VAL_COL     22
-.DEFINE PAGE_ROW    19
+.DEFINE PAGE_ROW    20
 
 OptionsScreen:
     xor a
@@ -1834,7 +1842,7 @@ OptDraw:
     call PutText
     ld a,T_CURSOR
     call PutChar
-    ; n OF 3 in the bottom frame
+    ; n OF PAGES in the bottom frame
     ld bc,$1600+13
     call NtAt
     ld a,(Page)
@@ -2070,6 +2078,8 @@ StrYes:         TEXT "YES"
 StrMultipliers: TEXT "MULTIPLIERS"
 StrTravel:      TEXT "TRAVEL"
 StrHelpers:     TEXT "HELPERS"
+StrCheats:      TEXT "CHEATS"
+StrOther:       TEXT "OTHER"
 StrExperience:  TEXT "EXPERIENCE"
 StrGuilders:    TEXT "GUILDERS"
 StrFangs:       TEXT "FANGS"
