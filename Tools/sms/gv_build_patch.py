@@ -77,7 +77,7 @@ The Pause menu: PAUSE (START on a controller) on the overworld opens it.
   OPTIONS  the OPTIONS pages, while you play
 Button 1 = choose, button 2 = back; PAUSE goes straight back to the game from anywhere in it. In caves and
 dungeons PAUSE pauses as before.
-OPTIONS: four pages; * marks the original game's value. The last row is < PAGE >: left / right there turns
+OPTIONS: pages (SOUND TEST only on the title screen's); * marks the original game's value. The last row is < PAGE >: left / right there turns
 the page. Every save slot keeps its own settings. Title screen -> OPTIONS sets what a new game starts
 with; OPTIONS opened from the Pause screen changes the game you are playing (save it to keep them).
 SET DEFAULTS (last row of EXTRAS, or PAUSE on any page) asks first: YES puts every option back to the original

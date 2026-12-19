@@ -171,7 +171,14 @@ MAP ":" = $BB                    ; our own tile (GlyphUp ColonBits): see ColonTi
 .DEFINE OptKeepRam  $C0D7        ; KEEP MONEY ON DEATH as a byte (the two bank-0 patches test it)
 .DEFINE OPT_BYTES   4
 .DEFINE OPT_COUNT   18
-.DEFINE OPT_PAGES   6
+.DEFINE OPT_PAGES   7                ; the title has all of them, the Pause screen all but SOUND TEST
+.DEFINE PAGE_SND    5                ; SOUND TEST: the title's OPTIONS only
+.DEFINE OPT_SONG    18               ; SOUND TEST rows (no setting: the numbers are SndSong / SndEff)
+.DEFINE OPT_EFFECT  19
+.DEFINE OPT_STOP    20
+.DEFINE SndSong     $C0F8            ; SOUND TEST: the song's number, 0-31 (shown 01-32 = sounds $01-$20)
+.DEFINE SndEff      $C0F9            ; the effect's, 0-25 (shown 01-26 = sounds $21-$3A)
+.DEFINE SndUsed     $C0FA            ; 1 = a test sound was started (the title's music is started again on the way out)
 .DEFINE OptLoaded   $C0F5        ; 1 = OptVals came from the battery RAM (or the defaults) since power-on
 .DEFINE ReachBox    $C0DC        ; 8: SWORD REACH: the box last widened, per sword object ($C120, $C140)
 .DEFINE SwingNo     $C0E4        ; SWORD HIT FIX: counts the swings (1..255)
@@ -3866,15 +3873,19 @@ OptTable:                                          ; page 1: multipliers
     OPTION 3, 1, $01,  2, ValGame,   LblGame       ; 15: OPT_GAME
     OPTION 3, 2, $01,  1, ValGame,   LblDefaults   ; 16: OPT_DEFAULTS
     OPTION 3, 3, $07,  6, ValTheme,  LblMusic      ; 17: OVERWORLD MUSIC
-OptPages:    .DW OptPage0, OptPage1, OptPage2, OptPage3, OptPage4, OptPage5   ; the options on each page, $FF = end
+    OPTION 0, 0, $00,  1, ValGame,   LblSong       ; 18: OPT_SONG (SOUND TEST: no setting)
+    OPTION 0, 0, $00,  1, ValGame,   LblEffect     ; 19: OPT_EFFECT
+    OPTION 0, 0, $00,  1, ValGame,   LblStop       ; 20: OPT_STOP
+OptPages:    .DW OptPage0, OptPage1, OptPage2, OptPage3, OptPage4, OptPageS, OptPage5   ; the options on each page, $FF = end
 OptPage0T:   .DB OPT_GAME                                  ; the title's first page: GAME, then as below
 OptPage0:    .DB 0, 1, 2, 13, $FF                          ; MULTIPLIERS: MONEY, DAMAGE OUT / IN, DINA'S PAYOUT
 OptPage1:    .DB 3, 12, $FF                                ; TRAVEL: WALK SPEED, CAVE DOWN SPEED
 OptPage2:    .DB 10, 11, $FF                               ; HELPERS: SWORD REACH, EASY CAVE ENTRY
 OptPage3:    .DB 4, 14, 5, 6, $FF                          ; CHEATS: INFINITE LIFE, NO KNOCKBACK, FREE SHOPS, KEEP MONEY ON DEATH
 OptPage4:    .DB 7, 8, 9, $FF                              ; FIXES: TEXT FIXES, MAP FIXES, SWORD HIT FIX
+OptPageS:    .DB OPT_SONG, OPT_EFFECT, OPT_STOP, $FF       ; SOUND TEST (title only): SONG, EFFECT, STOP
 OptPage5:    .DB 17, OPT_DEFAULTS, $FF                     ; OTHER: OVERWORLD MUSIC, SET DEFAULTS
-OptTitles:   .DW TtlMult, TtlTravel, TtlHelp, TtlCheats, TtlFixes, TtlOther   ; 11 characters each
+OptTitles:   .DW TtlMult, TtlTravel, TtlHelp, TtlCheats, TtlFixes, TtlSound, TtlOther   ; 11 characters each
 
 
 ; OVERWORLD MUSIC (OTHER page): AUTO = the game's own pick, THEME 1-5 = that one of the five songs the sword + shield levels
@@ -4157,7 +4168,16 @@ OptionsPage:
     call GlyphUp
     call OptBody
     call PageShow
+    xor a
+    ld (SndUsed),a
     call OptLoop
+    ld a,(SndUsed)
+    or a
+    jr z,@quiet
+    call $7774                   ; a test sound: off, and the title's music again (sound 1, as the title starts it)
+    ld a,1
+    call $0E21
+@quiet:
     call OptSave
     call OptLoad                 ; NORMAL: the values are kept for later, not used
     jp PageClose
@@ -4259,6 +4279,17 @@ OptLoop:                         ; the keys; returns on button 2 (NtTileOfs <> 0
     jr c,@turned
     xor a
 @turned:
+    cp PAGE_SND                  ; SOUND TEST: on the title only (on the Pause screen go on the same way)
+    jr nz,@pageset
+    ld c,a
+    ld a,(NtTileOfs)
+    or a
+    ld a,c
+    jr z,@pageset
+    bit 2,b
+    jr z,@fwd
+    jr @back
+@pageset:
     ld (OptPage),a
     call OptDrawPage
     jp @loop
@@ -4270,6 +4301,8 @@ OptLoop:                         ; the keys; returns on button 2 (NtTileOfs <> 0
     jp z,@loop
     jp AskDefaults
 @option:
+    cp OPT_SONG
+    jp nc,SoundRow               ; SOUND TEST
     ld e,a                       ; the option
     call OptDesc                 ; HL = the option's entry
     push hl
@@ -4392,6 +4425,62 @@ AskDefaults:
     call OptDrawPage
     jp OptLoop
 
+; SOUND TEST (the title's OPTIONS, the driver runs meanwhile): left / right pick the number, button 1 plays it
+; (STOP: all sound off). A = the row's option, B = the keys
+SoundRow:
+    bit 4,b
+    jr nz,@play
+    ld c,1
+    bit 2,b
+    jr z,@dir
+    ld c,$FF
+@dir:
+    cp OPT_STOP
+    jp z,OptLoop
+    ld hl,SndSong
+    ld d,32
+    cp OPT_SONG
+    jr z,@num
+    ld hl,SndEff
+    ld d,26
+@num:
+    ld a,(hl)
+    add a,c
+    cp $FF
+    jr nz,@wrap
+    ld a,d
+    dec a
+@wrap:
+    cp d
+    jr c,@store
+    xor a
+@store:
+    ld (hl),a
+    ld a,(OptCur)
+    call OptDrawRow
+    jp OptLoop
+@play:
+    ld b,a
+    ld a,1
+    ld (SndUsed),a
+    ld a,b
+    cp OPT_STOP
+    jr nz,@song
+    call $7774                   ; the game's "stop all sounds"
+    jp OptLoop
+@song:
+    cp OPT_SONG
+    jr nz,@eff
+    ld a,(SndSong)
+    inc a
+    jr @go
+@eff:
+    ld a,(SndEff)
+    add a,$21
+@go:
+    call $0E21                   ; the game's play-sound-from-any-bank ($77A6 with bank 2 in slot 2, the bank back)
+    jp OptLoop
+
 AskArrow:                        ; A = the arrow or a space, beside the choice in Tmp+13
     push af
     ld a,(Tmp+13)
@@ -4507,11 +4596,25 @@ OptDrawPage:                     ; the title, rows 2-20: this page's options, th
     call NtPrint
     ld bc,25+256*23              ; "n OF 6": the page's footer, on the legend's row
     call NtAt
+    ld a,(NtTileOfs)             ; the Pause screen has no SOUND TEST page: its pages after it count one less
+    or a
     ld a,(OptPage)
+    jr z,@nr
+    cp PAGE_SND
+    jr c,@nr
+    dec a
+@nr:
     inc a
     call NtDigit
     ld hl,StrOf
     call NtPrint
+    ld a,(NtTileOfs)
+    or a
+    ld a,7
+    jr z,@tot
+    ld a,6
+@tot:
+    call NtDigit
 OptCursors:                      ; the arrow at the row under the cursor, spaces elsewhere
     ld a,OPT_PAGEPOS
 @each:
@@ -4557,6 +4660,37 @@ OptDrawRow:                      ; A = position on the page: its option's label,
     ld a,(Tmp+15)
     cp OPT_DEFAULTS
     ret z
+    cp OPT_STOP
+    ret z
+    cp OPT_SONG
+    jr c,@setting
+    ld a,(Tmp+13)                ; SOUND TEST: the number, two digits
+    add a,a
+    add a,2
+    ld b,a
+    ld c,23
+    call NtAt
+    ld a,(Tmp+15)
+    cp OPT_SONG
+    ld a,(SndSong)
+    jr z,@number
+    ld a,(SndEff)
+@number:
+    inc a
+    ld d,0
+@tens:
+    cp 10
+    jr c,@ones
+    sub 10
+    inc d
+    jr @tens
+@ones:
+    push af
+    ld a,d
+    call NtDigit
+    pop af
+    jp NtDigit
+@setting:
     ld a,(Tmp+13)
     add a,a
     add a,2
@@ -4599,7 +4733,7 @@ OptDrawRow:                      ; A = position on the page: its option's label,
 
 StrPage:     .ASC " PAGE "
              .DB $61,0                   ; the right arrow (the cursor's glyph)
-StrOf:       .ASC " OF 6"
+StrOf:       .ASC " OF "
              .DB 0
 TtlMult:     .ASC "MULTIPLIERS"
              .DB 0
@@ -4611,7 +4745,15 @@ TtlCheats:   .ASC "CHEATS     "
              .DB 0
 TtlFixes:    .ASC "FIXES      "
              .DB 0
+TtlSound:    .ASC "SOUND TEST "
+             .DB 0
 TtlOther:    .ASC "OTHER      "
+             .DB 0
+LblSong:     .ASC "SONG"
+             .DB 0
+LblEffect:   .ASC "EFFECT"
+             .DB 0
+LblStop:     .ASC "STOP"
              .DB 0
 LblMoney:    .ASC "MONEY"
              .DB 0

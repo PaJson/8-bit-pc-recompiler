@@ -190,6 +190,8 @@ Code: `Common/sms/Golvellius/` (`gv_qol.c` options + hooks, `gv_map.c`, `gv_pane
   `$61`, 128 frames; PSG version structure 6 `$01` + structure 5 `$63`, 65 frames. So on FM every effect is
   refused for ~2 s; Western consoles (PSG) play them. Other protected effects: `$24 $25 $2B $34 $37 $3A`.
   This is why the PC build defaults to PSG (SOUND CHIP).
+- Sound `$0E21` = play sound A from any bank (`ex af,af' ; ld a,($FFFF) ; push af ; ld a,2 ; ld ($FFFF),a ; ex af,af' ; call $77A6 ; pop af ; ld ($FFFF),a ; ret`);
+  `$7774` = stop all (statuses of the structures at `$C64B` + `$26 n`, n < 9, cleared; the outputs muted). The bank 2 table `$82FF` has sounds 0-58 (`$3A`).
 - Overworld music `$19EE`: song = table `$1A15[$C848 + $C849 - 1]` (8 entries `$20 $19 $19 $06 $0C $06 $0C
   $03`, 5 songs), started via `$77A6`.
 
