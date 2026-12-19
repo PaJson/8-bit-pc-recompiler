@@ -133,8 +133,8 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
   2. SOUND TEST page in the start screen OPTIONS: DONE (2026-12-19, branch `ps-plus/sound-test`; details in
      `phantasy-star-options.md`). Tested by driving the start screen (RAM / audio), the user has not tried it.
   3. PS "add item": ROM side DONE (2026-12-19, branch `ps-plus/add-item`): ADD ITEM row on the HELPERS page of the in-game
-     OPTIONS (all 64 items by category, none hidden, one per press, free slot check; `phantasy-star-options.md`). Still to do: in
-     the PC build (the other PS builds) the F1 overlay, not the launcher; ask first.
+     OPTIONS (all 64 items by category, none hidden, one per press, free slot check; `phantasy-star-options.md`); the F1 overlay
+     (every PS build) has it on the ITEMS page too (branch `ps-pc/overlay-add-item`).
   - PS item stacking: the user is undecided; do not build it without a yes.
   - MW AUTO BATTLE: only if enemy weaknesses make it possible to pick the right character.
 - Later: in-ROM maps (MW, PS).

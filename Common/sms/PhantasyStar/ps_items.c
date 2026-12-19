@@ -1,8 +1,8 @@
 /*
  * ps_items.c - Phantasy Star (SMS): HUD page ITEMS - sort and rearrange the inventory.
  *
- * Only the ORDER of the 24 inventory slots changes (RAM $C4C0-$C4D7, count $C4E2), never which items
- * there are, so a save stays a normal save for the original game. Equipped items are not in the
+ * Sorting and moving change only the ORDER of the 24 inventory slots (RAM $C4C0-$C4D7, count $C4E2); ADD
+ * ITEM (below) adds items. Either way a save stays a normal save for the original game. Equipped items are not in the
  * inventory (EQUIP swaps them into the character's weapon/armour/shield bytes, ps1.asm ~5540).
  *
  * When is it safe? The game keeps a pointer to an inventory slot while its item list is open
@@ -15,6 +15,11 @@
  * Editing is allowed when the HUD opens during such a wait. The new order is applied by the
  * WaitForVInt hook at the next walking wait (a point where no game code uses the inventory), and
  * only if the inventory still holds the same items as when the HUD opened.
+ *
+ * ADD ITEM (action row): a picker over all 64 items by category (weapons .. quest items, none hidden)
+ * puts the chosen item at the end of the staged list, one per confirm while there is room. The same safety
+ * rule applies: only when the HUD opened during a walking wait, applied (items AND the count $C4E2) by the
+ * WaitForVInt hook at the next walking wait, and only if the inventory is still as it was when the HUD opened.
  *
  * Names: the game's own (ROM table ItemNames, found by its first entries; English ROMs) or our
  * names from ps_item_names.txt (game folder, else Common/sms/PhantasyStar/, or $PS_ITEM_NAMES); toggled
@@ -113,7 +118,7 @@ static const uint32_t k_type_col[6] = { 0xFFF0A060u, 0xFF80B8F0u, 0xFF80E090u, 0
 /* ---- safety + staged apply (hooks) ---- */
 static int     s_mark, s_safe;                  /* see the header */
 static uint8_t s_base[INV_MAX], s_work[INV_MAX];
-static int     s_n;                             /* items in s_base / s_work (0 = page not loaded) */
+static int     s_n, s_base_n;                   /* items in s_work / in s_base (s_n = 0: page not loaded) */
 static bool    s_staged, s_editable;
 static int     s_applied, s_dropped;            /* counters (test output) */
 
@@ -135,10 +140,11 @@ int ps_items_vwait(void)
         s_staged = false;
         uint8_t cur[INV_MAX]; int n = sms_read8(RAM_INV_N);
         for (int i = 0; i < INV_MAX; i++) cur[i] = sms_read8((uint16_t)(RAM_INV + i));
-        if (n == s_n && n <= INV_MAX && !memcmp(cur, s_base, (size_t)n)) {
-            for (int i = 0; i < n; i++) sms_write8((uint16_t)(RAM_INV + i), s_work[i]);
+        if (n == s_base_n && n <= INV_MAX && s_n <= INV_MAX && !memcmp(cur, s_base, (size_t)n)) {
+            for (int i = 0; i < s_n; i++) sms_write8((uint16_t)(RAM_INV + i), s_work[i]);
+            if (s_n != n) sms_write8(RAM_INV_N, (uint8_t)s_n);
             s_applied++;
-            if (getenv("PS_ITEMS_LOG")) fprintf(stderr, "[items] new order applied (%d items)\n", n);
+            if (getenv("PS_ITEMS_LOG")) fprintf(stderr, "[items] new order applied (%d items, was %d)\n", s_n, n);
         } else {
             s_dropped++;
             fprintf(stderr, "[items] inventory changed before the new order could be applied: not applied\n");
@@ -148,10 +154,20 @@ int ps_items_vwait(void)
 }
 
 /* ---- page ---- */
-enum { ACT_SORT_TYPE = INV_MAX, ACT_SORT_NAME, ACT_NAMES, N_POS };
+enum { ACT_SORT_TYPE = INV_MAX, ACT_SORT_NAME, ACT_ADD, ACT_NAMES, N_POS };
 static int  s_cur;                              /* 0..23 slot, or an ACT_ */
 static int  s_held = -1;                        /* slot being moved */
 static void (*s_names_changed)(void);
+
+/* ADD ITEM picker */
+static bool s_add;                              /* picker open */
+static int  s_cat, s_pick;                      /* category 0..5, row in it */
+static const char *s_msg;                       /* result of the last add, shown until the next key */
+static char s_msgbuf[40];
+static const uint8_t k_cat_lo[6] = { 0x01, 0x10, 0x19, 0x21, 0x24, 0x2D };
+static const uint8_t k_cat_hi[6] = { 0x0F, 0x18, 0x20, 0x23, 0x2C, 0x40 };
+static const char *const k_cat_name[6] = { "WEAPONS", "ARMOR", "SHIELDS", "VEHICLES", "ITEMS", "QUEST ITEMS" };
+static int cat_count(int c) { return k_cat_hi[c] - k_cat_lo[c] + 1; }
 
 void ps_items_set_names_changed(void (*f)(void)) { s_names_changed = f; }
 
@@ -161,16 +177,17 @@ void ps_items_hud_opened(void)
     s_editable = s_safe != 0;
     if (getenv("PS_ITEMS_LOG")) fprintf(stderr, "[items] HUD opened: %s (marks %u, waits %u, walking waits %u)\n",
                                         s_editable ? "walking (editable)" : "view only", s_nmark, s_nwait, s_nsafe);
-    s_held = -1;
+    s_held = -1; s_add = false; s_msg = NULL;
     if (s_staged) return;                       /* edits from the last opening are still pending */
     s_n = sms_read8(RAM_INV_N); if (s_n > INV_MAX) s_n = INV_MAX;
+    s_base_n = s_n;
     for (int i = 0; i < INV_MAX; i++) s_base[i] = s_work[i] = sms_read8((uint16_t)(RAM_INV + i));
     if (s_cur < INV_MAX && s_cur >= s_n) s_cur = s_n ? s_n - 1 : ACT_SORT_TYPE;
 }
 
 static void changed(void)
 {
-    s_staged = memcmp(s_work, s_base, (size_t)s_n) != 0;
+    s_staged = s_n != s_base_n || memcmp(s_work, s_base, (size_t)s_n) != 0;
 }
 
 static int cmp_type(const void *a, const void *b) { return (int)*(const uint8_t *)a - (int)*(const uint8_t *)b; }
@@ -211,11 +228,29 @@ static int step(int cur, int key)
     return cur;
 }
 
+static void add_key(int key)
+{
+    s_msg = NULL;
+    if (key == HUD_KEY_UP)    { if (s_pick > 0) s_pick--; }
+    else if (key == HUD_KEY_DOWN) { if (s_pick + 1 < cat_count(s_cat)) s_pick++; }
+    else if (key == HUD_KEY_LEFT)  { s_cat = (s_cat + 5) % 6; s_pick = 0; }
+    else if (key == HUD_KEY_RIGHT) { s_cat = (s_cat + 1) % 6; s_pick = 0; }
+    else if (key == HUD_KEY_SELECT) {
+        uint8_t id = (uint8_t)(k_cat_lo[s_cat] + s_pick);
+        if (s_n >= INV_MAX) { s_msg = "INVENTORY FULL"; return; }
+        s_work[s_n++] = id; changed();
+        snprintf(s_msgbuf, sizeof s_msgbuf, "ADDED %.20s", item_name(id));
+        s_msg = s_msgbuf;
+    }
+}
+
 void ps_items_hud_key(int key)
 {
+    if (s_add) { add_key(key); return; }
     if (key == HUD_KEY_SELECT) {
         if (s_cur == ACT_NAMES) { g_ps_item_custom_names ^= 1; if (s_names_changed) s_names_changed(); return; }
         if (!s_editable) return;
+        if (s_cur == ACT_ADD) { s_add = true; s_msg = NULL; return; }
         if (s_cur == ACT_SORT_TYPE || s_cur == ACT_SORT_NAME) {
             qsort(s_work, (size_t)s_n, 1, s_cur == ACT_SORT_TYPE ? cmp_type : cmp_name);
             changed(); return;
@@ -231,6 +266,7 @@ void ps_items_hud_key(int key)
 /* Back: an item being moved is dropped where it is first */
 int ps_items_hud_back(void)
 {
+    if (s_add) { s_add = false; s_msg = NULL; return 1; }
     if (s_held < 0) return 0;
     s_held = -1;
     return 1;
@@ -242,6 +278,22 @@ void ps_items_hud_draw(uint32_t *fb, int w, int h, int x0, int y0, int x1, int y
     char buf[48];
     snprintf(buf, sizeof buf, "INVENTORY %d/%d", s_n, INV_MAX);
     hud_text(fb, w, h, x0 + 4, y0, buf, CYAN);
+    if (s_add) {                                /* the picker replaces the slot list */
+        snprintf(buf, sizeof buf, "ADD ITEM   < %s >  %d/6", k_cat_name[s_cat], s_cat + 1);
+        hud_text(fb, w, h, x0 + 4, y0 + 12, buf, YEL);
+        int cw2 = (x1 - x0 - 8) / 2, n = cat_count(s_cat);
+        for (int i = 0; i < n; i++) {
+            int x = x0 + 4 + (i / 10) * cw2, y = y0 + 27 + (i % 10) * 9;
+            uint8_t id = (uint8_t)(k_cat_lo[s_cat] + i);
+            if (i == s_pick) hud_fill(fb, w, h, x - 2, y - 1, x + cw2 - 4, y + 8, 0xFF304060u, false);
+            hud_fill(fb, w, h, x, y + 1, x + 2, y + 6, k_type_col[item_type(id)], false);
+            snprintf(buf, sizeof buf, "%.*s", (cw2 - 6) / 6, item_name(id));
+            hud_text(fb, w, h, x + 5, y, buf, i == s_pick ? YEL : WHITE);
+        }
+        const char *hint = s_msg ? s_msg : !s_editable ? "VIEW ONLY: WALK FIRST" : "CONFIRM = ADD, LEFT / RIGHT = KIND";
+        hud_text(fb, w, h, x0 + 4, y0 + 27 + 10 * 9 + 3, hint, s_msg ? CYAN : !s_editable ? DIM : GREY);
+        return;
+    }
     /* status / hint, right of the title */
     const char *st = !s_editable ? "VIEW ONLY: WALK FIRST" : s_held >= 0 ? "MOVE, CONFIRM = DROP"
                    : s_staged ? "CHANGED" : "CONFIRM = PICK UP";
@@ -258,13 +310,13 @@ void ps_items_hud_draw(uint32_t *fb, int w, int h, int x0, int y0, int x1, int y
         hud_text(fb, w, h, x + 5, y, buf, held ? YEL : s_editable ? WHITE : GREY);
     }
     int ay = ty0 + 12 * 9 + 3, ax = x0 + 4;
-    static const char *const acts[3] = { "SORT: TYPE", "SORT: NAME", NULL };
-    for (int a = 0; a < 3; a++) {
+    static const char *const acts[4] = { "SORT: TYPE", "SORT: NAME", "ADD ITEM", NULL };
+    for (int a = 0; a < 4; a++) {
         const char *t = acts[a] ? acts[a] : g_ps_item_custom_names ? "CUSTOM NAMES" : "GAME NAMES";
         int tw = 6 * (int)strlen(t);
         bool sel = s_cur == ACT_SORT_TYPE + a;
         if (sel) hud_fill(fb, w, h, ax - 2, ay - 1, ax + tw + 2, ay + 8, 0xFF304060u, false);
-        hud_text(fb, w, h, ax, ay, t, (a < 2 && !s_editable) ? DIM : sel ? YEL : WHITE);
+        hud_text(fb, w, h, ax, ay, t, (a < 3 && !s_editable) ? DIM : sel ? YEL : WHITE);
         ax += tw + 12;
     }
     (void)y1;
