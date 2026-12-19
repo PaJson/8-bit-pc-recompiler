@@ -70,6 +70,10 @@
 .DEFINE MenuChoice  $C0A0        ; the title menu's choice, as the game keeps it
 ; settings ($C0F9-$C0FF, in the saved block; 0 = the original game), then work bytes and visited places
 .DEFINE Settings    $C0F9
+.DEFINE SndSong     $DF90        ; SOUND TEST (the title only): the song's number, 0-14 (requests $81-$8F); under the stack, above the driver's $DE05-$DF8F
+.DEFINE SndEff      $DF91        ; the effect's, 0-30 (requests $90-$AE)
+.DEFINE SndUsed     $DF92        ; 1 = a test sound was started: leaving OPTIONS starts the title's music again
+.DEFINE SND_MARK    $FE          ; a row record's mask byte: SOUND TEST (the value is the whole byte; button 2 plays)
 .DEFINE OptMoney    $C0F9        ; index into MoneyMul
 .DEFINE OptDmgOut   $C0FA        ; ... DamageMul
 .DEFINE OptDmgIn    $C0FB
@@ -2355,7 +2359,18 @@ OptionsPage:
     call CopyShadow
     call FadeIn
     ld bc,0                      ; (the fade changes BC: page 0, row 0)
+    xor a
+    ld (SndSong),a
+    ld (SndEff),a
+    ld (SndUsed),a
     call OptLoop
+    ld a,(SndUsed)
+    or a
+    jr z,@quiet
+    call StopAll                 ; a test sound: off, and the title's music again (request $81, as the title starts it)
+    ld a,$81
+    ld (Sound),a
+@quiet:
     call WriteTitle
     ld hl,Shadow                 ; the menu's black screen again
     ld de,Outside
@@ -2414,12 +2429,32 @@ OptLoop:
     jr nz,+
     ld a,PAGES
 +:  dec a
-++: ld c,a
+++: cp PAGE_SND                  ; SOUND TEST: on the title only (in play go on the same way)
+    jr nz,@pageset
+    ld c,a
+    ld a,(State)
+    or a
+    ld a,c
+    jr z,@pageset
+    bit 2,e
+    jr nz,@pageleft
+    inc a
+    jr @pageset
+@pageleft:
+    dec a
+@pageset:
+    ld c,a
     call PageCount
     ld b,a
     jp @moved
 @change:
     call RowRecord               ; IX = the row
+    ld a,(ix+4)                  ; SOUND TEST: button 2 plays (left / right pick the number as any value)
+    cp SND_MARK
+    jr nz,@plain
+    bit 5,e
+    jp nz,@play
+@plain:
     ld a,(ix+2)
     or (ix+3)
     jr nz,+
@@ -2444,6 +2479,9 @@ OptLoop:
     ld a,(ix+5)
 +:  dec a
 ++: call RowSet
+    ld a,(ix+4)
+    cp SND_MARK
+    jr z,@moved                  ; (SOUND TEST is no setting)
     ld a,(State)                 ; the title: another row than GAME makes the game PLUS (else it would
     or a                         ; not apply)
     jr nz,@moved
@@ -2457,10 +2495,52 @@ OptLoop:
     ld (Sound),a
     call OptDraw
     jp OptLoop
+@play:                           ; SOUND TEST: SONG n = request $81 + n, EFFECT n = $90 + n, STOP = the game's "stop all"
+    ld a,1
+    ld (SndUsed),a
+    ld a,(ix+2)
+    or (ix+3)
+    jr z,@stop
+    call RowGet                  ; A = the number
+    ld d,a
+    ld a,(ix+2)
+    cp <SndSong
+    ld a,d
+    ld e,$90                     ; (BC = row / page stay)
+    jr nz,@request
+    ld e,$81
+@request:
+    add a,e
+    ld (Sound),a
+    jp OptLoop
+@stop:
+    call StopAll
+    jp OptLoop
 @back:
     ld a,$AB
     ld (Sound),a
     ret
+
+; the game's own "stop all" ($83EF, bank 6): the driver's requests and channel slots ($DE05-$DF8F) cleared, the PSG channels off
+StopAll:
+    push bc
+    push de
+    push hl
+    di
+    ld hl,$DE05
+    ld de,$DE06
+    ld bc,$018A
+    ld (hl),0
+    ldir
+    ld hl,PsgOff
+    ld bc,$0A7F
+    otir
+    ei
+    pop hl
+    pop de
+    pop bc
+    ret
+PsgOff:      .db $80, $00, $A0, $00, $C0, $00, $9F, $BF, $DF, $FF
 
 ; NO / YES, NO first (button 2 chooses; button 1 or PAUSE = no). YES: everything but GAME back to
 ; the original game.
@@ -2595,6 +2675,8 @@ RowGet:                          ; -> A = the value of record IX
     ld a,(ix+4)                  ; a bit of a flag byte, or 0 = the whole byte
     or a
     jr z,@byte
+    cp SND_MARK
+    jr z,@byte
     cp TP_MASK
     jr nz,+
     and (hl)                     ; two bits at the top: 0-2
@@ -2646,6 +2728,11 @@ RowSet:                          ; A = the new value of record IX
     ld (hl),a
     jr @out
 @flag:
+    cp SND_MARK
+    jr nz,@notsnd
+    ld (hl),d
+    jr @out
+@notsnd:
     cp TP_MASK
     jr z,@two
     cp SW_MASK
@@ -2710,11 +2797,27 @@ OptDraw:                         ; the whole page C with the cursor on row B
     pop hl
     call PutText
     ; the footer: n OF 5
+    ld a,(State)                 ; in play the SOUND TEST page is not counted
+    or a
     ld a,c
+    jr z,@pagenr
+    cp PAGE_SND
+    jr c,@pagenr
+    dec a
+@pagenr:
     add a,$F1
     ld (Shadow+(WIN_T+20)*64+13*2),a
     ld a,T_ATTR
     ld (Shadow+(WIN_T+20)*64+13*2+1),a
+    ld a,(State)
+    or a
+    ld a,$F6                     ; 6 pages on the title, 5 in play
+    jr z,@total
+    ld a,$F5
+@total:
+    ld (Shadow+(WIN_T+20)*64+18*2),a
+    ld a,T_ATTR
+    ld (Shadow+(WIN_T+20)*64+18*2+1),a
     ld hl,StrOf
     ld de,Shadow+(WIN_T+20)*64+14*2
     call PutText
@@ -2813,12 +2916,13 @@ DrawRow:                         ; IX = its record, B = the row: the label and t
     ret
 
 ; ---- the pages ----
-.DEFINE PAGES       5
+.DEFINE PAGES       6                ; the title has all of them, play all but SOUND TEST
+.DEFINE PAGE_SND    4
 .MACRO PAGE_HEAD ARGS TEXT, LEN, COUNT
     .dw TEXT
     .db (32-LEN)/2, COUNT
 .ENDM
-PageList:   .dw Page1, Page2, Page3, Page4, Page5
+PageList:   .dw Page1, Page2, Page3, Page4, PageS, Page5
 Page1T:     PAGE_HEAD StrMultipliers, 11, 4
             .dw RowGame, RowMoney, RowDmgOut, RowDmgIn
 Page1:      PAGE_HEAD StrMultipliers, 11, 3
@@ -2829,6 +2933,8 @@ Page3:      PAGE_HEAD StrHelpers, 7, 3
             .dw RowTorch, RowSword, RowCrystal
 Page4:      PAGE_HEAD StrCheats, 6, 6
             .dw RowLife, RowMagic, RowKnock, RowFree, RowKeep, RowRust
+PageS:      PAGE_HEAD StrSound, 10, 3           ; SOUND TEST (title only)
+            .dw RowSong, RowEff, RowStop
 Page5:      PAGE_HEAD StrOther, 5, 1
             .dw RowDefaults                                              ; SET DEFAULTS: the last row of the last page
 
@@ -2854,8 +2960,12 @@ RowSword:    ROW StrSword,    SwordWidth, SW_MASK,    3,  SwordNames
 RowCrystal:  ROW StrCrystal,  OptFlags,   FL_CRYSTAL, 2,  OnOffNames
 RowTorch:    ROW StrTorch,    SwordWidth, SW_TORCH,   2,  OnOffNames
 RowRust:     ROW StrRust,     SwordWidth, SW_RUST,    2,  OnOffNames
+RowSong:     ROW StrSong,     SndSong,    SND_MARK,   15, NumNames
+RowEff:      ROW StrEffect,   SndEff,     SND_MARK,   31, NumNames
+RowStop:     ROW StrStop,     0,          SND_MARK,   0,  0
 
 GameNames:   .dw StrNormal, StrPlus
+NumNames:    .dw StrN01, StrN02, StrN03, StrN04, StrN05, StrN06, StrN07, StrN08, StrN09, StrN10, StrN11, StrN12, StrN13, StrN14, StrN15, StrN16, StrN17, StrN18, StrN19, StrN20, StrN21, StrN22, StrN23, StrN24, StrN25, StrN26, StrN27, StrN28, StrN29, StrN30, StrN31
 MultNames11: .dw StrX1, StrX2, StrX4, StrX6, StrX8, StrX10, StrX25, StrX50, StrX100, StrX0, StrHalf
 MultNames8:  .dw StrX1, StrX2, StrX4, StrX6, StrX8, StrX10, StrX0, StrHalf
 WalkNames:   .dw StrX1, StrX2, StrX4
@@ -2877,8 +2987,43 @@ StrTravel:  TEXT "TRAVEL"
 StrHelpers: TEXT "HELPERS"
 StrCheats:  TEXT "CHEATS"
 StrOther:   TEXT "OTHER"
+StrSound:   TEXT "SOUND TEST"
+StrSong:    TEXT "SONG"
+StrEffect:  TEXT "EFFECT"
+StrStop:    TEXT "STOP"
+StrN01:    TEXT "01"
+StrN02:    TEXT "02"
+StrN03:    TEXT "03"
+StrN04:    TEXT "04"
+StrN05:    TEXT "05"
+StrN06:    TEXT "06"
+StrN07:    TEXT "07"
+StrN08:    TEXT "08"
+StrN09:    TEXT "09"
+StrN10:    TEXT "10"
+StrN11:    TEXT "11"
+StrN12:    TEXT "12"
+StrN13:    TEXT "13"
+StrN14:    TEXT "14"
+StrN15:    TEXT "15"
+StrN16:    TEXT "16"
+StrN17:    TEXT "17"
+StrN18:    TEXT "18"
+StrN19:    TEXT "19"
+StrN20:    TEXT "20"
+StrN21:    TEXT "21"
+StrN22:    TEXT "22"
+StrN23:    TEXT "23"
+StrN24:    TEXT "24"
+StrN25:    TEXT "25"
+StrN26:    TEXT "26"
+StrN27:    TEXT "27"
+StrN28:    TEXT "28"
+StrN29:    TEXT "29"
+StrN30:    TEXT "30"
+StrN31:    TEXT "31"
 StrPage:    TEXT "- PAGE -"
-StrOf:      TEXT " OF 5"
+StrOf:      TEXT " OF "
 StrGame:    TEXT "GAME"
 StrMoney:   TEXT "MONEY"
 StrDmgOut:  TEXT "DAMAGE OUT"
