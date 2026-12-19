@@ -224,6 +224,19 @@ One option, four parts (all hooks only observe):
   `Far_SpellCost`, `Far_ChestTrap`, `Far_DiagStep / Face`, `Far_CastleChest` and `Far_ShipDone` moved to bank 33 (reached
   by `Far_Call` -> `NameCall` -> `NameDispatch`).
 
+- **ADD ITEM** (HELPERS page, fourth row, in game only: hidden on the start screen): button 2 opens a list over the
+  OPTIONS window (the TELEPORT list's layout): all 64 items in 14 pages of five, under the category's name
+  (WEAPONS `$01-$0F`, ARMOR `$10-$18`, SHIELDS `$19-$20`, VEHICLES `$21-$23`, ITEMS `$24-$2C`, QUEST ITEMS `$2D-$40`),
+  nothing hidden. Up / down move (past the end: the next page), left / right turn the page, button 2 puts the item
+  in the next free inventory place (one per press; the title says ADDED, or FULL when all 24 places are taken, until
+  the next key), button 1 closes and the options page comes back. Names: the game's 8 letters, or the full words with
+  FULL WORDS (`Far_AddName`, bank 33, `FAR_ITEMNAME`). Code: `AddItemMenu` and its helpers, `ItemPages` / `ItemTitleOf` in
+  the patch. The PC overlay (F1) for the other builds has no ADD ITEM yet.
+- Bank space (the patch's banks 32 and 33 are full): the sorted item view (`Far_BuildView`, `RankType / RankName / RankNameFull`,
+  generated into bank 33 by `ps_build_patch.py`), the diagonal / petrify / chest / door / run-away routines and the item
+  names live in bank 33; the sound routines (`FAR_SND_*`) and their `Dispatch34` are in bank 34, reached from bank 33's
+  `NameDispatch` through the fixed stub `NameCall34` (bank 1).
+
 ## Sound (`ps_sound.c`)
 
 - PS's sound system is one self-contained 16 KB bank (driver + music) reached through 3 shims in bank 0

@@ -322,6 +322,8 @@ SLOT 2 $8000 $4000
 .DEFINE FAR_SND_NOTE     70          ; SOUND: a command is seen in $C004 (the song to play again after a switch)
 .DEFINE FAR_SND_SET      71          ; ... the driver (West / Japanese) and port $F2 for the setting
 .DEFINE FAR_SND_LOAD     72          ; ... the setting from the cartridge RAM, and whether FM can be played
+.DEFINE FAR_BUILDVIEW    75          ; SORT: ViewIds = the inventory, sorted when SORT is on (bank 33)
+.DEFINE FAR_ITEMNAME     74          ; ADD ITEM: B = an item, its name into RowBuf (bank 33 has the full names)
 .DEFINE FAR_SND_SAVE     73          ; ... the setting to the cartridge RAM
 .DEFINE FAR_CUR_A        67          ; the name screen's cursor: Moved_NameCursor's three entries (stubs at $40C5, $4117, $414F)
 .DEFINE FAR_CUR_B        68
@@ -446,9 +448,9 @@ MAP "?" = $E9
 .INCLUDE "moved.inc"
 
 .IFDEF HAS_FONT
-.DEFINE N_BASE    22                      ; options of the five pages every window has (PageStart: which page has which)
+.DEFINE N_BASE    23                      ; options of the five pages every window has (PageStart: which page has which)
 .ELSE
-.DEFINE N_BASE    20
+.DEFINE N_BASE    21
 .ENDIF
 .DEFINE N_OPT     N_BASE + 4              ; + the SOUND TEST page (start screen only): SONG, EFFECT, STOP, SOUND
 .DEFINE OPT_SOUND N_BASE - 2              ; SOUND: the row before SET DEFAULTS, hidden without FM
@@ -457,8 +459,9 @@ MAP "?" = $E9
 .DEFINE OPT_STOP  N_BASE + 2
 .DEFINE OPT_SOUND2 N_BASE + 3             ; SOUND again (the same setting), hidden without FM
 .DEFINE OPT_GAME  0                       ; GAME: only on the start screen's first page
-.DEFINE OPT_FONT  17                      ; FONT's number in OptionTable
-.DEFINE OPT_LETTERS 18                    ; LETTERS: the row is there only with FONT = PRISTINE
+.DEFINE OPT_ADDITEM 12                    ; ADD ITEM: the HELPERS page's fourth row, in game only
+.DEFINE OPT_FONT  18                      ; FONT's number in OptionTable
+.DEFINE OPT_LETTERS 19                    ; LETTERS: the row is there only with FONT = PRISTINE
 .DEFINE OPT_DEFAULTS N_BASE - 1           ; SET DEFAULTS: the last row of the TEXT page
 
 ; =================================================================================================
@@ -615,6 +618,13 @@ PauseToggle:
     nop
 .ENDS
 .BANK 1 SLOT 1
+.SECTION "stub_namecall34" FREE
+NameCall34:                          ; from NameDispatch (bank 33): on to bank 34 (C = the FAR_* id); Stub_Far puts the bank back
+    ld a, :Dispatch34
+    ld ($FFFF), a
+    ld a, c
+    jp Dispatch34
+.ENDS
 .SECTION "stub_frame_end" FREE
 Stub_FrameEnd:                       ; a button down = AUTO BATTLE is taken over (until the next battle;
     in a, ($DC)                      ; the game itself does not read the pad during texts and animations)
@@ -1776,7 +1786,7 @@ Far_Call:
     cp FAR_SPELL_CLOSE
     jp z, Far_SpellClose
     cp FAR_RUN
-    jp z, Far_RunAway
+    jp z, NameCall                   ; (Far_RunAway: in bank 33, to make room here)
     cp FAR_CHEST
     jp z, NameCall                   ; (Far_CastleChest: in bank 33, to make room here)
     cp FAR_SHIP
@@ -1798,7 +1808,7 @@ Far_Call:
     cp FAR_FACE
     jp z, NameCall                   ; (Far_DiagFace: in bank 33, to make room here)
     cp FAR_DOOR
-    jp z, Far_Door
+    jp z, NameCall                   ; (Far_Door: in bank 33, to make room here)
 .IFDEF HAS_FONT
     cp FAR_FONT
     jp z, Far_Font
@@ -1967,6 +1977,7 @@ WaitRowDrawn:                        ; DE = a VRAM write address: waits until th
 ; $C400-$C43F (DAMAGE IN), the enemies $C440-$C4BF (DAMAGE OUT). X2 ... X10 = damage x N, 255 at
 ; most; X0.5 = half, rounded up (a hit of 1 stays 1); X0 leaves the HP as it is (A = HP, carry set:
 ; the game stores it). Then the game's own `jr c` / 0 HP handling follows.
+.BANK 33 SLOT 2
 .SECTION "far_damage" FREE
 Far_Damage:
     or a
@@ -2049,6 +2060,7 @@ Far_Damage:
 DamageFactors:                       ; by stored value, below X0
     .DB 1, 2, 4, 6, 8, 10
 .ENDS
+.BANK 32 SLOT 2
 
 ; INFINITE LIFE, petrification: Z = stopped, as by Odin's Mirror Shield (the game's own test)
 .BANK 33 SLOT 2
@@ -2303,6 +2315,7 @@ ScaleReward:                         ; HL x the factor of value A bits 0-3 (6553
 ; (a random byte below the enemy's chance, and in a random dungeon battle an open cell behind or
 ; beside the party); ALWAYS gets away, except from the five bosses with chance 0 (the game never lets
 ; the party flee them, the Escaper item neither), which keep the game's test.
+.BANK 33 SLOT 2
 .SECTION "far_run_away" FREE
 Far_RunAway:
     ld a, (OptByte2)
@@ -2330,10 +2343,12 @@ Far_RunAway:
     or a
     ret
 .ENDS
+.BANK 32 SLOT 2
 
 ; AUTO UNLOCK DOORS: Z = open the door ahead, A = what the game's open routine takes (2 = unlocked, as the
 ; original; 3 = dungeon key door, 4 = magically sealed door, as the key items set $C2D8); NZ = no door to
 ; open. The keys are not used up, as in the game.
+.BANK 33 SLOT 2
 .SECTION "far_door" FREE
 Far_Door:
     ld b, 1
@@ -2377,6 +2392,7 @@ Far_Door:
     cp a                             ; Z
     ret
 .ENDS
+.BANK 32 SLOT 2
 
 ; BUG FIXES, both found by the PS retranslation (PSRP) and redone here.
 ; The Air Castle: leaving it needs the Laerma nuts with Myau alive, else Alis's Fly, Noah's Rise or a
@@ -2495,6 +2511,7 @@ OptionTable:                         ; page 1: GAME (on the start screen), multi
     OPTION TxtLife,    OptByte2, 4, $01, 2, ValNoYes
     OPTION TxtMagic,   OptByte2, 5, $01, 2, ValNoYes
     OPTION TxtShops,   OptByte1, 6, $01, 2, ValNoYes
+    OPTION TxtAddItem, OptByte0, 1, $01, 1, ValBlank      ; button 2: the item list (no value of its own)
                                      ; page 4: extras
     OPTION TxtAuto,    OptByte1, 7, $01, 2, ValNoYes
     OPTION TxtDiag,    OptByte2, 6, $01, 2, ValNoYes
@@ -2515,7 +2532,7 @@ OptionTable:                         ; page 1: GAME (on the start screen), multi
     OPTION TxtStop,    SndTestSong, 0, $00, 1, ValBlank     ; button 2: all sound off (no value)
     OPTION TxtSound,   SndByte, 0, $01, 2, ValSound
 
-PageStart:  .DB 1, 5, 9, 12, 17, N_BASE, N_OPT   ; the first option of each page, and the end of the last (the
+PageStart:  .DB 1, 5, 9, 13, 18, N_BASE, N_OPT   ; the first option of each page, and the end of the last (the
                                          ; start screen's first page starts with GAME, option 0)
 PageTitle:  .DW TxtMult, TxtTravel, TxtHelp, TxtExtras, TxtTextPage, TxtSoundTest
 TxtSoundTest: .DB 12
@@ -2564,6 +2581,7 @@ ValLetters: .ASC "CAPITALS", "   SMALL"
 TxtSound:   .ASC "SOUND             "
 ValSound:   .ASC "   PSG", "    FM"
 TxtWords:   .ASC "FULL WORDS        "
+TxtAddItem: .ASC "ADD ITEM          "
 TxtSong:    .ASC "SONG              "
 TxtEffect:  .ASC "EFFECT            "
 TxtStop:    .ASC "STOP              "
@@ -2678,6 +2696,12 @@ OptionsMenu:
     bit 5, c                         ; SET DEFAULTS: button 2 asks
     jp z, @loop
     call AskDefaults
+    jp @loop
++   cp OPT_ADDITEM
+    jr nz, +
+    bit 5, c                         ; ADD ITEM: button 2 opens the list
+    jp z, @loop
+    call AddItemMenu
     jp @loop
 +   cp OPT_SONG
     jr c, @normal
@@ -3191,7 +3215,12 @@ OptHidden:
     cp OPT_LETTERS
     jp z, LettersOn
 .ENDIF
-    cp OPT_SOUND
+    cp OPT_ADDITEM
+    jr nz, +++
+    ld a, (TitleCtx)                 ; no items to add before a game: hidden on the start screen
+    xor 1
+    ret
++++ cp OPT_SOUND
     jr z, +
     cp OPT_SOUND2
     jr nz, ++
@@ -3826,6 +3855,249 @@ DrawList:
     jr nz, +
     ld b, 0
 +   jp BottomRows
+.ENDS
+
+; --- ADD ITEM (OPTIONS, HELPERS page, in game only) ------------------------------------------------
+; The list over the OPTIONS window, as TELEPORT's: five items a page under the category's name, up / down
+; move (past the last row: the next page), left / right turn the page, button 2 puts the item in the
+; inventory (one per press; the title says ADDED, or FULL with all 24 places taken), button 1 closes and the options page
+; comes back. All 64 items, in the game's order, which is by kind: weapons $01-$0F, armor $10-$18, shields
+; $19-$20, vehicles $21-$23, items $24-$2C, quest items $2D-$40. Names: the game's, or FULL WORDS' own.
+.DEFINE ITEM_MAX     24              ; the inventory's places ($C4C0-$C4D7)
+.DEFINE N_ITEMPAGE   14
+.DEFINE ItemMsg      OptRowSave      ; 1 = the title shows ITEM ADDED / INVENTORY FULL (not in use otherwise
+                                     ; while this list is open)
+
+.SECTION "additem_menu" FREE
+AddItemMenu:
+    ld a, (OptPage)
+    push af
+    ld a, (OptRow)
+    push af
+    xor a
+    ld (OptRow), a
+    ld (OptPage), a
+    ld (OptBlink), a
+    ld (ItemMsg), a
+    ld a, N_ITEMPAGE
+    ld (ListPages), a
+    call DrawItems
+@loop:
+    ld a, $08
+    call WaitForVInt
+    call DrawCursor
+    ld a, (Ctrl_1_pressed)
+    bit 4, a                         ; button 1: close
+    jp nz, @close
+    ld c, a
+    and $2F
+    jp z, @loop
+    ld a, (ItemMsg)
+    or a
+    jr z, +
+    xor a                            ; the category's name comes back
+    ld (ItemMsg), a
+    push bc
+    call ItemTitle
+    pop bc
++   bit 5, c                         ; button 2: add
+    jr nz, @add
+    bit 2, c
+    jr nz, @left
+    bit 3, c
+    jr nz, @right
+    ld a, FRAME_L
+    call PutCursorTile
+    call ItemCount
+    ld b, a                          ; B = items on this page
+    ld a, (OptRow)
+    bit 0, c
+    jr z, @down
+    or a
+    jr z, @upPage
+    dec a
+    jr @move
+@down:
+    inc a
+    cp b
+    jr c, @move
+    call NextPage                    ; past the last row: the next page's first
+    xor a
+    ld (OptRow), a
+    jr @draw
+@upPage:
+    call PrevPage
+    call ItemCount
+    dec a
+    ld (OptRow), a
+    jr @draw
+@move:
+    ld (OptRow), a
+    xor a
+    ld (OptBlink), a
+    jp @loop
+@left:
+    call PrevPage
+    jr +
+@right:
+    call NextPage
++   xor a
+    ld (OptRow), a
+@draw:
+    call DrawItems
+    xor a
+    ld (OptBlink), a
+    jp @loop
+@add:
+    ld a, (OptRow)
+    call ItemEntry                   ; A = the item
+    ld e, a
+    ld a, (InventoryCount)
+    ld hl, TxtFull
+    cp ITEM_MAX
+    jr nc, +
+    ld c, a
+    ld b, 0
+    ld hl, Inventory
+    add hl, bc
+    ld (hl), e
+    inc a
+    ld (InventoryCount), a
+    ld hl, TxtAdded
++   ld a, 1
+    ld (ItemMsg), a
+    ld de, OPT_VRAM
+    call TopRows
+    xor a
+    ld (OptBlink), a
+    jp @loop
+@close:
+    xor a
+    ld (PauseReq), a                 ; (a PAUSE pressed here is not SET DEFAULTS)
+    ld (ItemMsg), a
+    pop af
+    ld (OptRow), a
+    pop af
+    ld (OptPage), a
+    ld de, OPT_VRAM                  ; the options page again
+    call DrawPage
+    xor a
+    ld (OptBlink), a
+    ret
+
+; A = the items on the page shown
+ItemCount:
+    push hl
+    push de
+    ld a, (OptPage)
+    ld e, a
+    ld d, 0
+    ld hl, ItemPages
+    add hl, de
+    ld a, (hl)
+    inc hl
+    sub (hl)
+    neg
+    pop de
+    pop hl
+    ret
+
+; A = the item in row A of the page shown (keeps the other registers)
+ItemEntry:
+    push hl
+    push de
+    ld e, a
+    ld a, (OptPage)
+    ld d, 0
+    ld l, a
+    ld h, d
+    ld a, e
+    ld de, ItemPages
+    add hl, de
+    add a, (hl)
+    pop de
+    pop hl
+    ret
+
+; the category's name in the top frame
+ItemTitle:
+    ld a, (OptPage)
+    ld e, a
+    ld d, 0
+    ld hl, ItemTitleOf
+    add hl, de
+    ld a, (hl)
+    add a, a
+    ld e, a
+    ld hl, ItemTitles
+    add hl, de
+    ld a, (hl)
+    inc hl
+    ld h, (hl)
+    ld l, a
+    ld de, OPT_VRAM
+    jp TopRows
+
+; the window: the title, the page's items with blank rows between them, "< PAGE >", "n OF m"; one row per frame
+DrawItems:
+    call ItemTitle                   ; DE = the first row under it
+    ld c, 0                          ; C = the row on the page
+@row:
+    push bc
+    push de
+    call BuildBlankRow
+    call ItemCount
+    ld b, a
+    ld a, c
+    cp b
+    jr nc, +
+    call ItemEntry
+    call PutItemName
++   pop de
+    call DrawRow
+    pop bc
+    inc c
+    ld a, c
+    cp OPT_PAGE
+    jr z, @done
+    push bc
+    call BuildBlankRow
+    call DrawRow
+    pop bc
+    jr @row
+@done:
+    ld a, (OptPage)
+    inc a
+    ld b, a
+    ld c, N_ITEMPAGE
+    jp BottomRows
+
+; A = an item: its name at the start of RowBuf's text (in bank 33, which has the full names)
+PutItemName:
+    ld b, a
+    ld a, FAR_ITEMNAME
+    jp Stub_Far
+
+; the first item of each page (and the end), the category of each page, the categories' names
+ItemPages:   .DB 1, 6, 11, 16, 21, 25, 30, 33, 36, 41, 45, 50, 55, 60, 65
+ItemTitleOf: .DB 0, 0, 0, 1, 1, 2, 2, 3, 4, 4, 5, 5, 5, 5
+ItemTitles:  .DW TxtWeapons, TxtArmor, TxtShields, TxtVehicles, TxtUsable, TxtQuest
+TxtWeapons:  .DB 9
+             .ASC " WEAPONS "
+TxtArmor:    .DB 7
+             .ASC " ARMOR "
+TxtShields:  .DB 9
+             .ASC " SHIELDS "
+TxtVehicles: .DB 10
+             .ASC " VEHICLES "
+TxtUsable:   .DB 7
+             .ASC " ITEMS "
+TxtQuest:    .DB 13
+             .ASC " QUEST ITEMS "
+TxtAdded:    .DB 7
+             .ASC " ADDED "
+TxtFull:     .DB 6
+             .ASC " FULL "
 .ENDS
 
 ; the jump (Stub_Warp, as the menu closes; the game has set GameMode_LoadMap). Returns HL = the record
@@ -4839,6 +5111,14 @@ Far_CurC:                            ; the stub at $414F pushed AF (A = the char
     pop ix
     jp Moved_NameCursor + $414F - $40C5
 NameDispatch:                        ; A = FAR_* from FAR_MSG_OPEN up, and the routines moved here (from NameCall)
+    cp FAR_ITEMNAME
+    jp z, Far_AddName
+    cp FAR_BUILDVIEW
+    jp z, Far_BuildView
+    cp FAR_RUN
+    jp z, Far_RunAway
+    cp FAR_DOOR
+    jp z, Far_Door
     cp FAR_CHEST
     jp z, Far_CastleChest
     cp FAR_SHIP
@@ -4854,13 +5134,13 @@ NameDispatch:                        ; A = FAR_* from FAR_MSG_OPEN up, and the r
     cp FAR_FACE
     jp z, Far_DiagFace
     cp FAR_SND_NOTE
-    jp z, Far_SndNote
+    jp z, NameCall34
     cp FAR_SND_SET
-    jp z, Far_SndSet
+    jp z, NameCall34
     cp FAR_SND_LOAD
-    jp z, Far_SndLoad
+    jp z, NameCall34
     cp FAR_SND_SAVE
-    jp z, Far_SndSave
+    jp z, NameCall34
     cp FAR_CUR_A                     ; the name screen's cursor (its routines are in this bank): A, HL, DE as called
     jp z, Moved_NameCursor
     cp FAR_CUR_B
@@ -5576,75 +5856,8 @@ Far_ItemOpen:
     ld de, $7800 + 2 * 64 + 15 * 2
     ld c, 34
 +   call SramSave
-    ; fall through
-BuildView:
-    ld hl, Inventory
-    ld de, ViewIds
-    ld bc, 24
-    ldir
-    ld a, (OptByte5)
-    and SORT_MASK
-    ret z
-    push ix
-    ld ix, RankType
-    cp SORT_TYPE
-    jr z, +
-    ld ix, RankName
-    ld a, (OptByte5)
-    and WORDS_BIT
-    jr z, +
-    ld ix, RankNameFull
-+   ld b, 1                          ; insertion sort: B = the entry to place
-@next:
-    ld a, (InventoryCount)
-    ld c, a
-    ld a, b
-    cp c
-    jr nc, @done
-    ld e, b
-    ld d, 0
-    ld hl, ViewIds
-    add hl, de
-    ld a, (hl)
-    push af                          ; the item
-    call Rank
-    ld c, a                          ; C = its rank
-    ld a, b                          ; D = entries before it still to look at
-    ld d, a
-@back:
-    dec hl
-    ld a, (hl)
-    call Rank
-    cp c
-    jr z, @here                      ; the same item: keep the order
-    jr c, @here
-    ld a, (hl)
-    inc hl
-    ld (hl), a
-    dec hl
-    dec d
-    jr nz, @back
-    dec hl
-@here:
-    inc hl
-    pop af
-    ld (hl), a
-    inc b
-    jr @next
-@done:
-    pop ix
-    ret
-
-Rank:                                ; A = item -> its rank (IX = the table); keeps HL, BC, D
-    push ix
-    push de
-    ld e, a
-    ld d, 0
-    add ix, de
-    ld a, (ix+0)
-    pop de
-    pop ix
-    ret
+    ld a, FAR_BUILDVIEW              ; the sorted copy of the inventory (bank 33: the rank tables are there)
+    jp Stub_Far
 
 Far_ItemPick:                        ; L = the row on the page; returns A = the item
     ld a, (ListTop)
@@ -5991,6 +6204,17 @@ Far_TitleMenu:
 ; --- SOUND (the fixed part is above) ---------------------------------------------------------------
 ; FAR_SND_NOTE: the command in $C004. Songs $81-$94 are remembered (the one before it too: $D9 plays it again),
 ; $80 and the effects ($A0-$D6) change nothing, anything else (stop, fade, a reset) forgets the song.
+.BANK 34 SLOT 2
+.SECTION "far_dispatch34" FREE
+Dispatch34:                          ; A = FAR_* (from NameCall34)
+    cp FAR_SND_NOTE
+    jp z, Far_SndNote
+    cp FAR_SND_SET
+    jp z, Far_SndSet
+    cp FAR_SND_LOAD
+    jp z, Far_SndLoad
+    jp Far_SndSave
+.ENDS
 .SECTION "far_sound" FREE
 Far_SndNote:
     ld a, ($C004)
@@ -6134,6 +6358,7 @@ FmDetect:
     cp 7
     ret
 .ENDS
+.BANK 33 SLOT 2
 .SECTION "sram_rows_33" FREE
 SramLoadRows:
     SRAM_LOAD_ROWS
@@ -6937,6 +7162,126 @@ Far_SaveList:
     ret
 .ENDS
 .ENDIF
+
+
+.BANK 33 SLOT 2
+.SECTION "far_buildview" FREE
+Far_BuildView:
+    ld hl, Inventory
+    ld de, ViewIds
+    ld bc, 24
+    ldir
+    ld a, (OptByte5)
+    and SORT_MASK
+    ret z
+    push ix
+    ld ix, RankType
+    cp SORT_TYPE
+    jr z, +
+    ld ix, RankName
+    ld a, (OptByte5)
+    and WORDS_BIT
+    jr z, +
+    ld ix, RankNameFull
++   ld b, 1                          ; insertion sort: B = the entry to place
+@next:
+    ld a, (InventoryCount)
+    ld c, a
+    ld a, b
+    cp c
+    jr nc, @done
+    ld e, b
+    ld d, 0
+    ld hl, ViewIds
+    add hl, de
+    ld a, (hl)
+    push af                          ; the item
+    call Rank
+    ld c, a                          ; C = its rank
+    ld a, b                          ; D = entries before it still to look at
+    ld d, a
+@back:
+    dec hl
+    ld a, (hl)
+    call Rank
+    cp c
+    jr z, @here                      ; the same item: keep the order
+    jr c, @here
+    ld a, (hl)
+    inc hl
+    ld (hl), a
+    dec hl
+    dec d
+    jr nz, @back
+    dec hl
+@here:
+    inc hl
+    pop af
+    ld (hl), a
+    inc b
+    jr @next
+@done:
+    pop ix
+    ret
+
+Rank:                                ; A = item -> its rank (IX = the table); keeps HL, BC, D
+    push ix
+    push de
+    ld e, a
+    ld d, 0
+    add ix, de
+    ld a, (ix+0)
+    pop de
+    pop ix
+    ret
+.ENDS
+
+.BANK 33 SLOT 2
+.SECTION "far_itemname" FREE
+; the item's name at the start of RowBuf's text (the game's 8 letters, or FULL WORDS' 15). Letters, space
+; and "." only; the lower case "e" ends a name.
+Far_AddName:                        ; B = the item (Stub_Far keeps B, DE and HL)
+    ld a, b
+    ld e, a
+    ld d, 0
+    ld h, d
+    ld l, e
+    add hl, hl
+    add hl, hl
+    add hl, hl                       ; x 8
+    ld bc, ItemNames
+    ld a, (OptByte5)
+    and WORDS_BIT
+    ld a, 8
+    jr z, +
+    add hl, hl                       ; x 16
+    ld bc, LongItems
+    ld a, NAME_LEN
++   add hl, bc
+    ld b, a
+    ld de, RowBuf + 2 * 2
+@char:
+    ld a, (hl)
+    inc hl
+    cp $65
+    ret z
+    ld c, $C0                        ; a space
+    cp $20
+    jr z, +
+    ld c, $E7                        ; "."
+    cp $2E
+    jr z, +
+    add a, $8A                       ; "A" -> $CB
+    ld c, a
++   ld a, c
+    ld (de), a
+    inc de
+    ld a, $10
+    ld (de), a
+    inc de
+    djnz @char
+    ret
+.ENDS
 
 ; --- bank 33: the rest (from NameDispatch: FAR_SCALE and up) ---------------------------------------
 .BANK 33 SLOT 2
