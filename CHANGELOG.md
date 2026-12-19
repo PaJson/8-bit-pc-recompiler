@@ -16,7 +16,7 @@ carts; the patch files are in `ROMs\sms\Patches\`.
   the game as released; PLUS turns on our features. The title also reads (C) PLUS 2026.
 - The same option pages in every game (a page with nothing on it is left out): MULTIPLIERS (amounts and rates), TRAVEL
   (getting around), HELPERS (they change or automate something), CHEATS (they add or remove something), FIXES (bug
-  fixes), SOUND TEST (the title screen of Phantasy Star, Miracle Warriors and Golvellius) and OTHER, whose last row is SET DEFAULTS. Every option starts as the
+  fixes), SOUND TEST (the title screen of all four) and OTHER, whose last row is SET DEFAULTS. Every option starts as the
   original game. The F1 menu of the other builds groups its options the same way.
 - With PLUS you can change them while you play, from the menu PAUSE (START on a controller) opens.
 - Every saved game keeps its own settings. Saves from the original game load and take the title screen's.
@@ -85,6 +85,8 @@ For "Golden Axe Warrior".
 - MAP in the game: the rooms you have been in, the world by terrain and each labyrinth with its doors, kept with
   your saved game.
 - PAUSE shows MAP, TELEPORT and OPTIONS in the box.
+- SOUND TEST (a page of OPTIONS on the title screen): play any of the 15 songs or 31 sound effects with button 2;
+  STOP silences it, and the title music comes back when you leave.
 
 ### Phantasy Star (every build, PC options)
 

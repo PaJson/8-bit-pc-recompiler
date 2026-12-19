@@ -36,6 +36,7 @@ with any IPS / BPS patcher (for example Flips). Saves of the original game load.
 
 The title menu has a third entry, OPTIONS. Button 2 or left / right = change, button 1 = back; on - PAGE -
 left / right turn the page; PAUSE (START on a controller) asks SET DEFAULTS.
+  The title's OPTIONS also has a SOUND TEST page: SONG and EFFECT (left / right pick the number, button 2 plays it) and STOP.
   GAME = NORMAL (the default): the game as released.
   GAME = PLUS: PAUSE pauses as before and the box also shows MAP and OPTIONS. A direction moves the sword
   between them, button 2 chooses; PAUSE or button 1 goes back to the game.

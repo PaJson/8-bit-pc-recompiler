@@ -243,10 +243,19 @@ drops those rows.
   (`$1DEB`), needed again before a fade in.
 - **OPTIONS pages** (bank 16, title and pause): MULTIPLIERS (GAME on the title only, MONEY, DAMAGE OUT / IN),
   TRAVEL (WALK SPEED, TELEPORT), HELPERS (AUTO TORCH, SWORD WIDTH, CRYSTAL RETURN), CHEATS (INFINITE LIFE / MAGIC,
-  NO KNOCKBACK, FREE SHOPS, KEEP MONEY ON DEATH, RUST FREE), OTHER (SET DEFAULTS; the page scheme of `options-spec.md`). Up / down move, left / right / button 2 change, on - PAGE -
+  NO KNOCKBACK, FREE SHOPS, KEEP MONEY ON DEATH, RUST FREE), SOUND TEST (title only, below), OTHER (SET DEFAULTS; the page scheme of `options-spec.md`). Up / down move, left / right / button 2 change, on - PAGE -
   they turn, PAUSE asks SET DEFAULTS, button 1 returns. On the title another row than GAME also sets PLUS.
   Drawn in the shadow and copied with `$229C` (rows 0-22; `$20F5` copies only rows 0-19). Font: A = `$D0`, 0 =
   `$F0`, "." = `$EB`; "?" (`$ED`) is in the title's font only.
+- **SOUND TEST** (`PageS`, raw page 4 of `PAGES` = 6, before OTHER; the title's OPTIONS only: the PAGE row skips it when `State` <> 0 and the footer
+  counts 5 pages there): SONG 01-15 (requests `$81-$8F`), EFFECT 01-31 (`$90-$AE`; the priority table `$8AD5` in bank 6 has 52 entries,
+  `$81-$B4`) and STOP. The rows are ordinary records with the mask byte `SND_MARK` (`$FE`): `RowGet / RowSet` treat it as a whole byte (values 0..count-1 shown
+  as "01"...), left / right pick the number, button 2 plays (`@play` in `OptLoop`: the request goes to `Sound` `$DE08`; it never sets GAME = PLUS).
+  STOP (no address) = `StopAll`, the game's own `$83EF`: `$DE05-$DF8F` (requests and the seven channel slots) cleared and the PSG channels off.
+  The numbers and `SndUsed` live at `$DF90-$DF92` (the stack page below the stack, above the driver's area), zero each time the
+  title's OPTIONS opens; when a test sound was started, leaving stops all and requests `$81`, the title's music (`$14D5`).
+  Tested in the PC build: song 2 plays (music slots `$80 / $90`), an effect slot runs, STOP clears every slot, the music is back after
+  leaving, GAME stays NORMAL.
 - **MAP** (`MapScreen`): the first pause box entry. A 15 x 15 grid, a room a tile: the world by terrain with the
   towns and the entrances of labyrinths that have a room seen (yellow with the crystal); each such labyrinth with
   its doors and entrance. Data from the user's ROM at build time (`gaw_build_patch.py` `map_inc`: terrain per
