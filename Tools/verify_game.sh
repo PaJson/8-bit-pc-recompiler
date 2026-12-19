@@ -8,7 +8,7 @@ slug=$1; press=${2:-Tools/sms/templates/generic_press.txt}
 if [ $# -ge 2 ]; then shift 2; else shift $#; fi
 frames=${*:-"250 1500 2900"}
 g=$(ls -d Games/*/"$slug" | head -1); R=$(pwd)
-export PATH=/c/msys64/mingw64/bin:$PATH SMS_NO_SAVE=1
+export PATH=/c/msys64/ucrt64/bin:$PATH SMS_NO_SAVE=1
 exe=$(grep -o 'sms_add_game([A-Za-z0-9]*' $g/CMakeLists.txt | sed 's/sms_add_game(//')
 rel=$(grep '^rom' $g/game.toml | sed 's/.*"\(.*\)".*/\1/'); rom="$(cd "$g/$(dirname "$rel")" && pwd)/$(basename "$rel")"
 powershell -NoProfile -File "$g/build.ps1" >/tmp/build_$slug.log 2>&1 || { echo "$slug: BUILD FAILED (see /tmp/build_$slug.log)"; exit 1; }

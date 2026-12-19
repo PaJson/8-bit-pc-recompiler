@@ -29,8 +29,8 @@ screen taken from your ROM, and the first time you play a game it builds it on y
 ## Setup on a new PC (developing)
 
 1. **MSYS2** in `C:\msys64`, then in an MSYS2 shell:
-   `pacman -S mingw-w64-x86_64-gcc mingw-w64-x86_64-cmake mingw-w64-x86_64-ninja mingw-w64-x86_64-SDL2`
-   (`cmake` is not on the normal PATH; the build scripts add `C:\msys64\mingw64\bin` themselves.)
+   `pacman -S mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-SDL2`
+   (`cmake` is not on the normal PATH; the build scripts add `C:\msys64\ucrt64\bin` themselves.)
 2. **Python 3** (for the scripts in `Tools/`; run them with `python -I`).
 3. **Long paths for git** (one wla-dx test file has a very long name):
    `git config --global core.longpaths true`
@@ -40,7 +40,7 @@ screen taken from your ROM, and the first time you play a game it builds it on y
 5. **Build the recompiler** once (MSYS2 `bin` first on the PATH), in `Recomp/smsggrecomp/recompiler`:
 
    ```sh
-   cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=C:/msys64/mingw64/bin/gcc.exe -DCMAKE_MAKE_PROGRAM=C:/msys64/mingw64/bin/ninja.exe
+   cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=C:/msys64/ucrt64/bin/gcc.exe -DCMAKE_MAKE_PROGRAM=C:/msys64/ucrt64/bin/ninja.exe
    cmake --build build
    ```
 

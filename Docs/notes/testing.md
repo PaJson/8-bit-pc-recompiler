@@ -64,8 +64,8 @@ scenarios and test env vars are in each game's notes; engine features in `engine
 Reference execution, no GPU, PC tracing (in a game folder):
 
 ```text
-cmake -S . -B build_diag -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=C:/msys64/mingw64/bin/gcc.exe
-  -DCMAKE_MAKE_PROGRAM=C:/msys64/mingw64/bin/ninja.exe -DCMAKE_PREFIX_PATH=C:/msys64/mingw64
+cmake -S . -B build_diag -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=C:/msys64/ucrt64/bin/gcc.exe
+  -DCMAKE_MAKE_PROGRAM=C:/msys64/ucrt64/bin/ninja.exe -DCMAKE_PREFIX_PATH=C:/msys64/ucrt64
   -DSMSGG_ROOT=<abs path to smsggrecomp> -DSMSGG_REGENERATE=OFF -DSMSGG_NATIVE_EXECUTION=OFF
   -DSMSGG_ENABLE_GPU=OFF "-DCMAKE_C_FLAGS=-DSMS_TRACE_PC"
 ```

@@ -23,8 +23,8 @@ param(
     [string]$Root
 )
 $ErrorActionPreference = 'Stop'
-$cmake = 'C:\msys64\mingw64\bin\cmake.exe'
-$env:PATH = "C:\msys64\mingw64\bin;$env:PATH"
+$cmake = 'C:\msys64\ucrt64\bin\cmake.exe'
+$env:PATH = "C:\msys64\ucrt64\bin;$env:PATH"
 
 function Slug([string]$p) { return ($p -replace '[^A-Za-z0-9]', '-') }
 

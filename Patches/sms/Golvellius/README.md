@@ -15,7 +15,7 @@ git submodule update --init External/wla-dx          # once: the WLA-DX assemble
 python -I Tools/sms/gv_build_patch.py [<ROM>]            # ROM found in ROMs/ by CRC32 when not given
 ```
 
-Needs the MSYS2 tool chain (`C:\msys64\mingw64`: gcc, cmake, ninja); WLA-DX is built on first use
+Needs the MSYS2 tool chain (`C:\msys64\ucrt64`: gcc, cmake, ninja); WLA-DX is built on first use
 into `External/build/wla-dx`. Output (git-ignored):
 
 - `Patches/sms/Golvellius/build/Golvellius Plus.ips` and `.bps` (the BPS refuses a wrong source ROM)
