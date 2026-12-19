@@ -125,14 +125,18 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
   PLUS, behind the pause box's OPTIONS, plus TELEPORT and MAP (rooms seen, kept with the save). PAUSE in OPTIONS
   asks SET DEFAULTS? (GV, PS, MW). All are 512 KB or more: room for in-ROM maps.
 - With every option off a patched game should look and play as released (user, 2026-12-14).
+- Option pages (2026-12-19, in all four Plus ROMs and the F1 overlay): MULTIPLIERS, TRAVEL, HELPERS, CHEATS, FIXES, SOUND TEST (title
+  only), OTHER (SET DEFAULTS last); rules in `options-spec.md`. PS Plus keeps BATTLES on TRAVEL (5-row window). MW Plus has TELEPORT now
+  and Golvellius Plus has OVERWORLD MUSIC (the unlock / theme branches are not played yet).
 - Next, in this order:
-  1. PS Plus PSG / FM: DONE (2026-12-15, PR pending merge). SOUND = PSG / FM in the TEXT page of OPTIONS (start screen and in-game),
+  1. PS Plus PSG / FM: DONE (2026-12-15, PR pending merge). SOUND = PSG / FM in the OTHER page of OPTIONS (start screen and in-game),
      the Japanese sound driver imported into bank 44 by the launcher (also later, when such a ROM turns up: the game is built
      again), `Tools/sms/ps_fm.py` and the window tool `Tools/sms/ps_plus_tool.py`; details in `phantasy-star-options.md` "Sound of
      Phantasy Star Plus". Engine: `[sound] fm_unit`, `[game] crc_mask_bank`. FM level vs PSG is a guess: the user listens.
-  2. SOUND TEST page in the start screen OPTIONS: DONE (2026-12-19, branch `ps-plus/sound-test`; details in
+  2. SOUND TEST page in the start screen OPTIONS: DONE for PS; Golvellius, GAW and MW do not have one yet (GV: bank 1 has no free byte
+     for a play stub; MW: sound request `$DD03`, songs `$81-$88`; GAW: bank 6 driver). Done (2026-12-19, branch `ps-plus/sound-test`; details in
      `phantasy-star-options.md`). Tested by driving the start screen (RAM / audio), the user has not tried it.
-  3. PS "add item": ROM side DONE (2026-12-19, branch `ps-plus/add-item`): ADD ITEM row on the HELPERS page of the in-game
+  3. PS "add item": ROM side DONE (2026-12-19, branch `ps-plus/add-item`): ADD ITEM row on the CHEATS page of the in-game
      OPTIONS (all 64 items by category, none hidden, one per press, free slot check; `phantasy-star-options.md`); the F1 overlay
      (every PS build) has it on the ITEMS page too (branch `ps-pc/overlay-add-item`).
   - PS item stacking: the user is undecided; do not build it without a yes.
