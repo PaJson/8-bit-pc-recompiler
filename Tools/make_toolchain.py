@@ -6,19 +6,19 @@ The release builds every game on the player's PC (the game program is made from 
 ships a C compiler. It ships WHOLE packages (user decision 2026-11-24: no hand-picked files, nothing can
 be missing later): the packages ROOTS and everything they depend on, resolved from pacman's database
 (Depends On, with virtual names resolved through Provides). Every file of every one of those packages is
-copied to the same place under <out>/mingw64/ (MSYS2's gcc finds its headers through the sysroot
-<gcc dir>/../../mingw64, so the folder must have that name). Each package brings its own license folder
-(mingw64/share/licenses/<name>/).
+copied to the same place under <out>/ucrt64/ (MSYS2's gcc finds its headers through the sysroot
+<gcc dir>/../../ucrt64, so the folder must have that name). Each package brings its own license folder
+(ucrt64/share/licenses/<name>/).
 
 <out>/SOURCES.txt lists the packages and versions and where their sources are (GCC and binutils are GPL:
 the sources of exactly these versions must stay obtainable).
 
-At the end the copy compiles, links and runs a probe program on its own (PATH = only <out>/mingw64/bin
+At the end the copy compiles, links and runs a probe program on its own (PATH = only <out>/ucrt64/bin
 and the Windows folders), so a broken copy shows up here and not on a player's PC.
 """
 import os, re, shutil, stat, subprocess, sys, tempfile
 
-ROOTS = ["mingw-w64-x86_64-gcc", "mingw-w64-x86_64-SDL2"]
+ROOTS = ["mingw-w64-ucrt-x86_64-gcc", "mingw-w64-ucrt-x86_64-SDL2"]
 # what a game exe links besides the kit libraries (Launcher.exe --build reads Engine/<plat>/build.txt)
 LINK_LIBS = ["-static", "-lSDL2", "-liconv", "-lm", "-lgdi32", "-luser32", "-lkernel32", "-lshell32", "-lwinmm", "-limm32",
              "-lole32", "-loleaut32", "-lversion", "-luuid", "-ladvapi32", "-lsetupapi", "-ldinput8"]
@@ -95,8 +95,8 @@ def main():
             path = line.split(" ", 1)[1]
             if path.endswith("/"):
                 continue
-            if not path.startswith("/mingw64/"):
-                sys.exit("%s: file outside /mingw64: %s" % (name, path))
+            if not path.startswith("/ucrt64/"):
+                sys.exit("%s: file outside /ucrt64: %s" % (name, path))
             src = os.path.join(msys, path.lstrip("/").replace("/", os.sep))
             dst = os.path.join(top, path.lstrip("/").replace("/", os.sep))
             if not os.path.isfile(src):
@@ -106,11 +106,11 @@ def main():
             nfiles += 1
 
     with open(os.path.join(top, "SOURCES.txt"), "w", newline="\r\n") as f:
-        f.write("mingw64\\ holds complete MSYS2 MinGW-w64 packages: the C compiler that builds the games.\n"
-                "Licenses: mingw64\\share\\licenses\\<name>\\. GCC and binutils: GNU GPL v3; the GCC runtime\n"
+        f.write("ucrt64\\ holds complete MSYS2 MinGW-w64 packages: the C compiler that builds the games.\n"
+                "Licenses: ucrt64\\share\\licenses\\<name>\\. GCC and binutils: GNU GPL v3; the GCC runtime\n"
                 "libraries carry the GCC Runtime Library Exception, so programs built with it are not affected.\n"
                 "Sources of exactly these versions: https://repo.msys2.org/mingw/sources/ (file\n"
-                "<package name without the mingw-w64-x86_64- prefix>-<version>.src.tar.zst), build recipes:\n"
+                "<package name without the mingw-w64-ucrt-x86_64- prefix>-<version>.src.tar.zst), build recipes:\n"
                 "https://github.com/msys2/MINGW-packages\n\n")
         for name in names:
             f.write("%s %s\n" % (name, pkgs[name][0]))
@@ -123,7 +123,7 @@ def main():
                 "#include <setjmp.h>\n#include <SDL2/SDL.h>\n"
                 "int main(int argc, char **argv){ (void)argc; (void)argv; static jmp_buf jb; if (setjmp(jb)) return 1;"
                 " SDL_version v; SDL_VERSION(&v); printf(\"probe ok %d %d\\n\", (int)strlen(\"abc\"), v.major); return 0; }\n")
-    bindir = os.path.join(top, "mingw64", "bin")
+    bindir = os.path.join(top, "ucrt64", "bin")
     sysroot = os.environ.get("SystemRoot", r"C:\Windows")
     clean = {k: v for k, v in os.environ.items() if k.upper() not in ("PATH", "C_INCLUDE_PATH", "LIBRARY_PATH", "CPATH")}
     clean["PATH"] = os.pathsep.join([bindir, os.path.join(sysroot, "System32"), sysroot])

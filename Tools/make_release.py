@@ -4,7 +4,7 @@
 
 <out dir> (default Release/) gets "<name> v<version>/" (name + version from app_info.toml) and, with
 --zip, "<name> v<version>.zip" holding that folder. Needs no ROMs and nothing outside the repository but
-an MSYS2 installation with mingw-w64-x86_64-{gcc,cmake,ninja,SDL2} (the GitHub workflow installs those),
+an MSYS2 installation with mingw-w64-ucrt-x86_64-{gcc,cmake,ninja,SDL2} (the GitHub workflow installs those),
 so it runs the same on this PC and on GitHub (.github/workflows/release.yml).
 
 It builds, with MSYS2's gcc: the recompiler (Recomp/smsggrecomp/recompiler/build), the launcher
@@ -23,7 +23,7 @@ It builds, with MSYS2's gcc: the recompiler (Recomp/smsggrecomp/recompiler/build
                                     exe name, hook library, optimisation, patch recipe); no program: the
                                     launcher builds it on the player's PC from the player's ROM
       Engine/SmsRecomp.exe          the recompiler
-      Engine/Compiler/              gcc (mingw64/ + SOURCES.txt: package versions, where the sources are)
+      Engine/Compiler/              gcc (ucrt64/ + SOURCES.txt: package versions, where the sources are)
       Engine/sms/                   build.txt (how release_build.c builds a game), include/ (the headers the
                                     generated C includes), lib/ (libsmsgg_runner.a, libhooks_<Family>.a,
                                     app_icon.o), SmsInterp.exe (title screens before a game is built)
@@ -202,7 +202,7 @@ def main():
         msys = sys.argv[sys.argv.index("--msys") + 1]
         args = [a for a in args if a != msys]
     msys = os.path.abspath(msys)
-    mingw = os.path.join(msys, "mingw64")
+    mingw = os.path.join(msys, "ucrt64")
     with open(os.path.join(ROOT, "app_info.toml"), "rb") as f:
         info = tomllib.load(f)
     if not re.fullmatch(r"\d+\.\d+\.\d+", info.get("version", "")):
@@ -264,8 +264,8 @@ def main():
     # The runtime linked into every exe we ship (mingw-w64 CRT, libgcc): its license must travel with
     # the release (CREDITS.md points here).
     for n in ("crt/COPYING.MinGW-w64-runtime.txt", "crt/COPYING.MinGW-w64.txt", "libgcc", "gcc"):
-        if not os.path.exists(os.path.join(e, "Compiler", "mingw64", "share", "licenses", *n.split("/"))):
-            sys.exit("release: Engine/Compiler/mingw64/share/licenses/%s missing (the runtime's license)" % n)
+        if not os.path.exists(os.path.join(e, "Compiler", "ucrt64", "share", "licenses", *n.split("/"))):
+            sys.exit("release: Engine/Compiler/ucrt64/share/licenses/%s missing (the runtime's license)" % n)
     with open(os.path.join(kit, "kit_flags.txt")) as f:
         defs = [d for d in f.read().strip().split(";") if d]
     k = os.path.join(e, "sms")

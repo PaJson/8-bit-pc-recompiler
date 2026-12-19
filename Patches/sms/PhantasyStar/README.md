@@ -158,7 +158,7 @@ git submodule update --init External/wla-dx          # once: the WLA-DX assemble
 python -I Tools/sms/ps_build_patch.py [<ROM>]        # ROM found in ROMs/ by CRC32 when not given
 ```
 
-Needs the MSYS2 tool chain (`C:\msys64\mingw64`: gcc, cmake, ninja). Output (git-ignored):
+Needs the MSYS2 tool chain (`C:\msys64\ucrt64`: gcc, cmake, ninja). Output (git-ignored):
 
 - `Patches/sms/PhantasyStar/build/Phantasy Star Plus.ips` and `.bps` (the BPS refuses a wrong source ROM)
 - `ROMs/sms/Patched/Phantasy Star (USA, Europe) (Rev A) [Phantasy Star Plus].sms`

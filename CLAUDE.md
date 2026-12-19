@@ -58,8 +58,8 @@ only what every task needs.
 
 ## Toolchain
 
-MSYS2 `C:\msys64` (mingw64 gcc, cmake, ninja, SDL2), not on the normal PATH: bash
-`export PATH=/c/msys64/mingw64/bin:$PATH`, PowerShell `$env:PATH="C:\msys64\mingw64\bin;$env:PATH"`.
+MSYS2 `C:\msys64` (UCRT64 gcc, cmake, ninja, SDL2; MINGW64 is deprecated upstream), not on the normal PATH: bash
+`export PATH=/c/msys64/ucrt64/bin:$PATH`, PowerShell `$env:PATH="C:\msys64\ucrt64\bin;$env:PATH"`.
 Python scripts: `python -I`.
 
 ## Layout
@@ -147,5 +147,4 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
   spawned heart).
 - All game profiles (Sonic too) stay in the release.
 - After that (user's plan): new profiles Ultima IV, Wonder Boy, Ys (ROMs are in `ROMs/sms/`; discuss each before
-  building). Later: MSYS2 MINGW64 -> UCRT64 (setup-msys2 deprecation warning; dev PC, workflows, bundled
-  compiler).
+  building). Toolchain is MSYS2 UCRT64 (MINGW64 was retired upstream; mesa is gone from it).

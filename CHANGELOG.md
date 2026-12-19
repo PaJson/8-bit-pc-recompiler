@@ -95,6 +95,9 @@ For "Golden Axe Warrior".
 Unzip over your old folder; ROMs, saves and settings stay. Play Golvellius Plus and the launcher makes its new
 patched ROM and builds it again. Press R (pad Y) on your other games to rebuild them with these changes.
 
+The bundled C compiler moved to MSYS2's UCRT64 (MSYS2 retired MINGW64): the old `Engine\Compiler\mingw64` folder
+is no longer used and can be deleted after unzipping.
+
 ## v0.6.2
 
 A fix for the Phantasy Star Retranslation builds.
