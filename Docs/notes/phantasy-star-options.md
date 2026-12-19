@@ -154,6 +154,12 @@ In a battle Y / V = auto attack on, X / C = off; overlay "AUTO ATTACK: ON" top l
   (WaitForVInt entry `ld ($C208),a`, the map handler's call target). The game keeps `$C29B` = a pointer
   into the inventory while its item list is open. The new order is written by the WaitForVInt hook at the
   next walking wait, only if the inventory is unchanged; otherwise the page says VIEW ONLY.
+- **ADD ITEM** (action row, after the two sorts): a picker over all 64 items by category (WEAPONS .. QUEST ITEMS as in
+  PS Plus; none hidden), LEFT / RIGHT = category, UP / DOWN = item, confirm = add at the end of the staged list (the
+  message line says ADDED or INVENTORY FULL), back = leave the picker. Same safety rule as sorting: editable only when
+  the HUD opened during a walking wait, applied at the next walking wait together with the count `$C4E2` (`s_base_n` =
+  the count when the HUD opened; the apply is dropped if the inventory changed meanwhile). Test: `PS_HUD_OPEN=6000
+  PS_HUD_PAGE=2 PS_HUD_KEYS="SDDDDDRRSDDSRSBC" PS_ITEMS_LOG=1` on a scenario with `$C4E2` poked to 5.
 - Names: the ROM's ItemNames (found by `"        WOODCANE"`; English ROMs) or `ps_item_names.txt` (game
   folder, else `Common/sms/PhantasyStar/`, or `$PS_ITEM_NAMES`); toggled on the page (ini `item_names`),
   HUD only.
@@ -231,7 +237,7 @@ One option, four parts (all hooks only observe):
   in the next free inventory place (one per press; the title says ADDED, or FULL when all 24 places are taken, until
   the next key), button 1 closes and the options page comes back. Names: the game's 8 letters, or the full words with
   FULL WORDS (`Far_AddName`, bank 33, `FAR_ITEMNAME`). Code: `AddItemMenu` and its helpers, `ItemPages` / `ItemTitleOf` in
-  the patch. The PC overlay (F1) for the other builds has no ADD ITEM yet.
+  the patch. The PC overlay (F1) has its own ADD ITEM on the ITEMS page (below).
 - Bank space (the patch's banks 32 and 33 are full): the sorted item view (`Far_BuildView`, `RankType / RankName / RankNameFull`,
   generated into bank 33 by `ps_build_patch.py`), the diagonal / petrify / chest / door / run-away routines and the item
   names live in bank 33; the sound routines (`FAR_SND_*`) and their `Dispatch34` are in bank 34, reached from bank 33's

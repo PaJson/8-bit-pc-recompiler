@@ -84,6 +84,8 @@ For "Golden Axe Warrior".
 - DAMAGE DEALT and DAMAGE RECEIVED now have the steps X0, X1, X2, X4 and X8. If you had set one of them, check
   it again on the MULTIPLIERS page.
 - AUTO UNLOCK DOORS (off by default): a button facing a locked door opens it with the key you carry.
+- ADD ITEM on the ITEMS page of the F1 menu: pick any of the 64 items by kind (weapons, armor, shields, vehicles,
+  items, quest items) and add it to your inventory while there is room; it takes effect when you walk again.
 
 ### Launcher
 
