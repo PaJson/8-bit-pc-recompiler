@@ -18,7 +18,15 @@ and `PAGE` row for the rows it had before; what each game does today is in its o
 - Reachable before the game starts and while playing.
 - Settings are stored per save slot. The title screen sets what a new game starts with.
 - Every option starts at the original game's behavior.
-- Four pages, the same order and title in every game: MULTIPLIERS, TRAVEL, HELPERS, EXTRAS.
+- Pages, the same order and title in every game (agreed 2026-12-19): MULTIPLIERS, TRAVEL, HELPERS, CHEATS, FIXES,
+  SOUND TEST, OTHER. A page with no rows is left out. SOUND TEST is a page of its own, on the start screen only (built in
+  Phantasy Star Plus; any other game that gets one puts it here); OTHER is in every game and its last row is SET
+  DEFAULTS (the game's text / sound rows come before it).
+- What goes where (the user's rule): a **cheat** adds / enables or removes / disables something (infinite life, free
+  shops, an item added, no knockback, no rust, keep the money on death). A **multiplier** only changes an amount or a
+  rate (experience, money, damage, the encounter rate). A **helper** changes or automates how something is done (auto
+  battle, run away, diagonal walking, auto torch, sword reach). **Travel** is getting around (walk speed, cave down
+  speed, TELEPORT). **Fixes** are all bug fixes: level-up, spelling, text, map and hit-test errors.
 - The last row of every page is `< PAGE >`; Left / Right on it turns the page. Up / Down moves only
   within the page.
 - `< PAGE >` is centered, with a full empty row above it (more than the gap between two options), so it
@@ -51,7 +59,7 @@ and `PAGE` row for the rows it had before; what each game does today is in its o
 
 ## Pages
 
-`x` = the game gets the row, `?` = check the game first, empty = hidden.
+`x` = the game has the row, empty = hidden. `(plan)` = not built yet.
 
 | Page | Row | GAW | Golvellius | MW | PS |
 | --- | --- | :-: | :-: | :-: | :-: |
@@ -62,26 +70,42 @@ and `PAGE` row for the rows it had before; what each game does today is in its o
 | | DAMAGE OUT | x | x | x | x |
 | | DAMAGE IN | x | x | x | x |
 | | CHARACTER POINTS | | | x | |
+| | BATTLES (the encounter rate) | | | x | x |
+| | DINA'S PAYOUT | | x | | |
 | 2 Travel | WALK SPEED | x | x | x | x |
-| | BATTLES | | | x | x |
+| | CAVE DOWN SPEED | | x | | |
+| | TELEPORT | x | x (plan) | (plan) | x |
+| 3 Helpers | AUTO BATTLE | | | (plan) | x |
 | | RUN AWAY | | | x | x |
-| | TELEPORT | x | x | x | x |
-| 3 Helpers | INFINITE LIFE | x | x | x | x |
+| | DIAGONAL WALKING | | | | x |
+| | HOVERCRAFT ON LAND | | | | x |
+| | AUTO UNLOCK DOORS | | | | x |
+| | AUTO TORCH | x | | | |
+| | SWORD WIDTH | x | | | |
+| | CRYSTAL RETURN | x | | | |
+| | SWORD REACH | | x | | |
+| | EASY CAVE ENTRY | | x | | |
+| 4 Cheats | INFINITE LIFE | x | x | x | x |
 | | INFINITE MAGIC | x | | ? | x |
 | | NO KNOCKBACK | x | x | | |
 | | FREE SHOPS | x | x | x | x |
-| | ADD ITEM (a list, button 2) | | | | x |
 | | FREE FANGS | | | x | |
 | | KEEP MONEY ON DEATH | x | x | ? | ? |
+| | RUST FREE | x | | | |
+| | ADD ITEM (a list, button 2) | | | | x |
+| 5 Fixes | BUG FIXES | | | | x |
+| | TEXT FIXES | | x | | |
+| | MAP FIXES | | x | | |
+| | SWORD HIT FIX | | x | | |
+| 6 Sound test (start screen only) | SONG, EFFECT, STOP, SOUND | | | | x |
+| 7 Other | game text rows (PS: FONT, LETTERS, FULL WORDS, SOUND) | | | | x |
+| | SET DEFAULTS (always last) | x | x | x | x |
 
-Page 4 (game-unique rows and fixes):
-
-| Game | Rows |
-| --- | --- |
-| Golden Axe Warrior | sword width, crystal return |
-| Golvellius | text fixes, map fixes, sword hit fix, sword reach, easy cave entry, cave down speed, Dina's payout |
-| Miracle Warriors | auto battle |
-| Phantasy Star | auto battle, diagonal walking, hovercraft on land, auto unlock doors, bug fixes; font and full words on a fifth page, TEXT (the window holds 5 rows) |
+- A row that does not fit a page's definition cleanly stays where the user put it: TELEPORT (adds a function, but it is
+  travel; set to ALL it is a cheat), CRYSTAL RETURN (travel or helper: helper), RUN AWAY (helper).
+- At most 7 rows a page (Phantasy Star's window holds 5). MW's MULTIPLIERS has 7.
+- The sound rows (SOUND = PSG / FM) are on OTHER in Phantasy Star; Golvellius has its own SOUND options (music,
+  chip) elsewhere, see `golvellius-options.md`.
 
 - MONEY is horns (GAW), gold drops (Golvellius), meseta (PS). FREE SHOPS covers the same currencies.
 - MW keeps its two currencies apart: GUILDERS and FANGS instead of MONEY; FREE SHOPS (guilders) and FREE
