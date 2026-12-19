@@ -14,7 +14,10 @@ carts; the patch files are in `ROMs\sms\Patches\`.
 
 - The title screen has OPTIONS, the settings for a new game, with GAME = NORMAL or PLUS. NORMAL (the default) is
   the game as released; PLUS turns on our features. The title also reads (C) PLUS 2026.
-- Four option pages: MULTIPLIERS, TRAVEL, HELPERS and EXTRAS. Every option starts as the original game.
+- The same option pages in every game (a page with nothing on it is left out): MULTIPLIERS (amounts and rates), TRAVEL
+  (getting around), HELPERS (they change or automate something), CHEATS (they add or remove something), FIXES (bug
+  fixes), SOUND TEST (Phantasy Star's title screen) and OTHER, whose last row is SET DEFAULTS. Every option starts as the
+  original game. The F1 menu of the other builds groups its options the same way.
 - With PLUS you can change them while you play, from the menu PAUSE (START on a controller) opens.
 - Every saved game keeps its own settings. Saves from the original game load and take the title screen's.
 - SET DEFAULTS (a row on the pages, or PAUSE while in them) puts every option back to the original game's.
@@ -40,9 +43,9 @@ For "Phantasy Star (USA, Europe) (Rev A)".
   FM, also later, when you add such a ROM (the game is built again). The row is not there without it.
   For people who use an emulator or a cartridge there is a small window tool (`Tools\Phantasy Star Plus ROM
   maker`, Python 3) that makes the same ROM.
-- ADD ITEM (HELPERS page of OPTIONS, in the game): a list of all 64 items by kind (weapons, armor, shields, vehicles,
+- ADD ITEM (CHEATS page of OPTIONS, in the game): a list of all 64 items by kind (weapons, armor, shields, vehicles,
   items, quest items); button 2 puts the item in your inventory, one per press, while there is room.
-- SOUND TEST (a sixth page of OPTIONS on the title screen): pick any of the 20 songs or 53 sound effects and play it
+- SOUND TEST (a page of OPTIONS on the title screen): pick any of the 20 songs or 53 sound effects and play it
   with button 2, with the PSG or the FM sound. STOP silences it.
 
 ### Golvellius Plus
@@ -51,6 +54,8 @@ For "Phantasy Star (USA, Europe) (Rev A)".
 - MAP: press button 1 once more on a screen's page to see that screen at full size.
 - New options: infinite life, no knockback in dungeons, free shops, Dina's payout, walk speed X4, and money from
   X0.5 to X100.
+- OVERWORLD MUSIC (OTHER page): the game's own pick, or any of the five songs your sword and shield have unlocked. A newly
+  unlocked song replaces the current music so you hear it.
 - Before you play on: set GAME to PLUS and choose your options again on the title screen. Your saves load.
 
 ### Miracle Warriors Plus (new)
