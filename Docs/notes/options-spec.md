@@ -104,6 +104,9 @@ and `PAGE` row for the rows it had before; what each game does today is in its o
 - A row that does not fit a page's definition cleanly stays where the user put it: TELEPORT (adds a function, but it is
   travel; set to ALL it is a cheat), CRYSTAL RETURN (travel or helper: helper), RUN AWAY (helper).
 - At most 7 rows a page (Phantasy Star's window holds 5). MW's MULTIPLIERS has 7.
+- Phantasy Star Plus keeps BATTLES on TRAVEL for now: its window holds 5 rows and the start screen's first page has GAME
+  too, so MULTIPLIERS would need 6 (a taller window needs RAM that OptBuf / MenuBuf do not have). A design decision
+  for later: GAME on a page of its own, or a window with 6 rows.
 - The sound rows (SOUND = PSG / FM) are on OTHER in Phantasy Star; Golvellius has its own SOUND options (music,
   chip) elsewhere, see `golvellius-options.md`.
 

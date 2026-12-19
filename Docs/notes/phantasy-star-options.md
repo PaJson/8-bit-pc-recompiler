@@ -198,7 +198,7 @@ One option, four parts (all hooks only observe):
 
 ## Sound of Phantasy Star Plus (in the ROM)
 
-- The Plus ROM has its own SOUND = PSG / FM row (TEXT page, option byte `SndByte` = `$C4F8` bit 0; start screen and
+- The Plus ROM has its own SOUND = PSG / FM row (OTHER page, option byte `SndByte` = `$C4F8` bit 0; start screen and
   in-game OPTIONS; kept in the cartridge RAM at `TITLE_SRAM + 7` as `$50 | FM`, global, read again after a New Game
   or a load; bit 7 = FM possible; SET DEFAULTS = PSG; changing it does not set GAME = PLUS). Not per save.
 - The three sound shims (`$02E5 / $02ED / $02F5`) map the driver bank named by `$C000` (0 = the game's, bank 12;
@@ -219,18 +219,18 @@ One option, four parts (all hooks only observe):
   jump tables for banks 12 and 44; generate from the ROM WITH FM. The `ps_sound.c` hooks stay off there (the shims no
   longer match). The launcher builds the program again when it adds the driver to a ROM.
 
-- **SOUND TEST** (sixth page of the start screen's OPTIONS only; not in the in-game window, where the game's own
+- **SOUND TEST** (page 6, before OTHER, of the start screen's OPTIONS only; not in the in-game window, where the game's own
   music plays): rows SONG 01-20 (commands `$81-$94`), EFFECT 01-53 (`$A0-$D4`), STOP and SOUND (the same
-  PSG / FM setting as on the TEXT page). Left / Right pick the number, button 2 on SONG / EFFECT writes the command to
+  PSG / FM setting as on the OTHER page). Left / Right pick the number, button 2 on SONG / EFFECT writes the command to
   `$C004`, button 2 on STOP writes `$DA` (stop all). Nothing starts by itself; the test sound is stopped when the
   window closes. The numbers are not a table: `ValueText` builds "NN" in `ListIdx` when an option's value pointer is 0.
   The two numbers live in `$DFCC / $DFCD` (`SndTestSong / SndTestEff`, shared with TELEPORT's `WarpPlace / WarpRec`,
   which are not in use on the start screen) and are 0 each time the window opens. These rows never set GAME = PLUS
-  (`AutoPlus`); `PageTotal` = 5 pages in game, 6 on the start screen. Bank 32 is nearly full: `Far_Petrify`,
+  (`AutoPlus`); `PageTotal` = 6 pages in game, 7 on the start screen (the SOUND TEST page, raw page 5, is skipped in game by `@turn`; the footer counts without it). Bank 32 is nearly full: `Far_Petrify`,
   `Far_SpellCost`, `Far_ChestTrap`, `Far_DiagStep / Face`, `Far_CastleChest` and `Far_ShipDone` moved to bank 33 (reached
   by `Far_Call` -> `NameCall` -> `NameDispatch`).
 
-- **ADD ITEM** (HELPERS page, fourth row, in game only: hidden on the start screen): button 2 opens a list over the
+- **ADD ITEM** (CHEATS page, fourth row, in game only: hidden on the start screen): button 2 opens a list over the
   OPTIONS window (the TELEPORT list's layout): all 64 items in 14 pages of five, under the category's name
   (WEAPONS `$01-$0F`, ARMOR `$10-$18`, SHIELDS `$19-$20`, VEHICLES `$21-$23`, ITEMS `$24-$2C`, QUEST ITEMS `$2D-$40`),
   nothing hidden. Up / down move (past the end: the next page), left / right turn the page, button 2 puts the item

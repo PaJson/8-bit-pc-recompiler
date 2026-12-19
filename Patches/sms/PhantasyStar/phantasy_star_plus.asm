@@ -381,7 +381,9 @@ SLOT 2 $8000 $4000
 
 ; --- the OPTIONS window (name table at $3800, VRAM write address $7800 + row * 64 + column * 2) ----
 .DEFINE OPT_PAGE  5                       ; option rows of the window: as many as the longest page has
-.DEFINE N_PAGE    5                       ; pages (+ 1: SOUND TEST on the start screen, PageTotal)
+.DEFINE N_PAGE    6                       ; pages in game (+ 1: SOUND TEST on the start screen, PageTotal)
+.DEFINE N_RAWPAGE 7                       ; the pages of the tables, the SOUND TEST page (5) included
+.DEFINE PG_SOUNDTEST 5                    ; its place: after FIXES, before OTHER (options-spec.md)
 .DEFINE OPT_SPACING 2                     ; rows per option: the game's font fills its 8 pixels, so its
                                           ; menus leave a blank row between entries (1 = the mockup)
 .DEFINE OPT_ROWS  (OPT_PAGE - 1) * OPT_SPACING + 8   ; + the frames, a blank row inside each of them,
@@ -447,22 +449,21 @@ MAP "?" = $E9
 ; user's ROM into the build folder): Moved_*, MenuPicture, FRAME_* tile defines
 .INCLUDE "moved.inc"
 
-.IFDEF HAS_FONT
-.DEFINE N_BASE    23                      ; options of the five pages every window has (PageStart: which page has which)
-.ELSE
-.DEFINE N_BASE    21
-.ENDIF
-.DEFINE N_OPT     N_BASE + 4              ; + the SOUND TEST page (start screen only): SONG, EFFECT, STOP, SOUND
-.DEFINE OPT_SOUND N_BASE - 2              ; SOUND: the row before SET DEFAULTS, hidden without FM
-.DEFINE OPT_SONG  N_BASE + 0              ; SOUND TEST: button 2 plays the song / effect, or stops
-.DEFINE OPT_EFFECT N_BASE + 1
-.DEFINE OPT_STOP  N_BASE + 2
-.DEFINE OPT_SOUND2 N_BASE + 3             ; SOUND again (the same setting), hidden without FM
 .DEFINE OPT_GAME  0                       ; GAME: only on the start screen's first page
-.DEFINE OPT_ADDITEM 12                    ; ADD ITEM: the HELPERS page's fourth row, in game only
-.DEFINE OPT_FONT  18                      ; FONT's number in OptionTable
-.DEFINE OPT_LETTERS 19                    ; LETTERS: the row is there only with FONT = PRISTINE
-.DEFINE OPT_DEFAULTS N_BASE - 1           ; SET DEFAULTS: the last row of the TEXT page
+.DEFINE OPT_ADDITEM 16                    ; ADD ITEM: the CHEATS page's fourth row, in game only
+.DEFINE OPT_SONG  18                      ; SOUND TEST (start screen only): button 2 plays the song / effect, or stops
+.DEFINE OPT_EFFECT 19
+.DEFINE OPT_STOP  20
+.DEFINE OPT_SOUND2 21                     ; SOUND again (the same setting), hidden without FM
+.IFDEF HAS_FONT
+.DEFINE OPT_FONT  22                      ; FONT's number in OptionTable (OTHER page)
+.DEFINE OPT_LETTERS 23                    ; LETTERS: the row is there only with FONT = PRISTINE
+.DEFINE N_OPT     27                      ; options (the table PageStart says which page has which)
+.ELSE
+.DEFINE N_OPT     25
+.ENDIF
+.DEFINE OPT_SOUND N_OPT - 2               ; SOUND: the row before SET DEFAULTS, hidden without FM
+.DEFINE OPT_DEFAULTS N_OPT - 1            ; SET DEFAULTS: the last row of the OTHER page
 
 ; =================================================================================================
 ; Hooks in the game's code (each the same length as what it replaces)
@@ -2496,29 +2497,35 @@ Far_ShipDone:
 .DEFINE OPT_SIZE 10
 
 .SECTION "options_data" FREE
-OptionTable:                         ; page 1: GAME (on the start screen), multipliers
+OptionTable:                         ; page 1 MULTIPLIERS: GAME (on the start screen), EXPERIENCE ...
     OPTION TxtGame,    OptByte0, 0, $01, 2, ValGame
     OPTION TxtExp,     OptByte3, 0, $0F, N_REWARD, ValReward
     OPTION TxtMoney,   OptByte3, 4, $0F, N_REWARD, ValReward
     OPTION TxtDmgOut,  OptByte1, 0, $07, 8, ValMult
     OPTION TxtDmgIn,   OptByte1, 3, $07, 8, ValMult
-                                     ; page 2: travel
+                                     ; page 2 TRAVEL (BATTLES stays here: with GAME the first page would have 6 rows)
     OPTION TxtWalk,    OptByte2, 0, $03, 3, ValWalk
     OPTION TxtBattles, OptByte0, 6, $03, 4, ValBattles
-    OPTION TxtRun,     OptByte2, 2, $01, 2, ValRun
     OPTION TxtTeleport, OptByte5, 0, $03, 3, ValTeleport, 8
-                                     ; page 3: helpers
+                                     ; page 3 HELPERS
+    OPTION TxtAuto,    OptByte1, 7, $01, 2, ValNoYes
+    OPTION TxtRun,     OptByte2, 2, $01, 2, ValRun
+    OPTION TxtDiag,    OptByte2, 6, $01, 2, ValNoYes
+    OPTION TxtHover,   OptByte2, 7, $01, 2, ValNoYes
+    OPTION TxtDoors,   OptByte4, 2, $01, 2, ValNoYes
+                                     ; page 4 CHEATS
     OPTION TxtLife,    OptByte2, 4, $01, 2, ValNoYes
     OPTION TxtMagic,   OptByte2, 5, $01, 2, ValNoYes
     OPTION TxtShops,   OptByte1, 6, $01, 2, ValNoYes
     OPTION TxtAddItem, OptByte0, 1, $01, 1, ValBlank      ; button 2: the item list (no value of its own)
-                                     ; page 4: extras
-    OPTION TxtAuto,    OptByte1, 7, $01, 2, ValNoYes
-    OPTION TxtDiag,    OptByte2, 6, $01, 2, ValNoYes
-    OPTION TxtHover,   OptByte2, 7, $01, 2, ValNoYes
-    OPTION TxtDoors,   OptByte4, 2, $01, 2, ValNoYes
+                                     ; page 5 FIXES
     OPTION TxtFixes,   OptByte2, 3, $01, 2, ValNoYes
-                                     ; page 5: text
+                                     ; page 6 SOUND TEST (start screen only)
+    OPTION TxtSong,    SndTestSong, 0, $FF, 20, 0         ; (values 0 = shown as the number 01-20)
+    OPTION TxtEffect,  SndTestEff, 0, $FF, 53, 0         ; (01-53)
+    OPTION TxtStop,    SndTestSong, 0, $00, 1, ValBlank     ; button 2: all sound off (no value)
+    OPTION TxtSound,   SndByte, 0, $01, 2, ValSound
+                                     ; page 7 OTHER
 .IFDEF HAS_FONT
     OPTION TxtFont,    OptByte4, 0, $03, 3, ValFont, 9    ; 3 = PRISTINE with LETTERS = SMALL
     OPTION TxtLetters, OptByte4, 1, $01, 2, ValLetters, 8  ; FONT's bit 1, with PRISTINE (bit 0) only
@@ -2526,27 +2533,24 @@ OptionTable:                         ; page 1: GAME (on the start screen), multi
     OPTION TxtWords,   OptByte5, 4, $01, 2, ValNoYes
     OPTION TxtSound,   SndByte, 0, $01, 2, ValSound      ; only with the FM driver in the ROM (OptHidden)
     OPTION TxtDefaults, OptByte0, 1, $01, 1, ValBlank    ; button 2: "SET DEFAULTS?" (no value of its own)
-                                     ; page 6 (start screen only): sound test
-    OPTION TxtSong,    SndTestSong, 0, $FF, 20, 0         ; (values 0 = shown as the number 01-20)
-    OPTION TxtEffect,  SndTestEff, 0, $FF, 53, 0         ; (01-53)
-    OPTION TxtStop,    SndTestSong, 0, $00, 1, ValBlank     ; button 2: all sound off (no value)
-    OPTION TxtSound,   SndByte, 0, $01, 2, ValSound
 
-PageStart:  .DB 1, 5, 9, 13, 18, N_BASE, N_OPT   ; the first option of each page, and the end of the last (the
+PageStart:  .DB 1, 5, 8, 13, 17, 18, 22, N_OPT   ; the first option of each page, and the end of the last (the
                                          ; start screen's first page starts with GAME, option 0)
-PageTitle:  .DW TxtMult, TxtTravel, TxtHelp, TxtExtras, TxtTextPage, TxtSoundTest
+PageTitle:  .DW TxtMult, TxtTravel, TxtHelp, TxtCheats, TxtFixesPage, TxtSoundTest, TxtOther
 TxtSoundTest: .DB 12
             .ASC " SOUND TEST "
-TxtTextPage: .DB 6
-            .ASC " TEXT "
+TxtOther:   .DB 7
+            .ASC " OTHER "
+TxtFixesPage: .DB 7
+            .ASC " FIXES "
 TxtMult:    .DB 13                  ; in the top frame: length, text
             .ASC " MULTIPLIERS "
 TxtTravel:  .DB 8
             .ASC " TRAVEL "
 TxtHelp:    .DB 9
             .ASC " HELPERS "
-TxtExtras:  .DB 8
-            .ASC " EXTRAS "
+TxtCheats:  .DB 8
+            .ASC " CHEATS "
 TxtPalma:   .DB 7
             .ASC " PALMA "
 TxtMotavia: .DB 9
@@ -2753,20 +2757,32 @@ OptionsMenu:
 @turn:                               ; on PAGE: left = the page before, else the next one
     ld a, (OptPage)
     bit 2, c
-    jr nz, +
+    jr nz, @before
     inc a
-    ld b, a
-    call PageTotal
-    cp b
-    ld a, b
-    jr nz, ++
+    cp N_RAWPAGE
+    jr c, @skip
     xor a
-    jr ++
-+   sub 1
-    jr nc, ++
-    call PageTotal
+    jr @skip
+@before:
+    or a
+    jr nz, +
+    ld a, N_RAWPAGE
++   dec a
+@skip:
+    cp PG_SOUNDTEST                  ; the sound test is on the start screen only: in game on past it
+    jr nz, +
+    ld b, a
+    ld a, (TitleCtx)
+    or a
+    ld a, b
+    jr nz, +
+    bit 2, c
+    jr nz, @back
+    inc a
+    jr +
+@back:
     dec a
-++  ld (OptPage), a
++   ld (OptPage), a
     ld de, OPT_VRAM                  ; title, rows and page number, one row per frame
     call DrawPage
     xor a
@@ -2950,8 +2966,15 @@ DrawPage:
 @pageRow:
     ld a, (OptPage)
     inc a
-    ld b, a
-    call PageTotal
+    ld b, a                          ; B = the page's number: in game the SOUND TEST page is not counted
+    ld a, (TitleCtx)
+    or a
+    jr nz, +
+    ld a, b
+    cp PG_SOUNDTEST + 2
+    jr c, +
+    dec b
++   call PageTotal
     ld c, a
     jp BottomRows
 
@@ -3108,7 +3131,10 @@ AutoPlus:
     cp OPT_SOUND                     ; (the sound is the console's, not a Plus feature)
     ret z
     cp OPT_SONG                      ; (nor is the sound test)
-    ret nc
+    jr c, +
+    cp OPT_SOUND2 + 1
+    ret c
++
     ld hl, OptByte0
     bit 0, (hl)
     ret nz
