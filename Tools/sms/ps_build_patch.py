@@ -486,7 +486,7 @@ def item_inc(src):
         assert sorted(order) == list(range(1, 0x41))
         rank = [0] * 0x41
         for n, i in enumerate(order): rank[i] = n + 1
-        out += ['.BANK 32 SLOT 2', '.SECTION "%s" FREE' % label, '%s:' % label,
+        out += ['.BANK 33 SLOT 2', '.SECTION "%s" FREE' % label, '%s:' % label,
                 '    .DB ' + ','.join('%d' % v for v in rank), '.ENDS']
     for label, words in (('ItemBox', ['USE', 'EQUIP', 'DROP', 'SORT']), ('SortBox', ['TYPE', 'NAME', 'OFF'])):
         out += ['.BANK 32 SLOT 2', '.SECTION "%s" FREE' % label, '%s:' % label]

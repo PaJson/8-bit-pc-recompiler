@@ -70,6 +70,7 @@ and `PAGE` row for the rows it had before; what each game does today is in its o
 | | INFINITE MAGIC | x | | ? | x |
 | | NO KNOCKBACK | x | x | | |
 | | FREE SHOPS | x | x | x | x |
+| | ADD ITEM (a list, button 2) | | | | x |
 | | FREE FANGS | | | x | |
 | | KEEP MONEY ON DEATH | x | x | ? | ? |
 
