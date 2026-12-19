@@ -197,6 +197,12 @@ Code: `Common/sms/Golvellius/` (`gv_qol.c` options + hooks, `gv_map.c`, `gv_pane
 
 - Spell check of all the game's text (user, 2026-12-13; some time). Known: a hint says "DESPA CAVE" for
   "DESPA'S CAVE" (the font has an apostrophe, `$5C`).
+- **Possessive names as a BUG FIX option** (user, 2026-12-15; do it the next time the Golvellius Plus patch is
+  worked on, not before): fix texts like "DESPA CAVE" -> "DESPA'S CAVE" (same for the other cave / boss names,
+  e.g. FOSBUS' CAVE) as a BUG FIX entry in the options, default OFF like every option. These are longer than
+  the original, so they are not the same-length `k_typo` fixes (`golvellius-options.md` "TEXT FIXES"): they
+  need room in the text (re-pack / shorter wording) or a DrawString hook. First list all affected texts (the
+  "read all 101 cave texts, nothing else" check there did not count missing apostrophes).
 - Font swap (Pristine Bold, ON / OFF) in Golvellius Plus too (`phantasy-star.md` "Plans").
 - **Cave backtracking** (Alianger's "cave scrolls left"): his patch rewrites 171 bytes of the side-view
   scroll code at `$28EB`, adds 327 bytes at `$7EA9` and clears bit 6 in ~30 bytes of the bank-5 cave tables
