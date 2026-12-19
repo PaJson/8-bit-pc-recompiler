@@ -180,7 +180,16 @@ a vertical facing). Test: poke `LoadY` `$C0A6` / `LoadX` `$C0A7` after choosing 
 
 The common pages (`options-spec.md`), 18 rows: MULTIPLIERS (MONEY, DAMAGE OUT, DAMAGE IN, DINA'S PAYOUT), TRAVEL (WALK
 SPEED, CAVE DOWN SPEED), HELPERS (SWORD REACH, EASY CAVE ENTRY), CHEATS (INFINITE LIFE, NO KNOCKBACK, FREE SHOPS, KEEP
-MONEY ON DEATH), FIXES (TEXT FIXES, MAP FIXES, SWORD HIT FIX), OTHER (OVERWORLD MUSIC, SET DEFAULTS).
+MONEY ON DEATH), FIXES (TEXT FIXES, MAP FIXES, SWORD HIT FIX), SOUND TEST (title only, below), OTHER (OVERWORLD MUSIC, SET DEFAULTS).
+
+**SOUND TEST** (`OptPageS`, raw page 5 of `OPT_PAGES` = 7, before OTHER; the title's OPTIONS only: the PAGE row skips it when `NtTileOfs` <> 0, and the
+footer counts 6 pages there): SONG 01-32 (sounds `$01-$20`), EFFECT 01-26 (`$21-$3A`; the sound table in bank 2 has entries 0-58) and STOP. The rows are
+`OptTable` entries 18-20 with no setting (`OPT_SONG / OPT_EFFECT / OPT_STOP`; `OPT_COUNT` stays 18, so `OptApply` never sees them): `OptLoop`
+sends them to `SoundRow`, `OptDrawRow` draws the number; the numbers are `SndSong / SndEff` (`$C0F8 / $C0F9`, not saved). Left / right pick the number,
+button 1 plays it with the game's own `$0E21` (play sound A from any bank: bank 2 in slot 2 for `$77A6`, the caller's bank back, so no bank 1 stub is
+needed; bank 1 has 3 free bytes); STOP = `$7774`, the game's "stop all" (clears the ten channel structures at `$C64B`). `SndUsed` (`$C0FA`): when
+any test sound was started, leaving OPTIONS stops all and starts sound 1 again, the title's music. Tested in the PC build: song 2 replaces the
+title music (structure +`$14` = 2), effect `$22` runs in structure 5, STOP leaves every status 0, the title music is back after leaving.
 
 **OVERWORLD MUSIC** (`OptB3` bits 3-5: AUTO, THEME 1-5; hook `$19FE` -> `Hook_OwMusic` in the last 13 bytes of bank 1 -> `OwMusicH`): the game picks the
 overworld song from `$1A15[$C848 + $C849 - 1]` (five different songs, first at entry 0 / 1 / 3 / 4 / 7); THEME n plays song n
@@ -193,7 +202,7 @@ goes on; the unlock and theme branches are reviewed, not played (the start of th
 - Title -> OPTIONS, and while playing: the Pause menu's OPTIONS. Both share `OptBody` and
   `OptLoop` (`WaitPaused` instead of `WaitFrame` when `NtTileOfs` <> 0). Title on row 0, labels from column 3,
   values from column 23, `*` (original) at column 31, `< PAGE >` centered on row 20 (the cursor's glyph,
-  mirrored for `<`), `n OF 4` on row 23 at column 25. Left / right on PAGE turns the page.
+  mirrored for `<`), `n OF 7` on row 23 at column 25. Left / right on PAGE turns the page.
 - **Settings**: 4 bytes `OptB0-OptB3` (`$C0D1-$C0D4`; `OptB3` bit 0 = NO KNOCKBACK), every field 0 = original; described by `OptTable`
   (byte, shift, mask, count, value texts, label), read with `OptGet`, written with `OptPut`. `OptApply`
   clamps bad values and keeps `DinaBC` (`$C0D8`) and `OptKeepRam` (`$C0D7`) for the in-place patches.
