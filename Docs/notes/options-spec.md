@@ -20,7 +20,7 @@ and `PAGE` row for the rows it had before; what each game does today is in its o
 - Every option starts at the original game's behavior.
 - Pages, the same order and title in every game (agreed 2026-12-19): MULTIPLIERS, TRAVEL, HELPERS, CHEATS, FIXES,
   SOUND TEST, OTHER. A page with no rows is left out. SOUND TEST is a page of its own, on the start screen only (built in
-  Phantasy Star Plus; any other game that gets one puts it here); OTHER is in every game and its last row is SET
+  Phantasy Star Plus and Miracle Warriors Plus; any other game that gets one puts it here); OTHER is in every game and its last row is SET
   DEFAULTS (the game's text / sound rows come before it).
 - What goes where (the user's rule): a **cheat** adds / enables or removes / disables something (infinite life, free
   shops, an item added, no knockback, no rust, keep the money on death). A **multiplier** only changes an amount or a
@@ -97,7 +97,7 @@ and `PAGE` row for the rows it had before; what each game does today is in its o
 | | TEXT FIXES | | x | | |
 | | MAP FIXES | | x | | |
 | | SWORD HIT FIX | | x | | |
-| 6 Sound test (start screen only) | SONG, EFFECT, STOP, SOUND | | | | x |
+| 6 Sound test (start screen only) | SONG, EFFECT, STOP (PS: also SOUND) | | | x | x |
 | 7 Other | game text / sound rows (PS: FONT, LETTERS, FULL WORDS, SOUND; Golvellius: OVERWORLD MUSIC) | | x | | x |
 | | SET DEFAULTS (always last) | x | x | x | x |
 
