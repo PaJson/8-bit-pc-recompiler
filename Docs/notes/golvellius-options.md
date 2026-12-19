@@ -6,17 +6,17 @@ when the HUD closes. RAM / ROM facts used here are in `golvellius.md`.
 
 ## HUD
 
-- Menu pages: MAP, GAMEPLAY, MULTIPLIERS, DISPLAY, SOUND, then CONTROLS. DISPLAY = SIDE PANEL, FAST
+- Menu pages (the scheme of `options-spec.md`): MAP, MULTIPLIERS (GOLD DROPS, DAMAGE DEALT / RECEIVED, DINA'S PAYOUT), TRAVEL (OVERWORLD SPEED, CAVE DOWN SPEED, MAP TELEPORT), HELPERS (SWORD REACH, EASY CAVE ENTRY, PASSWORD SAVE SLOTS), CHEATS (KEEP GOLD), FIXES (TEXT FIXES, MAP FIXES, SWORD HIT FIX), DISPLAY, SOUND, then CONTROLS. DISPLAY = SIDE PANEL, FAST
   FORWARD, DUNGEON MAP, CAVE INFO.
 - Keys and pad: `engine.md`. Pad Start = the console's Pause; X / Y (C / V) = save slot; F2 / pad R1 = side
   panel.
 - The Golvellius Plus build: the patch's own options (fixes, speeds, KEEP GOLD, multipliers) are set only
-  on the ROM's OPTIONS page; its menu has DINA'S PAYOUT and MAP TELEPORT on GAMEPLAY,
+  on the ROM's OPTIONS page; its menu has MAP TELEPORT on TRAVEL,
   the usual DISPLAY page, no MULTIPLIERS page, and PASSWORD SAVE SLOTS is hidden and off. `plus_rom()`
   detects the patch by its ID block (bank 16 `$8000` "GOLVELLIUS PLUS\0", format 1, level >= 7). See
   `golvellius-plus.md`.
 
-## GAMEPLAY and DISPLAY options
+## Game and DISPLAY options
 
 Same names, values and order as the Golvellius Plus OPTIONS page where both have an option.
 

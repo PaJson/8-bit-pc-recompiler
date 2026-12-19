@@ -8,8 +8,9 @@ comments in `ps_qol.ini.sample`. RAM / ROM facts are in `phantasy-star.md`, maps
 
 ## Menu
 
-- Pages (`hud_set_page_order`): MAP, FLY, ITEMS, GAMEPLAY, MULTIPLIERS, DISPLAY, SOUND, then the engine's
-  CONTROLS. The menu always opens with MAP highlighted. DISPLAY = SIDE PANEL, MAP SIDE WINDOW, FAST FORWARD,
+- Pages (`hud_set_page_order`; the scheme of `options-spec.md`): MAP, FLY, ITEMS, MULTIPLIERS (EXP, MESETA, DAMAGE, ENCOUNTERS), TRAVEL
+  (WALK SPEED, FLY LIST), HELPERS (RUN AWAY, HOVERCRAFT ON LAND, DIAGONAL WALKING, AUTO UNLOCK DOORS), CHEATS (FLY COST, UNLIMITED
+  MESETA), FIXES (ORIGINAL BUG FIXES), DISPLAY, SOUND, then the engine's CONTROLS. The menu always opens with MAP highlighted. DISPLAY = SIDE PANEL, MAP SIDE WINDOW, FAST FORWARD,
   MAP REVEAL, MAP SECRETS.
 - Keys and pad: `engine.md`. F2 / pad R1 toggle the side panel (`hud_toggle_panel()`, PS saves
   `side_panel` in the ini).
@@ -26,7 +27,7 @@ comments in `ps_qol.ini.sample`. RAM / ROM facts are in `phantasy-star.md`, maps
   65535 and no carry: every character gets the full reward and its level check runs (at x1 too).
 - **MESETA** x0..x100 (ini `meseta_multiplier`): reward `$C2DD` (16-bit). `$C2DF` is the chest ITEM, not
   part of the money. The money add clamps at 65535 itself (`LABEL_297A`).
-- **UNLIMITED MESETA** (GAMEPLAY, ini `unlimited_meseta`): every purchase and fee is `ld hl,($C4E0) ; or a ;
+- **UNLIMITED MESETA** (CHEATS, ini `unlimited_meseta`): every purchase and fee is `ld hl,($C4E0) ; or a ;
   sbc hl,de` (8 sites in all 17 builds: shops, healers, tolls, passport ...). Hook `ps_pay` (group "money",
   an `all8` pattern in `ps_find_hooks.py`) at each `sbc`: no subtraction, carry clear, so the check passes
   and the old amount is stored again. Test env `PS_PAY_LOG=1`; test with `ps_scenario.py --npc` runs and a
@@ -54,7 +55,7 @@ battle with EXP.
 The Plus ROM does the same itself (`hook_exp_overflow`, `hook_level_up`), so `ps_exp_add` is not found
 there. Levels and money keep the original maximums (30, 65535). Test env `PS_LEVEL_LOG=1`.
 
-## GAMEPLAY page
+## Game rows (the TRAVEL, HELPERS, CHEATS and FIXES pages)
 
 - **ENCOUNTERS** none / 25 .. 200 % (ini `encounter_percent`): the overworld rate table (ROM file `$C000`
   = bank 3 `$8000`, 3 maps x 64 areas x (rate, zone); same offset in every PS ROM, a 16-byte signature is

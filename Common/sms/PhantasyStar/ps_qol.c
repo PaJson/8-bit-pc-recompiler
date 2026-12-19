@@ -860,23 +860,31 @@ static void build_sound_opts(void)
     if (s_chip_n >= 2)
         k_sound_opts[k_sound_nopts++] = (HudOption){ "SOUND CHIP", s_chip_names, s_chip_n, &s_chip_i, on_chip_changed, "Which sound chip plays." };
 }
-static const HudOption k_mult_opts[] = {
+/* the option pages follow Docs/notes/options-spec.md: a multiplier changes an amount or a rate, a helper changes or
+   automates something, a cheat adds / enables or removes / disables something, fixes are fixes */
+static const HudOption k_mult_opts[] = {     /* MULTIPLIERS */
     { "EXP",               k_mult_names, N_MULT, &s_exp_i, NULL, "Battle experience. X1 is the original game." },
     { "MESETA",            k_mult_names, N_MULT, &s_mes_i, NULL, "Battle meseta. X1 is the original game." },
     { "DAMAGE DEALT",      k_dmg_names,  N_DMG,  &s_dealt_i, NULL, "Damage the party does." },
     { "DAMAGE RECEIVED",   k_dmg_names,  N_DMG,  &s_recv_i, NULL, "Damage the party takes." },
-};
-static const HudOption k_opts[] = {          /* GAMEPLAY */
     { "ENCOUNTERS",        k_enc_names,  N_ENC,  &s_enc_i, on_enc_changed, "How often random battles start." },
-    { "RUN AWAY",          k_run_names,  2,      &s_run_i, NULL, "ALWAYS: RUN works, except against the five bosses." },
+};
+static const HudOption k_travel_opts[] = {   /* TRAVEL */
     { "WALK SPEED",        k_walk_names, 3,      &s_walk_i, NULL, "Faster walking on the maps (vehicles: X2 at most)." },
+    { "FLY LIST",          k_flylist_names, 2,   &s_flyall_i, NULL, "Places on the FLY page: visited ones or all." },
+};
+static const HudOption k_helper_opts[] = {   /* HELPERS */
+    { "RUN AWAY",          k_run_names,  2,      &s_run_i, NULL, "ALWAYS: RUN works, except against the five bosses." },
     { "HOVERCRAFT ON LAND", k_onoff,     2,      &s_hover_i, NULL, "The Hovercraft also drives on land." },
     { "DIAGONAL WALKING",   k_onoff,     2,      &s_diag_i,  NULL, "Hold two directions to walk a staircase of cells." },
     { "AUTO UNLOCK DOORS",  k_onoff,     2,      &s_doors_i, NULL, "A button opens a locked door with your key." },
-    { "FLY LIST",          k_flylist_names, 2,   &s_flyall_i, NULL, "Places on the FLY page: visited ones or all." },
+};
+static const HudOption k_cheat_opts[] = {    /* CHEATS */
     { "FLY COST",          k_flycost_names, 2,   &s_flyfree_i, NULL, "Free: no MP, also from inside a dungeon." },
-    { "ORIGINAL BUG FIXES", k_onoff,     2,      &s_fix_i,   on_fix_changed, "Fixes text box, soft lock and level 30 bugs." },
     { "UNLIMITED MESETA",   k_onoff,     2,      &s_freepay_i, NULL, "Buying costs nothing; your meseta stays." },
+};
+static const HudOption k_fix_opts[] = {      /* FIXES */
+    { "ORIGINAL BUG FIXES", k_onoff,     2,      &s_fix_i,   on_fix_changed, "Fixes text box, soft lock and level 30 bugs." },
 };
 static const HudOption k_display_opts[] = {
     { "SIDE PANEL",        k_onoff,      2,      &s_panel_i, on_panel_changed, "Party, meseta and map beside the game. Also R1." },
@@ -1008,11 +1016,18 @@ void ps_on_post_reset(void)
     ps_items_init();
     ps_fly_init();
     s_map_ctx = 0;
-    static HudOption mult_vis[sizeof k_mult_opts / sizeof k_mult_opts[0]], opts_vis[sizeof k_opts / sizeof k_opts[0]];
-    int n_mult_vis = visible_opts(k_mult_opts, (int)(sizeof k_mult_opts / sizeof k_mult_opts[0]), mult_vis);
-    int n_opts_vis = visible_opts(k_opts, (int)(sizeof k_opts / sizeof k_opts[0]), opts_vis);
+    static HudOption mult_vis[sizeof k_mult_opts / sizeof k_mult_opts[0]], travel_vis[sizeof k_travel_opts / sizeof k_travel_opts[0]],
+                     helper_vis[sizeof k_helper_opts / sizeof k_helper_opts[0]], cheat_vis[sizeof k_cheat_opts / sizeof k_cheat_opts[0]],
+                     fix_vis[sizeof k_fix_opts / sizeof k_fix_opts[0]];
+#define VIS(a, v) visible_opts(a, (int)(sizeof a / sizeof a[0]), v)
+    int n_mult_vis = VIS(k_mult_opts, mult_vis), n_travel_vis = VIS(k_travel_opts, travel_vis),
+        n_helper_vis = VIS(k_helper_opts, helper_vis), n_cheat_vis = VIS(k_cheat_opts, cheat_vis), n_fix_vis = VIS(k_fix_opts, fix_vis);
+#undef VIS
     if (!pages_added) {
         hud_add_option_page("MULTIPLIERS", mult_vis, n_mult_vis);
+        hud_add_option_page("HELPERS", helper_vis, n_helper_vis);
+        hud_add_option_page("CHEATS", cheat_vis, n_cheat_vis);
+        hud_add_option_page("FIXES", fix_vis, n_fix_vis);
         hud_add_page("ITEMS", ps_items_hud_draw, ps_items_hud_key);
         hud_set_page_back("ITEMS", ps_items_hud_back);
         hud_add_map_page("MAP", map_page_draw, map_page_key, NULL);
@@ -1020,7 +1035,8 @@ void ps_on_post_reset(void)
         hud_add_option_page("DISPLAY", k_display_opts, (int)(sizeof k_display_opts / sizeof k_display_opts[0]));
         hud_add_option_page("SOUND", k_sound_opts, k_sound_nopts);
         hud_set_shortcuts(k_shortcuts, (int)(sizeof k_shortcuts / sizeof k_shortcuts[0]));
-        static const char *const order[] = { "MAP", "FLY", "ITEMS", "GAMEPLAY", "MULTIPLIERS", "DISPLAY", "SOUND" };
+        hud_set_options_page("TRAVEL", travel_vis, n_travel_vis);   /* the first page gets its name before the order is set */
+        static const char *const order[] = { "MAP", "FLY", "ITEMS", "MULTIPLIERS", "TRAVEL", "HELPERS", "CHEATS", "FIXES", "DISPLAY", "SOUND" };
         hud_set_page_order(order, (int)(sizeof order / sizeof order[0]));
         pages_added = true;
     }
@@ -1036,7 +1052,7 @@ void ps_on_post_reset(void)
     ps_automap_set_view(s_reveal_i, s_secrets_i);
     hud_set_turbo_speed(k_ff_vals[s_ff_i]);
     hud_set_title("PHANTASY STAR - OPTIONS");
-    hud_set_options(opts_vis, n_opts_vis);
+    hud_set_options_page("TRAVEL", travel_vis, n_travel_vis);
     hud_set_on_close(save_config);
     hud_set_panel(ps_panel_draw);
     hud_set_panel_enabled(s_panel_i != 0);

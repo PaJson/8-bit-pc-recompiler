@@ -180,15 +180,20 @@ static const char *const k_keep[] = { "OFF (ORIGINAL)", "ON" };
 static const char *const k_reveal[] = { "EXPLORED PART", "WHOLE MAP" };
 static const char *const k_width[] = { "OFF (ORIGINAL)", "+4 PIXELS", "+8 PIXELS" };
 static const char *const k_knock[] = { "ON (ORIGINAL)", "OFF" };
-static const HudOption k_opts[] = {          /* GAMEPLAY */
+/* the option pages follow Docs/notes/options-spec.md */
+static const HudOption k_travel_opts[] = {   /* TRAVEL */
+    { "MAP TELEPORT", k_keep, 2, &s_tp_i, NULL, "From the overworld: zoom a town or labyrinth, then A." },
+};
+static const HudOption k_helper_opts[] = {   /* HELPERS */
+    { "SWORD WIDTH",  k_width, 3, &s_width_i, NULL, "Hit enemies a bit to the side of your swing." },
+    { "CRYSTAL RETURN", k_keep, 2, &s_cret_i, NULL, "Back to the labyrinth's start with the crystal." },
+};
+static const HudOption k_cheat_opts[] = {    /* CHEATS */
     { "INFINITE LIFE",  k_keep, 2, &s_life_i, NULL, "Life never runs out." },
     { "INFINITE MAGIC", k_keep, 2, &s_magic_i, NULL, "Magic never runs out." },
     { "UNLIMITED HORNS", k_keep, 2, &s_freepay_i, NULL, "Buying costs nothing; your horns stay." },
     { "KEEP HORNS",   k_keep, 2, &s_keep_i, NULL, "Keep your horns when you continue." },
-    { "SWORD WIDTH",  k_width, 3, &s_width_i, NULL, "Hit enemies a bit to the side of your swing." },
     { "KNOCKBACK",    k_knock, 2, &s_knock_i, NULL, "Off: a hit does not push you back." },
-    { "MAP TELEPORT", k_keep, 2, &s_tp_i, NULL, "From the overworld: zoom a town or labyrinth, then A." },
-    { "CRYSTAL RETURN", k_keep, 2, &s_cret_i, NULL, "Back to the labyrinth's start with the crystal." },
 };
 static const HudOption k_display_opts[] = {
     { "SIDE PANEL",     k_onoff, 2, &s_panel_i, on_panel, "Rooms around you and the world map. Also R1." },
@@ -355,7 +360,7 @@ static void life_frame(void)
 /* Golden Axe Warrior Plus (our ROM patch, Patches/sms/GoldenAxeWarrior) has the game options on its own OPTIONS
  * pages: the overlay keeps only what the ROM cannot do (map, teleport, display, sound). Its game.toml has none
  * of the option hooks. */
-static const HudOption k_opts_plus[] = {
+static const HudOption k_travel_plus[] = {
     { "MAP TELEPORT", k_keep, 2, &s_tp_i, NULL, "From the overworld: zoom a town or labyrinth, then A." },
 };
 static bool plus_rom(void)
@@ -371,8 +376,8 @@ void gaw_on_post_reset(void)
     load_config();
     hud_set_turbo_speed(k_ff_vals[s_ff_i]);
     hud_set_title("GOLDEN AXE WARRIOR - OPTIONS");
-    if (s_plus) hud_set_options(k_opts_plus, (int)(sizeof k_opts_plus / sizeof k_opts_plus[0]));
-    else hud_set_options(k_opts, (int)(sizeof k_opts / sizeof k_opts[0]));
+    if (s_plus) hud_set_options_page("TRAVEL", k_travel_plus, (int)(sizeof k_travel_plus / sizeof k_travel_plus[0]));
+    else hud_set_options_page("TRAVEL", k_travel_opts, (int)(sizeof k_travel_opts / sizeof k_travel_opts[0]));
     hud_set_on_close(on_close);
     {   static bool pages;
         if (!pages) { pages = true;
@@ -380,13 +385,17 @@ void gaw_on_post_reset(void)
             for (int i = 0; i < N_MULT; i++) {
                 snprintf(s_mult_buf[i], sizeof s_mult_buf[i], i == 0 ? "X0 (NONE)" : i == 1 ? "X1 (ORIGINAL)" : "X%d", i);
                 k_mult[i] = s_mult_buf[i]; }
-            if (!s_plus) hud_add_option_page("MULTIPLIERS", k_mult_opts, (int)(sizeof k_mult_opts / sizeof k_mult_opts[0]));
+            if (!s_plus) {
+                hud_add_option_page("MULTIPLIERS", k_mult_opts, (int)(sizeof k_mult_opts / sizeof k_mult_opts[0]));
+                hud_add_option_page("HELPERS", k_helper_opts, (int)(sizeof k_helper_opts / sizeof k_helper_opts[0]));
+                hud_add_option_page("CHEATS", k_cheat_opts, (int)(sizeof k_cheat_opts / sizeof k_cheat_opts[0]));
+            }
             hud_add_option_page("DISPLAY", k_display_opts, (int)(sizeof k_display_opts / sizeof k_display_opts[0]));
             hud_add_option_page("SOUND", k_sound_opts, (int)(sizeof k_sound_opts / sizeof k_sound_opts[0])); } }
     gaw_map_init();                                   /* MAP tab (once) */
-    {   static const char *const order[] = { "MAP", "GAMEPLAY", "MULTIPLIERS", "DISPLAY", "SOUND" };
-        static const char *const order_plus[] = { "MAP", "GAMEPLAY", "DISPLAY", "SOUND" };
-        if (s_plus) hud_set_page_order(order_plus, 4); else hud_set_page_order(order, 5); }
+    {   static const char *const order[] = { "MAP", "MULTIPLIERS", "TRAVEL", "HELPERS", "CHEATS", "DISPLAY", "SOUND" };
+        static const char *const order_plus[] = { "MAP", "TRAVEL", "DISPLAY", "SOUND" };
+        if (s_plus) hud_set_page_order(order_plus, 4); else hud_set_page_order(order, 7); }
     hud_set_open_page(open_page);
     hud_set_panel(gaw_map_panel);                     /* rooms around the hero + world map (gaw_map.c) */
     hud_set_panel_enabled(s_panel_i != 0);

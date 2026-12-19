@@ -170,7 +170,7 @@ subsystem) stderr / stdout go to `<exe name>.log`. SDL is linked statically into
 - Own canvas: the game viewport x 1.5 (384 x 288), solid boxes with the dimmed game around them, shown
   as a hi-res layer; layers a page queues in canvas units are mapped onto the viewport (`s_xf`). Headless /
   GPU path: drawn straight into the frame.
-- Pages: `hud_set_options` (GAMEPLAY), `hud_add_option_page`, `hud_add_page`, `hud_add_map_page(name, draw,
+- Pages: `hud_set_options` (the first option page, GAMEPLAY) or `hud_set_options_page(name, ...)` (the same page under a name of the game's choice: TRAVEL in our games), `hud_add_option_page`, `hud_add_page`, `hud_add_map_page(name, draw,
   key, back)`, `hud_set_page_back`, `hud_set_page_order` (by name), `hud_page_index`, `hud_set_open_page`;
   up to 12. The engine adds CONTROLS. Options have a help line; lists longer
   than the box scroll (cyan triangles). `hud_set_shortcuts` (the "IN THE GAME" rows of CONTROLS), `hud_set_on_close`,
