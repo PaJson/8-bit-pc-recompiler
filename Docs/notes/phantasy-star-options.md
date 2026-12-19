@@ -213,6 +213,17 @@ One option, four parts (all hooks only observe):
   jump tables for banks 12 and 44; generate from the ROM WITH FM. The `ps_sound.c` hooks stay off there (the shims no
   longer match). The launcher builds the program again when it adds the driver to a ROM.
 
+- **SOUND TEST** (sixth page of the start screen's OPTIONS only; not in the in-game window, where the game's own
+  music plays): rows SONG 01-20 (commands `$81-$94`), EFFECT 01-53 (`$A0-$D4`), STOP and SOUND (the same
+  PSG / FM setting as on the TEXT page). Left / Right pick the number, button 2 on SONG / EFFECT writes the command to
+  `$C004`, button 2 on STOP writes `$DA` (stop all). Nothing starts by itself; the test sound is stopped when the
+  window closes. The numbers are not a table: `ValueText` builds "NN" in `ListIdx` when an option's value pointer is 0.
+  The two numbers live in `$DFCC / $DFCD` (`SndTestSong / SndTestEff`, shared with TELEPORT's `WarpPlace / WarpRec`,
+  which are not in use on the start screen) and are 0 each time the window opens. These rows never set GAME = PLUS
+  (`AutoPlus`); `PageTotal` = 5 pages in game, 6 on the start screen. Bank 32 is nearly full: `Far_Petrify`,
+  `Far_SpellCost`, `Far_ChestTrap`, `Far_DiagStep / Face`, `Far_CastleChest` and `Far_ShipDone` moved to bank 33 (reached
+  by `Far_Call` -> `NameCall` -> `NameDispatch`).
+
 ## Sound (`ps_sound.c`)
 
 - PS's sound system is one self-contained 16 KB bank (driver + music) reached through 3 shims in bank 0
