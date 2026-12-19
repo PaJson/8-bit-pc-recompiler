@@ -350,6 +350,12 @@ static HudOption k_sound_opts[] = {
     { "SOUND EFFECTS",   k_pct, 101, &s_sfx_i,   on_volume_changed, "Volume of the sound effects." },
 };
 
+static HudOption k_sound_plus[] = {          /* Golvellius Plus: OVERWORLD MUSIC is a row of the ROM's OPTIONS */
+    { "SOUND CHIP",      k_chip, 2,   &s_fm_i,    NULL, "PSG is the original, FM the Japanese sound unit." },
+    { "MUSIC",           k_pct, 101, &s_bgm_i,   on_volume_changed, "Volume of the music." },
+    { "SOUND EFFECTS",   k_pct, 101, &s_sfx_i,   on_volume_changed, "Volume of the sound effects." },
+};
+
 /* ==== MULTIPLIERS, DINA, OVERWORLD MUSIC, MAP TELEPORT ([insn_hooks]; all return 0 = original) ==== */
 static void call_game(uint16_t addr)          /* run a game routine from a hook (its RET pops the dummy) */
 {
@@ -979,7 +985,8 @@ void gv_on_post_reset(void)
             for (int i = 0; i <= 100; i++) { snprintf(s_pct_buf[i], sizeof s_pct_buf[i], "%d%%", i); k_pct[i] = s_pct_buf[i]; }
             hud_add_option_page("DISPLAY", k_display_opts, (int)(sizeof k_display_opts / sizeof k_display_opts[0]));
             if (!s_plus) hud_set_shortcuts(k_shortcuts, 1);
-            hud_add_option_page("SOUND", k_sound_opts, (int)(sizeof k_sound_opts / sizeof k_sound_opts[0])); } }
+            if (s_plus) hud_add_option_page("SOUND", k_sound_plus, (int)(sizeof k_sound_plus / sizeof k_sound_plus[0]));
+            else hud_add_option_page("SOUND", k_sound_opts, (int)(sizeof k_sound_opts / sizeof k_sound_opts[0])); } }
     {   static const char *const order[] = { "MAP", "MULTIPLIERS", "TRAVEL", "HELPERS", "CHEATS", "FIXES", "DISPLAY", "SOUND" };
         hud_set_page_order(order, 8); }
     find_pw_caves();

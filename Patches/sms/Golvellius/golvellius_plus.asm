@@ -161,7 +161,8 @@ MAP ":" = $BB                    ; our own tile (GlyphUp ColonBits): see ColonTi
 .DEFINE OptB1       $C0D2        ; bits 0-2 DAMAGE OUT, 3-5 DAMAGE IN, 6 INFINITE LIFE, 7 FREE SHOPS
 .DEFINE OptB2       $C0D3        ; bit 0 KEEP MONEY ON DEATH, 1 SWORD HIT FIX, 2-3 SWORD REACH,
                                  ; 4-5 EASY CAVE ENTRY, 6 CAVE DOWN SPEED, 7 DINA'S PAYOUT
-.DEFINE OptB3       $C0D4        ; bit 0 NO KNOCKBACK, 1 GAME = PLUS, 2 SET DEFAULTS' row (never set)
+.DEFINE OptB3       $C0D4        ; bit 0 NO KNOCKBACK, 1 GAME = PLUS, 2 SET DEFAULTS' row (never set), 3-5 OVERWORLD MUSIC (0 AUTO, 1-5)
+.DEFINE OwLastN     $C0D5        ; OVERWORLD MUSIC: the number of themes the equipment had unlocked at the last pick (0 = unknown)
 .DEFINE PLUS_BIT    $02          ; OptB3
 .DEFINE OPT_GAME    15           ; GAME: only on the title's first page
 .DEFINE OPT_DEFAULTS 16          ; SET DEFAULTS: the last row of the last page (no value)
@@ -169,7 +170,7 @@ MAP ":" = $BB                    ; our own tile (GlyphUp ColonBits): see ColonTi
 .DEFINE HalfGold    $C0D6        ; MONEY X0.5: the half (0 / 1) carried to the next drop
 .DEFINE OptKeepRam  $C0D7        ; KEEP MONEY ON DEATH as a byte (the two bank-0 patches test it)
 .DEFINE OPT_BYTES   4
-.DEFINE OPT_COUNT   17
+.DEFINE OPT_COUNT   18
 .DEFINE OPT_PAGES   6
 .DEFINE OptLoaded   $C0F5        ; 1 = OptVals came from the battery RAM (or the defaults) since power-on
 .DEFINE ReachBox    $C0DC        ; 8: SWORD REACH: the box last widened, per sword object ($C120, $C140)
@@ -303,6 +304,11 @@ MAP ":" = $BB                    ; our own tile (GlyphUp ColonBits): see ColonTi
 .SECTION "hook_start_position" OVERWRITE
     call Hook_StartPos
     .DB 0, 0, 0, 0, 0, 0, 0       ; nop x 7 -> $139B
+.ENDS
+.ORGA $19FE                      ; the overworld's song, from the table $1A15 (OVERWORLD MUSIC): was ld a,(hl) / call $77A6
+.SECTION "hook_ow_music" OVERWRITE
+    call Hook_OwMusic
+    nop
 .ENDS
 .ORGA $293F                      ; the overworld's status screen is drawn (display still off): was call $0D20
 .SECTION "hook_pause_hint" OVERWRITE
@@ -591,6 +597,12 @@ Stub_TitleButton:                ; from $27F8
 Stub_ContMenu:                   ; from $284B
     call Map16
     jp ContMenu
+Hook_OwMusic:                    ; from $19FE (13 bytes: the last free ones of bank 1): A = the song to play
+    ld a,(hl)
+    call Enter16
+    call OwMusicH
+    call Leave16
+    jp $77A6
 Hook_HeroFace:                   ; from $3D05
     call Enter16
     jp HeroFaceH
@@ -3853,6 +3865,7 @@ OptTable:                                          ; page 1: multipliers
     OPTION 3, 0, $01,  2, ValOnOff,  LblKnock      ; 14
     OPTION 3, 1, $01,  2, ValGame,   LblGame       ; 15: OPT_GAME
     OPTION 3, 2, $01,  1, ValGame,   LblDefaults   ; 16: OPT_DEFAULTS
+    OPTION 3, 3, $07,  6, ValTheme,  LblMusic      ; 17: OVERWORLD MUSIC
 OptPages:    .DW OptPage0, OptPage1, OptPage2, OptPage3, OptPage4, OptPage5   ; the options on each page, $FF = end
 OptPage0T:   .DB OPT_GAME                                  ; the title's first page: GAME, then as below
 OptPage0:    .DB 0, 1, 2, 13, $FF                          ; MULTIPLIERS: MONEY, DAMAGE OUT / IN, DINA'S PAYOUT
@@ -3860,8 +3873,93 @@ OptPage1:    .DB 3, 12, $FF                                ; TRAVEL: WALK SPEED,
 OptPage2:    .DB 10, 11, $FF                               ; HELPERS: SWORD REACH, EASY CAVE ENTRY
 OptPage3:    .DB 4, 14, 5, 6, $FF                          ; CHEATS: INFINITE LIFE, NO KNOCKBACK, FREE SHOPS, KEEP MONEY ON DEATH
 OptPage4:    .DB 7, 8, 9, $FF                              ; FIXES: TEXT FIXES, MAP FIXES, SWORD HIT FIX
-OptPage5:    .DB OPT_DEFAULTS, $FF                         ; OTHER
+OptPage5:    .DB 17, OPT_DEFAULTS, $FF                     ; OTHER: OVERWORLD MUSIC, SET DEFAULTS
 OptTitles:   .DW TtlMult, TtlTravel, TtlHelp, TtlCheats, TtlFixes, TtlOther   ; 11 characters each
+
+
+; OVERWORLD MUSIC (OTHER page): AUTO = the game's own pick, THEME 1-5 = that one of the five songs the sword + shield levels
+; unlock (the table's entry k = $C848 + $C849 - 1 holds them: first appearance at k = 0 / 1 / 3 / 4 / 7). A theme that is
+; not unlocked yet plays as AUTO. When the equipment unlocks a new theme and the setting is not AUTO, the setting moves
+; to the new one, so the music changes and the player hears it (this runs where the game picks the song: entering the
+; overworld, so it takes effect there). A = the game's song -> A = the one to play.
+OwThemeFrom: .DB 0, 1, 3, 4, 7
+OwThemeSong: .DB $20, $19, $06, $0C, $03
+OwMusicH:
+    push bc
+    push de
+    push hl
+    ld b,a                       ; B = the game's own song
+    ld a,($C848)
+    ld c,a
+    ld a,($C849)
+    add a,c
+    dec a
+    jp p,@pos
+    xor a
+@pos:
+    cp 8
+    jr c,@in
+    ld a,7
+@in:
+    inc a
+    ld c,a                       ; C = k + 1: a theme is unlocked when its first entry is below this
+    ld hl,OwThemeFrom
+    ld d,0                       ; D = the themes unlocked
+    ld e,5
+@count:
+    ld a,(hl)
+    cp c
+    jr nc,@no
+    inc d
+@no:
+    inc hl
+    dec e
+    jr nz,@count
+    ld a,(OwLastN)
+    or a
+    jr z,@remember
+    cp d
+    jr nc,@pick                  ; nothing new
+    ld a,(OptB3)                 ; a new theme: AUTO stays AUTO, a theme moves to the newest
+    and $38
+    jr z,@remember
+    ld a,(OptB3)
+    and $C7
+    ld e,a
+    ld a,d
+    add a,a
+    add a,a
+    add a,a
+    or e
+    ld (OptB3),a
+@remember:
+    ld a,d
+    ld (OwLastN),a
+@pick:
+    ld a,(OptB3)
+    rrca
+    rrca
+    rrca
+    and 7
+    jr z,@done                   ; AUTO
+    cp 6
+    jr nc,@done
+    cp d
+    jr z,@theme
+    jr nc,@done                  ; not unlocked yet
+@theme:
+    dec a
+    ld e,a
+    ld d,0
+    ld hl,OwThemeSong
+    add hl,de
+    ld b,(hl)
+@done:
+    ld a,b
+    pop hl
+    pop de
+    pop bc
+    ret
 
 OptDesc:                         ; A = option -> HL = its OptTable entry (BC, DE kept)
     push de
@@ -4545,6 +4643,18 @@ LblCave:     .ASC "CAVE DOWN SPEED"
              .DB 0
 LblDina:     .ASC "DINA'S PAYOUT"
              .DB 0
+LblMusic:    .ASC "OVERWORLD MUSIC"
+             .DB 0
+StrTheme1:   .ASC "THEME 1"
+             .DB 0
+StrTheme2:   .ASC "THEME 2"
+             .DB 0
+StrTheme3:   .ASC "THEME 3"
+             .DB 0
+StrTheme4:   .ASC "THEME 4"
+             .DB 0
+StrTheme5:   .ASC "THEME 5"
+             .DB 0
 ; the values, the original first
 ValOnOff:    .DW StrOff, StrOn
 ValGame:     .DW StrNormal, StrPlus
@@ -4563,6 +4673,7 @@ ValCave:     .DW StrX1, StrX2
 ValReach:    .DW StrOff, Str4Px, Str8Px
 ValEasy:     .DW StrOff, StrHalf, StrQuarter
 ValDina:     .DW Str150, Str2600
+ValTheme:    .DW StrAuto, StrTheme1, StrTheme2, StrTheme3, StrTheme4, StrTheme5
 StrX0:       .ASC "X0"
              .DB 0
 StrXHalf:    .ASC "X0.5"
@@ -5275,6 +5386,8 @@ StartScreenH:                    ; $13E3: the start screen of a continue
     ld ($C80D),a
     jp Leave16                   ; (-> $13E6 nop nop, $13E8 ret)
 StartPosH:                       ; $1391: the hero's start position (and the loaded screen's tile-set flag)
+    xor a
+    ld (OwLastN),a               ; OVERWORLD MUSIC: this game's equipment is not "newly unlocked"
     ld hl,$8898                  ; x $88, y $98 (the original)
     ld a,(LoadPending)
     or a

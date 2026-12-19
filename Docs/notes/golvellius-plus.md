@@ -178,9 +178,17 @@ a vertical facing). Test: poke `LoadY` `$C0A6` / `LoadX` `$C0A7` after choosing 
 
 ## OPTIONS page
 
-The common pages (`options-spec.md`), 17 rows: MULTIPLIERS (MONEY, DAMAGE OUT, DAMAGE IN, DINA'S PAYOUT), TRAVEL (WALK
+The common pages (`options-spec.md`), 18 rows: MULTIPLIERS (MONEY, DAMAGE OUT, DAMAGE IN, DINA'S PAYOUT), TRAVEL (WALK
 SPEED, CAVE DOWN SPEED), HELPERS (SWORD REACH, EASY CAVE ENTRY), CHEATS (INFINITE LIFE, NO KNOCKBACK, FREE SHOPS, KEEP
-MONEY ON DEATH), FIXES (TEXT FIXES, MAP FIXES, SWORD HIT FIX), OTHER (SET DEFAULTS). TELEPORT is still to be built (TRAVEL).
+MONEY ON DEATH), FIXES (TEXT FIXES, MAP FIXES, SWORD HIT FIX), OTHER (OVERWORLD MUSIC, SET DEFAULTS).
+
+**OVERWORLD MUSIC** (`OptB3` bits 3-5: AUTO, THEME 1-5; hook `$19FE` -> `Hook_OwMusic` in the last 13 bytes of bank 1 -> `OwMusicH`): the game picks the
+overworld song from `$1A15[$C848 + $C849 - 1]` (five different songs, first at entry 0 / 1 / 3 / 4 / 7); THEME n plays song n
+once the equipment has reached it, else the game's pick. When the equipment unlocks a theme the game had not unlocked at the last pick
+(`OwLastN`, cleared at every game start) and the setting is not AUTO, the setting moves to the newest theme, so the music changes
+and the player hears the new one. It takes effect where the game picks the song (entering the overworld). The PC build's own
+OVERWORLD MUSIC row and `gv_ow_music` hook are off for this ROM. Tested: the hook runs at a game start (`OwLastN` = 1), the game
+goes on; the unlock and theme branches are reviewed, not played (the start of the game is a cave). TELEPORT is still to be built (TRAVEL).
 
 - Title -> OPTIONS, and while playing: the Pause menu's OPTIONS. Both share `OptBody` and
   `OptLoop` (`WaitPaused` instead of `WaitFrame` when `NtTileOfs` <> 0). Title on row 0, labels from column 3,

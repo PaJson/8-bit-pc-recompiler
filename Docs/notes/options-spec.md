@@ -98,7 +98,7 @@ and `PAGE` row for the rows it had before; what each game does today is in its o
 | | MAP FIXES | | x | | |
 | | SWORD HIT FIX | | x | | |
 | 6 Sound test (start screen only) | SONG, EFFECT, STOP, SOUND | | | | x |
-| 7 Other | game text rows (PS: FONT, LETTERS, FULL WORDS, SOUND) | | | | x |
+| 7 Other | game text / sound rows (PS: FONT, LETTERS, FULL WORDS, SOUND; Golvellius: OVERWORLD MUSIC) | | x | | x |
 | | SET DEFAULTS (always last) | x | x | x | x |
 
 - The PC overlay (F1) groups its rows by the same rules: MULTIPLIERS, TRAVEL, HELPERS, CHEATS, FIXES (empty pages are left out), then DISPLAY and SOUND, which are PC-only. Its row names are its own (EXP, UNLIMITED MESETA ...).
