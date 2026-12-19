@@ -126,7 +126,7 @@ a vertical facing). Test: poke `LoadY` `$C0A6` / `LoadX` `$C0A7` after choosing 
 
 - GAME = `OptB3` bit 1 (`PLUS_BIT`), option 15, the first row of the title's OPTIONS only (`OptPage0T`; the title
   is told apart from Pause by `NtTileOfs` = 0). Changing another row there sets PLUS. SET DEFAULTS (option 16,
-  last row of EXTRAS, button 1 asks; PAUSE too) keeps GAME.
+  last row of the OTHER page, button 1 asks; PAUSE too) keeps GAME.
 - NORMAL = every setting off (`OptLoad` = `OptLoadRaw` + `OptZero` unless PLUS; the page itself shows the kept
   values) and our in-game additions off (`IsPlus`): `PauseHintH` / `PauseTick` (original pause), `AutoSave`,
   `GameOverAsk`. CONTINUE is the game's own LAST GAME / PASSWORD CONTINUE when no slot is used (`NoSaveMenu`).
@@ -178,9 +178,9 @@ a vertical facing). Test: poke `LoadY` `$C0A6` / `LoadX` `$C0A7` after choosing 
 
 ## OPTIONS page
 
-The four common pages (`options-spec.md`), 15 rows: MULTIPLIERS (MONEY, DAMAGE OUT, DAMAGE IN), TRAVEL (WALK
-SPEED), HELPERS (INFINITE LIFE, NO KNOCKBACK, FREE SHOPS, KEEP MONEY ON DEATH), EXTRAS (TEXT FIXES, MAP FIXES, SWORD HIT
-FIX, SWORD REACH, EASY CAVE ENTRY, CAVE DOWN SPEED, DINA'S PAYOUT). TELEPORT is still to be built.
+The common pages (`options-spec.md`), 17 rows: MULTIPLIERS (MONEY, DAMAGE OUT, DAMAGE IN, DINA'S PAYOUT), TRAVEL (WALK
+SPEED, CAVE DOWN SPEED), HELPERS (SWORD REACH, EASY CAVE ENTRY), CHEATS (INFINITE LIFE, NO KNOCKBACK, FREE SHOPS, KEEP
+MONEY ON DEATH), FIXES (TEXT FIXES, MAP FIXES, SWORD HIT FIX), OTHER (SET DEFAULTS). TELEPORT is still to be built (TRAVEL).
 
 - Title -> OPTIONS, and while playing: the Pause menu's OPTIONS. Both share `OptBody` and
   `OptLoop` (`WaitPaused` instead of `WaitFrame` when `NtTileOfs` <> 0). Title on row 0, labels from column 3,

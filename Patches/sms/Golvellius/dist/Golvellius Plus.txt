@@ -6,7 +6,7 @@ OPTIONS page. Every option starts at the original game's behaviour, and password
 
 Base ROM:   Golvellius - Valley of Doom (USA, Europe, Brazil) (En).sms
             256 KB, CRC32 A51376FE (No-Intro). Use the original, unpatched ROM.
-Result:     512 KB, CRC32 C287FFDA, header checksum $9E0A (valid for the real BIOS).
+Result:     512 KB, CRC32 3DCF6423, header checksum $894D (valid for the real BIOS).
 
 Apply "Golvellius Plus.bps" (it refuses a wrong base ROM) or "Golvellius Plus.ips" with any
 IPS / BPS patcher (for example Flips). Only one patch, nothing else to apply first.
