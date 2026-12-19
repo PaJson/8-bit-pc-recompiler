@@ -74,7 +74,7 @@ and `PAGE` row for the rows it had before; what each game does today is in its o
 | | DINA'S PAYOUT | | x | | |
 | 2 Travel | WALK SPEED | x | x | x | x |
 | | CAVE DOWN SPEED | | x | | |
-| | TELEPORT | x | x (plan) | (plan) | x |
+| | TELEPORT | x | x (plan) | x (SEEN / ALL) | x |
 | 3 Helpers | AUTO BATTLE | | | (plan) | x |
 | | RUN AWAY | | | x | x |
 | | DIAGONAL WALKING | | | | x |

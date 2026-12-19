@@ -186,21 +186,28 @@ reveal and sound).
   off), or a bar of the old palette flashes; our screens switch the display on there too, else a page appears
   in pieces.
 - **OPTIONS pages** (the scheme of `options-spec.md`, `PageTable`): MULTIPLIERS (EXPERIENCE, GUILDERS, FANGS, DAMAGE OUT,
-  DAMAGE IN, CHARACTER POINTS, BATTLES; GAME first on the title: 8 rows, so `PAGE_ROW` = 20), TRAVEL (WALK SPEED), HELPERS
-  (RUN AWAY), CHEATS (INFINITE LIFE, FREE SHOPS, FREE FANGS), OTHER (SET DEFAULTS). No FIXES page yet (no row), TELEPORT
-  and AUTO BATTLE are not built.
+  DAMAGE IN, CHARACTER POINTS, BATTLES; GAME first on the title: 8 rows, so `PAGE_ROW` = 20), TRAVEL (WALK SPEED, TELEPORT), HELPERS
+  (RUN AWAY), CHEATS (INFINITE LIFE, FREE SHOPS, FREE FANGS), OTHER (SET DEFAULTS). No FIXES page yet (no row); AUTO BATTLE is not built.
 - **GAME (NORMAL / PLUS):** byte 12 of the settings (`$C4FC`), the first row of the title's OPTIONS only
   (`Page1T`; the title is told apart from Pause by `OptPtr` = `TitleOpts`). Another row changed there sets PLUS;
   SET DEFAULTS (the OTHER page, button 2; PAUSE too) keeps GAME. NORMAL = New Game gets all zeros
   (`TitleToGame`) and `PauseCheck` ignores Pause. A loaded save (`$6FA4`, `LoadedH`): all 13 bytes 0 = the
   title's, else it keeps them and is PLUS.
+- **TELEPORT** (TRAVEL page, OFF / SEEN / ALL; a third Pause menu entry on the overworld, never in a town or cavern): a list of
+  the start castle, the nine towns and the cavern entrance (SEEN = those the party has stood on, marked every frame by
+  `MarkVisited` into `OPT_VIS0 / 1`: castle bit 0, towns 1-9, cavern bit 10). The choice puts the party on the place's
+  overworld cell (`$C441` = y * 98 + x, `$C443` = its cell type, read off the map: each place occurs once) and sets the
+  walking loop's "moved" flag `$C44A`, so it redraws the map; button 2 there enters the place as the game does. The value is
+  SEEN, not VISITED: the value column is 6 letters wide. Test: poke `C4FD=01` (PLUS), `C4FC=02` (ALL) on the overworld, PAUSE,
+  Down x 2, button 2, Down, button 2: `$C441` = `$08C7`, a further button 2 enters town 1.
 - **Title tag:** row 19 "PAUSE: OPTIONS" (from column 9) in the letters and colors of START / CONTINUE, row 22
   "(C)PLUS 2026" (from column 11) in the copyright lines' letters, in gold; 18 tiles, 4 planes each
   (`TitleGlyphs`). Free tiles there: `$1B4-$1BF` and `$1F0-$1F7` (= name-table rows 24-27, not shown; the game
   clears them with the next screen).
 - **Settings:** one byte each at `$C4F0-$C4FC` (0 = original; inside the saved block, never written by the
   game, so original saves load with the original values). Order: EXPERIENCE, GUILDERS, FANGS, DAMAGE OUT,
-  DAMAGE IN, CHARACTER POINTS, WALK SPEED, BATTLES, RUN AWAY, INFINITE LIFE, FREE SHOPS, FREE FANGS, GAME. The
+  DAMAGE IN, CHARACTER POINTS, WALK SPEED, BATTLES, RUN AWAY, INFINITE LIFE, FREE SHOPS, FREE FANGS, TELEPORT, GAME, then two bytes of
+  visited places (16 bytes, `OPT_BYTES`; SET DEFAULTS zeroes the settings before GAME only). The
   hook sites are the PC build's (table above).
 - **Work RAM:** `$DE40-$DE9F` (unused in long runs; the boot code clears it).
 - **Tested** (2026-12): STATS / OPTIONS on the overworld, a town and the cavern loop; title OPTIONS into a new

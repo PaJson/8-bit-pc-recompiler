@@ -91,8 +91,11 @@ MAP "?" = $3F
 .DEFINE OPT_LIFE    9
 .DEFINE OPT_SHOPS   10
 .DEFINE OPT_FREEF   11
-.DEFINE OPT_GAME    12           ; 0 NORMAL, 1 PLUS (the last byte: SET DEFAULTS keeps it)
-.DEFINE OPT_BYTES   13
+.DEFINE OPT_TELE    12           ; TELEPORT: 0 OFF, 1 SEEN (visited places), 2 ALL
+.DEFINE OPT_GAME    13           ; 0 NORMAL, 1 PLUS (SET DEFAULTS keeps this and what follows)
+.DEFINE OPT_VIS0    14           ; TELEPORT: the places visited (bit 0 the castle, 1-9 the towns) ...
+.DEFINE OPT_VIS1    15           ; ... bit 0 of this byte (= place 8) .. bit 2 (the cavern, place 10)
+.DEFINE OPT_BYTES   16
 .DEFINE OPT_DEFAULTS $FF         ; the SET DEFAULTS row (no byte, no value)
 
 ; ---- our work RAM (unused by the game; the boot code clears it) ----
@@ -109,10 +112,16 @@ MAP "?" = $3F
 .DEFINE NtPos       $DE4C        ; 2: next name table address
 .DEFINE Halves      $DE4E        ; X0.5: bit 0 EXP, 1 guilders, 2 fangs, 3 character points
 .DEFINE TitleOk     $DE4F        ; 1 = TitleOpts was read from the battery RAM
-.DEFINE TitleOpts   $DE50        ; 13: what a new game starts with
-.DEFINE TitleSum    $DE5D        ; its check byte (must follow TitleOpts)
-.DEFINE Count       $DE5E
-.DEFINE SpriteSave  $DE60        ; 64: the sprites' Y bytes ($C900) as they were when the menu opened
+.DEFINE TitleOpts   $DE50        ; 16: what a new game starts with
+.DEFINE TitleSum    $DE60        ; its check byte (must follow TitleOpts)
+.DEFINE Count       $DE61
+.DEFINE SpriteSave  $DE63        ; 64: the sprites' Y bytes ($C900) as they were when the menu opened ($DE63-$DEA2)
+.DEFINE MenuN       $DEA3        ; Pause menu: 2 entries, 3 with TELEPORT on the overworld
+.DEFINE MenuH       $DEA4        ; its box height
+.DEFINE TeleN       $DEA5        ; TELEPORT list: the places shown
+.DEFINE TeleCur     $DEA6
+.DEFINE TeleSel     $DEA7        ; the place chosen ($FF = none)
+.DEFINE TeleMap     $DEA8        ; 11: the places shown, by place number
 .DEFINE TitleTiles  $01B4        ; our letters on the title screen: VRAM $3680 (12 tiles, free there) ...
 .DEFINE TagTiles    $01F0        ; ... and 8 over name table rows 24-27 (not shown; the title has no more)
 .DEFINE SramTitle   $9A00        ; battery RAM $1A00 (the game's saves end at $19FF)
@@ -1057,6 +1066,7 @@ Box:
 
 ; ---- the Pause menu -------------------------------------------------------------------------
 PauseCheck:                      ; every frame of the walking loops
+    call MarkVisited
     ld a,(PauseReq)
     or a
     ret z
@@ -1081,6 +1091,22 @@ PauseMenu:
     ld (Attr),a
     ld (OptDirty),a
     ld (MenuCur),a
+    ld a,$FF
+    ld (TeleSel),a
+    ld a,2                       ; STATS, OPTIONS, and TELEPORT on the overworld when it is on
+    ld (MenuN),a
+    ld a,(Options+OPT_TELE)
+    or a
+    jr z,+
+    ld a,($C440)
+    cp 1
+    jr nz,+
+    ld a,3
+    ld (MenuN),a
++:  ld a,(MenuN)
+    add a,a
+    add a,3
+    ld (MenuH),a                 ; the box: a row each, a blank row between, and the frame
     di
     call SaveNt
     ei
@@ -1103,8 +1129,23 @@ MenuLoop:
     jr nz,MenuPick
     and 3
     jr z,MenuLoop
+    ld b,a
+    ld a,(MenuN)
+    ld c,a
     ld a,(MenuCur)
-    xor 1
+    bit 1,b                      ; down: the next entry, round; up: the one before
+    jr z,@up
+    inc a
+    cp c
+    jr c,@set
+    xor a
+    jr @set
+@up:
+    or a
+    jr nz,+
+    ld a,c
++:  dec a
+@set:
     ld (MenuCur),a
     call SfxMove
     call MenuCursor
@@ -1116,14 +1157,25 @@ MenuPick:
     jr nz,+
     call StatsScreen
     jr ++
-+:  ld hl,Options
++:  cp 2
+    jr z,@tele
+    ld hl,Options
     ld (OptPtr),hl
     call OptionsScreen
+    jr ++
+@tele:
+    call TeleScreen              ; -> A = the place chosen, $FF = none
+    ld (TeleSel),a
 ++: call ScreenEnd
     ld a,(PauseReq)
     or a
     jr nz,MenuExit
-    call MenuDraw
+    ld a,(TeleSel)
+    cp $FF
+    jr z,+
+    call DoWarp                  ; (the walking loop redraws the map from the new position)
+    jr MenuExit
++:  call MenuDraw
     jr MenuLoop
 MenuExit:
     xor a
@@ -1162,8 +1214,10 @@ MenuExit:
     djnz --
     pop bc
     inc b
+    ld a,(MenuH)
+    ld c,a
     ld a,b
-    cp 7
+    cp c
     jr nz,-
     ret
 
@@ -1197,7 +1251,9 @@ MenuDraw:
     xor a
     ld (Attr),a
     ld bc,$0015                  ; row 0, column 21
-    ld de,$0A07
+    ld a,(MenuH)
+    ld e,a
+    ld d,10
     call Box
     ld bc,$0217
     call NtAt
@@ -1207,23 +1263,34 @@ MenuDraw:
     call NtAt
     ld hl,StrOptions
     call PutText
-MenuCursor:
-    ld bc,$0216
+    ld a,(MenuN)
+    cp 3
+    jr c,MenuCursor
+    ld bc,$0617
+    call NtAt
+    ld hl,StrTeleport
+    call PutText
+MenuCursor:                      ; the cursor before the entry in MenuCur, blanks before the others
+    ld a,(MenuN)
+    ld d,a
+    ld e,0
+-:  ld a,e
+    add a,a
+    add a,2
+    ld b,a
+    ld c,22
     call NtAt
     ld a,(MenuCur)
-    or a
+    cp e
     ld a,T_CURSOR
     jr z,+
     xor a
 +:  call PutChar
-    ld bc,$0416
-    call NtAt
-    ld a,(MenuCur)
-    or a
-    ld a,T_CURSOR
-    jr nz,+
-    xor a
-+:  jp PutChar
+    inc e
+    ld a,e
+    cp d
+    jr c,-
+    ret
 
 ; a full screen of ours: blank, no sprites
 ScreenBegin:
@@ -1265,6 +1332,225 @@ WaitBlank:
     cp $C0
     jr nz,-
     pop af
+    ret
+
+; ---- TELEPORT: the visited places, the list, the warp ------------------------------------------
+; Places (the overworld, 98 x 76 cells at bank 2 $8000, cell = y * 98 + x): the start castle, the nine towns
+; (cell types 11-19) and the cavern entrance (59), each once on the map. The party is put on the place's cell;
+; button 2 there enters it as the game does. Visited: a bit each in OPT_VIS0 / OPT_VIS1, set while standing there.
+.DEFINE N_PLACES    11
+PlaceCell:   .dw 1368, 2247, 2021, 3665, 1401, 6543, 6035, 4538, 5801, 632, 2933
+PlaceType:   .db 7, 11, 12, 13, 14, 15, 16, 17, 18, 19, 59
+PlaceName:   .dw StrCastle, StrGaria, StrOruk, StrDoris, StrTorif, StrKadia, StrMenos, StrMinos, StrTegea, StrEratia, StrCavern
+
+; B = a place -> HL = its byte in the settings, A = its bit's mask
+VisBit:
+    ld a,b
+    ld hl,Options+OPT_VIS0
+    cp 8
+    jr c,+
+    sub 8
+    ld hl,Options+OPT_VIS1
++:  ld c,a
+    ld b,c
+    inc b
+    xor a
+    scf
+-:  rla
+    djnz -
+    ret
+; every frame: standing on one of the places of the overworld = visited
+MarkVisited:
+    ld a,(Options+OPT_GAME)
+    cp 1
+    ret nz
+    ld a,($C440)
+    cp 1
+    ret nz
+    ld a,($C443)
+    ld hl,PlaceType
+    ld b,0
+-:  cp (hl)
+    jr z,@here
+    inc hl
+    inc b
+    ld c,a
+    ld a,b
+    cp N_PLACES
+    ld a,c
+    jr c,-
+    ret
+@here:
+    push bc
+    call VisBit
+    pop bc
+    or (hl)
+    ld (hl),a
+    ret
+; TeleMap = the places the list shows (SEEN: the visited ones, ALL: every one), TeleN of them
+TeleBuild:
+    xor a
+    ld (TeleN),a
+    ld b,0
+@next:
+    ld a,(Options+OPT_TELE)
+    cp 2
+    jr z,@add
+    push bc
+    call VisBit
+    and (hl)
+    pop bc
+    jr z,@skip
+@add:
+    ld a,(TeleN)
+    ld e,a
+    ld d,0
+    ld hl,TeleMap
+    add hl,de
+    ld (hl),b
+    inc a
+    ld (TeleN),a
+@skip:
+    inc b
+    ld a,b
+    cp N_PLACES
+    jr c,@next
+    ret
+; -> A = the place chosen, $FF = none
+TeleScreen:
+    call TeleBuild
+    ld bc,$0002
+    ld de,$1C17
+    call Box
+    ld hl,StrTeleport
+    ld bc,$0200
+    call Centre
+    ld a,(TeleN)
+    or a
+    jr nz,@list
+    ld hl,StrNoPlaces
+    ld bc,$0600
+    call Centre
+    call ShowScreen
+-:  call WaitVbl
+    ld a,(PauseReq)
+    or a
+    jr nz,@none
+    ld a,(PadNew)
+    and $30
+    jr z,-
+@none:
+    ld a,$FF
+    ret
+@list:
+    ld b,0
+-:  push bc
+    ld a,b
+    add a,4
+    ld b,a
+    ld c,6
+    call NtAt
+    pop bc
+    push bc
+    ld e,b
+    ld d,0
+    ld hl,TeleMap
+    add hl,de
+    ld e,(hl)                    ; the place number
+    ld hl,PlaceName
+    add hl,de
+    add hl,de
+    ld a,(hl)
+    inc hl
+    ld h,(hl)
+    ld l,a
+    call PutText
+    pop bc
+    inc b
+    ld a,(TeleN)
+    cp b
+    jr nz,-
+    xor a
+    ld (TeleCur),a
+    call TeleCursor
+    call ShowScreen
+@loop:
+    call WaitVbl
+    ld a,(PauseReq)
+    or a
+    jr nz,@none
+    ld a,(PadNew)
+    bit 4,a                      ; button 1: back
+    jr nz,@none
+    bit 5,a                      ; button 2: go
+    jr nz,@go
+    and 3
+    jr z,@loop
+    ld b,a
+    ld a,(TeleN)
+    ld c,a
+    ld a,(TeleCur)
+    bit 1,b
+    jr z,@up
+    inc a
+    cp c
+    jr c,@set
+    xor a
+    jr @set
+@up:
+    or a
+    jr nz,+
+    ld a,c
++:  dec a
+@set:
+    ld (TeleCur),a
+    call SfxMove
+    call TeleCursor
+    jr @loop
+@go:
+    ld a,(TeleCur)
+    ld e,a
+    ld d,0
+    ld hl,TeleMap
+    add hl,de
+    ld a,(hl)
+    ret
+TeleCursor:                      ; the cursor before the place in TeleCur
+    ld e,0
+-:  ld a,e
+    add a,4
+    ld b,a
+    ld c,4
+    call NtAt
+    ld a,(TeleCur)
+    cp e
+    ld a,T_CURSOR
+    jr z,+
+    xor a
++:  call PutChar
+    inc e
+    ld a,(TeleN)
+    cp e
+    jr nz,-
+    ret
+; A = the place: the party stands on its cell; the walking loop sees the "moved" flag and redraws the map
+DoWarp:
+    ld e,a
+    ld d,0
+    ld hl,PlaceType
+    add hl,de
+    ld a,(hl)
+    ld ($C443),a
+    ld hl,PlaceCell
+    add hl,de
+    add hl,de
+    ld a,(hl)
+    inc hl
+    ld h,(hl)
+    ld l,a
+    ld ($C441),hl
+    ld a,1
+    ld ($C44A),a
     ret
 
 ; ---- STATS: a box per character -------------------------------------------------------------
@@ -1444,10 +1730,12 @@ Page1:
     .db OPT_BATTLES
     .dw StrBattles, ValBattles
 Page2:
-    .db 1
+    .db 2
     .dw StrTravel
     .db OPT_WALK
     .dw StrWalk, ValWalk
+    .db OPT_TELE
+    .dw StrTeleport, ValTele
 Page3:
     .db 1
     .dw StrHelpers
@@ -1487,6 +1775,9 @@ ValRun:
 ValOnOff:
     .db 2
     .asc "OFF   ON    "
+ValTele:
+    .db 3
+    .asc "OFF   SEEN  ALL   "
 ValGame:
     .db 2
     .asc "NORMALPLUS  "
@@ -2079,6 +2370,19 @@ StrMultipliers: TEXT "MULTIPLIERS"
 StrTravel:      TEXT "TRAVEL"
 StrHelpers:     TEXT "HELPERS"
 StrCheats:      TEXT "CHEATS"
+StrTeleport:    TEXT "TELEPORT"
+StrNoPlaces:    TEXT "NO PLACES SEEN YET"
+StrCastle:      TEXT "CASTLE"
+StrGaria:       TEXT "GARIA"
+StrOruk:        TEXT "ORUK"
+StrDoris:       TEXT "DORIS"
+StrTorif:       TEXT "TORIF"
+StrKadia:       TEXT "KADIA"
+StrMenos:       TEXT "MENOS"
+StrMinos:       TEXT "MINOS"
+StrTegea:       TEXT "TEGEA"
+StrEratia:      TEXT "ERATIA"
+StrCavern:      TEXT "CAVERN"
 StrOther:       TEXT "OTHER"
 StrExperience:  TEXT "EXPERIENCE"
 StrGuilders:    TEXT "GUILDERS"
