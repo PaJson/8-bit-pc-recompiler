@@ -17,7 +17,7 @@ code is in the repository. Then:
 import sys, os, re, shutil
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE); sys.path.insert(0, os.path.dirname(HERE))   # Tools/sms, Tools (apply_patch)
-import apply_patch, sms_checksum, ps_fm
+import apply_patch, sms_checksum, ps_fm, ps_map_inc
 from gv_build_patch import crc, run, ensure_wla, make_ips, make_bps
 
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -104,7 +104,8 @@ FM sound unit of a Japanese console, or an emulator's). The launcher of the PC v
 Tools\\Phantasy Star Plus ROM maker do this for you; without the driver the row is not there.
 
 Needs battery-backed cartridge RAM (every emulator has it; on hardware a flash cart or board with 1 MB
-ROM, the Sega mapper and battery RAM).
+ROM, the Sega mapper and battery RAM). The MAP keeps what you explored in a second 16 KB of it (32 KB in
+all, as emulators and flash carts have): with the original cartridge's 8 KB, MAP says so and the rest works.
 
 WHAT IS NEW
 -----------
@@ -118,8 +119,12 @@ the original game, or one played in NORMAL) takes the title screen's.
 With GAME = PLUS:
 The player menu has an OPTIONS entry. ITEMS: the box USE / EQUIP / DROP also has SORT: the list by TYPE (key
 items first), by NAME, or OFF (the order you got them in).
-PAUSE on a map or in a dungeon opens a menu: STATS (a box for each character: level, HP, MP, EXP and the
-EXP left to the next level) and OPTIONS. PAUSE again goes straight back to the game. Elsewhere PAUSE pauses
+PAUSE on a map or in a dungeon opens a menu: MAP, STATS (a box for each character: level, HP, MP, EXP and
+the EXP left to the next level) and OPTIONS. PAUSE again goes straight back to the game.
+MAP shows the dungeon floor you are on, as far as you have seen it (what the view showed and the cells
+around you), with the stairs, doors, chests, events, pits and fake walls, and a blinking mark where you are
+and which way you face; left / right shows the other floors you have explored. Each save slot keeps its own
+map (a save from the original game starts with an empty one). Elsewhere PAUSE pauses
 as before (in battles: see AUTO BATTLE).
 A character gets every level earned in a battle, not only one.
 
@@ -361,8 +366,9 @@ def menu_inc(src):
     out += ['    .DB ' + ','.join('$%02X' % v for v in r) for r in short[:-1] + [blank, narrow(side, 'FLY'), bot]]
     out.append('MenuPictureNormal:                 ; GAME = NORMAL: the game\'s own window, five entries')
     out += ['    .DB ' + ','.join('$%02X' % v for v in r) for r in rows]
-    out.append('PausePicture:                      ; the Pause menu: STATS, OPTIONS')
-    out += ['    .DB ' + ','.join('$%02X' % v for v in r) for r in [pic[0], wide(side, word_tiles('STATS')), wide(blank, space), wide(side, word_tiles('OPTIONS')), pic[-1]]]
+    out += ['.ENDS', '.BANK 34 SLOT 2', '.SECTION "pause_picture" FREE']   # where the Pause menu is (MAP_BANK)
+    out.append('PausePicture:                      ; the Pause menu: MAP, STATS, OPTIONS')
+    out += ['    .DB ' + ','.join('$%02X' % v for v in r) for r in [pic[0], wide(side, word_tiles('MAP')), wide(blank, space), wide(side, word_tiles('STATS')), wide(blank, space), wide(side, word_tiles('OPTIONS')), pic[-1]]]
     out.append('.ENDS')
     return '\n'.join(out) + '\n'
 
@@ -724,7 +730,8 @@ def main(argv):
     wla, link = ensure_wla()
     os.makedirs(OUT_DIR, exist_ok=True)
     open(os.path.join(OUT_DIR, 'background.sms'), 'wb').write(src + b'\xFF' * (SIZE - len(src)))
-    open(os.path.join(OUT_DIR, 'moved.inc'), 'w').write(moved_inc(src) + menu_inc(src) + font_inc(src) + teleport_inc(src) + item_inc(src) + words_inc(src) + stats_inc(src) + names_inc(src))
+    open(os.path.join(OUT_DIR, 'moved.inc'), 'w').write(moved_inc(src) + menu_inc(src) + font_inc(src) + teleport_inc(src) + item_inc(src) + words_inc(src) + stats_inc(src) + names_inc(src)
+                                                                 + ps_map_inc.map_inc(src, DUNGEONS, SCRIPTED, SPECIAL))
     shutil.copyfile(os.path.join(SRC_DIR, ASM), os.path.join(OUT_DIR, ASM))
     run([wla, '-o', 'psplus.o', ASM], cwd=OUT_DIR)
     open(os.path.join(OUT_DIR, 'link.txt'), 'w').write('[objects]\npsplus.o\n')

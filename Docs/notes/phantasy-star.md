@@ -177,7 +177,7 @@ changes (the Switch EXP options are the emulator's):
 - Font swap (user, 2026-12-13): in every ROM we patch, chosen as ORIGINAL / new capitals / new upper and
   lowercase; full words in place of the 4 and 8 letter ones. Picked: ZX Origins **Pristine Bold**, all
   glyphs as designed; local copy `Fonts/zx-origins/pristine/` (git-ignored; license in
-  `Fonts/zx-origins/README.md`, credit "Pristine font by DamienG https://damieng.com/zx-origins"). PS
+  `Fonts/zx-origins/README.md`, credit "Pristine font by DamienG <https://damieng.com/zx-origins>"). PS
   research (tiles, load sites, casing, plan) and TELEPORT: `Patches/sms/PhantasyStar/RESEARCH.md`.
 - Multiple level-ups per battle (loop the level check in `CalculateExp`, keep the 65535 EXP / level-30
   caps); mainly useful with high EXP multipliers.
@@ -197,17 +197,18 @@ changes (the Switch EXP options are the emulator's):
 ### "Phantasy Star Plus" in-ROM patch
 
 Being built: the OPTIONS menu first (`Patches/sms/PhantasyStar/`: README = build, the window and stage
-state, RESEARCH = menu design, hooks, RAM and what the map needs), the map later. Stages 2 and 3 (player-menu
+state, RESEARCH = menu design, hooks, RAM and the map). MAP in the Pause menu shows the dungeon floors explored
+(built 2026-12-20; planets next). Stages 2 and 3 (player-menu
 entry `OPTN`, nine options per save slot), stage 4 (the four common pages of `options-spec.md`) and stage 5
 (INFINITE LIFE / MAGIC, DIAGONAL WALKING, HOVERCRAFT ON LAND) and stage 6 (FONT DEFAULT / PRISTINE, the player
 menu in full words; 14 options) are built; TELEPORT, item sorting, the Pause menu, AUTO BATTLE (starts on
 PAUSE), FULL WORDS (names and wider windows) and the start screen's OPTIONS with GAME = NORMAL / PLUS (NORMAL =
 the released game) too; next upper and lower case. With every option off the game must look as released (user, 2026-12-14). The other 16 PS builds do not have INFINITE LIFE / MAGIC in
 their overlay yet. PC build `Games/sms/ps-plus`, whose overlay
-hides the options the ROM has (`ps_qol.c` `s_plus`). User's decisions for the map so far: base Rev A; dungeon maps first, then planets; open with Pause and / or a MAP
-entry in the player menu (PSRP grew that menu to 6 entries via `$33B8`; what Pause does today is not
-checked); explored-only if battery RAM allows. Research first, written up like
-`Patches/sms/Golvellius/RESEARCH.md`.
+hides the options the ROM has (`ps_qol.c` `s_plus`). Map decisions: base Rev A; dungeon maps first, then planets; MAP is the Pause menu's first entry; explored cells
+only, per save slot, in a second 16 KB of battery RAM (32 KB needed; with 8 KB MAP says so). Defaults picked on
+2026-12-20 while the user was away (see the README): pits and fake walls show once their cell is seen; the key
+leaves out the opened chest; exploring is noted with GAME = NORMAL too.
 
 - Space: Rev A (512 KB) has ~2.7 KB of scraps, only 41 bytes `$FF` at `$000F` in the fixed banks (where
   AGES put its FM stub); AGES En has none. So: expand to 1 MB like Golvellius Plus, and first move a
