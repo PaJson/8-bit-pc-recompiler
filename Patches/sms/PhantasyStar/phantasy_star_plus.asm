@@ -161,6 +161,9 @@ SLOT 2 $8000 $4000
 .DEFINE OptByte5 $C4EF   ; bits 0-1 TELEPORT (OFF / VISITED / ALL), 2-3 SORT (items)
 .DEFINE Visited  $C4F1   ; TELEPORT: a bit per place, 7 bytes ($C4F1-$C4F7). The game never uses
                          ; $C4F1-$C4FF (RESEARCH.md); it only copies them with the save block
+; MAP (bank 34): two more of the bytes the game never uses, in the save block (a save keeps them)
+.DEFINE MapLastPos $C4FC  ; the party's cell at the last view at rest
+.DEFINE MapLast    $C4FD  ; and its floor + 1; 0 = it has just arrived (entered a dungeon, New Game, a load)
 .DEFINE SndByte $C4F8   ; SOUND (global: read from the cartridge RAM again after a New Game or a load): bit 0 = FM, bit 7 =
                          ; FM can be played (the driver bank is in this ROM and a unit answers)
 .DEFINE SndLast  $C4F9   ; the song that plays ($81-$94, 0 = none), for the driver switch
@@ -243,7 +246,8 @@ SLOT 2 $8000 $4000
 .DEFINE STATS_ROWS 18    ; two rows of boxes, 9 high and 16 wide, over the party's boxes
 .DEFINE BOX_W    16
 .DEFINE BOX_H    9
-.DEFINE PAUSE_ROWS 5
+.DEFINE PAUSE_ROWS 7     ; MAP, STATS, OPTIONS
+.DEFINE PAUSE_ENTRIES 3
 .DEFINE PAUSE_CURSOR $7882   ; the first entry's cursor cell
 .DEFINE ActBuf   $D8A4   ; what the item box covers (and then the sort box): 9 x 14 bytes, $D8A4-$D921
 ; Borrowed while the OPTIONS window is open: the buffers of the windows the other menu entries open
@@ -284,7 +288,7 @@ SLOT 2 $8000 $4000
 .DEFINE FAR_SPELL_OPEN   28          ; ... and the spell lists (E = the list, B = its spells)
 .DEFINE FAR_SPELL_CLOSE  29
 .DEFINE FAR_DNG_BUTTON   30          ; the dungeon's button test (PAUSE opens the menu there)
-.DEFINE FAR_MENU_ENTER   31          ; the player menu opens (or the Pause menu)
+.DEFINE FAR_STATS        31          ; the Pause menu's STATS (bank 32; the Pause menu itself is in bank 34)
 .DEFINE FAR_PAD          32          ; AUTO BATTLE: the frame interrupt's pad read and menu cursor
 .DEFINE FAR_BATTLE_BEGIN 33          ; ... and a battle starts
 .DEFINE FAR_WALK_ANIM    34          ; WALK SPEED: the followers' animation (moved here: room in bank 1)
@@ -329,6 +333,13 @@ SLOT 2 $8000 $4000
 .DEFINE FAR_CUR_B        68
 .DEFINE FAR_CUR_C        69
 .DEFINE FAR_TITLE_MENU   58          ; START / CONTINUE / OPTIONS (bank 32: the OPTIONS window)
+; from here up: bank 34 (MAP_BANK), through NameDispatch and Dispatch34
+.DEFINE FAR_MAP_FIRST    76
+.DEFINE FAR_MENU_ENTER   76          ; the player menu opens (or the Pause menu: MAP, STATS, OPTIONS)
+.DEFINE FAR_MAP_MARK     77          ; MAP: the dungeon view is drawn: note the cells it shows
+.DEFINE FAR_MAP_SAVE     78          ; ... the game was saved into slot ($C2C5): the record goes with it
+.DEFINE FAR_MAP_LOAD     79          ; ... a slot was loaded: its record back (none: empty)
+.DEFINE FAR_MAP_NEW      80          ; ... New Game: empty
 .DEFINE FadeOut2         $7B05
 .DEFINE ClearNames       $035A       ; LABEL_35A: the name table all 0
 .DEFINE FrameTilesVram   $7E00       ; the frames' and cursor's tiles ($1F0-)
@@ -1733,6 +1744,78 @@ Snd_Switch:                          ; the driver in $C000 stops, the one in Snd
 .ENDS
 
 ; =================================================================================================
+; MAP (the Pause menu's dungeon map, bank 34): the hooks in the fixed banks
+; =================================================================================================
+; The dungeon view (LABEL_6AED): A & $3F = the frame of a step's animation, 0 = the view at rest. At rest the
+; cells it shows are noted (FAR_MAP_MARK), then on into the game's code for 0 (at $6AF0).
+.BANK 1 SLOT 1
+.ORGA $6AED                          ; and $3F ; jr nz,LABEL_6AFC
+.SECTION "hook_map_view" OVERWRITE
+    call Stub_View
+    nop
+.ENDS
+; PlayerMenu_Save ($1D0E-$1D31): the game's copy of the block into the slot, written shorter, and the map's
+; record goes with it. The used flag is still cleared before the copy and set after it, and the flags of
+; LABEL_73A (Z = the slot was empty: the name entry) come back last, as in the game.
+.BANK 0 SLOT 0
+.ORGA $1D0E
+.SECTION "hook_map_save" OVERWRITE
+    push af
+    push hl
+    ld a, $08
+    ld ($FFFC), a
+    ld (hl), $00
+    ld hl, $C300
+    ld bc, $0400
+    ldir
+    pop hl
+    ld (hl), $01
+    ld a, $80
+    ld ($FFFC), a
+    ld a, FAR_MAP_SAVE
+    call Stub_Far
+    pop af
+    nop
+    nop
+    nop
+    nop
+    nop
+.ENDS
+.BANK 1 SLOT 1
+.SECTION "stub_map_view" FREE
+Stub_View:
+    and $3F
+    jr z, +
+    inc sp                           ; a frame of the animation: the game's jr nz
+    inc sp
+    jp $6AFC
++   ld a, FAR_MAP_MARK
+    jp Stub_Far                      ; back to $6AF0 (A = 0 is not needed there)
+.ENDS
+; the second 16 KB of the cartridge RAM ($FFFC bit 2), where the map's records are, for code in our banks
+.SECTION "stub_sram_rd" FREE
+SramRd:                              ; B = the byte at HL with $FFFC = C ($08 the first page, $0C the second)
+    ld a, c
+    ld ($FFFC), a
+    ld b, (hl)
+    jp SramDone
+.ENDS
+.SECTION "stub_sram_or" FREE
+SramOr:                              ; the byte at HL of the second page OR B
+    ld a, $0C
+    ld ($FFFC), a
+    ld a, (hl)
+    or b
+    ld (hl), a
+    jp SramDone
+.ENDS
+.SECTION "stub_sram_copy1" FREE
+SramCopy1:                           ; BC bytes from HL to DE with the second page in slot 2
+    ld a, $0C
+    jp SramCopy + 2
+.ENDS
+
+; =================================================================================================
 ; Bank 32: the menu windows and the damage arithmetic (called through the stubs, bank 32 in slot 2)
 ; =================================================================================================
 .BANK 32 SLOT 2
@@ -1742,6 +1825,8 @@ Snd_Switch:                          ; the driver in $C000 stops, the one in Snd
 Far_Call:
     cp FAR_PAD                       ; (every frame: first)
     jp z, Far_Pad
+    cp FAR_STATS
+    jp z, StatsScreen
     cp FAR_TITLE_MENU
     jp z, Far_TitleMenu
     cp FAR_STATUS
@@ -1774,8 +1859,6 @@ Far_Call:
     jp z, Far_ItemPick
     cp FAR_DNG_BUTTON
     jp z, Far_DungeonButton
-    cp FAR_MENU_ENTER
-    jp z, Far_MenuEnter
     cp FAR_BATTLE_OPEN
     jp z, Far_BattleOpen
     cp FAR_BATTLE_DRAW
@@ -4170,100 +4253,6 @@ Far_DungeonButton:                   ; Z = no button: the dungeon goes on
     and $30
     ret
 
-Far_MenuEnter:
-    ld a, (PauseReq)
-    or a
-    jr nz, @pause
-    ld a, MENU_OPEN
-    call Far_Call
-    call DrawPartyBoxes
-    ret
-@pause:
-    xor a
-    ld (PauseReq), a
-    ld (PauseRow), a
-    inc a
-    ld (PauseMenu), a
-    ld a, MENU_W * 2
-    ld (MenuShownW), a
-    ld a, PAUSE_ROWS
-    ld (MenuShown), a                ; the game's close path puts this much back
-    ld b, a
-    ld c, MENU_W * 2
-    call SaveUnderMenu
-    ld bc, PAUSE_ROWS << 8 | (MENU_W * 2)
-    ld hl, PausePicture
-    ld de, $7842
-    call CopyToVramAnimated
-    call DrawPartyBoxes
-    xor a
-    ld (OptBlink), a
-@loop:
-    ld a, $08
-    call WaitForVInt
-    ld a, (PauseReq)
-    or a
-    jr nz, @close
-    ld a, (OptBlink)
-    dec a
-    and $0F
-    ld (OptBlink), a
-    bit 3, a
-    ld a, CURSOR
-    jr nz, +
-    ld a, FRAME_L
-+   call PauseCursor
-    ld a, (Ctrl_1_pressed)
-    bit 4, a                         ; button 1: back to the game
-    jr nz, @close
-    bit 5, a
-    jr nz, @choose
-    and $03                          ; up / down: the other entry
-    jr z, @loop
-    ld a, FRAME_L
-    call PauseCursor
-    ld a, (PauseRow)
-    xor 1
-    ld (PauseRow), a
-    xor a
-    ld (OptBlink), a
-    jr @loop
-@choose:
-    ld a, CURSOR
-    call PauseCursor
-    ld a, (PauseRow)
-    or a
-    jr nz, +
-    call StatsScreen
-    jr ++
-+   call OptionsMenu
-++  xor a
-    ld (OptBlink), a
-    ld a, (PauseReq)
-    or a
-    jp z, @loop
-@close:
-    xor a
-    ld (PauseReq), a
-    ld (PauseMenu), a
-    dec a
-    ld ($C2D8), a                    ; LABEL_1BEE: leave the menu
-    ret
-
-PauseCursor:                         ; tile A at the cursor's cell (the frame's attribute, as the game's cursor)
-    ld hl, CursorCell
-    ld (hl), a
-    inc hl
-    ld (hl), FRAME_ATTR_L
-    dec hl
-    ld de, PAUSE_CURSOR
-    ld a, (PauseRow)
-    or a
-    jr z, +
-    ld de, PAUSE_CURSOR + 2 * 64
-+   ld bc, 1 << 8 | 2
-    jp CopyToVramNow
-
 ; STATS: a box for each character who has joined, over rows 0-17; button 1 or 2 or PAUSE ends it
 StatsScreen:
     ld bc, STATS_ROWS << 8 | 64
@@ -5137,6 +5126,8 @@ Far_CurC:                            ; the stub at $414F pushed AF (A = the char
     pop ix
     jp Moved_NameCursor + $414F - $40C5
 NameDispatch:                        ; A = FAR_* from FAR_MSG_OPEN up, and the routines moved here (from NameCall)
+    cp FAR_MAP_FIRST
+    jp nc, NameCall34
     cp FAR_ITEMNAME
     jp z, Far_AddName
     cp FAR_BUILDVIEW
@@ -6106,6 +6097,7 @@ Far_SeenMap:
 Far_SeenDungeon:
     xor a
     ld (PauseReq), a
+    ld (MapLast), a                  ; MAP: the party has just arrived
     ld a, ($C30D)
     ld d, a
     ld a, ($C30C)
@@ -6233,6 +6225,8 @@ Far_TitleMenu:
 .BANK 34 SLOT 2
 .SECTION "far_dispatch34" FREE
 Dispatch34:                          ; A = FAR_* (from NameCall34)
+    cp FAR_MAP_FIRST
+    jp nc, MapDispatch
     cp FAR_SND_NOTE
     jp z, Far_SndNote
     cp FAR_SND_SET
@@ -7369,6 +7363,8 @@ Far_ExpCap:
     ret
 
 Far_NewGame:                         ; LABEL_5E8 has cleared the save block
+    ld a, FAR_MAP_NEW
+    call Stub_Far
     ld a, FAR_SND_LOAD
     call Stub_Far
     call TitleToGame
@@ -7380,6 +7376,8 @@ Far_NewGame:                         ; LABEL_5E8 has cleared the save block
 ; settings; else it is a Plus save (also one from before GAME) and keeps its own, as PLUS. Then the game's
 ; ld a,($C316) ; cp $0B.
 Far_Loaded:
+    ld a, FAR_MAP_LOAD               ; (first: it compares the block as saved)
+    call Stub_Far
     ld a, FAR_SND_LOAD
     call Stub_Far
     ld hl, OptByte0
@@ -7592,4 +7590,1328 @@ TitleBottomRow:                      ; row 22, columns 2-24: (C) SEGA 1988  (C) 
     .DB 0, 0
     .DB $06, TAG_ATTR, 0, 0, $01, TAG_ATTR, $02, TAG_ATTR, $08, TAG_ATTR, $07, TAG_ATTR, 0, 0
     .DB $03, TAG_ATTR, $04, TAG_ATTR, $03, TAG_ATTR, $05, TAG_ATTR
+.ENDS
+
+; =================================================================================================
+; MAP: the dungeon map of the Pause menu (bank 34; data from your ROM in build/moved.inc: MapLayouts,
+; MapObjects, MapNameTab, MapTiles, MapPalette)
+;
+; Explored cells are bits in the second 16 KB page of the cartridge RAM ($FFFC bit 2), which the game's own
+; 8 KB never touches: a record of 32 bytes a floor (61 floors) + 8 bytes of floors seen, for the game being
+; played (record 0) and for each save slot (1-5). SAVE copies record 0 to the slot's record with a sum of the
+; saved block; a load takes it back when that sum matches (else, and on New Game, record 0 starts empty). A
+; cartridge with 8 KB shows the same chip in both pages: then nothing is written and MAP says so.
+; Seen = the cells the dungeon view shows at rest (LABEL_6C46) and the 3 x 3 around the party (as the PC
+; build's map, ps_automap.c), and after a passage (stairs, a door, a dungeon's way in) the 3 x 3 around it.
+; =================================================================================================
+.DEFINE MAP_REC0    $8800            ; record n at MAP_REC0 + n * $800 (second page)
+.DEFINE REC_FLOORS  $7A0             ; + the floors seen (8 bytes)
+.DEFINE REC_LEN     $7A8             ; cells and floors: what is copied
+.DEFINE MAP_MARK    $4D              ; + REC_LEN: "M" and the saved block's sum (slots 1-5)
+.DEFINE MAP_TILE0   $100             ; our tiles go to $100- (what they cover is kept in MapTileBak)
+.DEFINE MAP_ATTR    $09              ; tile $100 + n, the sprite palette (no sprite is shown meanwhile)
+.DEFINE MAP_TOP     4                ; the map's first screen row
+.DEFINE MAP_LEFT    2                ; and column
+.DEFINE MAP_KEYS    10               ; the key's entries (MapKey; the opened chest is left out: no room)
+.DEFINE MAP_SAVE    $9800            ; the screen while MAP is shown: the wide windows' room in the cartridge
+                                     ; RAM (24 rows of 64 bytes, to $9DFF; none of those windows is open)
+; work RAM while MAP is shown: the STATS screen's buffer (StatsBuf, $D8A4-$DD23)
+.DEFINE MapTileBak  $D8A4            ; MAP_TILES x 32 bytes (640: $D8A4-$DB23)
+.DEFINE MapSeen     $DB30            ; the floor's 32 bytes of seen cells
+.DEFINE MapFloors   $DB50            ; the floors seen (8 bytes)
+.DEFINE MapF        $DB58            ; the floor shown
+.DEFINE MapBlink    $DB59
+.DEFINE MapSat      $DB5A            ; the first sprite's y, the two scroll registers, as they were
+.DEFINE MapSc0      $DB5B
+.DEFINE MapSc4      $DB5C
+.DEFINE MapHere     $DB5D            ; 1 = the party is on the floor shown
+.DEFINE MapPos      $DB5E            ; its cell
+.DEFINE MapShown    $DB5F            ; 1 = the party's mark is on screen (it blinks)
+.DEFINE MapRow      $DB60            ; one screen row being built (64 bytes, $DB60-$DB9F)
+.DEFINE MapScr      $DBA0            ; the screen row being built
+.DEFINE MK_X  0                      ; Map_Mark's frame on the stack (IX)
+.DEFINE MK_Y  1
+.DEFINE MK_DX 2
+.DEFINE MK_DY 3
+.DEFINE MK_LX 4
+.DEFINE MK_LY 5
+.DEFINE MK_N  6
+
+.BANK 34 SLOT 2
+.SECTION "map_code" FREE
+MapDispatch:                         ; A = FAR_MAP_FIRST and up (Dispatch34)
+    cp FAR_MENU_ENTER
+    jp z, Far_MenuEnter
+    cp FAR_MAP_MARK
+    jp z, Map_Mark
+    cp FAR_MAP_SAVE
+    jp z, Map_Save
+    cp FAR_MAP_LOAD
+    jp z, Map_Load
+    jp Map_New
+
+MapHeader:   .DB $50, $53, $50, $4C, $55, $53, $4D, $31   ; "PSPLUSM1" at the second page's start
+MapDX:       .DB 0, 1, 0, $FF        ; a step north, east, south, west (Dungeon_direction)
+MapDY:       .DB $FF, 0, 1, 0
+CellTiles:   .DB MT_FLOOR, MT_WALL, MT_UP, MT_DOWN, MT_DOOR, MT_LOCKED, MT_MAGIC, MT_SECRET
+             .DB MT_PIT, MT_WALL, MT_XUP, MT_XDOWN, MT_XDOOR, MT_XDOOR, MT_XDOOR, MT_SECRET
+
+; carry = the records can be used: the second page is not the first one seen again (a chip of 8 KB); a new
+; one is set up first. Changes everything but IX, IY.
+MapReady:
+    ld hl, $8000                     ; the game's signature ("PHANTASY STAR ...") in the first page
+    ld e, 8
+-   ld c, $08
+    call SramRd
+    ld d, b
+    ld c, $0C
+    call SramRd
+    ld a, b
+    cp d
+    jr nz, @own
+    inc hl
+    dec e
+    jr nz, -
+    or a
+    ret
+@own:
+    ld hl, $8000
+    ld de, MapHeader
+    ld c, $0C
+-   call SramRd
+    ld a, (de)
+    cp b
+    jr nz, @new
+    inc hl
+    inc de
+    ld a, l
+    cp 8
+    jr c, -
+    scf
+    ret
+@new:                                ; first use: every record empty, then the header
+    ld de, MAP_REC0
+    ld bc, 6 * $800
+    call ZeroSram
+    ld hl, -8
+    add hl, sp
+    ld sp, hl
+    ex de, hl
+    ld hl, MapHeader
+    ld bc, 8
+    ldir
+    ld hl, 0
+    add hl, sp
+    ld de, $8000
+    ld bc, 8
+    call SramCopy1
+    ld hl, 8
+    add hl, sp
+    ld sp, hl
+    scf
+    ret
+
+ZeroSram:                            ; BC (2 or more) bytes of the second page from DE = 0
+    push bc
+    push de
+    ld hl, 0
+    push hl
+    add hl, sp                       ; HL = a zero on the stack
+    ld bc, 1
+    call SramCopy1
+    pop hl
+    pop hl
+    pop bc
+    dec bc
+    ld d, h
+    ld e, l
+    inc de
+    jp SramCopy1
+
+RecAddr:                             ; A = record 0-5 -> HL
+    add a, a
+    add a, a
+    add a, a
+    add a, MAP_REC0 >> 8
+    ld h, a
+    ld l, 0
+    ret
+
+FloorBase:                           ; A = floor -> HL = its 32 bytes in record 0
+    ld l, a
+    ld h, 0
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    ld de, MAP_REC0
+    add hl, de
+    ret
+
+BitAddr:                             ; HL = bits, A = a bit's number -> HL = its byte, B = its mask; keeps C, DE
+    push af
+    rrca
+    rrca
+    rrca
+    and $1F
+    add a, l
+    ld l, a
+    adc a, h
+    sub l
+    ld h, a
+    pop af
+    and 7
+    ld b, 1
+    ret z
+-   sla b
+    dec a
+    jr nz, -
+    ret
+
+BlockSum:                            ; DE = the sum of the save block's bytes ($C300-$C6FF)
+    ld hl, $C300
+    ld de, 0
+    ld bc, $0400
+-   ld a, e
+    add a, (hl)
+    ld e, a
+    jr nc, +
+    inc d
++   inc hl
+    dec bc
+    ld a, b
+    or c
+    jr nz, -
+    ret
+
+; --- the game was saved into slot ($C2C5): its record = record 0, with the block's sum ---------------
+Map_Save:
+    call MapReady
+    ret nc
+    ld a, ($C2C5)
+    call RecAddr
+    ex de, hl
+    ld hl, MAP_REC0
+    ld bc, REC_LEN
+    call SramCopy1                   ; DE: on to the record's mark
+    push de
+    call BlockSum
+    ld hl, -4
+    add hl, sp
+    ld sp, hl
+    ld (hl), MAP_MARK
+    inc hl
+    ld (hl), e
+    inc hl
+    ld (hl), d
+    ld hl, 4
+    add hl, sp
+    ld e, (hl)
+    inc hl
+    ld d, (hl)
+    ld hl, 0
+    add hl, sp
+    ld bc, 3
+    call SramCopy1
+    ld hl, 6
+    add hl, sp
+    ld sp, hl
+    ret
+
+; --- a slot ($C2C5) was loaded: its record back if it was saved with this very block -----------------
+Map_Load:
+    call BlockSum
+    push de
+    xor a
+    ld (MapLast), a
+    call MapReady
+    pop de
+    ret nc
+    ld a, ($C2C5)
+    call RecAddr
+    push hl
+    ld bc, REC_LEN
+    add hl, bc
+    ld c, $0C
+    call SramRd
+    ld a, b
+    cp MAP_MARK
+    jr nz, @none
+    inc hl
+    call SramRd
+    ld a, b
+    cp e
+    jr nz, @none
+    inc hl
+    call SramRd
+    ld a, b
+    cp d
+    jr nz, @none
+    pop hl
+    ld de, MAP_REC0
+    ld bc, REC_LEN
+    jp SramCopy1
+@none:
+    pop hl
+MapClear:
+    ld de, MAP_REC0
+    ld bc, REC_LEN
+    jp ZeroSram
+
+Map_New:
+    call MapReady
+    ret nc
+    jr MapClear
+
+; --- the dungeon view is at rest: note what it shows --------------------------------------------------
+Map_Mark:
+    ld a, ($C315)                    ; a dark floor shows nothing
+    or a
+    ret z
+    ld a, ($C30D)
+    cp MAP_FLOORS
+    ret nc
+    call MapReady
+    ret nc
+    push ix
+    push iy
+    ld hl, -8
+    add hl, sp
+    ld sp, hl
+    push hl
+    pop ix
+    ld a, ($C30D)
+    call FloorBase
+    push hl
+    pop iy                           ; IY = the floor's bits in record 0
+    ld hl, MAP_REC0 + REC_FLOORS
+    ld a, ($C30D)
+    call BitAddr
+    call SramOr                      ; the floor has been seen
+    ld a, ($C30A)
+    and 3
+    ld e, a
+    ld d, 0
+    ld hl, MapDX
+    add hl, de
+    ld a, (hl)
+    ld (ix+MK_DX), a
+    neg
+    ld (ix+MK_LY), a                 ; left of the way it faces = (DY, -DX)
+    ld hl, MapDY
+    add hl, de
+    ld a, (hl)
+    ld (ix+MK_DY), a
+    ld (ix+MK_LX), a
+    ld a, ($C30C)
+    and $0F
+    ld (ix+MK_X), a
+    ld a, ($C30C)
+    rrca
+    rrca
+    rrca
+    rrca
+    and $0F
+    ld (ix+MK_Y), a
+    ; arrived (a dungeon entered, a load), another floor (stairs, a pit) or two cells in one move (a door,
+    ; stairs): the passage behind and the cells around it have been seen
+    ld a, (MapLast)
+    or a
+    jr z, @arrived
+    dec a
+    ld b, a
+    ld a, ($C30D)
+    cp b
+    jr nz, @arrived
+    ld a, (ix+MK_DY)
+    add a, a
+    add a, a
+    add a, a
+    add a, a
+    add a, (ix+MK_DX)
+    add a, a
+    ld b, a
+    ld a, (MapLastPos)
+    add a, b
+    ld b, a
+    ld a, ($C30C)
+    cp b
+    jr nz, @walked
+@arrived:
+    ld a, (ix+MK_X)
+    sub (ix+MK_DX)
+    ld d, a
+    ld a, (ix+MK_Y)
+    sub (ix+MK_DY)
+    ld e, a
+    call CellType
+    jr c, @walked
+    cp 2                             ; stairs or a door
+    jr c, @walked
+    cp 7
+    call c, Mark3x3
+@walked:
+    ld a, ($C30D)
+    inc a
+    ld (MapLast), a
+    ld a, ($C30C)
+    ld (MapLastPos), a
+    ld d, (ix+MK_X)
+    ld e, (ix+MK_Y)
+    call Mark3x3
+    ld (ix+MK_N), 1
+@view:                               ; LABEL_6C46: up to 3 cells ahead, each with its left and right while
+    ld a, d                          ; the way is open; the first closed cell ends the view; the 4th cell
+    add a, (ix+MK_DX)                ; ahead only when it is closed
+    ld d, a
+    ld a, e
+    add a, (ix+MK_DY)
+    ld e, a
+    call CellType
+    jr c, @done
+    ld c, a
+    ld a, (ix+MK_N)
+    cp 4
+    jr nz, +
+    ld a, c
+    or a
+    call nz, MarkXY
+    jr @done
++   call MarkXY
+    ld a, c
+    or a
+    jr nz, @done
+    push de
+    ld a, d
+    add a, (ix+MK_LX)
+    ld d, a
+    ld a, e
+    add a, (ix+MK_LY)
+    ld e, a
+    call MarkXY
+    pop de
+    push de
+    ld a, d
+    sub (ix+MK_LX)
+    ld d, a
+    ld a, e
+    sub (ix+MK_LY)
+    ld e, a
+    call MarkXY
+    pop de
+    inc (ix+MK_N)
+    jr @view
+@done:
+    ld hl, 8
+    add hl, sp
+    ld sp, hl
+    pop iy
+    pop ix
+    ret
+
+CellType:                            ; D = x, E = y -> carry: off the floor; else A = the cell's type (0-7);
+    ld a, d                          ; keeps BC, DE
+    or e
+    and $F0
+    scf
+    ret nz
+    ld a, e
+    add a, a
+    add a, a
+    add a, a
+    add a, a
+    or d
+    ld l, a
+    ld h, $CB                        ; the floor in RAM
+    ld a, (hl)
+    and 7
+    ret
+
+MarkXY:                              ; cell (D, E) seen, when on the floor (IY = its bits); keeps BC, DE
+    ld a, d
+    or e
+    and $F0
+    ret nz
+    push bc
+    push de
+    ld a, e
+    add a, a
+    add a, a
+    add a, a
+    add a, a
+    or d
+    push iy
+    pop hl
+    call BitAddr
+    call SramOr
+    pop de
+    pop bc
+    ret
+
+Mark3x3:                             ; (D, E) and the 8 cells around it; keeps BC, DE
+    push de
+    dec e
+    call MarkRow3
+    inc e
+    call MarkRow3
+    inc e
+    call MarkRow3
+    pop de
+    ret
+MarkRow3:
+    push de
+    dec d
+    call MarkXY
+    inc d
+    call MarkXY
+    inc d
+    call MarkXY
+    pop de
+    ret
+
+; --- the Pause menu (GAME = PLUS: PAUSE on a map or in a dungeon), or the player menu ---------------
+Far_MenuEnter:
+    ld a, (PauseReq)
+    or a
+    jr nz, @pause
+    ld a, MENU_OPEN
+    call Stub_Far
+    jp DrawPartyBoxes
+@pause:
+    xor a
+    ld (PauseReq), a
+    ld (PauseRow), a
+    inc a
+    ld (PauseMenu), a
+    ld a, MENU_W * 2
+    ld (MenuShownW), a
+    ld a, PAUSE_ROWS
+    ld (MenuShown), a                ; the game's close path puts this much back
+    ld bc, PAUSE_ROWS << 8 | (MENU_W * 2)
+    ld de, $7842
+    ld hl, MenuBuf
+    call CopyFromVram
+    ld bc, PAUSE_ROWS << 8 | (MENU_W * 2)
+    ld hl, PausePicture
+    ld de, $7842
+    call CopyToVramAnimated
+    call DrawPartyBoxes
+    xor a
+    ld (OptBlink), a
+@loop:
+    ld a, $08
+    call WaitForVInt
+    ld a, (PauseReq)
+    or a
+    jp nz, @close
+    ld a, (OptBlink)
+    dec a
+    and $0F
+    ld (OptBlink), a
+    bit 3, a
+    ld a, CURSOR
+    jr nz, +
+    ld a, FRAME_L
++   call PauseCursor
+    ld a, (Ctrl_1_pressed)
+    bit 4, a                         ; button 1: back to the game
+    jr nz, @close
+    bit 5, a
+    jr nz, @choose
+    and $03                          ; up / down: the entry above / below (round)
+    jr z, @loop
+    push af
+    ld a, FRAME_L
+    call PauseCursor
+    pop af
+    ld hl, PauseRow
+    rrca
+    ld a, (hl)
+    jr nc, @down
+    dec a
+    jp p, +
+    ld a, PAUSE_ENTRIES - 1
+    jr +
+@down:
+    inc a
+    cp PAUSE_ENTRIES
+    jr c, +
+    xor a
++   ld (hl), a
+    xor a
+    ld (OptBlink), a
+    jr @loop
+@choose:
+    ld a, CURSOR
+    call PauseCursor
+    ld a, (PauseRow)
+    or a
+    jr nz, +
+    call MapScreen
+    jr @back
++   dec a
+    jr nz, +
+    ld a, FAR_STATS
+    call Stub_Far
+    jr @back
++   ld a, MENU_OPTIONS
+    call Stub_Far
+@back:
+    xor a
+    ld (OptBlink), a
+    ld a, (PauseReq)
+    or a
+    jp z, @loop
+@close:
+    xor a
+    ld (PauseReq), a
+    ld (PauseMenu), a
+    dec a
+    ld ($C2D8), a                    ; LABEL_1BEE: leave the menu
+    ret
+
+PauseCursor:                         ; tile A at the cursor's cell (the frame's attribute, as the game's cursor)
+    ld hl, CursorCell
+    ld (hl), a
+    inc hl
+    ld (hl), FRAME_ATTR_L
+    ld a, (PauseRow)
+    ld l, a
+    ld h, 0
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    add hl, hl                       ; x 128: two screen rows an entry
+    ld de, PAUSE_CURSOR
+    add hl, de
+    ex de, hl
+    ld hl, CursorCell
+    ld bc, 1 << 8 | 2
+    jp DrawFromBank27Now             ; (RAM source: the bank does not matter)
+
+; --- the MAP screen ---------------------------------------------------------------------------------
+MapScreen:
+    ld a, ($C900)                    ; no sprites, no scroll meanwhile
+    ld (MapSat), a
+    ld a, $D0
+    ld ($C900), a
+    ld a, ($C300)
+    ld (MapSc0), a
+    ld a, ($C304)
+    ld (MapSc4), a
+    xor a
+    ld ($C300), a
+    ld ($C304), a
+    ld hl, MAP_SAVE
+    ld de, $7800
+    ld bc, 24 << 8 | 64
+    call SramSave
+    ld de, $4000 + MAP_TILE0 * 32
+    ld hl, MapTileBak
+    ld bc, (MAP_TILES / 2) << 8 | 64
+    call CopyFromVram
+    ld hl, MapTiles
+    ld de, $4000 + MAP_TILE0 * 32
+    ld bc, MAP_TILES * 32
+    call VramRaw
+    ld hl, MapPalette
+    ld de, $C010                     ; the sprite palette
+    ld bc, 16
+    call VramRaw
+    call MapReady
+    ld hl, TxtNeedRam
+    jr nc, @message
+    ld hl, MAP_REC0 + REC_FLOORS
+    ld de, MapFloors
+    ld bc, 8
+    call SramCopy1
+    ld a, (GameMode)                 ; in a dungeon: its floor
+    cp $0B
+    jr nz, +
+    ld a, ($C30D)
+    cp MAP_FLOORS
+    jr c, @show
++   ld a, (MapLast)                  ; else the last floor seen, else the first
+    dec a
+    cp MAP_FLOORS
+    jr nc, +
+    push af
+    call FloorShown
+    pop bc
+    ld a, b
+    jr nz, @show
++   xor a
+    ld (MapF), a
+    call FloorShown
+    jr nz, @first
+    ld c, 1
+    call NextFloor
+    ld hl, TxtNoMap
+    jr z, @message
+@first:
+    ld a, (MapF)
+@show:
+    ld (MapF), a
+    call MapDraw
+@loop:
+    ld a, $08
+    call WaitForVInt
+    ld a, (PauseReq)
+    or a
+    jr nz, @exit
+    call MapBlinkTick
+    ld a, (Ctrl_1_pressed)
+    and $30
+    jr nz, @exit
+    ld a, (Ctrl_1_pressed)
+    ld c, $FF
+    bit 2, a                         ; left / right: the floor before / after that has been seen
+    jr nz, +
+    ld c, 1
+    bit 3, a
+    jr z, @loop
++   call NextFloor
+    jr z, @loop
+    call MapDraw
+    jr @loop
+@message:
+    call MapMessage
+-   ld a, $08
+    call WaitForVInt
+    ld a, (PauseReq)
+    or a
+    jr nz, @exit
+    ld a, (Ctrl_1_pressed)
+    and $30
+    jr z, -
+@exit:
+    ld hl, MapTileBak                ; everything back
+    ld de, $4000 + MAP_TILE0 * 32
+    ld bc, MAP_TILES * 32
+    call VramRaw
+    ld hl, $C230
+    ld de, $C010
+    ld bc, 16
+    call VramRaw
+    ld hl, MAP_SAVE
+    ld de, $7800
+    ld b, 24
+-   push bc
+    push de
+    ld de, MapRow
+    ld bc, 64
+    call SramCopy                    ; HL: on to the next row
+    pop de
+    push hl
+    ld hl, MapRow
+    ld bc, 64
+    call VramRaw
+    ex de, hl
+    ld bc, 64
+    add hl, bc
+    ex de, hl
+    pop hl
+    pop bc
+    djnz -
+    ld a, (MapSat)
+    ld ($C900), a
+    ld a, (MapSc0)
+    ld ($C300), a
+    ld a, (MapSc4)
+    ld ($C304), a
+    ret
+
+VramRaw:                             ; BC bytes from HL to VRAM / CRAM at DE (VDP address form); keeps DE
+    di
+    rst $08
+-   ld a, (hl)
+    out ($BE), a                     ; (48 cycles a byte: safe with the display on)
+    inc hl
+    dec bc
+    ld a, b
+    or c
+    jr nz, -
+    ei
+    ret
+
+FloorShown:                          ; A = floor -> NZ if it can be shown (seen, or the party is on it)
+    ld c, a
+    ld a, (GameMode)
+    cp $0B
+    jr nz, +
+    ld a, ($C30D)
+    cp c
+    jr nz, +
+    or 1
+    ret
++   ld a, c
+    ld hl, MapFloors
+    call BitAddr
+    ld a, (hl)
+    and b
+    ret
+
+NextFloor:                           ; C = +1 / -1: MapF = the next floor that can be shown that way; Z = none
+    ld a, (MapF)
+    ld b, MAP_FLOORS - 1
+-   add a, c
+    cp MAP_FLOORS
+    jr c, +
+    ld a, MAP_FLOORS - 1             ; round (from $FF)
+    bit 7, c
+    jr nz, +
+    xor a                            ; (from MAP_FLOORS)
++   push af
+    push bc
+    call FloorShown
+    pop bc
+    jr nz, @found
+    pop af
+    djnz -
+    xor a                            ; Z: no other
+    ret
+@found:
+    pop af
+    ld (MapF), a
+    or 1
+    ret
+
+CellValue:                           ; A = cell of the floor shown -> A = its value (0-15); keeps BC, DE
+    push de
+    ld e, a
+    ld a, (MapHere)
+    or a
+    jr z, +
+    ld l, e                          ; the party's floor: as it is now (doors open)
+    ld h, $CB
+    ld a, (hl)
+    and $0F
+    pop de
+    ret
++   ld a, (MapF)                     ; another: from the ROM's layouts
+    ld l, a
+    ld h, 0
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    ld a, e
+    srl a
+    add a, l
+    ld l, a
+    adc a, h
+    sub l
+    ld h, a
+    push bc
+    ld bc, MapLayouts
+    add hl, bc
+    pop bc
+    ld a, (hl)
+    bit 0, e
+    jr nz, +
+    rrca
+    rrca
+    rrca
+    rrca
++   and $0F
+    pop de
+    ret
+
+CellTile:                            ; A = cell of the floor shown -> A = its map tile; keeps C
+    push bc
+    ld d, a
+    ld hl, MapSeen
+    call BitAddr
+    ld a, (hl)
+    and b
+    ld a, MT_BLACK
+    jr z, @end
+    ld a, d
+    call CellValue
+    cp 8
+    jr z, @object
+    ld e, a
+    ld d, 0
+    ld hl, CellTiles
+    add hl, de
+    ld a, (hl)
+@end:
+    pop bc
+    ret
+@object:                             ; a chest or an event, else a pit
+    ld hl, MapObjects
+    ld a, (MapF)
+    ld c, a
+-   ld a, (hl)
+    cp $FF
+    ld a, MT_PIT
+    jr z, @end
+    ld a, (hl)
+    inc hl
+    cp c
+    jr nz, +
+    ld a, (hl)
+    cp d
+    jr z, @found
++   inc hl
+    inc hl
+    inc hl
+    inc hl
+    jr -
+@found:
+    inc hl
+    ld e, (hl)
+    inc hl
+    ld d, (hl)                       ; its flag
+    inc hl
+    ld c, (hl)                       ; its kind
+    ld b, 0                          ; B = 1: done ($FF)
+    ld a, d
+    cp $C0
+    jr c, +
+    ld a, (de)
+    inc a
+    jr nz, +
+    inc b
++   ld a, c
+    and $7F
+    cp 2
+    jr nc, @event
+    bit 7, c                         ; hidden at the start: $FF = no chest (yet)
+    jr z, +
+    dec b
+    ld a, MT_FLOOR
+    jr z, @end
+    inc b
++   dec b
+    ld a, MT_CHEST
+    jr nz, @end
+    ld a, MT_OPENED
+    jr @end
+@event:
+    dec b
+    ld a, MT_EVENT
+    jr nz, @end
+    ld a, MT_FLOOR
+    jr @end
+
+; the screen: the name in the top frame, the map (16 x 16 tiles) with the key beside it, the help line
+MapDraw:
+    ld a, (MapF)
+    call FloorBase
+    ld de, MapSeen
+    ld bc, 32
+    call SramCopy1
+    xor a
+    ld (MapHere), a
+    ld a, (GameMode)
+    cp $0B
+    jr nz, +
+    ld a, (MapF)
+    ld hl, $C30D
+    cp (hl)
+    jr nz, +
+    ld a, 1
+    ld (MapHere), a
+    ld a, ($C30C)
+    ld (MapPos), a
++   call NameCell
+    call FindName                    ; HL = the name: length, tiles
+    call RowTop
+    ld de, $7800
+    call PutRow
+    ld a, 1
+    ld (MapScr), a
+    ld c, 0                          ; C = the cell starting the next map row
+@row:
+    push de
+    call RowBlank
+    ld a, (MapScr)
+    cp MAP_TOP
+    jr c, @key
+    cp MAP_TOP + 16
+    jr nc, @key
+    ld hl, MapRow + MAP_LEFT * 2
+    ld b, 16
+-   push bc
+    push hl
+    ld a, c
+    call CellTile
+    pop hl
+    pop bc
+    push af
+    ld a, (MapHere)
+    or a
+    jr z, +
+    ld a, (MapPos)
+    cp c
+    jr nz, +
+    pop af
+    call YouTile
+    push af
++   pop af
+    ld (hl), a
+    inc hl
+    ld (hl), MAP_ATTR
+    inc hl
+    inc c
+    djnz -
+@key:                                ; the key: on every other row from row 2, a tile and its word
+    ld a, (MapScr)
+    bit 0, a
+    jr nz, @put
+    sub 2
+    jr c, @put
+    srl a
+    cp MAP_KEYS
+    jr nc, @put
+    push bc
+    ld l, a
+    add a, a
+    add a, a
+    add a, l
+    add a, a
+    add a, l                         ; x 11
+    ld e, a
+    ld d, 0
+    ld hl, MapKey
+    add hl, de
+    ld a, (hl)
+    inc hl
+    ld de, MapRow + 19 * 2
+    ld (de), a
+    inc de
+    ld a, MAP_ATTR
+    ld (de), a
+    ld de, MapRow + 21 * 2
+    ld b, 10
+    call PutTiles
+    pop bc
+@put:
+    pop de
+    push bc
+    call PutRow
+    pop bc
+    ld hl, MapScr
+    inc (hl)
+    ld a, (hl)
+    cp 23
+    jp c, @row
+    call RowBottom
+    ld hl, TxtMapHelp
+    call FrameText
+    call PutRow
+    xor a
+    ld (MapBlink), a
+    inc a
+    ld (MapShown), a
+    ret
+
+YouTile:                             ; A = the party's mark (it faces Dungeon_direction)
+    ld a, ($C30A)
+    and 3
+    add a, MT_YOU_N
+    ret
+
+NameCell:                            ; A = the cell whose name is shown: the party's, else the first seen
+    ld a, (MapHere)                  ; cell that is not a wall
+    or a
+    ld a, (MapPos)
+    ret nz
+    ld c, 0
+-   ld a, c
+    ld hl, MapSeen
+    call BitAddr
+    ld a, (hl)
+    and b
+    jr z, +
+    ld a, c
+    call CellValue
+    and 7
+    cp 1
+    ld a, c
+    ret nz
++   inc c
+    jr nz, -
+    xor a
+    ret
+
+FindName:                            ; A = a cell of the floor shown -> HL = its name (length, tiles)
+    ld c, a
+    ld a, (MapF)
+    add a, a
+    ld e, a
+    ld d, 0
+    ld hl, MapNameTab
+    add hl, de
+    ld a, (hl)
+    inc hl
+    ld h, (hl)
+    ld l, a
+    ld a, (hl)                       ; how many names the floor has
+    inc hl
+    cp 2
+    ret c
+    push hl                          ; a nibble a cell: which
+    ld a, c
+    srl a
+    ld e, a
+    ld d, 0
+    add hl, de
+    ld a, (hl)
+    bit 0, c
+    jr nz, +
+    rrca
+    rrca
+    rrca
+    rrca
++   and $0F
+    ld b, a
+    pop hl
+    ld de, 128
+    add hl, de
+    ld a, b
+    or a
+    ret z
+-   ld e, (hl)
+    inc hl
+    add hl, de
+    djnz -
+    ret
+
+PutRow:                              ; MapRow to the screen row at DE (DE: the next row)
+    ld hl, MapRow
+    ld bc, 1 << 8 | 64
+    jp DrawFromBank27Now             ; (as the game's windows: with the letters' case of LETTERS)
+
+PutTiles:                            ; B tiles from HL to MapRow at DE, attribute $10
+-   ld a, (hl)
+    ld (de), a
+    inc de
+    ld a, $10
+    ld (de), a
+    inc de
+    inc hl
+    djnz -
+    ret
+
+RowFill:                             ; MapRow = 32 x (tile D, attribute E)
+    ld hl, MapRow
+    ld b, 32
+-   ld (hl), d
+    inc hl
+    ld (hl), e
+    inc hl
+    djnz -
+    ret
+
+RowBlank:                            ; the frame's sides, blanks between; keeps C, DE
+    push de
+    ld de, $C0 << 8 | $10
+    call RowFill
+    ld hl, MapRow
+    ld (hl), FRAME_L
+    inc hl
+    ld (hl), FRAME_ATTR_L
+    ld hl, MapRow + 62
+    ld (hl), FRAME_R
+    inc hl
+    ld (hl), FRAME_ATTR_R
+    pop de
+    ret
+
+RowTop:                              ; the top frame with the name at HL (length, tiles) in its middle
+    push hl
+    ld de, FRAME_H << 8 | FRAME_ATTR_TOP
+    call RowFill
+    ld hl, MapRow
+    ld (hl), FRAME_TL
+    inc hl
+    ld (hl), FRAME_ATTR_TOP
+    ld hl, MapRow + 62
+    ld (hl), FRAME_TR
+    inc hl
+    ld (hl), FRAME_ATTR_TOP | 2
+    pop hl
+FrameText:                           ; the text at HL (length, tiles) in the middle of the frame row in MapRow,
+    push de                          ; with a blank on each side; keeps DE
+    ld a, (hl)
+    inc hl
+    ld b, a
+    add a, 2
+    neg
+    add a, 32
+    srl a                            ; the first column
+    add a, a
+    ld e, a
+    ld d, 0
+    push hl
+    ld hl, MapRow
+    add hl, de
+    ex de, hl
+    pop hl
+    ld a, $C0
+    ld (de), a
+    inc de
+    ld a, $10
+    ld (de), a
+    inc de
+    call PutTiles
+    ld a, $C0
+    ld (de), a
+    inc de
+    ld a, $10
+    ld (de), a
+    pop de
+    ret
+
+RowBottom:                           ; keeps DE
+    push de
+    ld de, FRAME_B << 8 | FRAME_ATTR_BOTTOM
+    call RowFill
+    ld hl, MapRow
+    ld (hl), FRAME_BL
+    inc hl
+    ld (hl), FRAME_ATTR_BOTTOM
+    ld hl, MapRow + 62
+    ld (hl), FRAME_BR
+    inc hl
+    ld (hl), FRAME_ATTR_BOTTOM | 2
+    pop de
+    ret
+
+MapMessage:                          ; the frame, "MAP" in it, the text at HL (two lines: length, tiles)
+    push hl
+    ld hl, TxtMapTitle
+    call RowTop
+    ld de, $7800
+    call PutRow
+    call RowBlank
+    ld b, 10
+-   push bc
+    call PutRow
+    pop bc
+    djnz -
+    pop hl
+    ld b, 2
+-   push bc
+    push de
+    push hl
+    call RowBlank
+    pop hl
+    ld a, (hl)
+    inc hl
+    ld b, a
+    neg
+    add a, 32
+    and $FE                          ; centered (the column x 2)
+    ld e, a
+    ld d, 0
+    push hl
+    ld hl, MapRow
+    add hl, de
+    ex de, hl
+    pop hl
+    call PutTiles
+    pop de
+    push hl
+    call PutRow
+    call RowBlank                    ; a blank row under each line
+    call PutRow
+    pop hl
+    pop bc
+    djnz -
+    ld b, 8
+-   push bc
+    call PutRow
+    pop bc
+    djnz -
+    call RowBottom
+    jp PutRow
+
+MapBlinkTick:                        ; the party's mark blinks
+    ld a, (MapHere)
+    or a
+    ret z
+    ld hl, MapBlink
+    inc (hl)
+    ld a, (hl)
+    and $0F
+    ret nz
+    ld a, (MapShown)
+    xor 1
+    ld (MapShown), a
+    ld a, (MapPos)
+    jr z, +
+    call YouTile
+    jr ++
++   call CellTile
+++  ld c, a                          ; C = the tile
+    ld a, (MapPos)
+    and $F0                          ; (row x 16) -> the screen row's address
+    ld l, a
+    ld h, 0
+    add hl, hl
+    add hl, hl                       ; row x 64
+    ld a, (MapPos)
+    and $0F
+    add a, a
+    ld e, a
+    ld d, 0
+    add hl, de
+    ld de, $7800 + MAP_TOP * 64 + MAP_LEFT * 2
+    add hl, de
+    ex de, hl
+    di
+    rst $08
+    ld a, c
+    out ($BE), a
+    push af
+    pop af
+    ld a, MAP_ATTR
+    out ($BE), a
+    ei
+    ret
+
+; the key: 11 bytes an entry (the tile and 10 letters)
+MapKey:
+    .DB MT_UP
+    .ASC "UPSTAIRS  "
+    .DB MT_DOWN
+    .ASC "DOWNSTAIRS"
+    .DB MT_XUP
+    .ASC "EXIT      "
+    .DB MT_DOOR
+    .ASC "DOOR      "
+    .DB MT_LOCKED
+    .ASC "LOCKED    "
+    .DB MT_MAGIC
+    .ASC "MAGIC DOOR"
+    .DB MT_CHEST
+    .ASC "CHEST     "
+    .DB MT_EVENT
+    .ASC "EVENT     "
+    .DB MT_PIT
+    .ASC "PIT       "
+    .DB MT_SECRET
+    .ASC "FAKE WALL "
+TxtMapHelp:  .DB 24                  ; in the bottom frame
+             .ASC "LEFT RIGHT FLOOR  1 BACK"
+TxtMapTitle: .DB 3
+             .ASC "MAP"
+TxtNeedRam:  .DB 22                  ; MapMessage: two lines, each its length and tiles
+             .ASC "THE MAP NEEDS 32 KB OF"
+             .DB 14
+             .ASC "CARTRIDGE RAM."
+TxtNoMap:    .DB 19
+             .ASC "NO DUNGEON HAS BEEN"
+             .DB 13
+             .ASC "EXPLORED YET."
 .ENDS

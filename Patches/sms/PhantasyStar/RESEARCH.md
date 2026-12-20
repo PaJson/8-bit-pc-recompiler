@@ -1,8 +1,7 @@
 # Phantasy Star in-ROM OPTIONS menu - research and mockup
 
 An options page inside the game itself, so it also works in an emulator or on a console. Decided: all
-four stages below, settings per save slot, Rev A only; an in-game map later (see "Preparing for the
-map"). Build state: [README.md](README.md). Base: Rev A (USA / Europe). Found with `Tools/sms/z80dis.c`,
+four stages below, settings per save slot, Rev A only; the in-game map: "The map (MAP in the Pause menu)". Build state: [README.md](README.md). Base: Rev A (USA / Europe). Found with `Tools/sms/z80dis.c`,
 the `[jump_tables]` of `ps-reva` and RAM / video memory dumps.
 
 Exact addresses of every label: assemble a copy of `Disasm/sms/ps1disasm-master` outside the project
@@ -247,59 +246,53 @@ church, unlimited meseta). The text box fix's hooks are still found, so BUG FIXE
 
 Each stage is playable and testable on its own.
 
-## Preparing for the map
+## The map (MAP in the Pause menu)
 
-Not built and not designed in detail. What the earlier stages must leave room for:
+Built: the dungeon map (planets not yet). The player's view: [README.md](README.md) "The map". Code: bank 34
+(`map_code`, the Pause menu moved there from bank 32 to have room for a third entry); data from the user's ROM by
+`Tools/sms/ps_map_inc.py` (into `build/moved.inc`): `MapLayouts` (B15_DungeonLayouts, 61 x 128 bytes),
+`MapObjects` (B03_ObjectData: floor, cell, flag, kind; bit 7 = the two chests the new game hides, `$C600` and
+`$C604`), `MapNameTab` (per floor its names; a floor with several gets a nibble per cell saying which: the parts of
+the floor named from the TELEPORT table's entrances and spread through stairs and pits, as `ps_fly.c areas_init`),
+`MapTiles` / `MapPalette` (our 20 tiles; told apart by shape and brightness).
 
-| Need | State |
-| --- | --- |
-| Code and picture space | 1 MB: banks 32-63, plenty |
-| Hook stubs in banks 0 / 1 | stage 1 frees 471 bytes; the menu stages use about half |
-| A way in | a `MAP` entry in the player menu (7 entries: the window grows to 15 rows, so stage 2 should size the background save for that), or Pause |
-| Explored areas, per save slot | **decided: 32 KB battery RAM**, below |
-
-**Decided** (user: not picky about battery RAM if it makes the work easier): the patch may require 32 KB.
-Map records go in the second page (`$FFFC` bit 2 with bit 3): 2 KB each (61 floors x 32 bytes = 1952, no
-lookup table, + up to 96 bytes for the planets), six of them (the unsaved game + 5 slots) = 12 KB of the
-16 KB. The first 8 KB keeps the original layout, so original saves stay valid. The patch must detect an
-8 KB chip, where the second page is a mirror of the first, and then record no map. The size figures below
-are what keeping to 8 KB would take.
-
-**Size.** Only cells the party can stand on need a bit. Counted in the ROM's 61 floor layouts (bank 15):
-4907 non-wall cells = 614 bytes; plain floor and fake walls only (stairs, doors and exits can be drawn
-from the floor around them) 4326 cells = **541 bytes per slot**, 2705 for 5 slots.
-
-**Room in the original 8 KB** (first battery-RAM page). A new battery is cleared from `$8000` to `$9FFB`,
-then gets the signature (`$8000-$803F`), the slot names (`$8100-$81D7`), the used flags (`$8201-$8205`)
-and the slots (1 KB each, `$8400-$97FF`). By that code, free and zero in an original save: `$8040-$80FF`,
-`$81D8-$81FF`, `$8206-$83FF`, `$9800-$9FFB` = 2783 bytes. Not yet checked with a write watch.
-
-**Planets** (maps 0-3, each 8 x 8 screens of 16 x 12 metatiles): one bit per screen is 8 bytes per planet,
-32 per slot; one bit per quarter screen is 128 per slot.
-
-**Smaller dungeon record.** Sharing one bit between neighboring cells in a straight line (table built
-from the user's ROM by the patch tool) needs 292 bytes for pairs, 230 for up to 3 cells, 201 for up to 4.
-
-| Per slot | Bytes | 5 slots (2783 free) |
+| Where (Rev A) | Was | Now |
 | --- | --- | --- |
-| 1 bit per cell, no planets | 541 | 2705, fits |
-| 1 bit per cell + planets by screen | 573 | 2865, **82 short** |
-| Pairs + planets by screen | 324 | 1620, fits |
-| Pairs + planets by quarter screen | 420 | 2100, fits |
+| `$6AED` (LABEL_6AED, the dungeon view) | `and $3F ; jr nz,LABEL_6AFC` | `call Stub_View ; nop`: an animation frame jumps on to `$6AFC` (the return dropped), the view at rest (A = 0) calls FAR_MAP_MARK, then the game's code at `$6AF0` |
+| `$1D0E-$1D31` (PlayerMenu_Save's copy) | flag 0, copy, flag 1 with `$FFFC` set three times | the same copy written shorter, then FAR_MAP_SAVE, then `pop af` (LABEL_73A's flags: the name entry) |
+| Far_Loaded (`$06B9`) | | FAR_MAP_LOAD first (it sums the block as saved) |
+| Far_NewGame (`$062E`) | | FAR_MAP_NEW |
+| Far_SeenDungeon (`$0F80`, GameMode_LoadDungeon) | | `MapLast` = 0: arrived |
 
-So pairs fit all 5 slots with planets. The game writes its slot only on SAVE, so the **unsaved** game's
-record needs a place too: a sixth record in battery RAM, written while walking, needs no work RAM. Six
-records of 324 bytes (planets by screen) = 1944 bytes, all in `$9800-$9FFB`.
+- **Seen** (Map_Mark, at every view at rest; nothing while `$C315` = 0): the 3 x 3 around the party; the view's
+  cells (LABEL_6C46 / offsets LABEL_6C06: 1-3 ahead, their left and right while open, the first closed one, a 4th
+  ahead if closed); after an arrival (`MapLast` 0, another floor, or the party two cells further in the facing
+  direction: stairs and doors move it 2) the 3 x 3 around the passage behind it (types 2-6). Compared with the PC
+  build's map (`PS_AUTOMAP_ASCII`) on Medusa Tower 1F / 2F routes with stairs: the same cells.
+- **Battery RAM** (`$FFFC` = `$0C`: the second 16 KB page): `$8000` "PSPLUSM1"; record n (0 = the game being
+  played, 1-5 = the slots) at `$8800 + $800 n`: 61 x 32 bytes of cells (bit `cell & 7` of byte `cell >> 3`),
+  `+$7A0` 8 bytes of floors seen; a slot's `+$7A8` "M" and the 16-bit sum of the saved block (`$C300-$C6FF`): a
+  load takes the record only when it matches. A chip of 8 KB (the original cartridge) answers in both pages: the
+  first 8 bytes of page 1 equal the game's signature at page 0 `$8000` ("PHANTASY"), and then nothing is written
+  (MapReady, every call). Page 0 is unchanged; the MAP screen keeps what it covers at page 0 `$9800-$9DFF` (the
+  wide windows' room).
+- **Stubs** (bank 1, the last room there: 12 bytes left): `Stub_View`, `SramRd` (B = the byte at HL with `$FFFC` =
+  C), `SramOr` (page 1 byte at HL OR B), `SramCopy1` (ldir with page 1).
+- **RAM**: `$C4FC` / `$C4FD` (`MapLastPos`, `MapLast` = floor + 1), two more of the save block's unused bytes. The
+  screen uses the STATS buffer `$D8A4-$DBA0` (tile backup, the floor's bits, one row).
+- **The screen**: the name table rows 0-23 to page 0 `$9800`, tiles `$100-$113` to `MapTileBak`, our tiles there,
+  our colors in the sprite palette (CRAM 16-31; the sprites are off meanwhile: `$C900` = `$D0`, scroll `$C300` /
+  `$C304` = 0); all put back after (from `$C230` for the palette). Rows go out through LABEL_3A83 (LETTERS applies to
+  the words). Tested: VRAM, CRAM, `$C900` and the scroll equal before and after, in a dungeon and on Palma.
+- **Far ids** from FAR_MAP_FIRST (76) go from Far_Call through NameDispatch (bank 33) and Dispatch34 to
+  `MapDispatch`; the Pause menu's STATS is FAR_STATS (31, bank 32).
 
-Other ways:
+### Planets (not built)
 
-- one record shared by all slots: fits easily and needs no work RAM, but a New Game sees earlier exploration;
-- the second battery-RAM page (`$FFFC` bit 2): 16 KB more, but a 32 KB chip (emulators, flash carts and our
-  PC build; the original cartridge had 8 KB, where writes to it would hit the saves, so the patch would
-  have to detect that);
-- fewer save slots: frees 1 KB each, but hides saves already in slots 4 and 5.
-
-In every case an original save stays valid: the slots keep their layout.
+Each planet is 8 x 8 screens of 16 x 12 metatiles (128 x 96). Two pixels a metatile needs 768 unique tiles (VRAM
+has about 448), so: one pixel a metatile = a 128 x 96 picture = 192 tiles, a color per metatile composed at run
+time, or a scrolling close-up. Seen: one bit per screen is 8 bytes per planet; one bit per quarter screen 32. Page 1
+has room: the records end at `$B7FF`.
 
 ## Font swap (capitals and lowercase built)
 
@@ -368,7 +361,7 @@ of SEGA's text.
   the lowercase into the free tiles. Changing the option reloads the tiles at once, a few per frame.
 - The build reads `Fonts/zx-origins/pristine/Pristine Bold.ch8` (the user's own download, never committed).
   Without the file the build should leave the option out and say so.
-- Credit in the README: "Pristine font by DamienG https://damieng.com/zx-origins".
+- Credit in the README: "Pristine font by DamienG <https://damieng.com/zx-origins>".
 
 ### Full words
 
@@ -465,8 +458,8 @@ A SORT entry in the box for a chosen item; `$C4EF` bits 2-3 = 0 (OFF), 1 (TYPE),
 
 ## Full words in the battle menu and spell lists
 
-- Battle menu (LABEL_30C3 / _30D5 / _30E1): 8 x 11 tiles from bank 32; its background goes to `MenuBuf`.
-- Spell lists (LABEL_3478 / _34C9): 11 x 12 tiles; the six lists (bank 27 `$B6DF`) and the blank rows (`$BA3F`)
+- Battle menu (LABEL_30C3 / `_30D5` / `_30E1`): 8 x 11 tiles from bank 32; its background goes to `MenuBuf`.
+- Spell lists (LABEL_3478 / `_34C9`): 11 x 12 tiles; the six lists (bank 27 `$B6DF`) and the blank rows (`$BA3F`)
   are widened by `words_inc`. The background (264 bytes at `$DB74`) runs into the item list's buffer `$DC04`:
   the two are never open together.
 
@@ -510,7 +503,7 @@ A SORT entry in the box for a chosen item; `$C4EF` bits 2-3 = 0 (OFF), 1 (TYPE),
 
 ## Full words: names and wider windows
 
-`FULL WORDS` = `$C4EF` bit 4. The name routines are in bank 33 (`NameCall`, in the room of LABEL_352D / _356B,
+`FULL WORDS` = `$C4EF` bit 4. The name routines are in bank 33 (`NameCall`, in the room of LABEL_352D / `_356B`,
 maps it); each works from one of two layouts (`LayoutShort` = the game's, `LayoutFull`), picked by the bit.
 
 | Window | Game | Full |
