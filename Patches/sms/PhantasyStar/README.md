@@ -85,7 +85,8 @@ game during a battle; with NO it does, as before.
 
 With GAME = PLUS, PAUSE (START on a controller) on a map or in a dungeon opens a small menu:
 
-- **MAP:** the dungeon floor the party is on, as far as it has been seen, on a screen of its own (below).
+- **MAP:** the planet or the dungeon floor the party is on, as far as it has been seen, on a screen of its own
+  (below).
 - **STATS:** a box for each character in the party: level, HP and MP (now and maximum), EXP and NEXT, the EXP
   still needed for the next level ("-" at level 30). Button 1 or 2 goes back to the menu.
 - **OPTIONS:** the same window as in the player menu. Button 1 goes back to the menu.
@@ -95,11 +96,17 @@ the game as before.
 
 ## The map
 
-MAP shows a dungeon floor at one tile a cell (16 x 16), its name in the top frame and a key beside it: stairs up
-and down, the exits (stairs and doors that lead out, on gray), doors, locked and magic doors, chests (an empty
-box once opened), events ("!", gone when done), pits and fake walls. The party's mark blinks and points the way
-it faces. Left / Right shows the other floors this game has explored; button 1 or 2 goes back to the menu.
-Outside a dungeon MAP opens on the floor seen last.
+MAP has a page for each planet the game has seen and each dungeon floor it has explored; Left / Right goes
+through them (LEFT RIGHT PAGE in the bottom frame), button 1 or 2 goes back to the menu. It opens on the floor the
+party is on, on a planet or in a town on that planet, else on the floor seen last.
+
+- **A planet** (Palma, Motavia, Dezoris): the whole planet at one pixel a map square (128 x 96, in a frame), the
+  parts seen in their colors and the rest black, with a blinking ring where the party is (not in a town). Seen is
+  counted in quarter screens (8 x 6 squares): every quarter the view has covered. The planet pages are there only
+  when MAP is opened on a planet or in a town: in a dungeon only the floors.
+- **A dungeon floor:** one tile a cell (16 x 16), its name in the top frame and a key beside it: stairs up and down,
+  the exits (stairs and doors that lead out, on gray), doors, locked and magic doors, chests (an empty box once
+  opened), events ("!", gone when done), pits and fake walls. The party's mark blinks and points the way it faces.
 
 - **Seen** is what the dungeon view has shown at rest (up to three cells ahead and their sides while the way is
   open, the closed cell that ends it, a fourth cell ahead when closed), the eight cells around the party, and
@@ -108,8 +115,8 @@ Outside a dungeon MAP opens on the floor seen last.
   is seen (as the PC map's default).
 - **Shared floors:** some layouts serve several places (the Medusa Cave, the Gothic Tunnel and the Baya Malay
   Pass are parts of one floor); the name is the part the party is in, or for another floor the part first seen.
-- **Kept:** in the second 16 KB of the cartridge RAM, which the game never uses: a record for the game being
-  played and one per save slot. SAVE copies the map to the slot, CONTINUE takes it back (a save from the original
+- **Kept:** in the second 16 KB of the cartridge RAM, which the game never uses: a record (floors and planets) for
+  the game being played and one per save slot. SAVE copies the map to the slot, CONTINUE takes it back (a save from the original
   game, or one changed elsewhere, starts with an empty map), START begins with an empty one. Exploring is noted
   with GAME = NORMAL too, so turning PLUS on later shows it.
 - **32 KB of cartridge RAM** are needed (emulators and flash carts have them). The original cartridge has 8 KB,
@@ -213,7 +220,8 @@ FIXES, DIAGONAL WALKING, HOVERCRAFT ON LAND, AUTO UNLOCK DOORS); they stay at th
 | 11 | The start screen's OPTIONS and GAME (NORMAL / PLUS); SET DEFAULTS; the `(C) PLUS 2026` line | built |
 | 12 | Upper and lower case (LETTERS = SMALL with FONT = PRISTINE) | built |
 | 13 | MAP in the Pause menu: the dungeon floors explored, per save slot | built |
-| Later | Planet maps in MAP | not started |
+| 14 | MAP: the planets (Palma, Motavia, Dezoris), the parts seen | built |
+| Later | Town maps in MAP | not started |
 
 ## FM sound (optional)
 

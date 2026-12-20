@@ -248,13 +248,15 @@ Each stage is playable and testable on its own.
 
 ## The map (MAP in the Pause menu)
 
-Built: the dungeon map (planets not yet). The player's view: [README.md](README.md) "The map". Code: bank 34
+Built: dungeon floors and planets (towns not yet). The player's view: [README.md](README.md) "The map". Code: bank 34
 (`map_code`, the Pause menu moved there from bank 32 to have room for a third entry); data from the user's ROM by
 `Tools/sms/ps_map_inc.py` (into `build/moved.inc`): `MapLayouts` (B15_DungeonLayouts, 61 x 128 bytes),
 `MapObjects` (B03_ObjectData: floor, cell, flag, kind; bit 7 = the two chests the new game hides, `$C600` and
 `$C604`), `MapNameTab` (per floor its names; a floor with several gets a nibble per cell saying which: the parts of
 the floor named from the TELEPORT table's entrances and spread through stairs and pits, as `ps_fly.c areas_init`),
-`MapTiles` / `MapPalette` (our 20 tiles; told apart by shape and brightness).
+`MapTiles` / `MapPalette` (our 22 tiles, the last two the planet mark and a spare; told apart by shape and
+brightness). Bank 35 (PLANET_BANK, reached through `Call35` in bank 1): `MapLayouts` (copied a floor at a time to
+`MapLay`, RAM `$DC00`), the planets' pictures and `PlanetTiles`.
 
 | Where (Rev A) | Was | Now |
 | --- | --- | --- |
@@ -263,6 +265,7 @@ the floor named from the TELEPORT table's entrances and spread through stairs an
 | Far_Loaded (`$06B9`) | | FAR_MAP_LOAD first (it sums the block as saved) |
 | Far_NewGame (`$062E`) | | FAR_MAP_NEW |
 | Far_SeenDungeon (`$0F80`, GameMode_LoadDungeon) | | `MapLast` = 0: arrived |
+| Far_SeenMap (`$0B14`, every GameMode_Map frame) | | FAR_MAP_WALK: the planet's quarter screens the view covers |
 
 - **Seen** (Map_Mark, at every view at rest; nothing while `$C315` = 0): the 3 x 3 around the party; the view's
   cells (LABEL_6C46 / offsets LABEL_6C06: 1-3 ahead, their left and right while open, the first closed one, a 4th
@@ -287,12 +290,29 @@ the floor named from the TELEPORT table's entrances and spread through stairs an
 - **Far ids** from FAR_MAP_FIRST (76) go from Far_Call through NameDispatch (bank 33) and Dispatch34 to
   `MapDispatch`; the Pause menu's STATS is FAR_STATS (31, bank 32).
 
-### Planets (not built)
+### Planets
 
-Each planet is 8 x 8 screens of 16 x 12 metatiles (128 x 96). Two pixels a metatile needs 768 unique tiles (VRAM
-has about 448), so: one pixel a metatile = a 128 x 96 picture = 192 tiles, a color per metatile composed at run
-time, or a scrolling close-up. Seen: one bit per screen is 8 bytes per planet; one bit per quarter screen 32. Page 1
-has room: the records end at `$B7FF`.
+- **Picture** (`ps_map_inc.py planet_inc`): each planet is 8 x 8 screens of 16 x 12 metatiles; one pixel a metatile
+  = 128 x 96 = 16 x 12 tiles (two pixels would need 768 tiles). A metatile's color is its most common one; where the
+  columns alternate (a texture of two metatiles: mountains, Dezoris's ice) the average of the three, snapped to the
+  planet's palette. Maps 2 and 3 (both Dezoris) have the same screens: one picture. Palette: 0 black (not seen), 1
+  white and 2 red (the mark), then the planet's colors (12 at most). Stored as runs ((length - 1) << 4 | color),
+  5.2 KB for the three.
+- **Seen** (Map_Walk, from Far_SeenMap on every map frame with map and tile set 0-3): the quarter screens (8 x 6
+  metatiles = 128 x 96 pixels) the view (256 x 192 from the camera `$C301` / `$C305`) covers, 2 or 3 each way;
+  written only when the camera's quarter changes (`MapWalkKey` / `MapWalkY` = `$C4FE` / `$C4FF`). Battery RAM page 1:
+  record n at `$B800 + $80 n`: 3 x 32 bytes (bit x & 7 of byte y x 2 + x / 8), `+$60` the planets seen; SAVE and a
+  load copy it with the floors' record.
+- **Page** (MapDrawPlanet, PlanetTiles): only when MAP was opened over the game's picture on a map (GameMode not
+  `$0B`, Interaction_Type 1-`$1F`): the picture goes to tiles `$000-$0BF` (a tile row at a time from the runs,
+  quarters not seen black), its colors to the sprite palette, the name table rows 6-17 / columns 8-23 (attribute
+  `$08`) inside a frame. The party's mark (on the planet itself) is sprite 0, tile `$100 + MT_MARK`, at the cell
+  (camera + (128, 96)) / 16 (the leader stands there; `$C800` is cleared in the menu), blinking. Afterwards
+  FAR_MAP_RELOAD = LABEL_3D47 (it maps its own banks and returns into Stub_Far) loads the game's picture again
+  (tiles from `$000`; the 4 tiles `$BC-$BF` it does not use keep ours, nothing shows them, and the map reloads all
+  its tiles when the menu closes).
+- Tested: picture and mark on Palma; planet -> floor -> planet pages; VRAM / CRAM of the Pause menu before and after
+  (only the unused `$BC-$BF` differ); SAVE / CONTINUE of the planets' record; lockstep of the routes.
 
 ## Font swap (capitals and lowercase built)
 

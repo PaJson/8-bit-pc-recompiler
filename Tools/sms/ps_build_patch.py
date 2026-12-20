@@ -121,9 +121,10 @@ The player menu has an OPTIONS entry. ITEMS: the box USE / EQUIP / DROP also has
 items first), by NAME, or OFF (the order you got them in).
 PAUSE on a map or in a dungeon opens a menu: MAP, STATS (a box for each character: level, HP, MP, EXP and
 the EXP left to the next level) and OPTIONS. PAUSE again goes straight back to the game.
-MAP shows the dungeon floor you are on, as far as you have seen it (what the view showed and the cells
-around you), with the stairs, doors, chests, events, pits and fake walls, and a blinking mark where you are
-and which way you face; left / right shows the other floors you have explored. Each save slot keeps its own
+MAP shows the planet or the dungeon floor you are on, as far as you have seen it: on a planet the parts you
+have walked through, on a floor what the view showed and the cells around you, with the stairs, doors,
+chests, events, pits and fake walls; a blinking mark shows where you are. Left / right shows the other
+planets and floors (planets only when MAP is opened on a planet or in a town). Each save slot keeps its own
 map (a save from the original game starts with an empty one). Elsewhere PAUSE pauses
 as before (in battles: see AUTO BATTLE).
 A character gets every level earned in a battle, not only one.
@@ -731,7 +732,8 @@ def main(argv):
     os.makedirs(OUT_DIR, exist_ok=True)
     open(os.path.join(OUT_DIR, 'background.sms'), 'wb').write(src + b'\xFF' * (SIZE - len(src)))
     open(os.path.join(OUT_DIR, 'moved.inc'), 'w').write(moved_inc(src) + menu_inc(src) + font_inc(src) + teleport_inc(src) + item_inc(src) + words_inc(src) + stats_inc(src) + names_inc(src)
-                                                                 + ps_map_inc.map_inc(src, DUNGEONS, SCRIPTED, SPECIAL))
+                                                                 + ps_map_inc.map_inc(src, DUNGEONS, SCRIPTED, SPECIAL)
+                                                                 + ps_map_inc.planet_inc(src, TOWNS))
     shutil.copyfile(os.path.join(SRC_DIR, ASM), os.path.join(OUT_DIR, ASM))
     run([wla, '-o', 'psplus.o', ASM], cwd=OUT_DIR)
     open(os.path.join(OUT_DIR, 'link.txt'), 'w').write('[objects]\npsplus.o\n')

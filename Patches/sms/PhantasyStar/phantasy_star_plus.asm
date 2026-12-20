@@ -106,7 +106,7 @@ SLOT 2 $8000 $4000
 .DEFINE RetreatBlocked        $687A   ; NZ = no open cell behind / beside the party (dungeon battles)
 .DEFINE Ctrl_1_pressed        $C205
 .DEFINE MoveCounter           $C265   ; frames left of the step on the map (counts down from 15 / 7)
-.DEFINE InteractionType       $C29E   ; 0 = a random battle
+.DEFINE InteractionType       $C29E   ; 0 = a random battle (also the picture of a map's menu: 1-$1F)
 .DEFINE CurrentBattle_EXPReward $C2D0
 .DEFINE BattleMeseta          $C2DD   ; meseta of the battle (and of treasure chests)
 .DEFINE BattleChestItem       $C2DF   ; the item in the battle's chest
@@ -164,6 +164,8 @@ SLOT 2 $8000 $4000
 ; MAP (bank 34): two more of the bytes the game never uses, in the save block (a save keeps them)
 .DEFINE MapLastPos $C4FC  ; the party's cell at the last view at rest
 .DEFINE MapLast    $C4FD  ; and its floor + 1; 0 = it has just arrived (entered a dungeon, New Game, a load)
+.DEFINE MapWalkKey $C4FE  ; the last planet quarter marked: planet << 4 | x, + 1 (0 = none) ...
+.DEFINE MapWalkY   $C4FF  ; ... and its y
 .DEFINE SndByte $C4F8   ; SOUND (global: read from the cartridge RAM again after a New Game or a load): bit 0 = FM, bit 7 =
                          ; FM can be played (the driver bank is in this ROM and a unit answers)
 .DEFINE SndLast  $C4F9   ; the song that plays ($81-$94, 0 = none), for the driver switch
@@ -340,6 +342,11 @@ SLOT 2 $8000 $4000
 .DEFINE FAR_MAP_SAVE     78          ; ... the game was saved into slot ($C2C5): the record goes with it
 .DEFINE FAR_MAP_LOAD     79          ; ... a slot was loaded: its record back (none: empty)
 .DEFINE FAR_MAP_NEW      80          ; ... New Game: empty
+.DEFINE FAR_MAP_WALK     81          ; ... a map frame: note the quarter screens around the party (planets)
+.DEFINE FAR_MAP_RELOAD   82          ; ... the planet page has used tiles $000-$0BF: the game's picture again
+.DEFINE FAR_PLANET_FIRST 83          ; from here up: bank 35 (PLANET_BANK, through Call35)
+.DEFINE FAR_PLANET_TILES 83          ; ... the planet's picture into tiles $000-$0BF, its colors (MapPage)
+.DEFINE FAR_MAP_LAYOUT   84          ; ... the floor MapF's layout (bank 35) -> MapLay
 .DEFINE FadeOut2         $7B05
 .DEFINE ClearNames       $035A       ; LABEL_35A: the name table all 0
 .DEFINE FrameTilesVram   $7E00       ; the frames' and cursor's tiles ($1F0-)
@@ -1808,6 +1815,13 @@ SramOr:                              ; the byte at HL of the second page OR B
     or b
     ld (hl), a
     jp SramDone
+.ENDS
+.SECTION "stub_call35" FREE
+Call35:                              ; from MapDispatch (bank 34): on to bank 35 (C = the FAR_* id); Stub_Far puts the bank back
+    ld a, :PlanetDispatch
+    ld ($FFFF), a
+    ld a, c
+    jp PlanetDispatch
 .ENDS
 .SECTION "stub_sram_copy1" FREE
 SramCopy1:                           ; BC bytes from HL to DE with the second page in slot 2
@@ -6033,7 +6047,8 @@ Far_SeenMap:
     ld a, (Ctrl_1_held)
     or $10
     ld (Ctrl_1_held), a
-+
++   ld a, FAR_MAP_WALK               ; MAP: the planet around the party has been seen
+    call Stub_Far
     ld a, ($C308)
     cp 4
     ret c                            ; a planet
@@ -7616,19 +7631,37 @@ TitleBottomRow:                      ; row 22, columns 2-24: (C) SEGA 1988  (C) 
 .DEFINE MAP_SAVE    $9800            ; the screen while MAP is shown: the wide windows' room in the cartridge
                                      ; RAM (24 rows of 64 bytes, to $9DFF; none of those windows is open)
 ; work RAM while MAP is shown: the STATS screen's buffer (StatsBuf, $D8A4-$DD23)
-.DEFINE MapTileBak  $D8A4            ; MAP_TILES x 32 bytes (640: $D8A4-$DB23)
-.DEFINE MapSeen     $DB30            ; the floor's 32 bytes of seen cells
-.DEFINE MapFloors   $DB50            ; the floors seen (8 bytes)
-.DEFINE MapF        $DB58            ; the floor shown
-.DEFINE MapBlink    $DB59
-.DEFINE MapSat      $DB5A            ; the first sprite's y, the two scroll registers, as they were
-.DEFINE MapSc0      $DB5B
-.DEFINE MapSc4      $DB5C
-.DEFINE MapHere     $DB5D            ; 1 = the party is on the floor shown
-.DEFINE MapPos      $DB5E            ; its cell
-.DEFINE MapShown    $DB5F            ; 1 = the party's mark is on screen (it blinks)
-.DEFINE MapRow      $DB60            ; one screen row being built (64 bytes, $DB60-$DB9F)
-.DEFINE MapScr      $DBA0            ; the screen row being built
+.DEFINE MapTileBak  $D8A4            ; MAP_TILES x 32 bytes (704: $D8A4-$DB63)
+.DEFINE MapSeen     $DB70            ; the floor's 32 bytes of seen cells (a planet's quarters)
+.DEFINE MapFloors   $DB90            ; the floors seen (8 bytes)
+.DEFINE MapF        $DB98            ; the floor shown
+.DEFINE MapBlink    $DB99
+.DEFINE MapSc0      $DB9A            ; the two scroll registers, as they were
+.DEFINE MapSc4      $DB9B
+.DEFINE MapHere     $DB9C            ; 1 = the party is on the floor / planet shown
+.DEFINE MapPos      $DB9D            ; its cell
+.DEFINE MapShown    $DB9E            ; 1 = the party's mark is on screen (it blinks)
+.DEFINE MapScr      $DB9F            ; the screen row being built
+.DEFINE MapRow      $DBA0            ; one screen row being built (64 bytes, $DBA0-$DBDF)
+.DEFINE MapPage     $DBE0            ; the page shown: 0-2 the planets, 3 + floor
+.DEFINE MapPlanets  $DBE1            ; the planets that can be shown (bits)
+.DEFINE MapPlanetOk $DBE2            ; 1 = opened on a planet or in a town: planet pages (the game's picture
+                                     ; can be loaded again afterwards)
+.DEFINE MapDrawn    $DBE3            ; 1 = a planet page has used tiles $000-$0BF
+.DEFINE MapSprY     $DBE4            ; the party's mark (a sprite): its y
+.DEFINE MapSat      $DBE5            ; $C900, $C901, $C980, $C981 as they were (4 bytes)
+.DEFINE PlY         $DBE9            ; bank 35: the picture's row, the quarter row and its countdown, the
+.DEFINE PlQ         $DBEA            ; row's VRAM address, the tile column, four bit planes
+.DEFINE PlQn        $DBEB
+.DEFINE PlAddr      $DBEC            ; (2 bytes)
+.DEFINE PlTx        $DBEE
+.DEFINE PlPlanes    $DBEF            ; (4 bytes, to $DBF2)
+.DEFINE MapLay      $DC00            ; the floor shown, from the ROM's layouts (128 bytes, $DC00-$DC7F)
+.DEFINE PREC0       $B800            ; the planets: record n at PREC0 + $80 n (second page): 3 x 32 bytes of
+.DEFINE PREC_LEN    $61              ; quarter screens (bit x & 7 of byte y * 2 + x / 8) and a byte of planets
+.DEFINE PLAN_SEEN   $60              ; seen (bits)
+.DEFINE PIC_ROW     6                ; the planet's picture: screen rows 6-17, columns 8-23
+.DEFINE PIC_COL     8
 .DEFINE MK_X  0                      ; Map_Mark's frame on the stack (IX)
 .DEFINE MK_Y  1
 .DEFINE MK_DX 2
@@ -7640,6 +7673,12 @@ TitleBottomRow:                      ; row 22, columns 2-24: (C) SEGA 1988  (C) 
 .BANK 34 SLOT 2
 .SECTION "map_code" FREE
 MapDispatch:                         ; A = FAR_MAP_FIRST and up (Dispatch34)
+    cp FAR_PLANET_FIRST
+    jp nc, Call35
+    cp FAR_MAP_RELOAD
+    jp z, $3D47                      ; LABEL_3D47 (it maps its own banks; it returns into Stub_Far)
+    cp FAR_MAP_WALK
+    jp z, Map_Walk
     cp FAR_MENU_ENTER
     jp z, Far_MenuEnter
     cp FAR_MAP_MARK
@@ -7650,7 +7689,7 @@ MapDispatch:                         ; A = FAR_MAP_FIRST and up (Dispatch34)
     jp z, Map_Load
     jp Map_New
 
-MapHeader:   .DB $50, $53, $50, $4C, $55, $53, $4D, $31   ; "PSPLUSM1" at the second page's start
+MapHeader:   .DB $50, $53, $50, $4C, $55, $53, $4D, $32   ; "PSPLUSM2" at the second page's start
 MapDX:       .DB 0, 1, 0, $FF        ; a step north, east, south, west (Dungeon_direction)
 MapDY:       .DB $FF, 0, 1, 0
 CellTiles:   .DB MT_FLOOR, MT_WALL, MT_UP, MT_DOWN, MT_DOOR, MT_LOCKED, MT_MAGIC, MT_SECRET
@@ -7691,7 +7730,7 @@ MapReady:
     ret
 @new:                                ; first use: every record empty, then the header
     ld de, MAP_REC0
-    ld bc, 6 * $800
+    ld bc, 6 * $800 + 6 * $80        ; the floors' records and the planets' (to $BAFF)
     call ZeroSram
     ld hl, -8
     add hl, sp
@@ -7789,6 +7828,12 @@ BlockSum:                            ; DE = the sum of the save block's bytes ($
 Map_Save:
     call MapReady
     ret nc
+    ld a, ($C2C5)                    ; the planets' record
+    call PRecAddr
+    ex de, hl
+    ld hl, PREC0
+    ld bc, PREC_LEN
+    call SramCopy1
     ld a, ($C2C5)
     call RecAddr
     ex de, hl
@@ -7825,6 +7870,7 @@ Map_Load:
     push de
     xor a
     ld (MapLast), a
+    ld (MapWalkKey), a
     call MapReady
     pop de
     ret nc
@@ -7851,18 +7897,159 @@ Map_Load:
     pop hl
     ld de, MAP_REC0
     ld bc, REC_LEN
+    call SramCopy1
+    ld a, ($C2C5)
+    call PRecAddr
+    ld de, PREC0
+    ld bc, PREC_LEN
     jp SramCopy1
 @none:
     pop hl
 MapClear:
     ld de, MAP_REC0
     ld bc, REC_LEN
+    call ZeroSram
+    ld de, PREC0
+    ld bc, PREC_LEN
     jp ZeroSram
 
+PRecAddr:                            ; A = record 0-5 -> HL = its planets (PREC0 + $80 A)
+    ld h, a
+    xor a
+    srl h
+    rra
+    ld l, a
+    ld a, h
+    add a, PREC0 >> 8
+    ld h, a
+    ret
+
 Map_New:
+    xor a
+    ld (MapWalkKey), a
     call MapReady
     ret nc
     jr MapClear
+
+; --- a map frame (GameMode_Map): on a planet, the quarter screens the view covers have been seen --------
+; A quarter = 8 x 6 metatiles = 128 x 96 pixels; the view (256 x 192 from the camera) covers 2 or 3 of them
+; each way. Written only when the camera's quarter changes.
+.DEFINE WK_QX 0
+.DEFINE WK_QY 1
+.DEFINE WK_NX 2
+.DEFINE WK_NY 3
+.DEFINE WK_P  4
+Map_Walk:
+    ld a, ($C309)                    ; a planet (map 0-3) with its own tiles loaded
+    cp 4
+    ret nc
+    ld a, ($C308)
+    cp 4
+    ret nc
+    ld e, a
+    ld d, 0
+    ld hl, MapPlanetOf
+    add hl, de
+    ld c, (hl)                       ; C = the planet
+    ld a, ($C301)                    ; camera x / 128
+    rlca
+    and 1
+    ld b, a
+    ld a, ($C302)
+    add a, a
+    or b
+    and $0F
+    ld d, a                          ; D = its quarter x
+    ld a, ($C305)                    ; camera y / 96 ($C306 screens of 192 lines)
+    cp 96
+    ld a, ($C306)
+    rla                              ; x 2, + 1 when the line was 96 or more (no carry)
+    xor 1                            ; (cp 96 left the carry set below 96: undo that)
+    and $0F
+    ld e, a                          ; E = its quarter y
+    ld a, c
+    rlca
+    rlca
+    rlca
+    rlca
+    or d
+    inc a
+    ld hl, MapWalkKey
+    cp (hl)
+    jr nz, +
+    ld a, (MapWalkY)
+    cp e
+    ret z
++   ld (hl), a
+    ld a, e
+    ld (MapWalkY), a
+    push ix
+    ld hl, -6
+    add hl, sp
+    ld sp, hl
+    push hl
+    pop ix
+    ld (ix+WK_QX), d
+    ld (ix+WK_QY), e
+    ld (ix+WK_P), c
+    ld b, 2                          ; 3 quarters across when the camera is not on a quarter's edge
+    ld a, ($C301)
+    and $7F
+    jr z, +
+    inc b
++   ld (ix+WK_NX), b
+    ld b, 2
+    ld a, ($C305)
+    or a
+    jr z, +
+    cp 96
+    jr z, +
+    inc b
++   ld (ix+WK_NY), b
+    call MapReady
+    jr nc, @done
+    ld hl, PREC0 + PLAN_SEEN         ; the planet has been seen
+    ld a, (ix+WK_P)
+    call BitAddr
+    call SramOr
+    ld e, (ix+WK_QY)
+    ld c, (ix+WK_NY)
+@rows:
+    ld d, (ix+WK_QX)
+    ld b, (ix+WK_NX)
+-   push bc
+    push de
+    ld a, (ix+WK_P)                  ; HL = the planet's 32 bytes
+    rrca
+    rrca
+    rrca
+    ld l, a
+    ld h, PREC0 >> 8
+    ld a, e
+    and $0F
+    rlca
+    rlca
+    rlca
+    rlca
+    ld b, a
+    ld a, d
+    and $0F
+    or b                             ; the bit: y * 16 + x
+    call BitAddr
+    call SramOr
+    pop de
+    pop bc
+    inc d
+    djnz -
+    inc e
+    dec c
+    jr nz, @rows
+@done:
+    ld hl, 6
+    add hl, sp
+    ld sp, hl
+    pop ix
+    ret
 
 ; --- the dungeon view is at rest: note what it shows --------------------------------------------------
 Map_Mark:
@@ -8194,9 +8381,16 @@ PauseCursor:                         ; tile A at the cursor's cell (the frame's 
     jp DrawFromBank27Now             ; (RAM source: the bank does not matter)
 
 ; --- the MAP screen ---------------------------------------------------------------------------------
+; Pages: 0-2 the planets (only when opened on a planet or in a town, and once seen), 3 + n the dungeon floors
+; seen. Left / right go through them.
 MapScreen:
-    ld a, ($C900)                    ; no sprites, no scroll meanwhile
-    ld (MapSat), a
+    ld hl, $C900                     ; no sprites (but the party's mark on a planet), no scroll meanwhile
+    ld de, MapSat
+    ldi
+    ldi
+    ld hl, $C980
+    ldi
+    ldi
     ld a, $D0
     ld ($C900), a
     ld a, ($C300)
@@ -8206,6 +8400,8 @@ MapScreen:
     xor a
     ld ($C300), a
     ld ($C304), a
+    ld (MapDrawn), a
+    ld (MapHere), a
     ld hl, MAP_SAVE
     ld de, $7800
     ld bc, 24 << 8 | 64
@@ -8222,41 +8418,80 @@ MapScreen:
     ld de, $C010                     ; the sprite palette
     ld bc, 16
     call VramRaw
-    call MapReady
+    xor a                            ; planet pages: on a map, over the game's picture (LABEL_3D47 can load it
+    ld (MapPlanetOk), a              ; again)
+    ld (MapPlanets), a
+    ld a, (GameMode)
+    cp $0B
+    jr z, +
+    ld a, (InteractionType)
+    dec a
+    cp $1F
+    jr nc, +
+    ld a, 1
+    ld (MapPlanetOk), a
++   call MapReady
     ld hl, TxtNeedRam
-    jr nc, @message
+    jp nc, @message
     ld hl, MAP_REC0 + REC_FLOORS
     ld de, MapFloors
     ld bc, 8
     call SramCopy1
-    ld a, (GameMode)                 ; in a dungeon: its floor
+    ld a, (MapPlanetOk)
+    or a
+    jr z, +
+    ld hl, PREC0 + PLAN_SEEN
+    ld c, $0C
+    call SramRd
+    ld a, b
+    ld (MapPlanets), a
++   ld a, (GameMode)                 ; the first page: in a dungeon its floor
     cp $0B
     jr nz, +
     ld a, ($C30D)
     cp MAP_FLOORS
-    jr c, @show
-+   ld a, (MapLast)                  ; else the last floor seen, else the first
+    jr nc, +
+    add a, 3
+    jr @show
++   ld a, (MapPlanetOk)              ; on a map: its planet
+    or a
+    jr z, +
+    ld a, ($C309)
+    cp 24
+    jr nc, +
+    ld e, a
+    ld d, 0
+    ld hl, MapPlanetOf
+    add hl, de
+    ld a, (hl)
+    push af
+    call MapPageShown
+    pop bc
+    ld a, b
+    jr nz, @show
++   ld a, (MapLast)                  ; else the floor seen last, else the first page there is
     dec a
     cp MAP_FLOORS
     jr nc, +
+    add a, 3
     push af
-    call FloorShown
+    call MapPageShown
     pop bc
     ld a, b
     jr nz, @show
 +   xor a
-    ld (MapF), a
-    call FloorShown
+    ld (MapPage), a
+    call MapPageShown
     jr nz, @first
     ld c, 1
-    call NextFloor
+    call MapNextPage
     ld hl, TxtNoMap
     jr z, @message
 @first:
-    ld a, (MapF)
+    ld a, (MapPage)
 @show:
-    ld (MapF), a
-    call MapDraw
+    ld (MapPage), a
+    call ShowPage
 @loop:
     ld a, $08
     call WaitForVInt
@@ -8269,14 +8504,14 @@ MapScreen:
     jr nz, @exit
     ld a, (Ctrl_1_pressed)
     ld c, $FF
-    bit 2, a                         ; left / right: the floor before / after that has been seen
+    bit 2, a                         ; left / right: the page before / after
     jr nz, +
     ld c, 1
     bit 3, a
     jr z, @loop
-+   call NextFloor
++   call MapNextPage
     jr z, @loop
-    call MapDraw
+    call ShowPage
     jr @loop
 @message:
     call MapMessage
@@ -8289,6 +8524,10 @@ MapScreen:
     and $30
     jr z, -
 @exit:
+    ld a, $D0                        ; (the mark off before the tiles change)
+    ld ($C900), a
+    ld a, $08
+    call WaitForVInt
     ld hl, MapTileBak                ; everything back
     ld de, $4000 + MAP_TILE0 * 32
     ld bc, MAP_TILES * 32
@@ -8317,12 +8556,254 @@ MapScreen:
     pop hl
     pop bc
     djnz -
-    ld a, (MapSat)
-    ld ($C900), a
+    ld a, (MapDrawn)                 ; the planet's picture took the game's tiles: load its picture again
+    or a
+    jr z, +
+    ld a, FAR_MAP_RELOAD
+    call Stub_Far
++   ld hl, MapSat
+    ld de, $C900
+    ldi
+    ldi
+    ld de, $C980
+    ldi
+    ldi
     ld a, (MapSc0)
     ld ($C300), a
     ld a, (MapSc4)
     ld ($C304), a
+    ret
+
+ShowPage:
+    ld a, (MapPage)
+    cp 3
+    jp c, MapDrawPlanet
+    sub 3
+    ld (MapF), a
+    ld a, $D0                        ; no mark sprite
+    ld ($C900), a
+    ld hl, MapPalette
+    ld de, $C010
+    ld bc, 16
+    call VramRaw
+    jp MapDraw
+
+MapPageShown:                           ; A = page -> NZ if it can be shown
+    cp 3
+    jr nc, @floor
+    ld b, a
+    ld a, (MapPlanets)
+    inc b
+    jr +
+-   rrca
++   djnz -
+    and 1
+    ret
+@floor:
+    sub 3
+    jp FloorShown
+
+MapNextPage:                            ; C = +1 / -1: MapPage = the next page that can be shown that way; Z = none
+    ld a, (MapPage)
+    ld b, 63
+-   add a, c
+    and 63
+    push af
+    push bc
+    call MapPageShown
+    pop bc
+    jr nz, @found
+    pop af
+    djnz -
+    xor a
+    ret
+@found:
+    pop af
+    ld (MapPage), a
+    or 1
+    ret
+
+; a planet page: the name, the picture (built in bank 35: tiles $000-$0BF, the colors in the sprite palette),
+; the party's mark (a sprite) when it is on that planet
+MapDrawPlanet:
+    ld a, 1
+    ld (MapDrawn), a
+    xor a
+    ld (MapHere), a
+    ld a, $D0
+    ld ($C900), a
+    ld a, (MapPage)
+    ld b, a
+    ld hl, PlanetNames
+    inc b
+    jr +
+-   ld e, (hl)
+    ld d, 0
+    inc hl
+    add hl, de
++   djnz -
+    call RowTop
+    ld de, $7800
+    call PutRow
+    ld b, 22                         ; rows 1-22: blank, with a frame round the picture
+    ld c, 1
+@frame:
+    push bc
+    push de
+    call RowBlank
+    ld a, c
+    cp PIC_ROW - 1
+    jr z, @top
+    cp PIC_ROW + 12
+    jr z, @bottom
+    jr c, +
+    jr @put
++   cp PIC_ROW
+    jr c, @put
+    ld hl, MapRow + (PIC_COL - 1) * 2
+    ld (hl), FRAME_L
+    inc hl
+    ld (hl), FRAME_ATTR_L
+    ld hl, MapRow + (PIC_COL + 16) * 2
+    ld (hl), FRAME_R
+    inc hl
+    ld (hl), FRAME_ATTR_R
+    jr @put
+@top:
+    ld de, FRAME_TL << 8 | FRAME_ATTR_TOP
+    ld bc, FRAME_H << 8 | FRAME_ATTR_TOP
+    ld a, FRAME_ATTR_TOP | 2
+    jr @hline
+@bottom:
+    ld de, FRAME_BL << 8 | FRAME_ATTR_BOTTOM
+    ld bc, FRAME_B << 8 | FRAME_ATTR_BOTTOM
+    ld a, FRAME_ATTR_BOTTOM | 2
+@hline:                              ; D, E = the corner, B, C = the line, A = the right corner's attribute
+    ld hl, MapRow + (PIC_COL - 1) * 2
+    ld (hl), d
+    inc hl
+    ld (hl), e
+    inc hl
+    push af
+    ld a, 16
+-   ld (hl), b
+    inc hl
+    ld (hl), c
+    inc hl
+    dec a
+    jr nz, -
+    pop af
+    ld (hl), d
+    inc hl
+    ld (hl), a
+@put:
+    pop de
+    call PutRow
+    pop bc
+    inc c
+    djnz @frame
+    call RowBottom
+    ld hl, TxtMapHelp
+    call FrameText
+    call PutRow
+    ld a, FAR_PLANET_TILES
+    call Stub_Far
+    ld de, $7800 + PIC_ROW * 64 + PIC_COL * 2
+    xor a
+    ld (MapScr), a                   ; the next tile
+    ld b, 12
+-   push bc
+    push de
+    ld hl, MapRow
+    ld a, (MapScr)
+    ld b, 16
+--  ld (hl), a
+    inc hl
+    ld (hl), $08                     ; the sprite palette
+    inc hl
+    inc a
+    djnz --
+    ld (MapScr), a
+    pop de
+    push de
+    ld hl, MapRow
+    ld bc, 32
+    call VramRaw
+    pop hl
+    ld bc, 64
+    add hl, bc
+    ex de, hl
+    pop bc
+    djnz -
+    ld a, ($C309)                    ; the party's mark: on this planet itself (not in a town)
+    cp 4
+    ret nc
+    ld e, a
+    ld d, 0
+    ld hl, MapPlanetOf
+    add hl, de
+    ld a, (MapPage)
+    cp (hl)
+    ret nz
+    ld hl, ($C301)                   ; x = (camera x + 128) / 16, 0-127
+    ld de, 128
+    add hl, de
+    ld a, h
+    and $07
+    ld h, a
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    ld a, h                          ; (x / 16 = the high byte after x 16)
+    add a, PIC_COL * 8 - 3
+    ld ($C980), a
+    ld a, MT_MARK
+    ld ($C981), a
+    ld a, ($C306)                    ; y = (camera y + 96) / 16: screens of 12 metatiles, 192 lines
+    ld b, a
+    add a, a
+    add a, b
+    add a, a
+    add a, a                         ; x 12
+    ld b, a
+    ld a, ($C305)
+    add a, 96
+    jr c, +
+    cp 192
+    jr c, ++
++   sub 192                          ; the next screen (a line of 192 or more)
+    inc b
+    inc b
+    inc b
+    inc b
+    inc b
+    inc b
+    inc b
+    inc b
+    inc b
+    inc b
+    inc b
+    inc b
+++  rrca
+    rrca
+    rrca
+    rrca
+    and $0F
+    add a, b                         ; metatile rows
+    cp 96
+    jr c, +
+    sub 96                           ; (round the planet)
++   add a, PIC_ROW * 8 - 4           ; (a sprite shows a line below its y)
+    ld (MapSprY), a
+    ld ($C900), a
+    ld a, $D0
+    ld ($C901), a
+    ld a, 1
+    ld (MapHere), a
+    ld (MapShown), a
+    xor a
+    ld (MapBlink), a
     ret
 
 VramRaw:                             ; BC bytes from HL to VRAM / CRAM at DE (VDP address form); keeps DE
@@ -8355,31 +8836,6 @@ FloorShown:                          ; A = floor -> NZ if it can be shown (seen,
     and b
     ret
 
-NextFloor:                           ; C = +1 / -1: MapF = the next floor that can be shown that way; Z = none
-    ld a, (MapF)
-    ld b, MAP_FLOORS - 1
--   add a, c
-    cp MAP_FLOORS
-    jr c, +
-    ld a, MAP_FLOORS - 1             ; round (from $FF)
-    bit 7, c
-    jr nz, +
-    xor a                            ; (from MAP_FLOORS)
-+   push af
-    push bc
-    call FloorShown
-    pop bc
-    jr nz, @found
-    pop af
-    djnz -
-    xor a                            ; Z: no other
-    ret
-@found:
-    pop af
-    ld (MapF), a
-    or 1
-    ret
-
 CellValue:                           ; A = cell of the floor shown -> A = its value (0-15); keeps BC, DE
     push de
     ld e, a
@@ -8392,16 +8848,7 @@ CellValue:                           ; A = cell of the floor shown -> A = its va
     and $0F
     pop de
     ret
-+   ld a, (MapF)                     ; another: from the ROM's layouts
-    ld l, a
-    ld h, 0
-    add hl, hl
-    add hl, hl
-    add hl, hl
-    add hl, hl
-    add hl, hl
-    add hl, hl
-    add hl, hl
++   ld hl, 0                         ; another: from the ROM's layouts (MapLay)
     ld a, e
     srl a
     add a, l
@@ -8410,7 +8857,7 @@ CellValue:                           ; A = cell of the floor shown -> A = its va
     sub l
     ld h, a
     push bc
-    ld bc, MapLayouts
+    ld bc, MapLay
     add hl, bc
     pop bc
     ld a, (hl)
@@ -8504,6 +8951,8 @@ CellTile:                            ; A = cell of the floor shown -> A = its ma
 
 ; the screen: the name in the top frame, the map (16 x 16 tiles) with the key beside it, the help line
 MapDraw:
+    ld a, FAR_MAP_LAYOUT
+    call Stub_Far
     ld a, (MapF)
     call FloorBase
     ld de, MapSeen
@@ -8848,6 +9297,19 @@ MapBlinkTick:                        ; the party's mark blinks
     ld a, (MapShown)
     xor 1
     ld (MapShown), a
+    ld b, a
+    ld a, (MapPage)
+    cp 3
+    jr nc, @floor
+    ld a, (MapSprY)                  ; a planet: the sprite on / off
+    dec b
+    jr z, +
+    ld a, $D0
++   ld ($C900), a
+    ret
+@floor:
+    ld a, b
+    or a
     ld a, (MapPos)
     jr z, +
     call YouTile
@@ -8902,16 +9364,205 @@ MapKey:
     .ASC "PIT       "
     .DB MT_SECRET
     .ASC "FAKE WALL "
-TxtMapHelp:  .DB 24                  ; in the bottom frame
-             .ASC "LEFT RIGHT FLOOR  1 BACK"
+TxtMapHelp:  .DB 23                  ; in the bottom frame
+             .ASC "LEFT RIGHT PAGE  1 BACK"
 TxtMapTitle: .DB 3
              .ASC "MAP"
 TxtNeedRam:  .DB 22                  ; MapMessage: two lines, each its length and tiles
              .ASC "THE MAP NEEDS 32 KB OF"
              .DB 14
              .ASC "CARTRIDGE RAM."
-TxtNoMap:    .DB 19
-             .ASC "NO DUNGEON HAS BEEN"
+TxtNoMap:    .DB 16
+             .ASC "NOTHING HAS BEEN"
              .DB 13
              .ASC "EXPLORED YET."
+.ENDS
+
+; --- the planets' pictures (bank 35, PLANET_BANK; data from your ROM: PlanetPal, PlanetRle) ------------
+; One pixel a metatile: 128 x 96 = 16 x 12 tiles into $000-$0BF, built a tile row at a time from the runs;
+; a quarter screen (8 x 6 pixels) not seen stays black (color 0).
+.BANK 35 SLOT 2
+.SECTION "planet_code" FREE
+PlanetDispatch:                      ; A = FAR_PLANET_FIRST and up (Call35)
+    cp FAR_MAP_LAYOUT
+    jp nz, PlanetTiles
+    ld a, (MapF)                     ; MapLayout: the floor's 128 bytes -> MapLay
+    ld l, a
+    ld h, 0
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    ld de, MapLayouts
+    add hl, de
+    ld de, MapLay
+    ld bc, 128
+    ldir
+    ret
+
+PlanetTiles:                         ; MapPage = the planet
+    ld a, (MapPage)                  ; its colors -> the sprite palette
+    add a, a
+    add a, a
+    add a, a
+    add a, a
+    ld e, a
+    ld d, 0
+    ld hl, PlanetPal
+    add hl, de
+    ld de, $C010
+    ld b, 16
+    di
+    rst $08
+-   ld a, (hl)
+    out ($BE), a
+    inc hl
+    djnz -
+    ei
+    ld a, (MapPage)                  ; its quarters seen -> MapSeen
+    rrca
+    rrca
+    rrca
+    ld l, a
+    ld h, PREC0 >> 8
+    ld de, MapSeen
+    ld bc, 32
+    call SramCopy1
+    ld a, (MapPage)
+    add a, a
+    ld e, a
+    ld d, 0
+    ld hl, PlanetRle
+    add hl, de
+    ld a, (hl)
+    inc hl
+    ld h, (hl)
+    ld l, a                          ; HL = the runs
+    push iy
+    ld iy, PlPlanes
+    xor a
+    ld (PlY), a
+    ld (PlQ), a
+    ld a, 6
+    ld (PlQn), a
+    ld b, 0                          ; B = what is left of the run, C = its color
+@row:
+    ld a, (PlY)                      ; the row's VRAM address: (y / 8) x 512 + (y & 7) x 4
+    and $07
+    add a, a
+    add a, a
+    ld e, a
+    ld a, (PlY)
+    rrca
+    rrca
+    and $3E                          ; (y / 8) x 2 = the high byte of (y / 8) x 512
+    or $40                           ; (a VRAM write)
+    ld d, a
+    ld (PlAddr), de
+    xor a
+    ld (PlTx), a
+@tile:
+    ld d, 8                          ; 8 pixels: each color's bits into the four planes
+-   ld a, b
+    or a
+    jr nz, +
+    ld a, (hl)
+    inc hl
+    ld c, a
+    rrca
+    rrca
+    rrca
+    rrca
+    and $0F
+    inc a
+    ld b, a
++   dec b
+    ld a, c
+    rrca
+    rl (iy+0)
+    rrca
+    rl (iy+1)
+    rrca
+    rl (iy+2)
+    rrca
+    rl (iy+3)
+    dec d
+    jr nz, -
+    push hl                          ; seen? MapSeen[quarter row x 2 + x / 8], bit x & 7
+    ld a, (PlQ)
+    add a, a
+    ld e, a
+    ld a, (PlTx)
+    rrca
+    rrca
+    rrca
+    and 1
+    add a, e
+    ld e, a
+    ld d, 0
+    ld hl, MapSeen
+    add hl, de
+    ld a, (PlTx)
+    and 7
+    ld e, (hl)
+    inc a
+-   rrc e                            ; (the bit into carry)
+    dec a
+    jr nz, -
+    jr c, +
+    xor a                            ; not seen: black
+    ld (iy+0), a
+    ld (iy+1), a
+    ld (iy+2), a
+    ld (iy+3), a
++   ld de, (PlAddr)                  ; the tile's row: + x x 32
+    ld a, (PlTx)
+    rrca
+    rrca
+    rrca
+    ld l, a
+    and $1F
+    ld h, a                          ; (x x 32: x / 8 into the high byte ...)
+    ld a, l
+    and $E0                          ; (... and (x & 7) x 32 into the low byte)
+    add a, e
+    ld e, a
+    ld a, h
+    adc a, d
+    ld d, a
+    di
+    rst $08
+    ld a, (iy+0)
+    out ($BE), a
+    ld a, (iy+1)
+    out ($BE), a
+    ld a, (iy+2)
+    out ($BE), a
+    ld a, (iy+3)
+    out ($BE), a
+    ei
+    pop hl
+    ld a, (PlTx)
+    inc a
+    ld (PlTx), a
+    cp 16
+    jp c, @tile
+    ld a, (PlQn)                     ; the quarter row: every 6 rows
+    dec a
+    jr nz, +
+    ld a, (PlQ)
+    inc a
+    ld (PlQ), a
+    ld a, 6
++   ld (PlQn), a
+    ld a, (PlY)
+    inc a
+    ld (PlY), a
+    cp 96
+    jp c, @row
+    pop iy
+    ret
 .ENDS
