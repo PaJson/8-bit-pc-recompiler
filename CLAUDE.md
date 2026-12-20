@@ -138,9 +138,12 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
   3. PS "add item": ROM side DONE (2026-12-19, branch `ps-plus/add-item`): ADD ITEM row on the CHEATS page of the in-game
      OPTIONS (all 64 items by category, none hidden, one per press, free slot check; `phantasy-star-options.md`); the F1 overlay
      (every PS build) has it on the ITEMS page too (branch `ps-pc/overlay-add-item`).
+  4. PS Plus MAP: DONE (2026-12-20, PR #134 / #135): the Pause menu's MAP shows the dungeon floors explored and the planets
+     seen (per save slot, in a second 16 KB of battery RAM: 32 KB needed); details in `Patches/sms/PhantasyStar/RESEARCH.md`
+     "The map". Built while the user slept; the defaults picked then are in the memory note. Not tried by the user.
   - PS item stacking: the user is undecided; do not build it without a yes.
   - MW AUTO BATTLE: only if enemy weaknesses make it possible to pick the right character.
-- Later: in-ROM maps (MW, PS).
+- Later: in-ROM maps for MW, PS town maps.
 - Built, not yet tried by the user in play: everything under "Unreleased", the Golvellius Plus map page and
   full-size screen. The user is play testing (findings -> fix, PR); PR #99-#107 are such fixes and features. The
   test checklist is a page the user ticks (link in the memory note).
