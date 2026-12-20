@@ -4,7 +4,7 @@ Dungeon map (`ps_automap.c`), overworld / town map (`ps_worldmap.c`), the menu's
 `ps_qol.c`) and the side panel (`ps_panel.c`), all in `Common/sms/PhantasyStar/`. RAM / ROM facts shared
 with other features are in `phantasy-star.md`.
 
-Phantasy Star Plus also has a map inside the ROM (MAP in its Pause menu, dungeons only so far): its own Z80 code
+Phantasy Star Plus also has a map inside the ROM (MAP in its Pause menu: dungeon floors and planets): its own Z80 code
 and battery-RAM records, the same "seen" rule as `ps_automap.c`. Player's view:
 `Patches/sms/PhantasyStar/README.md` "The map"; hooks, RAM and layout: `RESEARCH.md` "The map (MAP in the Pause
 menu)". The PC overlay's MAP page of the `ps-plus` build is separate (its `.automap` file).

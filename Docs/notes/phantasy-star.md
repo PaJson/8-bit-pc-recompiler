@@ -198,7 +198,7 @@ changes (the Switch EXP options are the emulator's):
 
 Being built: the OPTIONS menu first (`Patches/sms/PhantasyStar/`: README = build, the window and stage
 state, RESEARCH = menu design, hooks, RAM and the map). MAP in the Pause menu shows the dungeon floors explored
-(built 2026-12-20; planets next). Stages 2 and 3 (player-menu
+and the planets seen (built 2026-12-20; towns not yet). Stages 2 and 3 (player-menu
 entry `OPTN`, nine options per save slot), stage 4 (the four common pages of `options-spec.md`) and stage 5
 (INFINITE LIFE / MAGIC, DIAGONAL WALKING, HOVERCRAFT ON LAND) and stage 6 (FONT DEFAULT / PRISTINE, the player
 menu in full words; 14 options) are built; TELEPORT, item sorting, the Pause menu, AUTO BATTLE (starts on

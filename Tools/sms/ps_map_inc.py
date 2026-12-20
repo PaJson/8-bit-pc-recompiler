@@ -1,12 +1,12 @@
 """Phantasy Star Plus: the data of the in-game dungeon map (MAP in the Pause menu), from the user's ROM.
 
-Called by ps_build_patch.py; writes assembler for bank 34 (MAP_BANK):
-  MapLayouts   the 61 floor layouts of B15_DungeonLayouts (128 bytes a floor, a nibble a cell: high = even cell)
+Called by ps_build_patch.py; writes assembler for bank 34 (MAP_BANK) and 35 (PLANET_BANK):
+  MapLayouts   (bank 35) the 61 floor layouts of B15_DungeonLayouts (128 bytes a floor, a nibble a cell: high = even cell)
   MapObjects   B03_ObjectData as floor, cell, flag (word), kind (bit 7: a chest hidden at the start, so a
                flag of $FF draws nothing); $FF ends
   MapNameTab   a word per floor -> its names: count, then (count > 1) 128 bytes of a name index a cell (a
                nibble, high = even cell), then each name as length + tiles
-  MapTiles     our 20 map tiles (4 bits a pixel, the sprite palette) and MapPalette (16 colors)
+  MapTiles     our 22 map tiles (4 bits a pixel, the sprite palette) and MapPalette (16 colors)
 The names: every floor is split into 4-connected walkable parts; each dungeon entrance of the TELEPORT
 table names the part it lands in, the names spread through stairs and pits (as ps_fly.c areas_init), and a
 part's name is the floor-name variant that starts with the dungeon's name, else that name. Parts no
@@ -42,7 +42,7 @@ TITLE_MAX = 28                      # the name sits in the top frame of the 32-t
 # Palette (sprite palette, CRAM 16-31; SMS colors --BBGGRR) and the tiles. The user is color blind: the
 # symbols differ by shape and brightness, not by color alone.
 PALETTE = [0x00, 0x15, 0x39, 0x3F, 0x0B, 0x06, 0x3C, 0x0F, 0x2A, 0x03, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00]
-PIX = {'k': 0, '.': 1, '#': 2, 'W': 3, 'o': 4, 'b': 5, 'm': 6, 'y': 7, 'g': 8, 'R': 9, 'r': 10}
+PIX = {'k': 0, '.': 1, '#': 2, 'W': 3, 'o': 4, 'b': 5, 'm': 6, 'y': 7, 'g': 8, 'R': 9, 'r': 10, '1': 1, '2': 2}
 E = 'kkkkkkkk'                      # every cell keeps a black right column and bottom row: a grid
 TILES = {                           # name: 7 rows of 7 pixels (the right column and bottom row are added)
     'BLACK':  ['kkkkkkk'] * 7,
@@ -63,9 +63,12 @@ TILES = {                           # name: 7 rows of 7 pixels (the right column
     'PIT':    ['.......', '..rrr..', '.rkkkr.', '.rkkkr.', '.rkkkr.', '..rrr..', '.......'],
     'YOU_N':  ['WWWWWWW', 'WWWRWWW', 'WWRRRWW', 'WRRRRRW', 'WWRRRWW', 'WWRRRWW', 'WWWWWWW'],
     'YOU_E': None, 'YOU_S': None, 'YOU_W': None,
+    # the party on a planet: a sprite in the planet's palette (1 white, 2 red; 0 = transparent)
+    'MARK':   ['kk111kk', 'k12221k', '1222221', '1222221', '1222221', 'k12221k', 'kk111kk'],
+    'SPARE':  ['kkkkkkk'] * 7,                    # (the tiles are kept in pairs: an even count)
 }
 TILE_ORDER = ['BLACK', 'FLOOR', 'WALL', 'SECRET', 'UP', 'DOWN', 'DOOR', 'LOCKED', 'MAGIC', 'XUP', 'XDOWN', 'XDOOR',
-              'CHEST', 'OPENED', 'EVENT', 'PIT', 'YOU_N', 'YOU_E', 'YOU_S', 'YOU_W']
+              'CHEST', 'OPENED', 'EVENT', 'PIT', 'YOU_N', 'YOU_E', 'YOU_S', 'YOU_W', 'MARK', 'SPARE']
 
 
 def _tiles():
@@ -189,10 +192,11 @@ def map_inc(src, dungeons, scripted, special):
     objs = find_objects(src)
     out = ['.DEFINE MAP_FLOORS %d' % N_FLOORS, '.DEFINE MAP_TILES %d' % len(TILE_ORDER)]
     for i, name in enumerate(TILE_ORDER): out.append('.DEFINE MT_%s %d' % (name, i))
-    out += ['.BANK %d SLOT 2' % MAP_BANK, '.SECTION "map_data" FREE', 'MapLayouts:']
+    out += ['.BANK %d SLOT 2' % PLANET_BANK, '.SECTION "map_layouts" FREE', 'MapLayouts:   ; (bank 35: MapLayout copies one to RAM)']
     for f in range(N_FLOORS):
         b = src[lo + 128 * f: lo + 128 * f + 128]
         for r in range(0, 128, 32): out.append('    .DB ' + ','.join('$%02X' % v for v in b[r:r + 32]))
+    out += ['.ENDS', '.BANK %d SLOT 2' % MAP_BANK, '.SECTION "map_data" FREE']
     out.append('MapObjects:                         ; floor, cell, flag (word), kind (bit 7: hidden at the start)')
     for o in objs:
         flag = o[2] | o[3] << 8
@@ -216,5 +220,126 @@ def map_inc(src, dungeons, scripted, special):
     out.append('MapTiles:')
     for name, data in _tiles():
         out.append('    .DB ' + ','.join('$%02X' % v for v in data) + '   ; %s' % name)
+    out.append('.ENDS')
+    return '\n'.join(out) + '\n'
+
+
+# --- planets (the world map) ------------------------------------------------------------------------
+# A picture per planet at one pixel a metatile (128 x 96 = 16 x 12 tiles): the metatile's most common color;
+# where the columns alternate (a texture made of two metatiles, as the mountains and Dezoris's ice), the
+# smoothed average of the three, snapped to the planet's palette. Maps 2 and 3 are both Dezoris (the same
+# screens): one picture. PlanetPal: index 0 black (not seen), 1 white and 2 red (the party's mark), then the
+# planet's other colors. PlanetRle: a byte a run, (length - 1) << 4 | color, row after row.
+PLANET_BANK = 35
+PLANETS = [('Palma', 0), ('Motavia', 1), ('Dezoris', 2)]
+MAP_PLANET = [0, 1, 2, 2] + [None] * 20       # map -> planet; towns below (TOWNS: name -> (planet, map))
+OW_TILES = (29, 0x87B8)                       # GameMode_LoadMap: the planets' tiles (LABEL_3FA format)
+
+
+def _rgb(c): return ((c & 3) * 85, (c >> 2 & 3) * 85, (c >> 4 & 3) * 85)
+
+
+def _unpack_tiles(src, bank, addr):
+    o = bank * 0x4000 + addr - 0x8000; t = bytearray(0x4000)
+    for plane in range(4):
+        a = plane
+        while True:
+            c = src[o]; o += 1
+            if not c: break
+            n = c & 0x7F
+            if c & 0x80:
+                for _ in range(n): t[a] = src[o]; o += 1; a += 4
+            else:
+                v = src[o]; o += 1
+                for _ in range(n): t[a] = v; a += 4
+    return t
+
+
+def planet_picture(src, m, tiles):
+    """(palette of the tile set, 96 rows of 128 SMS colors)"""
+    bo = lambda bank, a: bank * 0x4000 + a - 0x8000
+    ts = src[0x0DC1 + m]
+    e = src[0x0DF1 + ts * 14: 0x0DF1 + ts * 14 + 14]
+    tbl = bo(e[2], e[0] | e[1] << 8)
+    pal = [src[(e[10] | e[11] << 8) + k] & 0x3F for k in range(16)]
+    mt = bo(e[9], 0x8000)
+    cell = [[None] * 128 for _ in range(96)]
+    for sy in range(8):
+        for sx in range(8):
+            o = tbl + (sy * 9 + sx) * 2
+            p = bo(e[2], src[o] | src[o + 1] << 8)
+            scr = []
+            while True:
+                c = src[p]; p += 1
+                if not c: break
+                if c & 0x80: scr += list(src[p:p + (c & 0x7F)]); p += c & 0x7F
+                else: scr += [src[p]] * c; p += 1
+            if len(scr) != 192: raise SystemExit('map: planet %d screen %d,%d: %d metatiles' % (m, sx, sy, len(scr)))
+            for my in range(12):
+                for mx in range(16):
+                    m8 = mt + scr[my * 16 + mx] * 8
+                    cnt = {}
+                    for q in range(4):
+                        lo, hi = src[m8 + 2 * q], src[m8 + 2 * q + 1]
+                        tile = lo | (hi & 1) << 8
+                        for y in range(8):
+                            ro = tile * 32 + ((7 - y) if hi & 4 else y) * 4
+                            row = tiles[ro:ro + 4]
+                            for x in range(8):
+                                bb = x if hi & 2 else 7 - x
+                                col = pal[sum(((row[k] >> bb) & 1) << k for k in range(4))]
+                                cnt[col] = cnt.get(col, 0) + 1
+                    tot = [sum(_rgb(c)[k] * n for c, n in cnt.items()) / 256 for k in range(3)]
+                    mode = max(sorted(cnt), key=lambda c: cnt[c])
+                    cell[sy * 12 + my][sx * 16 + mx] = (tot, mode)
+    cand = sorted(set(pal))
+    near = lambda av: min(cand, key=lambda c: sum((p - q) ** 2 for p, q in zip(av, _rgb(c))))
+    img = [[0] * 128 for _ in range(96)]
+    for y in range(96):
+        for x in range(128):
+            M = lambda d: cell[y][(x + d) % 128][1]
+            if M(-1) == M(1) != M(0) and (M(-2) == M(0) or M(2) == M(0)):
+                a, l, r = cell[y][x][0], cell[y][(x - 1) % 128][0], cell[y][(x + 1) % 128][0]
+                img[y][x] = near([(2 * a[k] + l[k] + r[k]) / 4 for k in range(3)])
+            else: img[y][x] = M(0)
+    return img
+
+
+def planet_inc(src, towns):
+    tiles = _unpack_tiles(src, *OW_TILES)
+    out = ['.DEFINE N_PLANETS %d' % len(PLANETS), '.BANK %d SLOT 2' % PLANET_BANK, '.SECTION "planet_data" FREE']
+    pals, rles = [], []
+    if planet_picture(src, 2, tiles) != planet_picture(src, 3, tiles): raise SystemExit('map: maps 2 and 3 differ')
+    for name, m in PLANETS:
+        img = planet_picture(src, m, tiles)
+        cols = [0x00, 0x3F, 0x03] + sorted({c for r in img for c in r} - {0x00, 0x3F, 0x03})
+        if len(cols) > 16: raise SystemExit('map: %s has %d colors' % (name, len(cols)))
+        pals.append(cols + [0] * (16 - len(cols)))
+        idx = [cols.index(c) for r in img for c in r]
+        rle, i = [], 0
+        while i < len(idx):
+            n = 1
+            while n < 16 and i + n < len(idx) and idx[i + n] == idx[i]: n += 1
+            rle.append((n - 1) << 4 | idx[i]); i += n
+        rles.append(rle)
+    out.append('PlanetPal:')
+    for p in pals: out.append('    .DB ' + ','.join('$%02X' % v for v in p))
+    out.append('PlanetRle:')
+    out.append('    .DW ' + ','.join('PlanetRle%d' % k for k in range(len(PLANETS))))
+    for k, rle in enumerate(rles):
+        out.append('PlanetRle%d:                          ; %s, %d bytes' % (k, PLANETS[k][0], len(rle)))
+        for r in range(0, len(rle), 32): out.append('    .DB ' + ','.join('$%02X' % v for v in rle[r:r + 32]))
+    out.append('.ENDS')
+    # bank 34: the names and map -> planet
+    mp = list(MAP_PLANET)
+    for name, (planet, m) in towns.items(): mp[m] = planet
+    mp[19] = mp[21]; mp[20] = mp[22]            # Skure and Twintown have two maps each (gates / church spots)
+    mp[23] = 0                                  # the Air Castle (above Palma)
+    out += ['.BANK %d SLOT 2' % MAP_BANK, '.SECTION "planet_names" FREE', 'MapPlanetOf:                        ; map -> planet']
+    out.append('    .DB ' + ','.join('%d' % (v if v is not None else 0) for v in mp))
+    out.append('PlanetNames:')
+    for name, _ in PLANETS:
+        t = text_tiles(name)
+        out.append('    .DB %d,' % len(t) + ','.join('$%02X' % v for v in t))
     out.append('.ENDS')
     return '\n'.join(out) + '\n'
