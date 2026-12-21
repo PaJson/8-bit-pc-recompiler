@@ -96,17 +96,27 @@ the game as before.
 
 ## The map
 
-MAP has a page for each planet the game has seen and each dungeon floor it has explored; Left / Right goes
-through them (LEFT RIGHT PAGE in the bottom frame), button 1 or 2 goes back to the menu. It opens on the floor the
-party is on, on a planet or in a town on that planet, else on the floor seen last.
+MAP has a page for each planet the game has seen, each town visited and each dungeon floor explored; Left / Right
+goes through them (each planet, then its towns by name, then the floors), button 1 goes back to the menu. It opens
+on the floor or the town the party is in, else on the planet, else on the floor seen last. Button 2 is ZOOM (where
+the bottom frame says 2 ZOOM): the arrows move the picture, button 1 or 2 goes back to the page.
 
 - **A planet** (Palma, Motavia, Dezoris): the whole planet at one pixel a map square (128 x 96, in a frame), the
   parts seen in their colors and the rest black, with a blinking ring where the party is (not in a town). Seen is
-  counted in quarter screens (8 x 6 squares): every quarter the view has covered. The planet pages are there only
-  when MAP is opened on a planet or in a town: in a dungeon only the floors.
+  counted in quarter screens (8 x 6 squares): every quarter the view has covered. ZOOM shows the planet at half
+  size with the game's own pixels (a map square is 8 x 8), around the party, the parts not seen black.
+- **A town:** the whole town at half size with the game's own pixels (most towns fill the screen; Scion is larger:
+  ZOOM moves it), its name in the top frame and the party's ring where it stands. A town has a page once it has been
+  visited (TELEPORT's list of places visited). Skure and Twintown have two pages each: the town and its map on the
+  surface.
+- Planets and towns have pages only when MAP is opened on a planet or in a town: in a dungeon only the floors.
+- The pictures of planets and towns are made by the console from your ROM when a page is shown (the patch holds
+  none of the game's pictures). The first time a town is shown takes about 2 seconds, a planet about 5; the console
+  keeps what it made in the cartridge RAM, so later it takes about 1 second.
 - **A dungeon floor:** one tile a cell (16 x 16), its name in the top frame and a key beside it: stairs up and down,
   the exits (stairs and doors that lead out, on gray), doors, locked and magic doors, chests (an empty box once
   opened), events ("!", gone when done), pits and fake walls. The party's mark blinks and points the way it faces.
+  ZOOM shows the same symbols at 16 x 16 pixels, 11 of the floor's 16 rows (up / down move them).
 
 - **Seen** is what the dungeon view has shown at rest (up to three cells ahead and their sides while the way is
   open, the closed cell that ends it, a fourth cell ahead when closed), the eight cells around the party, and
@@ -221,7 +231,7 @@ FIXES, DIAGONAL WALKING, HOVERCRAFT ON LAND, AUTO UNLOCK DOORS); they stay at th
 | 12 | Upper and lower case (LETTERS = SMALL with FONT = PRISTINE) | built |
 | 13 | MAP in the Pause menu: the dungeon floors explored, per save slot | built |
 | 14 | MAP: the planets (Palma, Motavia, Dezoris), the parts seen | built |
-| Later | Town maps in MAP | not started |
+| 15 | MAP: the towns at half size, ZOOM (planets, Scion, the floors); the pictures made by the console | built |
 
 ## FM sound (optional)
 

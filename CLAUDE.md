@@ -141,9 +141,12 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
   4. PS Plus MAP: DONE (2026-12-20, PR #134 / #135): the Pause menu's MAP shows the dungeon floors explored and the planets
      seen (per save slot, in a second 16 KB of battery RAM: 32 KB needed); details in `Patches/sms/PhantasyStar/RESEARCH.md`
      "The map". Built while the user slept; the defaults picked then are in the memory note. Not tried by the user.
+     Towns (half size, the game's pixels) and ZOOM (planets at half size, Scion, floors at 16 px): DONE 2026-12-21; the
+     console makes those pictures from the ROM (no SEGA art in the patch). A PiP map in dungeons: researched
+     (RESEARCH.md), mockups shown; the user decides.
   - PS item stacking: the user is undecided; do not build it without a yes.
   - MW AUTO BATTLE: only if enemy weaknesses make it possible to pick the right character.
-- Later: in-ROM maps for MW, PS town maps.
+- Later: in-ROM maps for MW.
 - Built, not yet tried by the user in play: everything under "Unreleased", the Golvellius Plus map page and
   full-size screen. The user is play testing (findings -> fix, PR); PR #99-#107 are such fixes and features. The
   test checklist is a page the user ticks (link in the memory note).

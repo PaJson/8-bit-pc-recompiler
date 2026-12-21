@@ -248,7 +248,7 @@ Each stage is playable and testable on its own.
 
 ## The map (MAP in the Pause menu)
 
-Built: dungeon floors and planets (towns not yet). The player's view: [README.md](README.md) "The map". Code: bank 34
+Built: dungeon floors, planets and towns, with a ZOOM for planets, Scion and the floors. The player's view: [README.md](README.md) "The map". Code: bank 34
 (`map_code`, the Pause menu moved there from bank 32 to have room for a third entry); data from the user's ROM by
 `Tools/sms/ps_map_inc.py` (into `build/moved.inc`): `MapLayouts` (B15_DungeonLayouts, 61 x 128 bytes),
 `MapObjects` (B03_ObjectData: floor, cell, flag, kind; bit 7 = the two chests the new game hides, `$C600` and
@@ -292,27 +292,90 @@ brightness). Bank 35 (PLANET_BANK, reached through `Call35` in bank 1): `MapLayo
 
 ### Planets
 
-- **Picture** (`ps_map_inc.py planet_inc`): each planet is 8 x 8 screens of 16 x 12 metatiles; one pixel a metatile
-  = 128 x 96 = 16 x 12 tiles (two pixels would need 768 tiles). A metatile's color is its most common one; where the
-  columns alternate (a texture of two metatiles: mountains, Dezoris's ice) the average of the three, snapped to the
-  planet's palette. Maps 2 and 3 (both Dezoris) have the same screens: one picture. Palette: 0 black (not seen), 1
-  white and 2 red (the mark), then the planet's colors (12 at most). Stored as runs ((length - 1) << 4 | color),
-  5.2 KB for the three.
+- **Picture** (made by the console: `PlanetTiles` in bank 35 after `ViewBuild`, see "Towns and the ZOOM"; the
+  patch holds none of it): each planet is 8 x 8 screens of 16 x 12 metatiles; one pixel a metatile = 128 x 96 = 16 x
+  12 tiles (two pixels would need 768 tiles). A metatile's color is the most common of its four ROM tiles' two most
+  common colors (counted); where the columns alternate (a texture of two metatiles: mountains, Dezoris's ice) the
+  tile set's color nearest (L1) to 2 x (its color sums + its left neighbor's), the first one found for that pair of
+  colors (`VB_PAIRK` / `VB_PAIRV`; Dezoris has 5358 such pixels but 13 pairs). Maps 2 and 3 (both Dezoris) have the
+  same screens. The colors are the tile set's own (background palette); not seen = color 1 (black in every tile set).
 - **Seen** (Map_Walk, from Far_SeenMap on every map frame with map and tile set 0-3): the quarter screens (8 x 6
   metatiles = 128 x 96 pixels) the view (256 x 192 from the camera `$C301` / `$C305`) covers, 2 or 3 each way;
   written only when the camera's quarter changes (`MapWalkKey` / `MapWalkY` = `$C4FE` / `$C4FF`). Battery RAM page 1:
   record n at `$B800 + $80 n`: 3 x 32 bytes (bit x & 7 of byte y x 2 + x / 8), `+$60` the planets seen; SAVE and a
   load copy it with the floors' record.
 - **Page** (MapDrawPlanet, PlanetTiles): only when MAP was opened over the game's picture on a map (GameMode not
-  `$0B`, Interaction_Type 1-`$1F`): the picture goes to tiles `$000-$0BF` (a tile row at a time from the runs,
-  quarters not seen black), its colors to the sprite palette, the name table rows 6-17 / columns 8-23 (attribute
-  `$08`) inside a frame. The party's mark (on the planet itself) is sprite 0, tile `$100 + MT_MARK`, at the cell
+  `$0B`, Interaction_Type 1-`$1F`): the picture goes to tiles `$000-$0BF` (a tile row at a time: `MtRow` reads the
+  row's 128 metatiles from the screens in the ROM, `PlRow` makes their colors), its colors to the background palette,
+  the name table rows 6-17 / columns 8-23 (attribute `$00`) inside a frame. The party's mark (on the planet itself) is sprite 0, tile `$100 + MT_MARK`, at the cell
   (camera + (128, 96)) / 16 (the leader stands there; `$C800` is cleared in the menu), blinking. Afterwards
   FAR_MAP_RELOAD = LABEL_3D47 (it maps its own banks and returns into Stub_Far) loads the game's picture again
   (tiles from `$000`; the 4 tiles `$BC-$BF` it does not use keep ours, nothing shows them, and the map reloads all
   its tiles when the menu closes).
 - Tested: picture and mark on Palma; planet -> floor -> planet pages; VRAM / CRAM of the Pause menu before and after
   (only the unused `$BC-$BF` differ); SAVE / CONTINUE of the planets' record; lockstep of the routes.
+
+### Towns and the ZOOM (half size)
+
+- **Areas** (`ps_map_inc.py view_inc`: only facts and our names): an area = a planet (its 8 x 8 screens, round) or
+  a town (`TOWN_SCREENS` of `ps_build_patch.py`: tile set + screen rectangle, 20 of them; Skure and Twintown have a
+  surface map in tile set 8 and the town in 9). `ViewArea` (16 bytes an area: screens, size, planet, place, tile
+  set), `ViewName` and `MapOrder` are in bank 34.
+- **The pictures are made by the console** from the user's ROM (the patch holds none of the game's pictures; a patch
+  with them baked in grew by 57 KB of SEGA art). `ViewBuild` (FAR_VIEW_BUILD, bank 35):
+  - `VbSetup`: the tile set's record (`$0DF1 + 14 ts`): screens table / bank, metatiles' bank, the 17-byte palette;
+    the 16 colors (`OutPal`) go to the background palette as they are (the frames' and letters' colors 1 and 2 are
+    the same in every tile set), `VSpr` = the first of them that equals the sprite palette's color 0 (town metatiles
+    with the sprite palette use only that color).
+  - `VbUsed`: the metatiles on the area's screens (decoding their runs), and the ROM tiles they use.
+  - `VbTiles`: each ROM tile not made yet, in the order the ROM packs them (LABEL_3FA's format: four streams, one a
+    bit plane; tiles not needed are skipped run by run, `SkipStream`): 4 x 4, each 2 x 2 block its most common palette
+    index; equals: one that is not the tile's most common index, then the first. Kept in the cartridge RAM's first
+    page (MAP needs 32 KB): `VS_OW` (planets, 413 tiles) / `VS_TW` (towns, 405) as bit planes (8 bytes), `VS_OWST`
+    (the planets' tiles' two most common indices and counts, 3 bytes), `VS_DONE` (bits), `VS_KEY` ("VW" + version).
+    So each ROM tile is made once per save file; every town shares the town set's.
+  - `VbMetas`: each metatile from its four 4 x 4s (mirrored / upside down by `MirrorTab` and the row order) into a tile
+    at `$000-` (the same tile once: a sum table `VB_TAB` + a VRAM compare); `VS_MAP` = metatile -> tile. Palma 185,
+    Motavia 92, Dezoris 34, towns 13-60 tiles: all fit `$000-$0BF` (the build checks it).
+  - Work RAM: `MapTileBak` is parked in the cartridge RAM's second page (`$8008`) meanwhile, its 704 bytes are the
+    buffers. ROM data is read in slot 1 with the interrupts off (`RomCopy`, `VbSlot1`), bank 1 back before `ei`.
+  - Time (PC build, frames from the press): a town the first time about 120 (2 s), again about 40; Palma's picture the
+    first time about 290 (its 320 ROM tiles), again about 55. Much of it is the frame interrupt's.
+- **Rows** (`ViewRow`): `MtRow` (bank 34; FAR_MT_ROW for bank 35) decodes the needed screens' runs in the ROM, each
+  metatile's tile from `VS_MAP` (`MtTile`), attribute `$00`.
+- **Pages**: 0-2 the planets, 3-63 the floors, 64- the towns (area = page - 61); Left / Right go through `MapOrder`
+  (each planet, its towns by name, then the floors). A town page needs MAP opened on a map (`MapPlanetOk`, as the
+  planets: LABEL_3D47 loads the map's tiles again) and its place visited (`Visited`, TELEPORT's bits, marked every map
+  frame from `PlaceScreens`). MAP opens on the town the party is in (`TownHere`: the tile set `$C308` and the party's
+  metatile, camera + (128, 96), inside the rectangle).
+- **Screen** (`ViewDraw`): the name in the top frame, the help line in the bottom one, rows 1-22 = 32 x 22 metatiles
+  from `ViewOX` / `ViewOY` (screen row r shows metatile row `ViewOY` + r, so a 2 x 2-screen town's outer rows are
+  under the frames). A town smaller than the screen sits in its middle (negative origin), the rest black; a planet
+  wraps (128 x 96) and its quarters not seen are black. The party's mark is sprite 0 (`ViewMark`). The ZOOM (button
+  2: `ViewLook`) redraws all 22 rows for each metatile an arrow moves (`ViewScroll`; a town only inside its size).
+- **A floor's ZOOM** (`ZoomFloor`): the 22 symbols at 16 x 16 (`ps_map_inc.py BIG`, 73 tiles after deduplication,
+  `ZoomTiles` / `ZoomQuarters`) at `$000-`, 16 columns x 11 rows from `ViewOY` (up / down), the party's cell blinks
+  as 2 x 2 tiles (`ZoomCell`). Only where the tiles can be given back (`FloorZoomOk`): on a map (LABEL_3D47) or in a
+  dungeon, where `FAR_VIEW_RELOAD` (bank 35) does `xor a ; jp $6AE5` (the view at rest, as LABEL_6925 after an
+  event) before the screen comes back. Every view frame of the game fills 192 tiles (`$000-$0BF` even frames,
+  `$100-$1BF` odd ones), so frame 0 gives all of `$000-$0BF` back.
+- Tested (PC build): the tiles, background palette and every name table cell equal `ps_map_inc.py view_build` for
+  Camineet, Camineet shown from Palma, Scion (after the ZOOM moved it), Palma's, Motavia's and Dezoris's ZOOM; the
+  planet pictures' seen tiles equal `planet_picture` (Palma, Dezoris); VRAM / both palettes / name table of the Pause
+  menu before and after equal (Palma: the unused `$0BC-$0BF` as before; the dungeon: only the menu cursor's blink);
+  lockstep of the four routes final SAME (during the long builds the RAM differs at a few checkpoints: interrupts
+  taken at other points; the same after); the 56 suite scenarios (dng12 ends on a VRAM-only blip at frame 15000, the
+  same at 15060).
+
+### A PiP map in dungeons (research, not built)
+
+- No sprite tile is free while walking: the odd view frames fill `$100-$1BF` on every step, `$1C0-$1F7` are the
+  name table (rows 24-27 hold the window frames' tiles at `$1F0`), `$1F8-$1FF` the sprite table (only `$1FA-$1FB`
+  unused). Between steps `$100-$1BF` are not on screen until the next step, battle or picture.
+- So a PiP can be shown at rest only: glyph tiles to `$1A0-` (at Map_Mark, the view at rest), the corner of the name
+  table written after the game's copy of `$D000` (the frame interrupt's end: `Stub_FrameEnd`, bank 1 has 3 bytes
+  left, a stub must move first). Each step's animation rewrites the name table and so hides it; battles and windows
+  draw over it. The colors: the sprite palette (MapPalette), which the dungeon view does not use.
 
 ## Font swap (capitals and lowercase built)
 

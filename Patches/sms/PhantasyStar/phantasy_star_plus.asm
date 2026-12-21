@@ -347,6 +347,9 @@ SLOT 2 $8000 $4000
 .DEFINE FAR_PLANET_FIRST 83          ; from here up: bank 35 (PLANET_BANK, through Call35)
 .DEFINE FAR_PLANET_TILES 83          ; ... the planet's picture into tiles $000-$0BF, its colors (MapPage)
 .DEFINE FAR_MAP_LAYOUT   84          ; ... the floor MapF's layout (bank 35) -> MapLay
+.DEFINE FAR_VIEW_RELOAD  85          ; ... a floor's ZOOM has used tiles $000-: the dungeon view again (LABEL_6AE5)
+.DEFINE FAR_VIEW_BUILD   86          ; ... the area's picture at half size from the ROM (ViewBuild)
+.DEFINE FAR_MT_ROW       87          ; (bank 34: MapDispatch tests it first) a row of the map's metatiles (MtRow)
 .DEFINE FadeOut2         $7B05
 .DEFINE ClearNames       $035A       ; LABEL_35A: the name table all 0
 .DEFINE FrameTilesVram   $7E00       ; the frames' and cursor's tiles ($1F0-)
@@ -7662,6 +7665,87 @@ TitleBottomRow:                      ; row 22, columns 2-24: (C) SEGA 1988  (C) 
 .DEFINE PLAN_SEEN   $60              ; seen (bits)
 .DEFINE PIC_ROW     6                ; the planet's picture: screen rows 6-17, columns 8-23
 .DEFINE PIC_COL     8
+.DEFINE TOWN_PAGE0  64               ; pages 64-: the towns (area = page - TOWN_AREA)
+.DEFINE TOWN_AREA   TOWN_PAGE0 - 3
+; the pictures at half size (a town's page, a planet's ZOOM): the rest of the STATS buffer
+.DEFINE ViewA       $DC80            ; the area shown (ViewArea: 0-2 the planets, 3- the towns)
+.DEFINE ViewLook    $DC81            ; 1 = ZOOM: the arrows move the picture
+.DEFINE ViewOX      $DC82            ; the metatile at screen column 0 (signed; a planet wraps)
+.DEFINE ViewOY      $DC83            ; the metatile row at screen row 0 (rows 1-22 show the picture)
+.DEFINE ViewW       $DC84            ; the area's size in metatiles
+.DEFINE ViewH       $DC85
+.DEFINE ViewWrap    $DC86            ; 1 = a planet (128 x 96, round)
+.DEFINE ViewTs      $DC87            ; its tile set
+.DEFINE ViewSx      $DC88            ; its first screen column and row on the tile set's map
+.DEFINE ViewSy      $DC89
+.DEFINE ViewPX      $DC8A            ; the party's metatile in the area ($FF: not in it)
+.DEFINE ViewPY      $DC8B
+.DEFINE ViewMask    $DC8C            ; a planet: the row's quarters seen (2 bytes)
+.DEFINE ViewS       $DC8E            ; the screen row being drawn
+.DEFINE MapSprMode  $DC8F            ; 1 = the party's mark is a sprite (a planet or a town)
+.DEFINE ViewBuf     $DC90            ; a row's metatiles (32 bytes, $DC90-$DCAF)
+.DEFINE MapDunDrawn $DCB0            ; 1 = a floor's ZOOM has used tiles $000- in a dungeon (FAR_VIEW_RELOAD)
+.DEFINE VSpr        $DCB1            ; the tile set's color (0-15) that the sprite palette's first is
+.DEFINE OutPal      $DCC2            ; the tile set's 16 colors (the background palette meanwhile)
+.DEFINE VIntOn      $DCD3            ; ViewBuild: 1 = the interrupts were on (VbSlot1)
+; ViewBuild (bank 35): the area's banks; mapped in slot 1 with the interrupts off
+.DEFINE VSlots      $DB64            ; the tiles made so far
+.DEFINE VNoTiles    $DB65            ; 1 = only the metatiles' main colors (a planet's picture), no tiles
+.DEFINE VScrBank    $DB66            ; the screens' bank and their table (slot 1)
+.DEFINE VScrTab     $DB67            ; (2 bytes)
+.DEFINE VMtBank     $DB69            ; the metatiles' bank (at $4000 in slot 1)
+.DEFINE VM          $DB6A            ; the metatile / the ROM tiles' bank (first part)
+.DEFINE VT          $DB6B            ; (2 bytes) the ROM tile (first part)
+.DEFINE VTmax       $DB6D            ; (2 bytes) the last ROM tile to make
+.DEFINE VCnt        $DB6F
+; MtRow (bank 34): MrN metatiles of the map's row MrY from column MrX (round at 128) -> (MrDst)
+.DEFINE MrY         $DBF3
+.DEFINE MrX         $DBF4
+.DEFINE MrN         $DBF5
+.DEFINE MrDst       $DBF6            ; (2 bytes)
+.DEFINE MrSkip      $DBF8            ; the cells before the first one wanted on the screen
+.DEFINE MrTake      $DBF9            ; the cells taken from it
+.DEFINE MrSy        $DBFA            ; the screen's row
+.DEFINE VBlk        $DBFB            ; a 2 x 2 block (4 bytes, $DBFB-$DBFE)
+.DEFINE VMain       $DBFF            ; the ROM tile's main index
+; while ViewBuild and PlanetTiles run, MapTileBak is parked in the cartridge RAM (second page, TILEBAK_PARK)
+; and its room ($D8A4-$DB63) is theirs
+.DEFINE TILEBAK_PARK $8008           ; (second page: free before the records at $8800)
+.DEFINE VB_USED     $D8A4            ; the metatiles on the area's screens (bits, 32 bytes)
+.DEFINE VB_REF      $D8C4            ; first part: the ROM tiles they use, then those not made yet (bits, 64 bytes)
+.DEFINE VB_STR      $D904            ; ... the four bit planes' streams, 5 bytes each: address (slot 1), count,
+                                     ; value, literal
+.DEFINE VB_TILE     $D918            ; ... a ROM tile (32 bytes, 4 planes a row)
+.DEFINE VB_PIX      $D938            ; first part: 8 x 8 palette indices (64 bytes)
+.DEFINE VB_QN       $D938            ; second part: the four quarters as shown (Straight; 32 bytes)
+.DEFINE VB_HIST     $D978            ; 16 counts
+.DEFINE VB_REC      $D988            ; ... the ROM tile's 4 x 4 (8 bytes: a row, plane 0 + 16 x plane 1, plane 2 +
+                                     ; 16 x plane 3) and its two most common indices and counts (3, as VS_OWST)
+.DEFINE VB_DONE     $D994            ; ... the ROM tiles made before (bits, 64 bytes; from VS_DONE)
+.DEFINE VB_QUAD     $D994            ; second part: the metatile's four ROM tiles (12 bytes each, as VB_REC)
+.DEFINE VB_OUT      $D9C4            ; ... the tile made (32 bytes)
+.DEFINE VB_DESC     $D9E4            ; ... the metatile: 4 x (tile, flags) (8 bytes)
+.DEFINE VB_TAB      $DA00            ; ... a tile's sum -> tile + 1 (0: none; open addressing), or (VNoTiles)
+                                     ; metatile -> its main color (VB_MAINS, kept for PlanetTiles) (256 bytes)
+.DEFINE VB_MAINS    VB_TAB
+.DEFINE VB_IDS      $D8A4            ; PlanetTiles: the row's metatiles, then their main colors (128 bytes)
+.DEFINE VB_PAIRK    $D924            ; ... the pairs of main colors (left x 16 + this) smoothed already (bits)
+.DEFINE VB_PAIRV    $D944            ; ... their colors (nibbles, 128 bytes)
+.DEFINE VB_SDESC    $DB00            ; ... a metatile again (MtSums): its quarters (8 bytes), their two indices'
+.DEFINE VB_SST      $DB08            ; counts (4 x 3 bytes), the sums (3 words) and the nearest color's search
+.DEFINE VB_SSUM     $DB18            ; (VB_SSUM: 16 bytes)
+; the cartridge RAM's first page above the save slots and window buffers (MAP needs 32 KB: MapReady): each ROM
+; tile made 4 x 4 once (kept: VS_DONE), in palette indices, so every area of its set uses it
+.DEFINE VS_OW       $A000            ; the planets' ROM tiles 0-412: 4 x 4 indices (as VB_REC, 8 bytes each) ...
+.DEFINE VS_OWST     $ACE8            ; ... and their two most common indices (+ 16 x the second) and counts (3 bytes)
+.DEFINE VS_TW       $B1BF            ; the towns' ROM tiles 0-404: 4 x 4 indices (as VB_REC, 8 bytes each)
+.DEFINE VS_DONE     $BE67            ; the ROM tiles made (bits): the planets' (52 bytes), the towns' (+ 52)
+.DEFINE OW_TILES_N  413
+.DEFINE TW_TILES_N  405
+.DEFINE VS_KEY      $BEF0            ; "VW", VS_VERSION: the made tiles are of this code
+.DEFINE VS_MAP      $BF00            ; metatile -> its tile ($000-$0BF): the area shown
+.DEFINE VS_VERSION  2
+.DEFINE ZOOM_ROWS   11              ; a floor's ZOOM: 11 of its 16 rows (2 x 2 tiles a cell), 16 columns
 .DEFINE MK_X  0                      ; Map_Mark's frame on the stack (IX)
 .DEFINE MK_Y  1
 .DEFINE MK_DX 2
@@ -7673,6 +7757,8 @@ TitleBottomRow:                      ; row 22, columns 2-24: (C) SEGA 1988  (C) 
 .BANK 34 SLOT 2
 .SECTION "map_code" FREE
 MapDispatch:                         ; A = FAR_MAP_FIRST and up (Dispatch34)
+    cp FAR_MT_ROW
+    jp z, MtRow
     cp FAR_PLANET_FIRST
     jp nc, Call35
     cp FAR_MAP_RELOAD
@@ -8401,6 +8487,7 @@ MapScreen:
     ld ($C300), a
     ld ($C304), a
     ld (MapDrawn), a
+    ld (MapDunDrawn), a
     ld (MapHere), a
     ld hl, MAP_SAVE
     ld de, $7800
@@ -8445,7 +8532,9 @@ MapScreen:
     call SramRd
     ld a, b
     ld (MapPlanets), a
-+   ld a, (GameMode)                 ; the first page: in a dungeon its floor
++   xor a
+    ld (ViewLook), a
+    ld a, (GameMode)                 ; the first page: in a dungeon its floor
     cp $0B
     jr nz, +
     ld a, ($C30D)
@@ -8453,9 +8542,11 @@ MapScreen:
     jr nc, +
     add a, 3
     jr @show
-+   ld a, (MapPlanetOk)              ; on a map: its planet
++   ld a, (MapPlanetOk)              ; on a map: its town, else its planet
     or a
     jr z, +
+    call TownHere
+    jr nz, @show
     ld a, ($C309)
     cp 24
     jr nc, +
@@ -8499,11 +8590,17 @@ MapScreen:
     or a
     jr nz, @exit
     call MapBlinkTick
+    ld a, (ViewLook)
+    or a
+    jr nz, @look
     ld a, (Ctrl_1_pressed)
-    and $30
+    bit 4, a                         ; button 1: back to the menu
     jr nz, @exit
-    ld a, (Ctrl_1_pressed)
-    ld c, $FF
+    bit 5, a                         ; button 2: ZOOM (a planet, a town bigger than the screen)
+    jr z, +
+    call ZoomIn
+    jr @loop
++   ld c, $FF
     bit 2, a                         ; left / right: the page before / after
     jr nz, +
     ld c, 1
@@ -8512,6 +8609,16 @@ MapScreen:
 +   call MapNextPage
     jr z, @loop
     call ShowPage
+    jr @loop
+@look:                               ; ZOOM: the arrows move the picture, a button goes back to the page
+    ld a, (Ctrl_1_pressed)
+    and $30
+    jr z, +
+    xor a
+    ld (ViewLook), a
+    call ShowPage
+    jr @loop
++   call ViewScroll
     jr @loop
 @message:
     call MapMessage
@@ -8532,11 +8639,16 @@ MapScreen:
     ld de, $4000 + MAP_TILE0 * 32
     ld bc, MAP_TILES * 32
     call VramRaw
-    ld hl, $C230
-    ld de, $C010
-    ld bc, 16
+    ld hl, $C220                     ; (both palettes: a town's page or a planet's took the background one)
+    ld de, $C000
+    ld bc, 32
     call VramRaw
-    ld hl, MAP_SAVE
+    ld a, (MapDunDrawn)              ; a floor's ZOOM took the dungeon view's tiles: the view again (before the
+    or a                             ; screen comes back: the menu's windows stay)
+    jr z, +
+    ld a, FAR_VIEW_RELOAD
+    call Stub_Far
++   ld hl, MAP_SAVE
     ld de, $7800
     ld b, 24
 -   push bc
@@ -8576,10 +8688,14 @@ MapScreen:
 
 ShowPage:
     ld a, (MapPage)
+    cp TOWN_PAGE0
+    jp nc, ShowTown
     cp 3
     jp c, MapDrawPlanet
     sub 3
     ld (MapF), a
+    xor a                            ; the party's mark is a tile
+    ld (MapSprMode), a
     ld a, $D0                        ; no mark sprite
     ld ($C900), a
     ld hl, MapPalette
@@ -8589,6 +8705,8 @@ ShowPage:
     jp MapDraw
 
 MapPageShown:                           ; A = page -> NZ if it can be shown
+    cp TOWN_PAGE0
+    jp nc, TownShown
     cp 3
     jr nc, @floor
     ld b, a
@@ -8603,18 +8721,44 @@ MapPageShown:                           ; A = page -> NZ if it can be shown
     sub 3
     jp FloorShown
 
-MapNextPage:                            ; C = +1 / -1: MapPage = the next page that can be shown that way; Z = none
-    ld a, (MapPage)
-    ld b, 63
--   add a, c
-    and 63
+MapNextPage:                            ; C = +1 / -1: MapPage = the next page in MapOrder that can be shown that
+    ld a, (MapPage)                     ; way; Z = none
+    ld hl, MapOrder
+    ld b, N_ORDER
+    ld e, 0                             ; E = the page's place in MapOrder
+-   cp (hl)
+    jr z, +
+    inc hl
+    inc e
+    djnz -
+    ld e, 0
++   ld b, N_ORDER - 1
+@next:
+    ld a, e
+    add a, c
+    cp N_ORDER
+    jr c, +
+    ld a, N_ORDER - 1                   ; before the first: the last
+    bit 7, c
+    jr nz, +
+    xor a                               ; after the last: the first
++   ld e, a
+    ld hl, MapOrder
+    add a, l
+    ld l, a
+    adc a, h
+    sub l
+    ld h, a
+    ld a, (hl)
     push af
     push bc
+    push de
     call MapPageShown
+    pop de
     pop bc
     jr nz, @found
     pop af
-    djnz -
+    djnz @next
     xor a
     ret
 @found:
@@ -8628,6 +8772,7 @@ MapNextPage:                            ; C = +1 / -1: MapPage = the next page t
 MapDrawPlanet:
     ld a, 1
     ld (MapDrawn), a
+    ld (MapSprMode), a
     xor a
     ld (MapHere), a
     ld a, $D0
@@ -8703,9 +8848,11 @@ MapDrawPlanet:
     inc c
     djnz @frame
     call RowBottom
-    ld hl, TxtMapHelp
+    ld hl, TxtZoomHelp
     call FrameText
     call PutRow
+    ld a, (MapPage)                  ; the picture, made from the ROM (a moment)
+    call ViewSetup
     ld a, FAR_PLANET_TILES
     call Stub_Far
     ld de, $7800 + PIC_ROW * 64 + PIC_COL * 2
@@ -8719,7 +8866,7 @@ MapDrawPlanet:
     ld b, 16
 --  ld (hl), a
     inc hl
-    ld (hl), $08                     ; the sprite palette
+    ld (hl), $00                     ; (the background palette: the tile set's colors)
     inc hl
     inc a
     djnz --
@@ -8745,56 +8892,14 @@ MapDrawPlanet:
     ld a, (MapPage)
     cp (hl)
     ret nz
-    ld hl, ($C301)                   ; x = (camera x + 128) / 16, 0-127
-    ld de, 128
-    add hl, de
-    ld a, h
-    and $07
-    ld h, a
-    add hl, hl
-    add hl, hl
-    add hl, hl
-    add hl, hl
-    ld a, h                          ; (x / 16 = the high byte after x 16)
+    call PartyMT                     ; the metatile: one pixel of the picture
+    ld a, d
     add a, PIC_COL * 8 - 3
     ld ($C980), a
     ld a, MT_MARK
     ld ($C981), a
-    ld a, ($C306)                    ; y = (camera y + 96) / 16: screens of 12 metatiles, 192 lines
-    ld b, a
-    add a, a
-    add a, b
-    add a, a
-    add a, a                         ; x 12
-    ld b, a
-    ld a, ($C305)
-    add a, 96
-    jr c, +
-    cp 192
-    jr c, ++
-+   sub 192                          ; the next screen (a line of 192 or more)
-    inc b
-    inc b
-    inc b
-    inc b
-    inc b
-    inc b
-    inc b
-    inc b
-    inc b
-    inc b
-    inc b
-    inc b
-++  rrca
-    rrca
-    rrca
-    rrca
-    and $0F
-    add a, b                         ; metatile rows
-    cp 96
-    jr c, +
-    sub 96                           ; (round the planet)
-+   add a, PIC_ROW * 8 - 4           ; (a sprite shows a line below its y)
+    ld a, e
+    add a, PIC_ROW * 8 - 4           ; (a sprite shows a line below its y)
     ld (MapSprY), a
     ld ($C900), a
     ld a, $D0
@@ -9054,8 +9159,11 @@ MapDraw:
     cp 23
     jp c, @row
     call RowBottom
+    call FloorZoomOk
+    ld hl, TxtZoomHelp
+    jr nz, +
     ld hl, TxtMapHelp
-    call FrameText
++   call FrameText
     call PutRow
     xor a
     ld (MapBlink), a
@@ -9298,10 +9406,10 @@ MapBlinkTick:                        ; the party's mark blinks
     xor 1
     ld (MapShown), a
     ld b, a
-    ld a, (MapPage)
-    cp 3
-    jr nc, @floor
-    ld a, (MapSprY)                  ; a planet: the sprite on / off
+    ld a, (MapSprMode)
+    or a
+    jr z, @floor
+    ld a, (MapSprY)                  ; a planet or a town: the sprite on / off
     dec b
     jr z, +
     ld a, $D0
@@ -9316,6 +9424,9 @@ MapBlinkTick:                        ; the party's mark blinks
     jr ++
 +   call CellTile
 ++  ld c, a                          ; C = the tile
+    ld a, (ViewLook)
+    or a
+    jp nz, ZoomCell
     ld a, (MapPos)
     and $F0                          ; (row x 16) -> the screen row's address
     ld l, a
@@ -9366,6 +9477,10 @@ MapKey:
     .ASC "FAKE WALL "
 TxtMapHelp:  .DB 23                  ; in the bottom frame
              .ASC "LEFT RIGHT PAGE  1 BACK"
+TxtZoomHelp: .DB 26                  ; a page with a ZOOM (button 2)
+             .ASC "LEFT RIGHT  2 ZOOM  1 BACK"
+TxtLookHelp: .DB 21                  ; in the ZOOM
+             .ASC "ARROWS MOVE  1 2 BACK"
 TxtMapTitle: .DB 3
              .ASC "MAP"
 TxtNeedRam:  .DB 22                  ; MapMessage: two lines, each its length and tiles
@@ -9378,13 +9493,1107 @@ TxtNoMap:    .DB 16
              .ASC "EXPLORED YET."
 .ENDS
 
-; --- the planets' pictures (bank 35, PLANET_BANK; data from your ROM: PlanetPal, PlanetRle) ------------
-; One pixel a metatile: 128 x 96 = 16 x 12 tiles into $000-$0BF, built a tile row at a time from the runs;
-; a quarter screen (8 x 6 pixels) not seen stays black (color 0).
+; --- the pictures at half size: a town's page, a planet's ZOOM (the areas: view_inc in build/moved.inc) ----
+; One tile a metatile (tiles $000-$0BF, made from the ROM by ViewBuild in bank 35; the sprite palette = the
+; area's 16 colors); the screen shows 32 x 22 of them on rows 1-22 under the name, over the help line. Each row's
+; metatiles come from the ROM's screens (MtRow), their tiles from VS_MAP. A planet's quarters not seen are black;
+; a town is shown whole.
+.SECTION "map_view" FREE
+AreaAddr:                            ; A = area -> HL = its ViewArea entry (16 bytes); keeps BC, DE
+    push de
+    ld l, a
+    ld h, 0
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    ld de, ViewArea
+    add hl, de
+    pop de
+    ret
+
+PartyMT:                             ; D, E = the metatile the party stands on (on its tile set's 128 x 96 map):
+    ld hl, ($C301)                   ; the camera + (128, 96)
+    ld de, 128
+    add hl, de
+    ld a, h
+    and $07
+    ld h, a
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    ld d, h                          ; (x / 16 = the high byte after x 16)
+    ld a, ($C306)                    ; y: screens of 12 metatiles, 192 lines
+    and $07
+    ld b, a
+    add a, a
+    add a, b
+    add a, a
+    add a, a                         ; x 12
+    ld b, a
+    ld a, ($C305)
+    add a, 96
+    jr c, +
+    cp 192
+    jr c, ++
++   sub 192                          ; the next screen (a line of 192 or more)
+    ld c, a
+    ld a, b
+    add a, 12
+    ld b, a
+    ld a, c
+++  rrca
+    rrca
+    rrca
+    rrca
+    and $0F
+    add a, b
+    cp 96
+    jr c, +
+    sub 96                           ; (round the planet)
++   ld e, a
+    ret
+
+ViewSetup:                           ; A = area: ViewA, its tile set, screens and size, the party's metatile in it
+    ld (ViewA), a                    ; (ViewPX / PY)
+    call AreaAddr
+    inc hl
+    ld a, (hl)
+    ld (ViewSx), a
+    inc hl
+    ld a, (hl)
+    ld (ViewSy), a
+    inc hl
+    ld a, (hl)
+    ld (ViewW), a
+    inc hl
+    ld a, (hl)
+    ld (ViewH), a
+    push hl
+    ld de, 8
+    add hl, de                       ; +12: the tile set
+    ld a, (hl)
+    ld (ViewTs), a
+    pop hl
+    ld de, 5
+    add hl, de                       ; +9: flags
+    ld a, (hl)
+    ld (ViewWrap), a
+    ld a, $FF
+    ld (ViewPX), a
+    ld a, (MapPlanetOk)              ; the party's place is known on a map only
+    or a
+    ret z
+    inc hl                           ; +10: the planet
+    ld a, (ViewWrap)
+    or a
+    jr z, @town
+    ld a, ($C309)                    ; a planet: the party is on its map (not in a town)
+    cp 4
+    ret nc
+    push hl
+    ld e, a
+    ld d, 0
+    ld hl, MapPlanetOf
+    add hl, de
+    ld a, (hl)
+    pop hl
+    cp (hl)
+    ret nz
+    jr @pos
+@town:
+    inc hl
+    inc hl                           ; +12: the tile set
+    ld a, ($C308)
+    cp (hl)
+    ret nz
+    dec hl
+    dec hl
+@pos:
+    inc hl
+    inc hl
+    inc hl                           ; +13: the area's first column on the tile set's map
+    push hl
+    call PartyMT
+    pop hl
+    ld a, d
+    sub (hl)
+    ret c
+    ld b, a
+    ld a, (ViewW)
+    dec a
+    cp b
+    ret c
+    inc hl
+    ld a, e
+    sub (hl)
+    ret c
+    ld c, a
+    ld a, (ViewH)
+    dec a
+    cp c
+    ret c
+    ld a, b
+    ld (ViewPX), a
+    ld a, c
+    ld (ViewPY), a
+    ret
+
+ViewHome:                            ; ViewOX / OY: the party in the middle (else the area's middle); an area
+    ld a, (ViewW)                    ; smaller than the screen in its middle
+    ld b, a
+    ld a, (ViewPX)
+    ld c, a
+    ld e, 32
+    call HomeAxis
+    ld (ViewOX), a
+    ld a, (ViewH)
+    ld b, a
+    ld a, (ViewPX)
+    inc a
+    jr z, +
+    ld a, (ViewPY)
+    dec a
++   inc a
+    ld c, a                          ; ($FF when ViewPX is)
+    ld e, 24
+    call HomeAxis
+    ld (ViewOY), a
+    ret
+
+HomeAxis:                            ; B = the size, C = the party ($FF: none), E = the screen's -> A = the first
+    ld a, c                          ; metatile on the screen
+    inc a
+    jr nz, +
+    ld a, b
+    srl a
+    ld c, a                          ; none: the middle
++   ld a, (ViewWrap)
+    or a
+    jr z, @flat
+    srl e
+    ld a, c
+    sub e
+    ret nc
+    add a, b                         ; (round the planet)
+    ret
+@flat:
+    ld a, b
+    sub e
+    jr nc, @big
+    neg                              ; smaller than the screen: in its middle (negative)
+    srl a
+    neg
+    ret
+@big:
+    ld d, a                          ; D = the last first metatile
+    srl e
+    ld a, c
+    sub e
+    jr nc, +
+    xor a
++   cp d
+    ret c
+    ld a, d
+    ret
+
+ViewBig:                             ; NZ = the area is bigger than the screen (it can move)
+    ld a, (ViewWrap)
+    or a
+    ret nz
+    ld a, (ViewW)
+    cp 33
+    jr nc, +
+    ld a, (ViewH)
+    cp 25
+    jr nc, +
+    xor a
+    ret
++   or 1
+    ret
+
+TownHere:                            ; the town the party is in: NZ, A = its page (ViewSetup done for it)
+    ld a, ($C308)
+    cp 4
+    jr c, @none
+    ld a, 3
+-   push af
+    call ViewSetup
+    ld a, (ViewPX)
+    inc a
+    jr nz, @found
+    pop af
+    inc a
+    cp N_AREAS
+    jr c, -
+@none:
+    xor a
+    ret
+@found:
+    pop af
+    add a, TOWN_AREA
+    ret                              ; (NZ: the page is 64 or more)
+
+TownShown:                           ; A = page (a town) -> NZ if it can be shown: opened on a map, visited
+    sub TOWN_AREA
+    ld b, a
+    ld a, (MapPlanetOk)
+    or a
+    ret z
+    ld a, b
+    call AreaAddr
+    ld de, 11
+    add hl, de
+    ld a, (hl)                       ; its place (TELEPORT's visited bit)
+    ld c, a
+    and 7
+    ld b, a
+    ld a, c
+    rrca
+    rrca
+    rrca
+    and $1F
+    ld e, a
+    ld d, 0
+    ld hl, Visited
+    add hl, de
+    ld a, (hl)
+    inc b
+    jr +
+-   rrca
++   djnz -
+    and 1
+    ret
+
+ShowTown:                            ; MapPage = a town: the picture in the middle (the party, if it is in it)
+    sub TOWN_AREA
+    call ViewSetup
+    call ViewHome
+    jp ViewDraw
+
+ZoomIn:                              ; button 2 on a page: a planet's ZOOM, a big town moves
+    xor a
+    ld (ViewLook), a
+    ld a, (MapPage)
+    cp TOWN_PAGE0
+    jr nc, @town
+    cp 3
+    jp nc, ZoomFloor
+    call ViewSetup
+    call ViewHome
+    ld a, 1
+    ld (ViewLook), a
+    jp ViewDraw
+@town:
+    call ViewBig
+    ret z
+    ld a, 1
+    ld (ViewLook), a
+    jp ViewHelp
+
+ViewDraw:                            ; the area ViewA from ViewOX / OY, with its name and the help line
+    ld a, 1
+    ld (MapDrawn), a
+    ld (MapSprMode), a
+    xor a
+    ld (MapHere), a
+    ld a, $D0
+    ld ($C900), a
+    ld a, (ViewA)                    ; the name in the top frame
+    add a, a
+    ld e, a
+    ld d, 0
+    ld hl, ViewName
+    add hl, de
+    ld a, (hl)
+    inc hl
+    ld h, (hl)
+    ld l, a
+    call RowTop
+    ld de, $7800
+    call PutRow
+    ld de, MT_BLACK << 8 | MAP_ATTR  ; rows 1-22 black while the tiles change
+    call RowFill
+    ld b, 22
+    ld de, $7840
+-   push bc
+    ld hl, MapRow
+    ld bc, 64
+    call VramRaw
+    ex de, hl
+    ld bc, 64
+    add hl, bc
+    ex de, hl
+    pop bc
+    djnz -
+    call ViewHelp
+    xor a
+    ld (VNoTiles), a
+    ld a, FAR_VIEW_BUILD             ; the tiles -> $000-, made from the ROM (a moment)
+    call Stub_Far
+    ld hl, OutPal                    ; their colors -> the background palette (the letters' 1 and 2 stay)
+    ld de, $C000
+    ld bc, 16
+    call VramRaw
+    ld a, (ViewWrap)                 ; a planet: its quarters seen -> MapSeen
+    or a
+    jr z, ViewRedraw
+    ld a, (ViewA)
+    rrca
+    rrca
+    rrca
+    ld l, a
+    ld h, PREC0 >> 8
+    ld de, MapSeen
+    ld bc, 32
+    call SramCopy1
+ViewRedraw:                          ; rows 1-22 and the party's mark
+    ld a, 1
+-   push af
+    call ViewRow
+    pop af
+    inc a
+    cp 23
+    jr c, -
+    jp ViewMark
+
+ViewHelp:                            ; the help line in the bottom frame (row 23)
+    call RowBottom
+    ld hl, TxtLookHelp
+    ld a, (ViewLook)
+    or a
+    jr nz, +
+    call ViewBig
+    ld hl, TxtZoomHelp
+    jr nz, +
+    ld hl, TxtMapHelp
++   call FrameText
+    ld de, $7800 + 23 * 64
+    jp PutRow
+
+ViewRow:                             ; screen row A (1-22): the area's row ViewOY + A from column ViewOX
+    ld (ViewS), a
+    ld de, MT_BLACK << 8 | MAP_ATTR
+    call RowFill
+    ld a, (ViewS)
+    ld hl, ViewOY
+    add a, (hl)
+    ld c, a                          ; C = the metatile row
+    ld a, (ViewWrap)
+    or a
+    jr nz, @round
+    ld a, (ViewH)
+    ld b, a
+    ld a, c
+    cp b                             ; (a negative row is 128 or more: outside too)
+    jp nc, @put
+    jr @row
+@round:
+    ld a, c
+    cp 96
+    jr c, +
+    sub 96
++   ld c, a
+    ld b, 0                          ; the row's quarters seen: MapSeen + (row / 6) x 2
+-   sub 6
+    jr c, +
+    inc b
+    jr -
++   ld a, b
+    add a, a
+    ld e, a
+    ld d, 0
+    ld hl, MapSeen
+    add hl, de
+    ld e, (hl)
+    inc hl
+    ld d, (hl)
+    ld (ViewMask), de
+@row:
+    ld a, (ViewSy)                   ; MrY = the row on the tile set's map
+    ld b, a
+    add a, a
+    add a, b
+    add a, a
+    add a, a                         ; (x 12)
+    add a, c
+    ld (MrY), a
+    ld a, (ViewWrap)
+    or a
+    jr nz, @copyround
+    ld a, (ViewOX)                   ; flat: the columns inside the area
+    ld c, 0                          ; C = the first screen column
+    bit 7, a
+    jr z, +
+    neg
+    ld c, a                          ; (the area starts right of column 0)
+    xor a
++   ld e, a                          ; E = the first metatile column
+    ld a, (ViewW)
+    sub e
+    ld b, a                          ; B = the columns the area has left
+    ld a, 32
+    sub c
+    cp b
+    jr nc, +
+    ld b, a                          ; (or the screen)
++   ld a, b
+    ld (MrN), a
+    ld a, (ViewSx)
+    add a, a
+    add a, a
+    add a, a
+    add a, a
+    add a, e
+    ld (MrX), a
+    ld a, c
+    add a, ViewBuf & $FF
+    ld l, a
+    ld h, ViewBuf >> 8
+    ld (MrDst), hl
+    push bc
+    call MtRow
+    pop bc
+    ld a, c                          ; MapRow + C x 2 <- tile, $08 (the sprite palette)
+    add a, a
+    ld e, a
+    ld d, 0
+    ld hl, MapRow
+    add hl, de
+    ld a, c
+    add a, ViewBuf & $FF
+    ld e, a
+    ld d, ViewBuf >> 8
+-   ld a, (de)
+    call MtTile
+    ld (hl), a
+    inc hl
+    ld (hl), $00
+    inc hl
+    inc de
+    djnz -
+    jr @put
+@copyround:                          ; a planet: 32 columns from ViewOX, round at 128
+    ld a, (ViewOX)
+    ld (MrX), a
+    ld a, 32
+    ld (MrN), a
+    ld hl, ViewBuf
+    ld (MrDst), hl
+    call MtRow
+    ld hl, MapRow
+    ld de, ViewBuf
+    ld a, (ViewOX)
+    ld c, a                          ; C = the metatile column
+    ld b, 32
+-   push bc
+    ld a, c
+    rrca
+    rrca
+    rrca
+    and $0F                          ; its quarter column: seen?
+    push hl
+    ld hl, ViewMask
+    bit 3, a
+    jr z, +
+    inc hl
++   and 7
+    ld b, a
+    ld a, (hl)
+    inc b
+    jr ++
+---	rrca
+++  djnz ---
+    pop hl
+    rrca
+    jr nc, +                         ; not seen: black (as RowFill left it)
+    ld a, (de)
+    call MtTile
+    ld (hl), a
+    inc hl
+    ld (hl), $00
+    dec hl
++   inc hl
+    inc hl
+    inc de
+    pop bc
+    inc c
+    res 7, c
+    djnz -
+@put:
+    ld a, (ViewS)                    ; -> the screen row
+    ld l, a
+    ld h, 0
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    ld de, $7800
+    add hl, de
+    ex de, hl
+    ld hl, MapRow
+    ld bc, 64
+    jp VramRaw
+
+MtTile:                              ; A = a metatile -> A = its tile (VS_MAP); keeps BC, DE, HL
+    push hl
+    push bc
+    ld l, a
+    ld h, VS_MAP >> 8
+    ld c, $08
+    call SramRd
+    ld a, b
+    pop bc
+    pop hl
+    ret
+
+; MtRow (also FAR_MT_ROW): MrN (1-128) metatiles of the map's row MrY (0-95) from column MrX (round at 128) ->
+; (MrDst), from the screens' runs in the ROM (VScrBank, VScrTab: ViewBuild), slot 1 with the interrupts off a
+; screen at a time
+MtRow:
+    ld a, (MrY)                      ; the screen row, and the row in it
+    ld c, 0
+-   cp 12
+    jr c, +
+    sub 12
+    inc c
+    jr -
++   ld b, a
+    ld a, c
+    ld (MrSy), a
+    ld a, b
+    add a, a
+    add a, a
+    add a, a
+    add a, a
+    ld b, a                          ; B = the screen's cells before the row
+@seg:
+    ld a, (MrN)
+    or a
+    ret z
+    push bc
+    ld a, (MrX)                      ; the cells before the first one wanted
+    and 15
+    add a, b
+    ld (MrSkip), a
+    ld a, (MrX)                      ; the cells taken from this screen: to its edge, or MrN
+    and 15
+    neg
+    add a, 16
+    ld c, a
+    ld a, (MrN)
+    cp c
+    jr c, +
+    ld a, c
++   ld (MrTake), a
+    ld a, (MrX)
+    rrca
+    rrca
+    rrca
+    rrca
+    and 7
+    ld b, a
+    ld a, (MrSy)
+    ld c, a
+    ld a, i
+    push af
+    di
+    ld a, (VScrBank)
+    ld ($FFFE), a
+    call ScrAddr                     ; HL = the screen's runs
+    ld de, (MrDst)
+    ld a, (MrSkip)
+    ld c, a                          ; C = the cells still to skip
+@run:
+    ld a, (hl)                       ; a run (the screen's end is never reached: 192 cells)
+    inc hl
+    bit 7, a
+    jr nz, @lit
+    ld b, a                          ; a repeat of B: skipped whole?
+    ld a, c
+    sub b
+    jr c, +
+    ld c, a
+    inc hl
+    jr @run
++   neg                              ; B - C of it are wanted
+    ld b, a
+    ld c, 0
+    ld a, (hl)
+    inc hl
+-   ld (de), a
+    inc de
+    push af
+    ld a, (MrTake)
+    dec a
+    ld (MrTake), a
+    jr z, @full
+    pop af
+    djnz -
+    jr @run
+@lit:
+    and $7F
+    ld b, a                          ; a literal run of B: skipped whole?
+    ld a, c
+    sub b
+    jr c, +
+    ld c, a
+    ld a, l
+    add a, b
+    ld l, a
+    jr nc, @run
+    inc h
+    jr @run
++   ld a, l                          ; C of it skipped
+    add a, c
+    ld l, a
+    jr nc, +
+    inc h
++   ld a, b
+    sub c
+    ld b, a
+    ld c, 0
+-   ld a, (hl)
+    inc hl
+    ld (de), a
+    inc de
+    ld a, (MrTake)
+    dec a
+    ld (MrTake), a
+    jr z, @done
+    djnz -
+    jr @run
+@full:
+    pop af
+@done:
+    ld a, 1
+    ld ($FFFE), a
+    pop af
+    jp po, +
+    ei
++   ld (MrDst), de
+    ld a, (MrX)                      ; on to the next screen (round at 128)
+    ld b, a
+    and 15
+    neg
+    add a, 16
+    ld c, a
+    ld a, (MrN)
+    cp c
+    jr nc, +
+    ld c, a
++   ld a, (MrN)
+    sub c
+    ld (MrN), a
+    ld a, b
+    add a, c
+    and $7F
+    ld (MrX), a
+    pop bc
+    jp @seg
+
+ScrAddr:                             ; B = screen column, C = row (slot 1 = the screens' bank) -> HL = its runs
+    ld a, c
+    add a, a
+    add a, a
+    add a, a
+    add a, c                         ; (9 a row)
+    add a, b
+    ld l, a
+    ld h, 0
+    add hl, hl
+    ld de, (VScrTab)
+    add hl, de
+    ld e, (hl)
+    inc hl
+    ld a, (hl)
+    sub $40                          ; (a slot 2 address -> slot 1)
+    ld h, a
+    ld l, e
+    ret
+
+ViewMark:                            ; the party's mark: a sprite on its metatile, on rows 1-22 only
+    xor a
+    ld (MapHere), a
+    ld a, $D0
+    ld ($C900), a
+    ld a, (ViewPX)
+    cp $FF
+    ret z
+    ld hl, ViewOX
+    sub (hl)                         ; the screen column
+    ld b, a
+    ld a, (ViewWrap)
+    or a
+    ld a, b
+    jr z, +
+    and $7F                          ; (round the planet)
++   cp 32
+    ret nc
+    add a, a
+    add a, a
+    add a, a
+    inc a                            ; x 8 + 1: the mark's middle on the metatile's
+    ld ($C980), a
+    ld a, (ViewPY)
+    ld hl, ViewOY
+    sub (hl)                         ; the screen row
+    ld b, a
+    ld a, (ViewWrap)
+    or a
+    ld a, b
+    jr z, +
+    bit 7, a
+    jr z, +
+    add a, 96                        ; (round the planet)
++   or a
+    ret z
+    cp 23
+    ret nc
+    add a, a
+    add a, a
+    add a, a                         ; x 8 (a sprite shows a line below its y)
+    ld (MapSprY), a
+    ld ($C900), a
+    ld a, MT_MARK
+    ld ($C981), a
+    ld a, $D0
+    ld ($C901), a
+    ld a, 1
+    ld (MapHere), a
+    ld (MapShown), a
+    xor a
+    ld (MapBlink), a
+    ret
+
+ViewScroll:                          ; ZOOM: an arrow held moves the picture a metatile (a floor: a row)
+    ld a, (Ctrl_1_held)
+    and $0F
+    ret z
+    ld c, a
+    ld a, (MapPage)
+    cp 3
+    jr c, +
+    cp TOWN_PAGE0
+    jp c, ZoomScroll
++   ld a, c
+    ld c, a
+    ld a, (ViewOX)
+    ld d, a
+    ld a, (ViewOY)
+    ld e, a
+    bit 0, c                         ; up
+    jr z, +
+    dec e
++   bit 1, c                         ; down
+    jr z, +
+    inc e
++   bit 2, c                         ; left
+    jr z, +
+    dec d
++   bit 3, c                         ; right
+    jr z, +
+    inc d
++   ld a, (ViewWrap)
+    or a
+    jr z, @flat
+    ld a, d                          ; a planet: round
+    and $7F
+    ld d, a
+    ld a, e
+    cp 96
+    jr c, @set
+    sub 96
+    bit 7, e
+    jr z, +
+    add a, 192                       ; (-1 -> 95)
++   ld e, a
+    jr @set
+@flat:                               ; a town: inside 0 to size - screen
+    ld a, (ViewW)
+    sub 32
+    jr nc, +
+    ld a, (ViewOX)                   ; (smaller than the screen: as it is)
+    ld d, a
+    jr ++
++   ld b, a
+    ld a, d
+    call Clamp
+    ld d, a
+++  ld a, (ViewH)
+    sub 24
+    jr nc, +
+    ld a, (ViewOY)
+    ld e, a
+    jr @set
++   ld b, a
+    ld a, e
+    call Clamp
+    ld e, a
+@set:
+    ld a, (ViewOX)
+    cp d
+    jr nz, +
+    ld a, (ViewOY)
+    cp e
+    ret z
++   ld a, d
+    ld (ViewOX), a
+    ld a, e
+    ld (ViewOY), a
+    jp ViewRedraw
+
+Clamp:                               ; A (signed, -1 to B + 1) -> 0 to B
+    bit 7, a
+    jr z, +
+    xor a
+    ret
++   cp b
+    ret c
+    ld a, b
+    ret
+
+; --- a floor's ZOOM: the cells at 16 x 16 (ZoomTiles at $000-, ZoomQuarters: 2 x 2 tiles a symbol), 16 columns
+; and ZOOM_ROWS rows from ViewOY on screen rows 1-22; up / down move it a row --------------------------------
+FloorZoomOk:                         ; NZ = the tiles under a ZOOM can be given back: on a map (the game's
+    ld a, (MapPlanetOk)              ; picture) or in a dungeon (its view)
+    or a
+    ret nz
+    ld a, (GameMode)
+    cp $0B
+    jr nz, +
+    or a
+    ret
++   xor a
+    ret
+
+ZoomFloor:                           ; button 2 on a floor's page
+    call FloorZoomOk
+    ret z
+    ld a, 1
+    ld (ViewLook), a
+    ld a, (MapPlanetOk)
+    or a
+    ld hl, MapDrawn
+    jr nz, +
+    ld hl, MapDunDrawn
++   ld (hl), 1
+    ld hl, ZoomTiles
+    ld de, $4000
+    ld bc, ZOOM_TILES * 32
+    call VramRaw
+    call NameCell                    ; the first row: 5 above the party's (else the name's cell's)
+    rrca
+    rrca
+    rrca
+    rrca
+    and $0F
+    sub 5
+    jr nc, +
+    xor a
++   cp 16 - ZOOM_ROWS
+    jr c, +
+    ld a, 16 - ZOOM_ROWS
++   ld (ViewOY), a
+    call RowBottom
+    ld hl, TxtLookHelp
+    call FrameText
+    ld de, $7800 + 23 * 64
+    call PutRow
+ZoomRows:                            ; screen rows 1-22: the floor's rows ViewOY on, two screen rows each
+    ld b, 0
+-   push bc
+    ld a, (ViewOY)
+    add a, b
+    rlca
+    rlca
+    rlca
+    rlca
+    and $F0
+    ld c, a                          ; C = the row's first cell
+    ld a, b
+    add a, a
+    inc a                            ; its first screen row
+    push af
+    push bc
+    ld e, 0
+    call ZoomLine
+    pop bc
+    pop af
+    inc a
+    ld e, 2
+    call ZoomLine
+    pop bc
+    inc b
+    ld a, b
+    cp ZOOM_ROWS
+    jr c, -
+    ret
+
+ZoomLine:                            ; screen row A: the top (E = 0) or bottom (E = 2) half of 16 cells from C
+    ld (ViewS), a
+    ld hl, MapRow
+    ld b, 16
+-   push bc
+    push de
+    push hl
+    ld a, c
+    call CellTile                    ; (keeps C)
+    ld d, a
+    ld a, (MapHere)
+    or a
+    jr z, +
+    ld a, (MapPos)
+    cp c
+    jr nz, +
+    call YouTile
+    ld d, a
++   ld a, d
+    pop hl
+    pop de
+    push de
+    call ZoomPair
+    pop de
+    pop bc
+    inc c
+    djnz -
+    ld a, (ViewS)
+RowToScreen:                         ; MapRow -> screen row A
+    ld l, a
+    ld h, 0
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    ld de, $7800
+    add hl, de
+    ex de, hl
+    ld hl, MapRow
+    ld bc, 64
+    jp VramRaw
+
+ZoomPair:                            ; symbol A, half E (0 / 2): its two tiles to (HL) (attribute $08: the
+    add a, a                         ; sprite palette = MapPalette), HL on by 4
+    add a, a
+    add a, e
+    push hl
+    ld e, a
+    ld d, 0
+    ld hl, ZoomQuarters
+    add hl, de
+    ld a, (hl)
+    inc hl
+    ld e, (hl)
+    pop hl
+    ld (hl), a
+    inc hl
+    ld (hl), $08
+    inc hl
+    ld (hl), e
+    inc hl
+    ld (hl), $08
+    inc hl
+    ret
+
+ZoomCell:                            ; the blink in a ZOOM: symbol C on the party's cell, when it is on screen
+    ld a, (MapPos)
+    rrca
+    rrca
+    rrca
+    rrca
+    and $0F
+    ld hl, ViewOY
+    sub (hl)
+    ret c
+    cp ZOOM_ROWS
+    ret nc
+    add a, a
+    inc a                            ; its screen row
+    ld l, a
+    ld h, 0
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    ld a, (MapPos)
+    and $0F
+    add a, a
+    add a, a                         ; its column x 2 tiles x 2 bytes
+    ld e, a
+    ld d, $78
+    add hl, de                       ; (the name table at $7800)
+    push hl
+    ld hl, ViewBuf
+    ld a, c
+    push af
+    ld e, 0
+    call ZoomPair
+    pop af
+    ld e, 2
+    call ZoomPair
+    pop de
+    ld hl, ViewBuf
+    ld bc, 4
+    call VramRaw                     ; (keeps DE)
+    ex de, hl
+    ld bc, 64
+    add hl, bc
+    ex de, hl
+    ld hl, ViewBuf + 4
+    ld bc, 4
+    jp VramRaw
+
+ZoomScroll:                          ; C = the arrows held: up / down a row
+    ld a, (ViewOY)
+    ld b, a
+    bit 0, c
+    jr z, +
+    or a
+    ret z
+    dec b
++   bit 1, c
+    jr z, +
+    ld a, b
+    cp 16 - ZOOM_ROWS
+    ret nc
+    inc b
++   ld a, (ViewOY)
+    cp b
+    ret z
+    ld a, b
+    ld (ViewOY), a
+    jp ZoomRows
+.ENDS
+
+; --- the pictures at half size, made by the console from your ROM (bank 35, PLANET_BANK) --------------------
+; The patch holds none of the game's pictures. ViewBuild (FAR_VIEW_BUILD; ViewSetup first) makes the area's:
+; first each ROM tile its metatiles use that is not made yet, 4 x 4 in palette indices (bit planes), into the
+; cartridge RAM (VS_OW / VS_TW, kept: VS_DONE, VS_KEY; every area of the set uses them), in the order the ROM
+; packs them; then one tile a metatile from its four (tiles $000-, the same tile once; VS_MAP), or for a planet's
+; picture each metatile's main color (VB_MAINS: PlanetTiles, one pixel a metatile, 128 x 96 = 16 x 12 tiles into
+; $000-$0BF; quarters not seen black). The colors are the tile set's (the background palette; the frames' and
+; letters' colors 1 and 2 are the same in every tile set); the sprite palette's first color is the background
+; color that equals it (VSpr). ps_map_inc.py view_build / planet_picture make the same, for the build's checks and
+; the tests.
 .BANK 35 SLOT 2
 .SECTION "planet_code" FREE
 PlanetDispatch:                      ; A = FAR_PLANET_FIRST and up (Call35)
-    cp FAR_MAP_LAYOUT
+    cp FAR_VIEW_RELOAD
+    jr nz, +
+    xor a                            ; the view at rest, as after an event (LABEL_6925); it returns into Stub_Far
+    jp $6AE5
++   cp FAR_VIEW_BUILD
+    jr nz, +
+    call ViewBuild
+    jp VbUnpark
++   cp FAR_MAP_LAYOUT
     jp nz, PlanetTiles
     ld a, (MapF)                     ; MapLayout: the floor's 128 bytes -> MapLay
     ld l, a
@@ -9403,17 +10612,1305 @@ PlanetDispatch:                      ; A = FAR_PLANET_FIRST and up (Call35)
     ldir
     ret
 
-PlanetTiles:                         ; MapPage = the planet
-    ld a, (MapPage)                  ; its colors -> the sprite palette
-    add a, a
-    add a, a
-    add a, a
-    add a, a
-    ld e, a
-    ld d, 0
-    ld hl, PlanetPal
+ViewBuild:                           ; (see above) MapTileBak is parked meanwhile: VbUnpark after
+    push ix
+    ld hl, MapTileBak
+    ld de, TILEBAK_PARK
+    ld bc, MAP_TILES * 32
+    call SramCopy1
+    call VbSetup
+    call VbUsed
+    call VbTiles
+    call VbMetas
+    pop ix
+    ret
+
+VbUnpark:
+    ld hl, TILEBAK_PARK
+    ld de, MapTileBak
+    ld bc, MAP_TILES * 32
+    jp SramCopy1
+
+VbSetup:                             ; the tile set's banks (LABEL_DF1 + 14 x ViewTs), its colors (OutPal) and VSpr
+    ld a, (ViewTs)
+    ld l, a
+    ld h, 0
+    add hl, hl
+    ld e, l
+    ld d, h
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    or a
+    sbc hl, de                       ; (x 14)
+    ld de, $0DF1
     add hl, de
-    ld de, $C010
+    ld e, (hl)                       ; +0: the screens' table, +2: their bank
+    inc hl
+    ld a, (hl)
+    sub $40                          ; (slot 1)
+    ld d, a
+    ld (VScrTab), de
+    inc hl
+    ld a, (hl)
+    ld (VScrBank), a
+    ld de, 7
+    add hl, de
+    ld a, (hl)                       ; +9: the metatiles' bank
+    ld (VMtBank), a
+    inc hl
+    ld a, (hl)                       ; +10: the palette (bank 0: 16 colors, then the sprite palette's first)
+    inc hl
+    ld h, (hl)
+    ld l, a
+    ld de, OutPal
+    ld b, 16
+-   ld a, (hl)
+    and $3F
+    ld (de), a
+    inc hl
+    inc de
+    djnz -
+    ld a, (hl)                       ; VSpr: the first of the 16 that is the sprite palette's color
+    and $3F
+    ld hl, OutPal
+    ld bc, 16
+    cpir
+    ld a, 15
+    sub c
+    ld (VSpr), a
+    ret
+
+VbUsed:                              ; VB_USED: the metatiles on the area's screens; VB_REF: the ROM tiles they
+    ld hl, VB_USED                   ; use (not the sprite palette's quarters)
+    ld b, 96
+    xor a
+-   ld (hl), a
+    inc hl
+    djnz -
+    ld a, (ViewH)                    ; ViewH / 12 rows of ViewW / 16 screens
+    ld c, 0
+-   inc c
+    sub 12
+    jr nz, -
+    ld a, c
+    ld (VCnt), a
+    ld a, (ViewSy)
+    ld c, a
+@sy:
+    ld a, (ViewW)
+    rrca
+    rrca
+    rrca
+    rrca
+    and $0F
+    ld (VM), a
+    ld a, (ViewSx)
+    ld b, a
+@sx:
+    push bc
+    call ScrMark
+    pop bc
+    inc b
+    ld hl, VM
+    dec (hl)
+    jr nz, @sx
+    inc c
+    ld hl, VCnt
+    dec (hl)
+    jr nz, @sy
+@mt:                                 ; (VM = 0 now)
+    ld a, (VM)
+    call MtIsUsed
+    jr z, @next
+    ld a, (VM)
+    ld de, VB_DESC
+    call MtDescA
+    ld hl, VB_DESC
+    ld b, 4
+-   ld e, (hl)
+    inc hl
+    ld a, (hl)
+    inc hl
+    bit 3, a
+    jr nz, +                         ; (the sprite palette: no ROM tile)
+    and 1
+    ld d, a                          ; DE = the ROM tile
+    push hl
+    ex de, hl
+    ld de, VB_REF
+    call VBitAddr
+    or (hl)
+    ld (hl), a
+    pop hl
++   djnz -
+@next:
+    ld hl, VM
+    inc (hl)
+    jr nz, @mt
+    ret
+
+ScrMark:                             ; screen (B, C): its metatiles' bits in VB_USED
+    ld a, i
+    push af
+    di
+    ld a, (VScrBank)
+    ld ($FFFE), a
+    call ScrAddr35
+@run:
+    ld a, (hl)
+    inc hl
+    or a
+    jr z, @end
+    bit 7, a
+    jr nz, @lit
+    ld a, (hl)                       ; a repeat: its metatile
+    inc hl
+    call MarkUsed
+    jr @run
+@lit:
+    and $7F
+    jr z, @run
+    ld b, a
+-   ld a, (hl)
+    inc hl
+    call MarkUsed
+    djnz -
+    jr @run
+@end:
+    ld a, 1
+    ld ($FFFE), a
+    pop af
+    ret po
+    ei
+    ret
+
+ScrAddr35:                           ; B = screen column, C = row (slot 1 = the screens' bank) -> HL = its runs
+    ld a, c
+    add a, a
+    add a, a
+    add a, a
+    add a, c                         ; (9 a row)
+    add a, b
+    ld l, a
+    ld h, 0
+    add hl, hl
+    ld de, (VScrTab)
+    add hl, de
+    ld e, (hl)
+    inc hl
+    ld a, (hl)
+    sub $40                          ; (a slot 2 address -> slot 1)
+    ld h, a
+    ld l, e
+    ret
+
+MarkUsed:                            ; A = a metatile: its bit in VB_USED; keeps BC, HL
+    push hl
+    ld l, a
+    ld h, 0
+    ld de, VB_USED
+    call VBitAddr
+    or (hl)
+    ld (hl), a
+    pop hl
+    ret
+
+MtIsUsed:                            ; A = a metatile -> NZ if it is on the area's screens
+    ld l, a
+    ld h, 0
+    ld de, VB_USED
+    call VBitAddr
+    and (hl)
+    ret
+
+VBitAddr:                            ; HL = n, DE = the bits -> HL = its byte, A = its mask; keeps BC
+    ld a, l
+    and 7
+    push af
+    srl h
+    rr l
+    srl h
+    rr l
+    srl h
+    rr l
+    add hl, de
+    pop af
+    push hl
+    ld hl, VBitTab
+    add a, l
+    ld l, a
+    jr nc, +
+    inc h
++   ld a, (hl)
+    pop hl
+    ret
+VBitTab: .DB 1, 2, 4, 8, 16, 32, 64, 128
+
+MtDescA:                             ; A = a metatile: its four quarters (tile, flags) -> DE (its bank at $4000 + 8 A)
+    ld l, a
+    ld h, 0
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    push de
+    ld de, $4000
+    add hl, de
+    pop de
+    ld bc, 8
+    ld a, (VMtBank)
+RomCopy:                             ; BC bytes from HL (slot 1, bank A) to DE, the interrupts off meanwhile
+    push bc
+    ld b, a
+    ld a, i                          ; (P/V = the interrupts were on)
+    ld a, b
+    pop bc
+    push af
+    di
+    ld ($FFFE), a
+    ldir
+    ld a, 1
+    ld ($FFFE), a
+    pop af
+    ret po
+    ei
+    ret
+
+; the first part: the ROM tiles VB_REF has that VS_DONE has not, unpacked in order up to the last of them
+; (LABEL_3FA's format: four streams, one a bit plane, of runs: a repeat (1-127, then the byte) or $80 + a
+; literal count (then the bytes); 0 ends a stream); the others are skipped
+VbTiles:
+    call VbCache
+    ld hl, VS_DONE                   ; the set's tiles made -> VB_DONE
+    ld a, (ViewTs)
+    cp 4
+    jr c, +
+    ld hl, VS_DONE + 52
++   ld de, VB_DONE
+    ld bc, 52
+    call SramCopy
+    ld hl, VB_REF                    ; VB_REF: those not made yet
+    ld de, VB_DONE
+    ld b, 52
+-   ld a, (de)
+    cpl
+    and (hl)
+    ld (hl), a
+    inc hl
+    inc de
+    djnz -
+    ld hl, VB_REF + 51               ; the last of them -> VTmax (none: done)
+    ld b, 52
+-   ld a, (hl)
+    or a
+    jr nz, +
+    dec hl
+    djnz -
+    ret
++   ld c, 7
+-   rlca
+    jr c, +
+    dec c
+    jr -
++   ld a, b
+    dec a
+    ld l, a
+    ld h, 0
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    ld a, l
+    or c
+    ld l, a
+    ld (VTmax), hl
+    ld a, (ViewTs)                   ; the streams: the four planes one after the other
+    cp 4
+    ld hl, VIEW_OW_TILES - $4000     ; (slot 1)
+    ld a, VIEW_OW_BANK
+    jr c, +
+    ld hl, VIEW_TOWN_TILES - $4000
+    ld a, VIEW_TOWN_BANK
++   ld (VM), a
+    call VbSlot1
+    ld ix, VB_STR
+    ld b, 4
+-   ld (ix+0), l
+    ld (ix+1), h
+    ld (ix+2), 0
+    call StreamEnd
+    ld de, 5
+    add ix, de
+    djnz -
+    call VbSlot1End
+    ld hl, 0
+    ld (VT), hl
+@tile:
+    ld hl, (VT)                      ; not needed: skip it and those after it that are not
+    ld de, VB_REF
+    call VBitAddr
+    and (hl)
+    jr nz, @make
+    ld bc, 0
+-   inc bc
+    push bc
+    ld hl, (VT)
+    add hl, bc
+    ld de, VB_REF
+    call VBitAddr
+    pop bc
+    and (hl)
+    jr z, -
+    ld hl, (VT)
+    add hl, bc
+    ld (VT), hl
+    ld h, b
+    ld l, c
+    add hl, hl
+    add hl, hl
+    add hl, hl                       ; (8 bytes a tile in each stream)
+    push hl
+    call VbSlot1
+    pop hl
+    call SkipAll
+    call VbSlot1End
+@make:
+    call VbSlot1
+    call DecodeTile
+    call VbSlot1End
+    call Shrink
+    ld hl, (VT)
+    ld de, (VTmax)
+    or a
+    sbc hl, de
+    jr z, +
+    add hl, de
+    inc hl
+    ld (VT), hl
+    jr @tile
++   ld hl, VB_DONE                   ; they are made now
+    ld de, VB_REF
+    ld b, 52
+-   ld a, (de)
+    or (hl)
+    ld (hl), a
+    inc hl
+    inc de
+    djnz -
+    ld de, VS_DONE
+    ld a, (ViewTs)
+    cp 4
+    jr c, +
+    ld de, VS_DONE + 52
++   ld hl, VB_DONE
+    ld bc, 52
+    jp SramCopy
+
+VbSlot1:                             ; slot 1 = the ROM tiles' bank (VM), the interrupts off (VIntOn: they were
+    ld a, i                          ; on); keeps HL, DE, BC
+    ld a, 0
+    jp po, +
+    inc a
++   ld (VIntOn), a
+    di
+    ld a, (VM)
+    ld ($FFFE), a
+    ret
+
+VbSlot1End:                          ; slot 1 = bank 1 again, the interrupts as they were; keeps HL, DE, BC
+    ld a, 1
+    ld ($FFFE), a
+    ld a, (VIntOn)
+    or a
+    ret z
+    ei
+    ret
+
+VbCache:                             ; VS_KEY: else no ROM tile is made (VS_DONE cleared) and the key is set
+    ld hl, VS_KEY
+    ld de, VB_REC
+    ld bc, 3
+    call SramCopy
+    ld hl, VB_REC
+    ld a, (hl)
+    cp $56                           ; "V"
+    jr nz, @new
+    inc hl
+    ld a, (hl)
+    cp $57                           ; "W"
+    jr nz, @new
+    inc hl
+    ld a, (hl)
+    cp VS_VERSION
+    ret z
+@new:
+    ld hl, VB_DONE
+    ld b, 104
+    xor a
+-   ld (hl), a
+    inc hl
+    djnz -
+    ld hl, VB_DONE
+    ld de, VS_DONE
+    ld bc, 104
+    call SramCopy
+    ld hl, VB_REC
+    ld (hl), $56
+    inc hl
+    ld (hl), $57
+    inc hl
+    ld (hl), VS_VERSION
+    ld hl, VB_REC
+    ld de, VS_KEY
+    ld bc, 3
+    jp SramCopy
+
+StreamEnd:                           ; HL = a stream -> HL = after its end
+    ld a, (hl)
+    inc hl
+    or a
+    ret z
+    bit 7, a
+    jr nz, +
+    inc hl                           ; a repeat: its byte
+    jr StreamEnd
++   and $7F
+    add a, l
+    ld l, a
+    jr nc, StreamEnd
+    inc h
+    jr StreamEnd
+
+SkipAll:                             ; HL = bytes to skip in each of the four streams (slot 1 = their bank)
+    ld ix, VB_STR
+    ld b, 4
+-   push bc
+    push hl
+    call SkipStream
+    pop hl
+    ld de, 5
+    add ix, de
+    pop bc
+    djnz -
+    ret
+
+SkipStream:                          ; HL = bytes to skip in the stream at IX
+    ld e, (ix+0)
+    ld d, (ix+1)
+@loop:
+    ld a, h
+    or l
+    jr z, @end
+    ld a, (ix+2)
+    or a
+    jr nz, @have
+    ld a, (de)                       ; a new run
+    or a
+    jr z, @stop
+    inc de
+    bit 7, a
+    jr z, @rep
+    and $7F
+    jr z, @loop
+    ld (ix+2), a
+    ld (ix+4), 1
+    jr @have
+@rep:
+    ld (ix+2), a
+    ld a, (de)
+    inc de
+    ld (ix+3), a
+    ld (ix+4), 0
+    jr @have
+@stop:                               ; the end: zeros from here (the 0 stays)
+    ld (ix+3), a
+    ld (ix+4), a
+    dec a
+    ld (ix+2), a
+@have:
+    ld c, (ix+2)                     ; C = what the run has left
+    ld a, h
+    or a
+    jr nz, @all
+    ld a, l
+    cp c
+    jr nc, @all
+    ld a, c                          ; less than the run: HL of it
+    sub l
+    ld (ix+2), a
+    ld c, l
+    ld hl, 0
+    jr @adv
+@all:
+    ld (ix+2), 0
+    ld a, l
+    sub c
+    ld l, a
+    jr nc, @adv
+    dec h
+@adv:
+    ld a, (ix+4)                     ; a literal: past C bytes
+    or a
+    jr z, @loop
+    ld a, e
+    add a, c
+    ld e, a
+    jr nc, @loop
+    inc d
+    jr @loop
+@end:
+    ld (ix+0), e
+    ld (ix+1), d
+    ret
+
+DecodeTile:                          ; the streams' next 8 bytes each -> VB_TILE (rows of 4 planes); slot 1 = their bank
+    ld ix, VB_STR
+    ld de, VB_TILE
+    ld c, 4
+@plane:
+    push de
+    ld l, (ix+0)
+    ld h, (ix+1)
+    ld b, 8
+@row:
+    ld a, (ix+2)
+    or a
+    jr nz, @have
+@runs:
+    ld a, (hl)                       ; a new run
+    or a
+    jr z, @end                       ; the end: zeros from here (the 0 stays)
+    inc hl
+    bit 7, a
+    jr z, @rep
+    and $7F
+    jr z, @runs                      ; (an empty literal)
+    ld (ix+2), a
+    ld (ix+4), 1
+    jr @have
+@rep:
+    ld (ix+2), a
+    ld a, (hl)
+    inc hl
+    ld (ix+3), a
+    ld (ix+4), 0
+    jr @have
+@end:
+    ld (ix+3), a
+    ld (ix+4), a
+    dec a
+    ld (ix+2), a
+@have:
+    dec (ix+2)
+    ld a, (ix+4)
+    or a
+    ld a, (ix+3)
+    jr z, +
+    ld a, (hl)
+    inc hl
++   ld (de), a
+    inc de
+    inc de
+    inc de
+    inc de
+    djnz @row
+    ld (ix+0), l
+    ld (ix+1), h
+    pop de
+    inc de
+    push de
+    ld de, 5
+    add ix, de
+    pop de
+    dec c
+    jr nz, @plane
+    ret
+
+Shrink:                              ; VB_TILE -> its record (VB_REC) -> VS_OW / VS_TW (+ VS_OWST) at VT
+    call TileToPix
+    call PixHist
+    call TopTwo
+    ld a, c
+    ld (VMain), a
+    ld a, e
+    add a, a
+    add a, a
+    add a, a
+    add a, a
+    or c
+    ld hl, VB_REC + 8
+    ld (hl), a
+    inc hl
+    ld (hl), b
+    inc hl
+    ld (hl), d
+    call Blocks
+    call PackPlanes
+    ld hl, (VT)
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    ld a, (ViewTs)
+    cp 4
+    ld de, VS_OW
+    jr c, +
+    ld de, VS_TW
++   add hl, de
+    ex de, hl
+    ld hl, VB_REC
+    ld bc, 8
+    call SramCopy
+    ld a, (ViewTs)
+    cp 4
+    ret nc
+    ld hl, (VT)                      ; a planet's tile: its two indices too
+    ld d, h
+    ld e, l
+    add hl, hl
+    add hl, de
+    ld de, VS_OWST
+    add hl, de
+    ex de, hl
+    ld hl, VB_REC + 8
+    ld bc, 3
+    jp SramCopy
+
+TileToPix:                           ; VB_TILE -> VB_PIX: 64 palette indices
+    ld hl, VB_TILE
+    ld de, VB_PIX
+    ld a, 8
+@row:
+    push af
+    ld b, (hl)                       ; the planes 0-3: B, C, D, E
+    inc hl
+    ld c, (hl)
+    inc hl
+    push de
+    ld d, (hl)
+    inc hl
+    ld e, (hl)
+    inc hl
+    ex (sp), hl                      ; HL = VB_PIX's, the tile's on the stack
+.REPT 8
+    xor a
+    rl e
+    rla
+    rl d
+    rla
+    rl c
+    rla
+    rl b
+    rla
+    ld (hl), a
+    inc hl
+.ENDR
+    ex (sp), hl
+    pop de
+    pop af
+    dec a
+    jp nz, @row
+    ret
+
+PixHist:                             ; VB_HIST: VB_PIX's values counted
+    ld hl, VB_HIST
+    ld b, 16
+    xor a
+-   ld (hl), a
+    inc hl
+    djnz -
+    ld hl, VB_PIX
+    ld b, 64
+    ld d, VB_HIST >> 8
+-   ld a, (hl)
+    inc hl
+    add a, VB_HIST & $FF
+    ld e, a
+    ld a, (de)
+    inc a
+    ld (de), a
+    djnz -
+    ret
+
+TopTwo:                              ; VB_HIST -> C = the most common value (the first of equals), B = its count,
+    ld hl, VB_HIST                   ; E = the next one, D = its count (0, 0: none)
+    ld bc, 0
+    ld d, 0
+-   ld a, (hl)
+    cp b
+    jr c, +
+    jr z, +
+    ld b, a
+    ld c, d
++   inc hl
+    inc d
+    bit 4, d
+    jr z, -
+    push bc
+    ld hl, VB_HIST
+    ld de, 0
+    ld b, 0
+-   ld a, b
+    cp c
+    jr z, +
+    ld a, (hl)
+    cp d
+    jr c, +
+    jr z, +
+    ld d, a
+    ld e, b
++   inc hl
+    inc b
+    bit 4, b
+    jr z, -
+    pop bc
+    ret
+
+Blocks:                              ; VB_PIX's 16 blocks of 2 x 2 -> VB_TILE (16 indices)
+    ld hl, VB_PIX
+    ld de, VB_TILE
+    ld c, 4
+@brow:
+    ld b, 4
+@bbyte:
+    push bc
+    push de
+    call Block
+    pop de
+    ld (de), a
+    inc de
+    pop bc
+    djnz @bbyte
+    ld a, l                          ; the next block row: past the second pixel row
+    add a, 8
+    ld l, a
+    jr nc, +
+    inc h
++   dec c
+    jr nz, @brow
+    ret
+
+PackPlanes:                          ; VB_TILE (4 x 4 indices) -> VB_REC + 0-7: a row, 2 bytes: plane 0 + 16 x plane 1,
+    ld hl, VB_TILE                   ; plane 2 + 16 x plane 3 (bit 3 = the left pixel)
+    ld ix, VB_REC
+    ld a, 4
+@row:
+    push af
+    ld bc, 0
+    ld de, 0
+.REPT 4
+    ld a, (hl)
+    inc hl
+    rra
+    rl b
+    rra
+    rl c
+    rra
+    rl d
+    rra
+    rl e
+.ENDR
+    ld a, c
+    add a, a
+    add a, a
+    add a, a
+    add a, a
+    or b
+    ld (ix+0), a
+    ld a, e
+    add a, a
+    add a, a
+    add a, a
+    add a, a
+    or d
+    ld (ix+1), a
+    inc ix
+    inc ix
+    pop af
+    dec a
+    jr nz, @row
+    ret
+
+Block:                               ; the 2 x 2 at HL (VB_PIX) -> A = the most common index (equals: one that is
+    push de                          ; not the tile's main one, then the first); HL + 2
+    push bc
+    ld b, (hl)                       ; B, C, D, E = the four (top left, top right, bottom left, bottom right)
+    inc hl
+    ld c, (hl)
+    push hl
+    ld de, 7
+    add hl, de
+    ld d, (hl)
+    inc hl
+    ld e, (hl)
+    pop hl
+    inc hl
+    ld a, b                          ; all four the same (most blocks)
+    cp c
+    jr nz, @mixed
+    cp d
+    jr nz, @mixed
+    cp e
+    jr z, @end
+@mixed:
+    push hl
+    ld a, b
+    call BlkKey
+    ld l, a
+    ld (VBlk), hl                    ; VBlk = the best so far, VBlk + 1 = its key
+    ld a, c
+    cp b
+    call nz, BlkTry
+    ld a, d                          ; (one tried already has the same key: not better)
+    cp b
+    jr z, +
+    cp c
+    call nz, BlkTry
++   ld a, e
+    cp b
+    jr z, +
+    cp c
+    jr z, +
+    cp d
+    call nz, BlkTry
++   ld a, (VBlk)
+    pop hl
+@end:
+    pop bc
+    pop de
+    ret
+
+BlkKey:                              ; A = one of B, C, D, E -> H = its key: count x 2, + 1 when it is not the main
+    ld h, 0                          ; index; keeps A, BC, DE
+    cp b
+    jr nz, +
+    inc h
++   cp c
+    jr nz, +
+    inc h
++   cp d
+    jr nz, +
+    inc h
++   cp e
+    jr nz, +
+    inc h
++   sla h
+    ld l, a
+    ld a, (VMain)
+    cp l
+    ld a, l
+    ret z
+    inc h
+    ret
+
+BlkTry:                              ; A = one of the four: a better key than VBlk + 1 makes it the best
+    call BlkKey
+    ld l, a
+    ld a, (VBlk + 1)
+    cp h
+    ret nc
+    ld (VBlk), hl
+    ret
+
+; the second part: each metatile on the area's screens, from its ROM tiles' 4 x 4
+VbMetas:
+    ld hl, VB_TAB                    ; none yet
+    ld b, 0
+    xor a
+-   ld (hl), a
+    inc hl
+    djnz -
+    ld (VSlots), a
+    ld (VM), a
+@mt:
+    ld a, (VM)
+    call MtIsUsed
+    jr z, @next
+    ld a, (VM)
+    ld de, VB_DESC
+    call MtDescA
+    ld hl, VB_DESC
+    ld de, VB_QUAD
+    call MtQuads
+    ld a, (VNoTiles)
+    or a
+    jr z, +
+    call MtMain
+    jr @next
++   call MtTileMake
+@next:
+    ld hl, VM
+    inc (hl)
+    jr nz, @mt
+    ret
+
+MtQuads:                             ; HL = 4 x (tile, flags) -> DE: their ROM tiles' 4 x 4 (11 bytes each; their
+    ld b, 4                          ; two indices too with VNoTiles; the sprite palette's: nothing)
+-   push bc
+    ld c, (hl)
+    inc hl
+    ld a, (hl)
+    inc hl
+    push hl
+    push de
+    bit 3, a
+    jr nz, @on
+    and 1
+    ld b, a                          ; BC = the ROM tile
+    push bc
+    ld h, b
+    ld l, c
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    ld a, (ViewTs)
+    cp 4
+    ld bc, VS_OW
+    jr c, +
+    ld bc, VS_TW
++   add hl, bc
+    ld bc, 8
+    call SramCopy                    ; (DE: on to + 8)
+    pop bc
+    ld a, (VNoTiles)
+    or a
+    jr z, @on
+    ld h, b
+    ld l, c
+    add hl, hl
+    add hl, bc
+    ld bc, VS_OWST
+    add hl, bc
+    ld bc, 3
+    call SramCopy
+@on:
+    pop de
+    ld hl, 11
+    add hl, de
+    ex de, hl
+    pop hl
+    pop bc
+    djnz -
+    ret
+
+MtMain:                              ; a planet's picture: VB_MAINS[VM] <- the most common color of its quarters'
+    ld hl, VB_HIST                   ; two most common (counted; the sprite palette's: its first, 64)
+    ld b, 16
+    xor a
+-   ld (hl), a
+    inc hl
+    djnz -
+    ld hl, VB_DESC + 1
+    ld de, VB_QUAD + 8
+    ld b, 4
+@q:
+    push bc
+    push hl
+    bit 3, (hl)
+    jr z, @tile
+    ld a, (VSpr)
+    ld c, 64
+    call HistAdd
+    jr @on
+@tile:
+    push de
+    ld a, (de)
+    and $0F
+    inc de
+    ex de, hl
+    ld c, (hl)
+    call HistAdd
+    pop de
+    push de
+    ld a, (de)
+    rrca
+    rrca
+    rrca
+    rrca
+    and $0F
+    inc de
+    inc de
+    ex de, hl
+    ld c, (hl)
+    call HistAdd
+    pop de
+@on:
+    ld hl, 11
+    add hl, de
+    ex de, hl
+    pop hl
+    inc hl
+    inc hl
+    pop bc
+    djnz @q
+    call TopTwo
+    ld a, (VM)
+    ld l, a
+    ld h, VB_MAINS >> 8
+    ld (hl), c
+    ret
+
+HistAdd:                             ; A = a color, C = a count: VB_HIST (at most 255); keeps BC, DE
+    add a, VB_HIST & $FF
+    ld l, a
+    ld h, VB_HIST >> 8
+    ld a, (hl)
+    add a, c
+    jr nc, +
+    ld a, 255                        ; (only all four quarters one color reach 256)
++   ld (hl), a
+    ret
+
+MtTileMake:                          ; the metatile's tile from its four quarters -> $000- (one the same: that one);
+    ld hl, VB_DESC + 1               ; VS_MAP
+    ld de, VB_QUAD
+    ld ix, VB_QN
+    ld c, 4
+-   ld a, (hl)
+    inc hl
+    inc hl
+    push hl
+    push bc
+    push de
+    call Straight
+    pop de
+    ld hl, 11
+    add hl, de
+    ex de, hl
+    pop bc
+    pop hl
+    dec c
+    jr nz, -
+    ld ix, VB_QN                     ; the rows: the left quarter's 4 pixels high, the right one's low
+    ld de, VB_OUT
+    ld b, 2
+@half:
+    push bc
+    ld b, 4
+@line:
+    ld a, (ix+0)                     ; plane 0: the low nibbles, plane 1: the high ones
+    add a, a
+    add a, a
+    add a, a
+    add a, a
+    ld c, a
+    ld a, (ix+8)
+    and $0F
+    or c
+    ld (de), a
+    inc de
+    ld a, (ix+0)
+    and $F0
+    ld c, a
+    ld a, (ix+8)
+    rrca
+    rrca
+    rrca
+    rrca
+    and $0F
+    or c
+    ld (de), a
+    inc de
+    ld a, (ix+1)                     ; planes 2 and 3
+    add a, a
+    add a, a
+    add a, a
+    add a, a
+    ld c, a
+    ld a, (ix+9)
+    and $0F
+    or c
+    ld (de), a
+    inc de
+    ld a, (ix+1)
+    and $F0
+    ld c, a
+    ld a, (ix+9)
+    rrca
+    rrca
+    rrca
+    rrca
+    and $0F
+    or c
+    ld (de), a
+    inc de
+    inc ix
+    inc ix
+    djnz @line
+    ld bc, 8                         ; the bottom two quarters
+    add ix, bc
+    pop bc
+    djnz @half
+    ld hl, VB_OUT                    ; its sum: where to look in VB_TAB
+    ld b, 32
+    xor a
+-   add a, (hl)
+    inc hl
+    djnz -
+    ld (VBlk), a
+@probe:
+    ld a, (VBlk)
+    ld l, a
+    ld h, VB_TAB >> 8
+    ld a, (hl)
+    or a
+    jr z, @new
+    dec a
+    ld (VBlk + 1), a
+    call TileSame
+    ld a, (VBlk + 1)
+    jr z, @found
+    ld hl, VBlk
+    inc (hl)
+    jr @probe
+@new:
+    ld a, (VSlots)
+    inc a
+    ld (hl), a
+    dec a
+    call TileAddr
+    ld a, d
+    or $40                           ; (a VRAM write)
+    ld d, a
+    ld hl, VB_OUT
+    ld b, 32
+    ld a, i
+    push af
+    di
+    rst $08
+-   ld a, (hl)
+    out ($BE), a
+    inc hl
+    djnz -
+    pop af
+    jp po, +
+    ei
++   ld a, (VSlots)
+    ld hl, VSlots
+    inc (hl)
+@found:
+    ld (VBlk + 1), a
+    ld a, (VM)
+    ld e, a
+    ld d, VS_MAP >> 8
+    ld hl, VBlk + 1
+    ld bc, 1
+    jp SramCopy
+
+Straight:                            ; A = flags (bit 1 mirrored, bit 2 upside down, bit 3 the sprite palette), DE =
+    bit 3, a                         ; the ROM tile's 4 x 4 -> IX: 8 bytes as they are shown (IX + 8)
+    jr z, @tile
+    ld a, (VSpr)                     ; the sprite palette's: VSpr everywhere
+    ld c, 0
+    rrca
+    jr nc, +
+    ld c, $0F
++   rrca
+    jr nc, +
+    set 4, c
+    set 5, c
+    set 6, c
+    set 7, c
++   ld b, 0
+    rrca
+    jr nc, +
+    ld b, $0F
++   rrca
+    jr nc, +
+    set 4, b
+    set 5, b
+    set 6, b
+    set 7, b
++   ld e, 4
+-   ld (ix+0), c
+    ld (ix+1), b
+    inc ix
+    inc ix
+    dec e
+    jr nz, -
+    ret
+@tile:
+    ld c, a                          ; C = the flags
+    ld b, 4                          ; B = the rows
+    bit 2, c
+    jr z, +
+    ld hl, 6                         ; upside down: from the last row
+    add hl, de
+    ex de, hl
++
+@row:
+    ld a, (de)
+    bit 1, c
+    call nz, Mirror
+    ld (ix+0), a
+    inc de
+    ld a, (de)
+    bit 1, c
+    call nz, Mirror
+    ld (ix+1), a
+    inc ix
+    inc ix
+    inc de
+    bit 2, c
+    jr z, +
+    dec de                           ; (upside down: the row before)
+    dec de
+    dec de
+    dec de
++   djnz @row
+    ret
+
+Mirror:                              ; A -> A with each nibble's 4 bits the other way round; keeps BC, DE
+    add a, MirrorTab & $FF
+    ld l, a
+    ld a, MirrorTab >> 8
+    adc a, 0
+    ld h, a
+    ld a, (hl)
+    ret
+
+TileAddr:                            ; A = a tile -> DE = A x 32; keeps HL, BC
+    push hl
+    ld l, a
+    ld h, 0
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    ex de, hl
+    pop hl
+    ret
+
+TileSame:                            ; A = a tile -> Z if VRAM has VB_OUT there
+    call TileAddr
+    ld hl, VB_OUT
+    ld b, 32
+    ld a, i
+    push af
+    di
+    rst $08                          ; (a read: VRAM address as it is)
+-   in a, ($BE)
+    cp (hl)
+    jr nz, +
+    inc hl
+    djnz -
++   pop bc                           ; (C = the flags of ld a, i: P/V)
+    push af                          ; (Z of the compare)
+    push bc
+    pop af
+    jp po, +
+    ei
++   pop af
+    ret
+
+; MapPage = a planet (ViewSetup done): its picture -> tiles $000-$0BF, a tile row at a time; colors -> the
+; sprite palette
+PlanetTiles:
+    push iy
+    ld a, 1
+    ld (VNoTiles), a
+    call ViewBuild                   ; the metatiles' main colors (VB_MAINS); MapTileBak parked
+    ld hl, OutPal
+    ld de, $C000
     ld b, 16
     di
     rst $08
@@ -9431,25 +11928,30 @@ PlanetTiles:                         ; MapPage = the planet
     ld de, MapSeen
     ld bc, 32
     call SramCopy1
-    ld a, (MapPage)
-    add a, a
-    ld e, a
-    ld d, 0
-    ld hl, PlanetRle
-    add hl, de
-    ld a, (hl)
+    ld hl, VB_PAIRK                  ; no smoothed pair yet (VB_PAIRK, VB_PAIRV)
+    ld b, 160
+    xor a
+-   ld (hl), a
     inc hl
-    ld h, (hl)
-    ld l, a                          ; HL = the runs
-    push iy
+    djnz -
     ld iy, PlPlanes
     xor a
     ld (PlY), a
     ld (PlQ), a
     ld a, 6
     ld (PlQn), a
-    ld b, 0                          ; B = what is left of the run, C = its color
 @row:
+    ld a, (PlY)                      ; the row's metatiles -> its colors (MapLay)
+    ld (MrY), a
+    xor a
+    ld (MrX), a
+    ld a, 128
+    ld (MrN), a
+    ld hl, VB_IDS
+    ld (MrDst), hl
+    ld a, FAR_MT_ROW
+    call Stub_Far
+    call PlRow
     ld a, (PlY)                      ; the row's VRAM address: (y / 8) x 512 + (y & 7) x 4
     and $07
     add a, a
@@ -9464,23 +11966,11 @@ PlanetTiles:                         ; MapPage = the planet
     ld (PlAddr), de
     xor a
     ld (PlTx), a
+    ld hl, MapLay
 @tile:
     ld d, 8                          ; 8 pixels: each color's bits into the four planes
--   ld a, b
-    or a
-    jr nz, +
-    ld a, (hl)
+-   ld a, (hl)
     inc hl
-    ld c, a
-    rrca
-    rrca
-    rrca
-    rrca
-    and $0F
-    inc a
-    ld b, a
-+   dec b
-    ld a, c
     rrca
     rl (iy+0)
     rrca
@@ -9513,11 +12003,12 @@ PlanetTiles:                         ; MapPage = the planet
     dec a
     jr nz, -
     jr c, +
-    xor a                            ; not seen: black
-    ld (iy+0), a
+    xor a                            ; not seen: black (color 1 of every tile set)
     ld (iy+1), a
     ld (iy+2), a
     ld (iy+3), a
+    dec a
+    ld (iy+0), a
 +   ld de, (PlAddr)                  ; the tile's row: + x x 32
     ld a, (PlTx)
     rrca
@@ -9564,5 +12055,335 @@ PlanetTiles:                         ; MapPage = the planet
     cp 96
     jp c, @row
     pop iy
+    jp VbUnpark
+
+PlRow:                               ; VB_IDS (the row's metatiles) -> MapLay: the row's 128 colors (the main
+    ld hl, VB_IDS                    ; ones; where the columns alternate, smoothed)
+    ld b, 128
+-   ld e, (hl)                       ; (VB_IDS: the main colors now)
+    ld d, VB_MAINS >> 8
+    ld a, (de)
+    ld (hl), a
+    inc hl
+    djnz -
+    ld c, 0                          ; C = x
+@x:
+    ld a, c
+    dec a
+    call PlMain
+    ld d, a                          ; D = M(x - 1)
+    ld a, c
+    inc a
+    call PlMain
+    cp d
+    jr nz, @plain
+    ld a, c
+    call PlMain
+    ld e, a                          ; E = M(x)
+    cp d
+    jr z, @plain
+    ld a, c
+    sub 2
+    call PlMain
+    cp e
+    jr z, @smooth
+    ld a, c
+    add a, 2
+    call PlMain
+    cp e
+    jr nz, @plain
+@smooth:
+    ld a, d                          ; the pair (left, this)
+    add a, a
+    add a, a
+    add a, a
+    add a, a
+    add a, e
+    push bc
+    call PairColor
+    pop bc
+    jr @put
+@plain:
+    ld a, c
+    call PlMain
+@put:
+    ld l, c
+    ld h, MapLay >> 8
+    ld (hl), a
+    inc c
+    bit 7, c
+    jr z, @x
     ret
+
+PlMain:                              ; A = x -> A = the row's main color there (round at 128); keeps BC, DE
+    and $7F
+    add a, VB_IDS & $FF
+    ld l, a
+    ld a, VB_IDS >> 8
+    adc a, 0
+    ld h, a
+    ld a, (hl)
+    ret
+
+PairColor:                           ; A = a pair of main colors (left x 16 + this), C = x -> A = the smoothed
+    ld (VBlk + 2), a                 ; color: the first time from the two metatiles' sums (VB_PAIRK / PAIRV)
+    ld l, a
+    ld h, 0
+    ld de, VB_PAIRK
+    call VBitAddr
+    and (hl)
+    jp nz, PairGet
+    ld a, (PlY)                      ; the two metatiles again: x - 1 and x
+    ld (MrY), a
+    ld a, c
+    dec a
+    and $7F
+    ld (MrX), a
+    ld a, 2
+    ld (MrN), a
+    ld hl, VBlk
+    ld (MrDst), hl
+    ld a, FAR_MT_ROW
+    call Stub_Far
+    ld a, (VBlk)
+    call MtSums
+    ld hl, VB_SSUM + 6
+    ld de, VB_SSUM + 9
+    ld bc, 3
+    ldir
+    ld a, (VBlk + 1)
+    call MtSums
+    ld hl, VB_SSUM + 6               ; VB_SSUM + 0-5: 2 x (left + this), three words
+    ld de, VB_SSUM
+    ld b, 3
+-   push bc
+    ld a, (hl)
+    push hl
+    inc hl
+    inc hl
+    inc hl
+    add a, (hl)
+    pop hl
+    inc hl
+    ld c, a
+    ld a, 0
+    adc a, 0
+    ld b, a
+    sla c
+    rl b
+    ex de, hl
+    ld (hl), c
+    inc hl
+    ld (hl), b
+    inc hl
+    ex de, hl
+    pop bc
+    djnz -
+    ld hl, $FFFF                     ; the nearest of the tile set's 16 colors (the first)
+    ld (VB_SSUM + 12), hl
+    ld b, 0
+@k:
+    push bc
+    ld a, b
+    ld (VB_SSUM + 14), a
+    add a, OutPal & $FF
+    ld l, a
+    ld h, OutPal >> 8
+    ld c, (hl)
+    ld hl, 0
+    ld de, (VB_SSUM)
+    ld a, c
+    and 3
+    call AbsAdd
+    ld de, (VB_SSUM + 2)
+    ld a, c
+    rrca
+    rrca
+    and 3
+    call AbsAdd
+    ld de, (VB_SSUM + 4)
+    ld a, c
+    rrca
+    rrca
+    rrca
+    rrca
+    and 3
+    call AbsAdd
+    ld de, (VB_SSUM + 12)
+    or a
+    sbc hl, de
+    jr nc, +
+    add hl, de
+    ld (VB_SSUM + 12), hl
+    ld a, (VB_SSUM + 14)
+    ld (VB_SSUM + 15), a
++   pop bc
+    inc b
+    bit 4, b
+    jr z, @k
+    ld a, (VBlk + 2)                 ; keep it
+    ld l, a
+    ld h, 0
+    ld de, VB_PAIRK
+    call VBitAddr
+    or (hl)
+    ld (hl), a
+    ld a, (VBlk + 2)
+    call PairAddr
+    ld a, (VB_SSUM + 15)
+    jr c, +
+    rlca
+    rlca
+    rlca
+    rlca
+    or (hl)
+    ld (hl), a
+    jr PairGet
++   or (hl)
+    ld (hl), a
+PairGet:                             ; (VBlk + 2) = a pair -> A = its color
+    ld a, (VBlk + 2)
+    call PairAddr
+    ld a, (hl)
+    jr c, +
+    rrca
+    rrca
+    rrca
+    rrca
++   and $0F
+    ret
+
+PairAddr:                            ; A = a pair -> HL = its byte in VB_PAIRV, carry = the low nibble (odd)
+    ld l, a
+    srl l
+    push af
+    ld a, l
+    add a, VB_PAIRV & $FF
+    ld l, a
+    ld a, VB_PAIRV >> 8
+    adc a, 0
+    ld h, a
+    pop af
+    rrca
+    ret
+
+MtSums:                              ; A = a metatile -> VB_SSUM + 6-8: its red, green, blue sums / 4 (of its
+    ld de, VB_SDESC                  ; quarters' two most common indices, counted)
+    call MtDescA
+    ld hl, VB_SSUM
+    ld b, 6
+    xor a
+-   ld (hl), a
+    inc hl
+    djnz -
+    ld hl, VB_SDESC
+    ld b, 4
+@q:
+    push bc
+    ld c, (hl)
+    inc hl
+    ld a, (hl)
+    inc hl
+    push hl
+    bit 3, a
+    jr z, @tile
+    ld a, (VSpr)
+    ld c, 64
+    call SumAdd
+    jr @on
+@tile:
+    and 1
+    ld b, a                          ; BC = the ROM tile: its two indices -> VB_SST
+    ld h, b
+    ld l, c
+    add hl, hl
+    add hl, bc
+    ld bc, VS_OWST
+    add hl, bc
+    ld de, VB_SST
+    ld bc, 3
+    call SramCopy
+    ld a, (VB_SST)
+    and $0F
+    ld hl, VB_SST + 1
+    ld c, (hl)
+    call SumAdd
+    ld a, (VB_SST)
+    rrca
+    rrca
+    rrca
+    rrca
+    and $0F
+    ld hl, VB_SST + 2
+    ld c, (hl)
+    call SumAdd
+@on:
+    pop hl
+    pop bc
+    djnz @q
+    ld hl, VB_SSUM                   ; / 4
+    ld de, VB_SSUM + 6
+    ld b, 3
+-   ld c, (hl)
+    inc hl
+    ld a, (hl)
+    inc hl
+    srl a
+    rr c
+    srl a
+    rr c
+    ld a, c
+    ld (de), a
+    inc de
+    djnz -
+    ret
+
+SumAdd:                              ; A = a color's number, C = a count: VB_SSUM's three words += C x its channels
+    add a, OutPal & $FF
+    ld l, a
+    ld h, OutPal >> 8
+    ld b, (hl)                       ; B = the color (--BBGGRR)
+    ld hl, VB_SSUM
+    ld e, 3
+--  ld a, b
+    and 3
+    jr z, +
+    ld d, a
+---	ld a, (hl)
+    add a, c
+    ld (hl), a
+    inc hl
+    ld a, (hl)
+    adc a, 0
+    ld (hl), a
+    dec hl
+    dec d
+    jr nz, ---
++   inc hl
+    inc hl
+    srl b
+    srl b
+    dec e
+    jr nz, --
+    ret
+
+AbsAdd:                              ; HL += |DE - A x 256|; keeps C
+    ld b, a
+    ld a, d
+    sub b
+    ld d, a
+    jr nc, +
+    ld a, e
+    cpl
+    ld e, a
+    ld a, d
+    cpl
+    ld d, a
+    inc de
++   add hl, de
+    ret
+MirrorTab:                           ; each nibble the other way round
+.REPT 256 INDEX N
+    .DB ((N & 1) << 3) | ((N & 2) << 1) | ((N & 4) >> 1) | ((N & 8) >> 3) | ((N & 16) << 3) | ((N & 32) << 1) | ((N & 64) >> 1) | ((N & 128) >> 3)
+.ENDR
 .ENDS

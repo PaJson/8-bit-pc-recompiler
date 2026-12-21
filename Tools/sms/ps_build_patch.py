@@ -701,6 +701,13 @@ def teleport_inc(src):
     return '\n'.join(out) + '\n'
 
 
+def view_towns(src):
+    """MAP's town pages: TOWN_SCREENS with each place's visited bit (TELEPORT) and planet"""
+    index = {p[0]: i for i, p in enumerate(teleport_places(src))}
+    planet = lambda n: TOWNS[n][0] if n in TOWNS else DUNGEONS[n][0]
+    return [(ts, x0, y0, x1, y1, name, index[name], planet(name)) for ts, x0, y0, x1, y1, name in TOWN_SCREENS]
+
+
 def find_rom():
     for dp, dn, fn in os.walk(os.path.join(ROOT, 'ROMs')):
         if os.path.basename(dp) in ('Patches', 'Patched'): dn[:] = []; continue
@@ -733,7 +740,8 @@ def main(argv):
     open(os.path.join(OUT_DIR, 'background.sms'), 'wb').write(src + b'\xFF' * (SIZE - len(src)))
     open(os.path.join(OUT_DIR, 'moved.inc'), 'w').write(moved_inc(src) + menu_inc(src) + font_inc(src) + teleport_inc(src) + item_inc(src) + words_inc(src) + stats_inc(src) + names_inc(src)
                                                                  + ps_map_inc.map_inc(src, DUNGEONS, SCRIPTED, SPECIAL)
-                                                                 + ps_map_inc.planet_inc(src, TOWNS))
+                                                                 + ps_map_inc.planet_inc(src, TOWNS)
+                                                                 + ps_map_inc.view_inc(src, view_towns(src)))
     shutil.copyfile(os.path.join(SRC_DIR, ASM), os.path.join(OUT_DIR, ASM))
     run([wla, '-o', 'psplus.o', ASM], cwd=OUT_DIR)
     open(os.path.join(OUT_DIR, 'link.txt'), 'w').write('[objects]\npsplus.o\n')
