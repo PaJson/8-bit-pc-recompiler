@@ -92,6 +92,61 @@ def _tiles():
     return out
 
 
+# The ZOOM of a floor: the same symbols at 16 x 16 (15 x 15 drawn, a black right column and bottom row: the grid),
+# 2 x 2 tiles a cell, the same palette; identical quarters share a tile.
+BIG = {
+    'BLACK':  ['k' * 15] * 15,
+    'FLOOR':  ['.' * 15] * 15,
+    'SECRET': [''.join('#' if (x // 3 + y // 3) % 2 == 0 else '.' for x in range(15)) for y in range(15)],
+    'UP':     ['...............', '.......W.......', '......WWW......', '.....WWWWW.....', '....WWWWWWW....',
+               '...WWWWWWWWW...', '..WWWWWWWWWWW..', '.WWWWWWWWWWWWW.', '.....WWWWW.....', '.....WWWWW.....',
+               '.....WWWWW.....', '.....WWWWW.....', '.....WWWWW.....', '.....WWWWW.....', '...............'],
+    'DOOR':   ['...............'] + ['..ooooooooooo..'] * 6 + ['..oooooooooWo..'] + ['..ooooooooooo..'] * 6 + ['...............'],
+    'LOCKED': ['...............', '..bbbbbbbbbbb..', '..bbbbbbbbbbb..', '..bbbbbbbbbbb..', '..bbbbbkbbbbb..',
+               '..bbbbkkkbbbb..', '..bbbbkkkbbbb..', '..bbbbbkbbbbb..', '..bbbbbkbbbbb..', '..bbbbkkkbbbb..',
+               '..bbbbbbbbbbb..', '..bbbbbbbbbbb..', '..bbbbbbbbbbb..', '..bbbbbbbbbbb..', '...............'],
+    'MAGIC':  ['...............', '..mmmmmmmmmmm..', '..mmmmmmmmmmm..', '..mmmmmWmmmmm..', '..mmmmWWWmmmm..',
+               '..mmmWWWWWmmm..', '..mmWWWWWWWmm..', '..mWWWWWWWWWm..', '..mmWWWWWWWmm..', '..mmmWWWWWmmm..',
+               '..mmmmWWWmmmm..', '..mmmmmWmmmmm..', '..mmmmmmmmmmm..', '..mmmmmmmmmmm..', '...............'],
+    'CHEST':  ['...............', '...............', '...yyyyyyyyy...', '..yyyyyyyyyyy..', '..yyyyyyyyyyy..',
+               '..yyyyyyyyyyy..', '..kkkkkWkkkkk..', '..yyyyyWyyyyy..', '..yyyyyyyyyyy..', '..yyyyyyyyyyy..',
+               '..yyyyyyyyyyy..', '..yyyyyyyyyyy..', '...............', '...............', '...............'],
+    'OPENED': ['...............'] * 4 + ['..g.........g..'] * 7 + ['..ggggggggggg..'] + ['...............'] * 3,
+    'EVENT':  ['...............'] + ['......WWW......'] * 8 + ['...............'] + ['......WWW......'] * 3 + ['...............'] * 2,
+    'PIT':    ['...............', '...............', '.....rrrrr.....', '....rkkkkkr....', '...rkkkkkkkr...',
+               '..rkkkkkkkkkr..', '..rkkkkkkkkkr..', '..rkkkkkkkkkr..', '..rkkkkkkkkkr..', '..rkkkkkkkkkr..',
+               '...rkkkkkkkr...', '....rkkkkkr....', '.....rrrrr.....', '...............', '...............'],
+    'YOU_N':  ['WWWWWWWWWWWWWWW', 'WWWWWWWRWWWWWWW', 'WWWWWWRRRWWWWWW', 'WWWWWRRRRRWWWWW', 'WWWWRRRRRRRWWWW',
+               'WWWRRRRRRRRRWWW', 'WWRRRRRRRRRRRWW', 'WWWWWRRRRRWWWWW', 'WWWWWRRRRRWWWWW', 'WWWWWRRRRRWWWWW',
+               'WWWWWRRRRRWWWWW', 'WWWWWRRRRRWWWWW', 'WWWWWRRRRRWWWWW', 'WWWWWWWWWWWWWWW', 'WWWWWWWWWWWWWWW'],
+}
+
+
+def _big_tiles():
+    """(tiles [32 bytes each], quarters [4 tile numbers per TILE_ORDER entry]) of the ZOOM symbols"""
+    t = dict(BIG)
+    t['DOWN'] = t['UP'][::-1]
+    gray = lambda rows: [r.replace('.', 'g') for r in rows]
+    t['XUP'], t['XDOWN'], t['XDOOR'] = gray(t['UP']), gray(t['DOWN']), gray(t['DOOR'])
+    rot = lambda rows: [''.join(rows[14 - x][y] for x in range(15)) for y in range(15)]     # clockwise
+    t['YOU_E'] = rot(t['YOU_N']); t['YOU_S'] = rot(t['YOU_E']); t['YOU_W'] = rot(t['YOU_S'])
+    tiles, quarters = [], []
+    for name in TILE_ORDER:
+        if name == 'WALL': rows = ['#' * 16] * 16
+        elif name in t: rows = [r + 'k' for r in t[name]] + ['k' * 16]
+        else: rows = ['k' * 16] * 16                 # (MARK, SPARE: not on a floor)
+        assert len(rows) == 16 and all(len(r) == 16 for r in rows), name
+        for q in range(4):
+            data = []
+            for y in range(8):
+                px = [PIX[c] for c in rows[(q >> 1) * 8 + y][(q & 1) * 8:(q & 1) * 8 + 8]]
+                for plane in range(4):
+                    data.append(sum(((px[x] >> plane) & 1) << (7 - x) for x in range(8)))
+            if data not in tiles: tiles.append(data)
+            quarters.append(tiles.index(data))
+    return tiles, quarters
+
+
 def text_tiles(s):
     s = s.upper()
     out = []
@@ -220,23 +275,24 @@ def map_inc(src, dungeons, scripted, special):
     out.append('MapTiles:')
     for name, data in _tiles():
         out.append('    .DB ' + ','.join('$%02X' % v for v in data) + '   ; %s' % name)
+    big, quarters = _big_tiles()
+    out.append('.DEFINE ZOOM_TILES %d' % len(big))
+    out.append('ZoomQuarters:                       ; 4 tile numbers a symbol (top left, top right, bottom left, right)')
+    for i, name in enumerate(TILE_ORDER):
+        out.append('    .DB ' + ','.join('%d' % v for v in quarters[4 * i:4 * i + 4]) + '   ; %s' % name)
+    out.append('ZoomTiles:')
+    for data in big: out.append('    .DB ' + ','.join('$%02X' % v for v in data))
     out.append('.ENDS')
     return '\n'.join(out) + '\n'
 
 
 # --- planets (the world map) ------------------------------------------------------------------------
-# A picture per planet at one pixel a metatile (128 x 96 = 16 x 12 tiles): the metatile's most common color;
-# where the columns alternate (a texture made of two metatiles, as the mountains and Dezoris's ice), the
-# smoothed average of the three, snapped to the planet's palette. Maps 2 and 3 are both Dezoris (the same
-# screens): one picture. PlanetPal: index 0 black (not seen), 1 white and 2 red (the party's mark), then the
-# planet's other colors. PlanetRle: a byte a run, (length - 1) << 4 | color, row after row.
+# A picture per planet at one pixel a metatile (128 x 96 = 16 x 12 tiles), made by the console (PlanetTiles in
+# bank 35; planet_picture below is the same calculation). Maps 2 and 3 are both Dezoris (the same screens).
 PLANET_BANK = 35
 PLANETS = [('Palma', 0), ('Motavia', 1), ('Dezoris', 2)]
 MAP_PLANET = [0, 1, 2, 2] + [None] * 20       # map -> planet; towns below (TOWNS: name -> (planet, map))
 OW_TILES = (29, 0x87B8)                       # GameMode_LoadMap: the planets' tiles (LABEL_3FA format)
-
-
-def _rgb(c): return ((c & 3) * 85, (c >> 2 & 3) * 85, (c >> 4 & 3) * 85)
 
 
 def _unpack_tiles(src, bank, addr):
@@ -255,81 +311,8 @@ def _unpack_tiles(src, bank, addr):
     return t
 
 
-def planet_picture(src, m, tiles):
-    """(palette of the tile set, 96 rows of 128 SMS colors)"""
-    bo = lambda bank, a: bank * 0x4000 + a - 0x8000
-    ts = src[0x0DC1 + m]
-    e = src[0x0DF1 + ts * 14: 0x0DF1 + ts * 14 + 14]
-    tbl = bo(e[2], e[0] | e[1] << 8)
-    pal = [src[(e[10] | e[11] << 8) + k] & 0x3F for k in range(16)]
-    mt = bo(e[9], 0x8000)
-    cell = [[None] * 128 for _ in range(96)]
-    for sy in range(8):
-        for sx in range(8):
-            o = tbl + (sy * 9 + sx) * 2
-            p = bo(e[2], src[o] | src[o + 1] << 8)
-            scr = []
-            while True:
-                c = src[p]; p += 1
-                if not c: break
-                if c & 0x80: scr += list(src[p:p + (c & 0x7F)]); p += c & 0x7F
-                else: scr += [src[p]] * c; p += 1
-            if len(scr) != 192: raise SystemExit('map: planet %d screen %d,%d: %d metatiles' % (m, sx, sy, len(scr)))
-            for my in range(12):
-                for mx in range(16):
-                    m8 = mt + scr[my * 16 + mx] * 8
-                    cnt = {}
-                    for q in range(4):
-                        lo, hi = src[m8 + 2 * q], src[m8 + 2 * q + 1]
-                        tile = lo | (hi & 1) << 8
-                        for y in range(8):
-                            ro = tile * 32 + ((7 - y) if hi & 4 else y) * 4
-                            row = tiles[ro:ro + 4]
-                            for x in range(8):
-                                bb = x if hi & 2 else 7 - x
-                                col = pal[sum(((row[k] >> bb) & 1) << k for k in range(4))]
-                                cnt[col] = cnt.get(col, 0) + 1
-                    tot = [sum(_rgb(c)[k] * n for c, n in cnt.items()) / 256 for k in range(3)]
-                    mode = max(sorted(cnt), key=lambda c: cnt[c])
-                    cell[sy * 12 + my][sx * 16 + mx] = (tot, mode)
-    cand = sorted(set(pal))
-    near = lambda av: min(cand, key=lambda c: sum((p - q) ** 2 for p, q in zip(av, _rgb(c))))
-    img = [[0] * 128 for _ in range(96)]
-    for y in range(96):
-        for x in range(128):
-            M = lambda d: cell[y][(x + d) % 128][1]
-            if M(-1) == M(1) != M(0) and (M(-2) == M(0) or M(2) == M(0)):
-                a, l, r = cell[y][x][0], cell[y][(x - 1) % 128][0], cell[y][(x + 1) % 128][0]
-                img[y][x] = near([(2 * a[k] + l[k] + r[k]) / 4 for k in range(3)])
-            else: img[y][x] = M(0)
-    return img
-
-
 def planet_inc(src, towns):
-    tiles = _unpack_tiles(src, *OW_TILES)
-    out = ['.DEFINE N_PLANETS %d' % len(PLANETS), '.BANK %d SLOT 2' % PLANET_BANK, '.SECTION "planet_data" FREE']
-    pals, rles = [], []
-    if planet_picture(src, 2, tiles) != planet_picture(src, 3, tiles): raise SystemExit('map: maps 2 and 3 differ')
-    for name, m in PLANETS:
-        img = planet_picture(src, m, tiles)
-        cols = [0x00, 0x3F, 0x03] + sorted({c for r in img for c in r} - {0x00, 0x3F, 0x03})
-        if len(cols) > 16: raise SystemExit('map: %s has %d colors' % (name, len(cols)))
-        pals.append(cols + [0] * (16 - len(cols)))
-        idx = [cols.index(c) for r in img for c in r]
-        rle, i = [], 0
-        while i < len(idx):
-            n = 1
-            while n < 16 and i + n < len(idx) and idx[i + n] == idx[i]: n += 1
-            rle.append((n - 1) << 4 | idx[i]); i += n
-        rles.append(rle)
-    out.append('PlanetPal:')
-    for p in pals: out.append('    .DB ' + ','.join('$%02X' % v for v in p))
-    out.append('PlanetRle:')
-    out.append('    .DW ' + ','.join('PlanetRle%d' % k for k in range(len(PLANETS))))
-    for k, rle in enumerate(rles):
-        out.append('PlanetRle%d:                          ; %s, %d bytes' % (k, PLANETS[k][0], len(rle)))
-        for r in range(0, len(rle), 32): out.append('    .DB ' + ','.join('$%02X' % v for v in rle[r:r + 32]))
-    out.append('.ENDS')
+    out = ['.DEFINE N_PLANETS %d' % len(PLANETS)]
     # bank 34: the names and map -> planet
     mp = list(MAP_PLANET)
     for name, (planet, m) in towns.items(): mp[m] = planet
@@ -341,5 +324,189 @@ def planet_inc(src, towns):
     for name, _ in PLANETS:
         t = text_tiles(name)
         out.append('    .DB %d,' % len(t) + ','.join('$%02X' % v for v in t))
+    out.append('.ENDS')
+    return '\n'.join(out) + '\n'
+
+
+# --- the pictures at half size (MAP's town pages, the planets' ZOOM and their pictures) ----------------------------
+# Made by the console from your ROM when a page is shown (bank 35 ViewBuild, PlanetTiles); the patch holds none of
+# the game's pictures. This is the same calculation, for the build's checks and the tests.
+# One 8 x 8 tile per 16 x 16 metatile. Each of the metatile's four ROM tiles is made 4 x 4 on its own, once (the
+# console keeps them): each 2 x 2 block becomes its most common palette index; equals: one that is not the tile's
+# most common index (thin lines stay), then the first. The colors are the tile set's own 16 (the background
+# palette); the sprite palette's first color is the first of them that equals it.
+TOWN_TILES = (22, 0x8570)                     # GameMode_LoadMap: the towns' tiles (LABEL_3FA format)
+VIEW_MAX_TILES = 192                          # tiles $000-$0BF
+VIEW_ROM_TILES = (412, 404)                   # the last ROM tile the cartridge RAM has room for (planets, towns)
+
+
+def _ch(c): return (c & 3, c >> 2 & 3, c >> 4 & 3)
+
+
+def _dist(a, b): return sum((p - q) ** 2 for p, q in zip(_ch(a), _ch(b)))
+
+
+def _tileset(src, ts):
+    return src[0x0DF1 + ts * 14: 0x0DF1 + ts * 14 + 14]
+
+
+def _screen(src, ts, sx, sy):
+    """the 192 metatiles of screen (sx, sy) of tile set ts"""
+    bo = lambda bank, a: bank * 0x4000 + a - 0x8000
+    e = _tileset(src, ts)
+    o = bo(e[2], e[0] | e[1] << 8) + (sy * 9 + sx) * 2
+    p = bo(e[2], src[o] | src[o + 1] << 8)
+    scr = []
+    while True:
+        c = src[p]; p += 1
+        if not c: break
+        if c & 0x80: scr += list(src[p:p + (c & 0x7F)]); p += c & 0x7F
+        else: scr += [src[p]] * c; p += 1
+    if len(scr) != 192: raise SystemExit('map: tile set %d screen %d,%d: %d metatiles' % (ts, sx, sy, len(scr)))
+    return scr
+
+
+def view_colors(src, ts):
+    """(the tile set's 16 colors, the first of them that is the sprite palette's first color)"""
+    e = _tileset(src, ts)
+    pal = [src[(e[10] | e[11] << 8) + k] & 0x3F for k in range(17)]
+    if pal[16] not in pal[:16]: raise SystemExit('map: tile set %d: the sprite color is not in its palette' % ts)
+    if pal[1] != 0x00: raise SystemExit('map: tile set %d: color 1 is not black' % ts)
+    return pal[:16], pal.index(pal[16])
+
+
+def shrink_tile(raw, t):
+    """ROM tile t (unpacked) -> (its 4 x 4 palette indices, (main index, count), (second index, count)): each 2 x 2
+    block its most common index; equals: one that is not the tile's main index, then the first (left to right, top
+    to bottom). The main index: the most common of the 64 (the lowest of equals); the second likewise (0, 0: none)."""
+    px = [[sum(((raw[t * 32 + y * 4 + k] >> (7 - x)) & 1) << k for k in range(4)) for x in range(8)] for y in range(8)]
+    hist = [0] * 16
+    for r in px:
+        for v in r: hist[v] += 1
+    main = hist.index(max(hist))
+    c2, n2 = 0, 0
+    for i in range(16):
+        if i != main and hist[i] > n2: c2, n2 = i, hist[i]
+    s = []
+    for by in range(4):
+        row = []
+        for bx in range(4):
+            p = [px[2 * by][2 * bx], px[2 * by][2 * bx + 1], px[2 * by + 1][2 * bx], px[2 * by + 1][2 * bx + 1]]
+            best, res = -1, 0
+            for v in p:
+                key = p.count(v) * 2 + (v != main)
+                if key > best: best, res = key, v
+            row.append(res)
+        s.append(row)
+    return s, (main, hist[main]), (c2, n2)
+
+
+def view_build(src, area):
+    """area = (name, tile set, x0, y0, x1, y1, ...) in screens -> dict: colors, tiles (32 bytes each, in VRAM
+    order), mtmap (metatile -> tile), info (metatile -> (main color, red, green, blue sums / 4)): the main color is
+    the most common of the four tiles' two most common colors (counted), the sums are of those counts"""
+    name, ts, x0, y0, x1, y1 = area[:6]
+    e = _tileset(src, ts)
+    colors, spr = view_colors(src, ts)
+    used = set()
+    for sy in range(y0, y1 + 1):
+        for sx in range(x0, x1 + 1): used |= set(_screen(src, ts, sx, sy))
+    mt = e[9] * 0x4000                        # the metatiles: bank e[9] at $8000
+    desc = {m: [(src[mt + m * 8 + 2 * q], src[mt + m * 8 + 2 * q + 1]) for q in range(4)] for m in used}
+    raw = _unpack_tiles(src, *(OW_TILES if ts < 4 else TOWN_TILES))
+    shrunk = {}
+    for m in used:
+        for lo, hi in desc[m]:
+            t = lo | (hi & 1) << 8
+            if not hi & 8 and t not in shrunk: shrunk[t] = shrink_tile(raw, t)
+    tiles, mtmap, info, seen = [], {}, {}, {}
+    for m in sorted(used):
+        pix = [[0] * 8 for _ in range(8)]
+        hist, sums = [0] * 16, [0, 0, 0]
+        for q, (lo, hi) in enumerate(desc[m]):
+            ox, oy = (q & 1) * 4, (q >> 1) * 4
+            if hi & 8: s, top = [[spr] * 4] * 4, ((spr, 64), (0, 0))     # the sprite palette's first color
+            else: s, *top = shrunk[lo | (hi & 1) << 8]
+            for y in range(4):
+                for x in range(4):
+                    pix[oy + y][ox + x] = s[3 - y if hi & 4 else y][3 - x if hi & 2 else x]
+            for c, n in top:
+                hist[c] += n
+                for k in range(3): sums[k] += n * _ch(colors[c])[k]
+        data = bytes(sum(((pix[y][x] >> k) & 1) << (7 - x) for x in range(8)) for y in range(8) for k in range(4))
+        if data not in seen:
+            seen[data] = len(tiles); tiles.append(data)
+        mtmap[m] = seen[data]
+        info[m] = (hist.index(max(hist)),) + tuple(v >> 2 for v in sums)
+    if len(tiles) > VIEW_MAX_TILES: raise SystemExit('map: %s needs %d tiles' % (name, len(tiles)))
+    if max(shrunk) > VIEW_ROM_TILES[ts >= 4]: raise SystemExit('map: %s uses ROM tile %d' % (name, max(shrunk)))
+    return {'colors': colors, 'spr': spr, 'tiles': tiles, 'mtmap': mtmap, 'info': info, 'ts': ts}
+
+
+def planet_picture(src, b):
+    """a planet's picture at one pixel a metatile (128 x 96 color numbers) from view_build b: a metatile's main
+    color; where the columns alternate (a texture of two metatiles: mountains, Dezoris's ice) the color of the
+    tile set's 16 nearest to 2 x (its sums + its left neighbor's) (L1 distance; the first that is nearest), the
+    first one found for that pair of main colors (left, this one; rows from the top, each from the left)"""
+    img, pair = [], {}
+    for y in range(96):
+        sy, my = divmod(y, 12)
+        row = []
+        for sx in range(8): row += _screen(src, b['ts'], sx, sy)[my * 16: my * 16 + 16]
+        M = lambda x: b['info'][row[x % 128]][0]
+        out = []
+        for x in range(128):
+            if M(x - 1) == M(x + 1) != M(x) and (M(x - 2) == M(x) or M(x + 2) == M(x)):
+                key = (M(x - 1), M(x))
+                if key not in pair:
+                    t = [2 * (b['info'][row[x]][k + 1] + b['info'][row[(x - 1) % 128]][k + 1]) for k in range(3)]
+                    best, res = None, 0
+                    for i in range(16):
+                        d = sum(abs(t[k] - 256 * _ch(b['colors'][i])[k]) for k in range(3))
+                        if best is None or d < best: best, res = d, i
+                    pair[key] = res
+                out.append(pair[key])
+            else: out.append(M(x))
+        img.append(out)
+    return img
+
+
+def view_areas(src, towns):
+    """[(name, tile set, x0, y0, x1, y1, planet, place, wrap)]: the planets, then the towns"""
+    areas = [(name, src[0x0DC1 + m], 0, 0, 7, 7, k, 0xFF, 1) for k, (name, m) in enumerate(PLANETS)]
+    areas += [(name, ts, x0, y0, x1, y1, planet, place, 0) for ts, x0, y0, x1, y1, name, place, planet in towns]
+    return areas
+
+
+def view_inc(src, towns):
+    """towns: [(tile set, x0, y0, x1, y1, name, place, planet)] (screens). Writes (bank 34):
+      ViewArea  16 bytes an area (0-2 the planets, then the towns): 0, first screen column and row, width, height
+                (metatiles), 0, 0, 0, 0, flags (bit 0: a planet, it wraps), planet, place (TELEPORT's visited bit; $FF a planet), tile set,
+                the first metatile column and row on the tile set's map, 0
+      ViewName  a word an area -> length, tiles
+      MapOrder  the pages in the order Left / Right go through them (0-2 planets, 3 + floor, 64 + town), N_ORDER
+    Nothing of the ROM's pictures: the console makes them (view_build checks they fit)."""
+    areas = view_areas(src, towns)
+    for a in areas: view_build(src, a)
+    out = ['.DEFINE N_AREAS %d' % len(areas), '.DEFINE VIEW_OW_BANK %d' % OW_TILES[0], '.DEFINE VIEW_OW_TILES $%04X' % OW_TILES[1],
+           '.DEFINE VIEW_TOWN_BANK %d' % TOWN_TILES[0], '.DEFINE VIEW_TOWN_TILES $%04X' % TOWN_TILES[1],
+           '.BANK %d SLOT 2' % MAP_BANK, '.SECTION "view_areas" FREE',
+           'ViewArea:                           ; 16 bytes an area (view_inc)']
+    for name, ts, x0, y0, x1, y1, planet, place, wrap in areas:
+        w, h = (x1 - x0 + 1) * 16, (y1 - y0 + 1) * 12
+        out.append('    .DB 0,%d,%d,%d,%d,0,0,0,0,%d,%d,$%02X,%d,%d,%d,0   ; %s' % (x0, y0, w, h, wrap, planet, place, ts, x0 * 16, y0 * 12, name))
+    out.append('ViewName:')
+    out.append('    .DW ' + ','.join('ViewName%d' % k for k in range(len(areas))))
+    for k, a in enumerate(areas):
+        t = text_tiles(a[0])
+        out.append('ViewName%d: .DB %d,' % (k, len(t)) + ','.join('$%02X' % v for v in t))
+    order = []                                # each planet, then its towns by name; then the floors
+    for p in range(len(PLANETS)):
+        order.append(p)
+        order += [64 + k - len(PLANETS) for k in sorted(range(len(PLANETS), len(areas)), key=lambda k: (areas[k][0], areas[k][1]))
+                  if areas[k][6] == p]
+    order += [3 + f for f in range(N_FLOORS)]
+    out += ['.DEFINE N_ORDER %d' % len(order), 'MapOrder:']
+    for r in range(0, len(order), 32): out.append('    .DB ' + ','.join('%d' % v for v in order[r:r + 32]))
     out.append('.ENDS')
     return '\n'.join(out) + '\n'

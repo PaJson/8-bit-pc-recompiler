@@ -197,8 +197,9 @@ changes (the Switch EXP options are the emulator's):
 ### "Phantasy Star Plus" in-ROM patch
 
 Being built: the OPTIONS menu first (`Patches/sms/PhantasyStar/`: README = build, the window and stage
-state, RESEARCH = menu design, hooks, RAM and the map). MAP in the Pause menu shows the dungeon floors explored
-and the planets seen (built 2026-12-20; towns not yet). Stages 2 and 3 (player-menu
+state, RESEARCH = menu design, hooks, RAM and the map). MAP in the Pause menu shows the dungeon floors explored,
+the planets seen and the towns visited (towns at half size with the game's pixels, made by the console from the
+ROM: the patch holds no SEGA art; button 2 = ZOOM for planets, Scion and floors). Stages 2 and 3 (player-menu
 entry `OPTN`, nine options per save slot), stage 4 (the four common pages of `options-spec.md`) and stage 5
 (INFINITE LIFE / MAGIC, DIAGONAL WALKING, HOVERCRAFT ON LAND) and stage 6 (FONT DEFAULT / PRISTINE, the player
 menu in full words; 14 options) are built; TELEPORT, item sorting, the Pause menu, AUTO BATTLE (starts on
