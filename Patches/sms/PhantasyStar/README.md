@@ -44,6 +44,7 @@ the same in all our games (`Docs/notes/options-spec.md`):
 | 4 CHEATS | INFINITE LIFE | NO, YES | the party loses no HP: battles, lava, gas, chest traps; nobody is petrified |
 | 4 | INFINITE MAGIC | NO, YES | spells cost no MP (a spell still needs enough MP to be cast) |
 | 4 | FREE SHOPS | NO, YES | shops, healers and other fees take no meseta |
+| 4 | MAP REVEAL | SEEN, ALL | ALL: MAP shows every floor, planet and town whole, also those not visited (SEEN: what you explored) |
 | 4 | ADD ITEM | | in game only: a list of all 64 items by kind, button 2 adds one |
 | 5 FIXES | BUG FIXES | NO, YES | two soft locks of the original game, below |
 | 6 SOUND TEST | SONG, EFFECT, STOP, SOUND | | the start screen's window only: button 2 plays |
@@ -123,6 +124,8 @@ the bottom frame says 2 ZOOM): the arrows move the picture, button 1 or 2 goes b
   after stairs, a door or a dungeon's way in, the eight cells around that passage: the same rule as the PC
   build's map. Nothing is seen on a dark floor until it is lit. Pits and fake walls show as soon as their cell
   is seen (as the PC map's default).
+- **MAP REVEAL = ALL** (CHEATS page) shows every floor, planet and town whole, also those not visited yet. What you
+  explore is still noted: back on SEEN, MAP shows only that again.
 - **Shared floors:** some layouts serve several places (the Medusa Cave, the Gothic Tunnel and the Baya Malay
   Pass are parts of one floor); the name is the part the party is in, or for another floor the part first seen.
 - **Kept:** in the second 16 KB of the cartridge RAM, which the game never uses: a record (floors and planets) for

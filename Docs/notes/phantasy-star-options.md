@@ -231,7 +231,9 @@ One option, four parts (all hooks only observe):
   `Far_SpellCost`, `Far_ChestTrap`, `Far_DiagStep / Face`, `Far_CastleChest` and `Far_ShipDone` moved to bank 33 (reached
   by `Far_Call` -> `NameCall` -> `NameDispatch`).
 
-- **ADD ITEM** (CHEATS page, fourth row, in game only: hidden on the start screen): button 2 opens a list over the
+- **MAP REVEAL** (CHEATS page, fourth row: SEEN / ALL, `$C4EA` bit 2): ALL shows every floor, planet and town whole in
+  the Pause menu's MAP (`Patches/sms/PhantasyStar/RESEARCH.md` "The map"). The F1 overlay's MAP REVEAL is the PC map's.
+- **ADD ITEM** (CHEATS page, last row, in game only: hidden on the start screen): button 2 opens a list over the
   OPTIONS window (the TELEPORT list's layout): all 64 items in 14 pages of five, under the category's name
   (WEAPONS `$01-$0F`, ARMOR `$10-$18`, SHIELDS `$19-$20`, VEHICLES `$21-$23`, ITEMS `$24-$2C`, QUEST ITEMS `$2D-$40`),
   nothing hidden. Up / down move (past the end: the next page), left / right turn the page, button 2 puts the item

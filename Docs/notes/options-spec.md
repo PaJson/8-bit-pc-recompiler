@@ -92,6 +92,7 @@ and `PAGE` row for the rows it had before; what each game does today is in its o
 | | FREE FANGS | | | x | |
 | | KEEP MONEY ON DEATH | x | x | ? | ? |
 | | RUST FREE | x | | | |
+| | MAP REVEAL (SEEN / ALL: the in-ROM map) | | | | x |
 | | ADD ITEM (a list, button 2) | | | | x |
 | 5 Fixes | BUG FIXES | | | | x |
 | | TEXT FIXES | | x | | |

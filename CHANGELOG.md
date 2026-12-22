@@ -50,6 +50,8 @@ For "Phantasy Star (USA, Europe) (Rev A)".
   FM, also later, when you add such a ROM (the game is built again). The row is not there without it.
   For people who use an emulator or a cartridge there is a small window tool (`Tools\Phantasy Star Plus ROM
   maker`, Python 3) that makes the same ROM.
+- MAP REVEAL (CHEATS page of OPTIONS): ALL shows every dungeon floor, planet and town whole in MAP, also those you
+  have not visited; SEEN (the default) shows what you explored.
 - ADD ITEM (CHEATS page of OPTIONS, in the game): a list of all 64 items by kind (weapons, armor, shields, vehicles,
   items, quest items); button 2 puts the item in your inventory, one per press, while there is room.
 - SOUND TEST (a page of OPTIONS on the title screen): pick any of the 20 songs or 53 sound effects and play it
