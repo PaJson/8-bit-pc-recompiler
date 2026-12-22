@@ -285,8 +285,14 @@ brightness). Bank 35 (PLANET_BANK, reached through `Call35` in bank 1): `MapLayo
   screen uses the STATS buffer `$D8A4-$DBA0` (tile backup, the floor's bits, one row).
 - **The screen**: the name table rows 0-23 to page 0 `$9800`, tiles `$100-$113` to `MapTileBak`, our tiles there,
   our colors in the sprite palette (CRAM 16-31; the sprites are off meanwhile: `$C900` = `$D0`, scroll `$C300` /
-  `$C304` = 0); all put back after (from `$C230` for the palette). Rows go out through LABEL_3A83 (LETTERS applies to
-  the words). Tested: VRAM, CRAM, `$C900` and the scroll equal before and after, in a dungeon and on Palma.
+  `$C304` = 0); all put back after. Rows go out through LABEL_3A83 (LETTERS applies to the words). With 32 KB,
+  `MapTileBak` is parked in page 1 (`TILEBAK_PARK`, `$8008`) for MAP's whole time (`TbParked`): its room is
+  ViewBuild's buffers and then `VCache`.
+- **Leaving MAP:** all 32 colors black first (`CramBlack`), then the tiles, the dungeon view (FAR_VIEW_RELOAD), the
+  name table and the game's picture (LABEL_3D47 decompresses it a bit plane at a time: shown, those frames were a
+  dark-red half picture), and the colors from `$C220` last, after a frame interrupt. The frame interrupts meanwhile
+  (modes `$08`, `$0C`) do not write the palette. Tested: VRAM, CRAM, `$C900` and the scroll equal before and after,
+  in a dungeon and on Palma.
 - **Far ids** from FAR_MAP_FIRST (76) go from Far_Call through NameDispatch (bank 33) and Dispatch34 to
   `MapDispatch`; the Pause menu's STATS is FAR_STATS (31, bank 32).
 
@@ -344,15 +350,17 @@ brightness). Bank 35 (PLANET_BANK, reached through `Call35` in bank 1): `MapLayo
     `VB_TAB` + a VRAM compare); `VS_MAP` = metatile -> tile; for a planet's picture only each metatile's main color
     (`VB_MAINS`, from the quarters' `VS_OWST`). Palma 185,
     Motavia 92, Dezoris 34, towns 13-60 tiles: all fit `$000-$0BF` (the build checks it).
-  - Work RAM: `MapTileBak` is parked in the cartridge RAM's second page (`$8008`) meanwhile, its 704 bytes are the
-    buffers. ROM data is read in slot 1 with the interrupts off (`RomCopy`, `VbSlot1`), bank 1 back before `ei`.
+  - Work RAM: `MapTileBak`'s room (parked in the cartridge RAM's second page while MAP is shown), 704 bytes.
+    ROM data is read in slot 1 with the interrupts off (`RomCopy`, `VbSlot1`), bank 1 back before `ei`.
   - Time (PC build, frames from the press until the page is finished): Palma's picture the first time 203 (its 320
     ROM tiles), again 101; Motavia / Dezoris the first time 166 / 175; Palma's ZOOM (tiles made) 64; Camineet the
     first time 75, again 26. The frame interrupt takes about 7 %. Measured with a `-DSMS_CYC_WATCH` build of the
     runner (`--cyc-watch <address> <csv>`: the Z80 cycle at each hit of an address; bank 35 addresses can collide
     with other banks' in slot 2).
-- **Rows** (`ViewRow`): `MtRow` (bank 34; FAR_MT_ROW for bank 35) decodes the needed screens' runs in the ROM, each
-  metatile's tile from `VS_MAP` (`MtTile`), attribute `$00`.
+- **Cells** (`ViewCells`: a screen row, some of its columns): `MtRow` (bank 34; FAR_MT_ROW for bank 35) decodes the
+  needed screens' runs in the ROM, each metatile's tile from `VS_MAP` (`MtTile`), into `VCache` (32 x 22 bytes in
+  `MapTileBak`'s room: a tile, or `VC_BLACK` = outside the area / not seen); `ViewOut` writes it to rows 1-22
+  (attribute `$00`; black = tile `$100 + MT_BLACK`, attribute `$09`).
 - **Pages**: 0-2 the planets, 3-63 the floors, 64- the towns (area = page - 61); Left / Right go through `MapOrder`
   (each planet, its towns by name, then the floors). A town page needs MAP opened on a map (`MapPlanetOk`, as the
   planets: LABEL_3D47 loads the map's tiles again) and its place visited (`Visited`, TELEPORT's bits, marked every map
@@ -362,7 +370,23 @@ brightness). Bank 35 (PLANET_BANK, reached through `Call35` in bank 1): `MapLayo
   from `ViewOX` / `ViewOY` (screen row r shows metatile row `ViewOY` + r, so a 2 x 2-screen town's outer rows are
   under the frames). A town smaller than the screen sits in its middle (negative origin), the rest black; a planet
   wraps (128 x 96) and its quarters not seen are black. The party's mark is sprite 0 (`ViewMark`). The ZOOM (button
-  2: `ViewLook`) redraws all 22 rows for each metatile an arrow moves (`ViewScroll`; a town only inside its size).
+  2: `ViewLook`): each metatile an arrow moves (`ViewScroll`; a town only inside its size) moves `VCache` a column
+  and / or a row (`ldir` / `lddr`) and makes only the new column (22 x `ViewCells` of one cell) and row.
+- **No tearing:** a ZOOM step (also a floor's, `ZoomScroll`) is written into the name table not shown: the second
+  one at VRAM `$2800` (register 2 = `$FB`; tiles `$140-$16F`, which MAP does not use; kept in page 1 at `NT2_PARK`
+  `$BB00` rows 0-19 and `NT2_PARK2` `$8300` rows 20-23 from the first step on, put back at MAP's end: `NtPrep`,
+  `NtRestore`; rows 0 and 23 copied from `$3800`). `NtApply` sets register 2 right after the next frame interrupt
+  (`NtPend`, the vertical blank) and the other table is drawn next (`NtDraw`); `NtHome` shows `$3800` again when
+  the ZOOM ends or MAP closes, since everything else draws there. The blinking floor cell (`ZoomCell`) goes to the
+  table shown. Before, the 22 rows went straight to the screen over about 11 frames a step (Palma).
+- An arrow pressed moves one step; held, it goes on by itself after `VIEW_REPEAT` (12) frames (`ViewRep`), so a
+  short press is one step. Time (PC build, an arrow held 120 frames in Palma's ZOOM): 35 metatiles (was 11; about
+  3 frames a step, 2 for a row).
+- Tested (PC build): every cell of rows 1-22 of the table shown (register 2) equals `ps_map_inc.py` after moves in
+  all four directions on Palma (all quarters marked seen, past the wrap) and Scion; the 55 MAP cases equal `main`'s
+  (VRAM, CRAM, the whole .sav); after ZOOM moves and leaving MAP, VRAM / CRAM / registers equal `main`'s (the
+  dungeon: only the menu cursor's blink); leaving MAP frame by frame: black, then the finished screen; the four
+  lockstep routes final SAME.
 - **A floor's ZOOM** (`ZoomFloor`): the 22 symbols at 16 x 16 (`ps_map_inc.py BIG`, 73 tiles after deduplication,
   `ZoomTiles` / `ZoomQuarters`) at `$000-`, 16 columns x 11 rows from `ViewOY` (up / down), the party's cell blinks
   as 2 x 2 tiles (`ZoomCell`). Only where the tiles can be given back (`FloorZoomOk`): on a map (LABEL_3D47) or in a
