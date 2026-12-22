@@ -7654,11 +7654,12 @@ TitleBottomRow:                      ; row 22, columns 2-24: (C) SEGA 1988  (C) 
 .DEFINE MapSprY     $DBE4            ; the party's mark (a sprite): its y
 .DEFINE MapSat      $DBE5            ; $C900, $C901, $C980, $C981 as they were (4 bytes)
 .DEFINE PlY         $DBE9            ; bank 35: the picture's row, the quarter row and its countdown, the
-.DEFINE PlQ         $DBEA            ; row's VRAM address, the tile column, four bit planes
-.DEFINE PlQn        $DBEB
+.DEFINE PlQ         $DBEA            ; next tile's VRAM address, the quarter row's seen bits (shifted out a
+.DEFINE PlQn        $DBEB            ; tile at a time), the rows left of the screen row, the next screen row
 .DEFINE PlAddr      $DBEC            ; (2 bytes)
-.DEFINE PlTx        $DBEE
-.DEFINE PlPlanes    $DBEF            ; (4 bytes, to $DBF2)
+.DEFINE PlMask      $DBEE            ; (2 bytes)
+.DEFINE PlSc        $DBF0
+.DEFINE PlSy        $DBF1
 .DEFINE MapLay      $DC00            ; the floor shown, from the ROM's layouts (128 bytes, $DC00-$DC7F)
 .DEFINE PREC0       $B800            ; the planets: record n at PREC0 + $80 n (second page): 3 x 32 bytes of
 .DEFINE PREC_LEN    $61              ; quarter screens (bit x & 7 of byte y * 2 + x / 8) and a byte of planets
@@ -7717,7 +7718,8 @@ TitleBottomRow:                      ; row 22, columns 2-24: (C) SEGA 1988  (C) 
                                      ; value, literal
 .DEFINE VB_TILE     $D918            ; ... a ROM tile (32 bytes, 4 planes a row)
 .DEFINE VB_PIX      $D938            ; first part: 8 x 8 palette indices (64 bytes)
-.DEFINE VB_QN       $D938            ; second part: the four quarters as shown (Straight; 32 bytes)
+.DEFINE VB_QN       $D940            ; second part: the four quarters as shown (Straight; 32 bytes; bit 3 of the
+                                     ; address: a right quarter)
 .DEFINE VB_HIST     $D978            ; 16 counts
 .DEFINE VB_REC      $D988            ; ... the ROM tile's 4 x 4 (8 bytes: a row, plane 0 + 16 x plane 1, plane 2 +
                                      ; 16 x plane 3) and its two most common indices and counts (3, as VS_OWST)
@@ -7728,9 +7730,15 @@ TitleBottomRow:                      ; row 22, columns 2-24: (C) SEGA 1988  (C) 
 .DEFINE VB_TAB      $DA00            ; ... a tile's sum -> tile + 1 (0: none; open addressing), or (VNoTiles)
                                      ; metatile -> its main color (VB_MAINS, kept for PlanetTiles) (256 bytes)
 .DEFINE VB_MAINS    VB_TAB
-.DEFINE VB_IDS      $D8A4            ; PlanetTiles: the row's metatiles, then their main colors (128 bytes)
-.DEFINE VB_PAIRK    $D924            ; ... the pairs of main colors (left x 16 + this) smoothed already (bits)
-.DEFINE VB_PAIRV    $D944            ; ... their colors (nibbles, 128 bytes)
+.DEFINE VB_FLAGS    VB_TAB           ; VbUsed meanwhile: a byte a metatile (not 0: on the area's screens)
+.DEFINE VB_TH       VB_TAB           ; first part: a ROM tile's 16 counts (PixHist, TopTwo)
+.DEFINE VB_PAD      $D8A4            ; PlanetTiles: the row's last two main colors (round at 128) ...
+.DEFINE VB_IDS      $D8A6            ; ... the row's metatiles, then their main colors (128 bytes), then its first
+                                     ; two again ($D926-$D927)
+.DEFINE VB_PAIRK    $D928            ; ... the pairs of main colors (left x 16 + this) smoothed already (bits)
+.DEFINE VB_PAIRV    $D948            ; ... their colors (nibbles, 128 bytes)
+.DEFINE VB_RS       $D9C8            ; ... the 8 screens of the screen row: where their runs are (5 bytes each:
+                                     ; address (slot 1), left of the run, its value, 1 = a literal; to $D9EF)
 .DEFINE VB_SDESC    $DB00            ; ... a metatile again (MtSums): its quarters (8 bytes), their two indices'
 .DEFINE VB_SST      $DB08            ; counts (4 x 3 bytes), the sums (3 words) and the nearest color's search
 .DEFINE VB_SSUM     $DB18            ; (VB_SSUM: 16 bytes)
@@ -10681,12 +10689,16 @@ VbSetup:                             ; the tile set's banks (LABEL_DF1 + 14 x Vi
     ld (VSpr), a
     ret
 
-VbUsed:                              ; VB_USED: the metatiles on the area's screens; VB_REF: the ROM tiles they
-    ld hl, VB_USED                   ; use (not the sprite palette's quarters)
-    ld b, 96
+VbUsed:                              ; VB_USED: the metatiles on the area's screens (VB_FLAGS while the screens
+    ld hl, VB_REF                    ; are read); VB_REF: the ROM tiles they use (not the sprite palette's
+    ld b, 64                         ; quarters)
     xor a
 -   ld (hl), a
     inc hl
+    djnz -
+    ld hl, VB_FLAGS                  ; (B = 0: 256)
+-   ld (hl), a
+    inc l
     djnz -
     ld a, (ViewH)                    ; ViewH / 12 rows of ViewW / 16 screens
     ld c, 0
@@ -10721,9 +10733,12 @@ VbUsed:                              ; VB_USED: the metatiles on the area's scre
     jr nz, @sy
 @mt:                                 ; (VM = 0 now)
     ld a, (VM)
-    call MtIsUsed
+    ld l, a
+    ld h, VB_FLAGS >> 8
+    ld a, (hl)
+    or a
     jr z, @next
-    ld a, (VM)
+    ld a, l
     ld de, VB_DESC
     call MtDescA
     ld hl, VB_DESC
@@ -10748,33 +10763,50 @@ VbUsed:                              ; VB_USED: the metatiles on the area's scre
     ld hl, VM
     inc (hl)
     jr nz, @mt
+    ld hl, VB_FLAGS                  ; the flags -> VB_USED's bits (bit n & 7 of byte n / 8)
+    ld de, VB_USED
+--  ld b, 8
+-   ld a, (hl)
+    inc l
+    add a, $FF                       ; (carry: not 0)
+    rr c
+    djnz -
+    ld a, c
+    ld (de), a
+    inc de
+    ld a, l
+    or a
+    jr nz, --
     ret
 
-ScrMark:                             ; screen (B, C): its metatiles' bits in VB_USED
+ScrMark:                             ; screen (B, C): its metatiles in VB_FLAGS
     ld a, i
     push af
     di
     ld a, (VScrBank)
     ld ($FFFE), a
     call ScrAddr35
+    ex de, hl                        ; DE = the runs
+    ld h, VB_FLAGS >> 8
 @run:
-    ld a, (hl)
-    inc hl
+    ld a, (de)
+    inc de
     or a
     jr z, @end
-    bit 7, a
-    jr nz, @lit
-    ld a, (hl)                       ; a repeat: its metatile
-    inc hl
-    call MarkUsed
+    jp m, @lit
+    ld a, (de)                       ; a repeat: its metatile
+    inc de
+    ld l, a
+    ld (hl), h
     jr @run
 @lit:
     and $7F
     jr z, @run
     ld b, a
--   ld a, (hl)
-    inc hl
-    call MarkUsed
+-   ld a, (de)
+    inc de
+    ld l, a
+    ld (hl), h
     djnz -
     jr @run
 @end:
@@ -10803,17 +10835,6 @@ ScrAddr35:                           ; B = screen column, C = row (slot 1 = the 
     sub $40                          ; (a slot 2 address -> slot 1)
     ld h, a
     ld l, e
-    ret
-
-MarkUsed:                            ; A = a metatile: its bit in VB_USED; keeps BC, HL
-    push hl
-    ld l, a
-    ld h, 0
-    ld de, VB_USED
-    call VBitAddr
-    or (hl)
-    ld (hl), a
-    pop hl
     ret
 
 MtIsUsed:                            ; A = a metatile -> NZ if it is on the area's screens
@@ -11165,64 +11186,77 @@ SkipStream:                          ; HL = bytes to skip in the stream at IX
 DecodeTile:                          ; the streams' next 8 bytes each -> VB_TILE (rows of 4 planes); slot 1 = their bank
     ld ix, VB_STR
     ld de, VB_TILE
-    ld c, 4
-@plane:
-    push de
+    call StrTake
+    ld ix, VB_STR + 5
+    ld de, VB_TILE + 1
+    call StrTake
+    ld ix, VB_STR + 10
+    ld de, VB_TILE + 2
+    call StrTake
+    ld ix, VB_STR + 15
+    ld de, VB_TILE + 3
+StrTake:                             ; the stream at IX: its next 8 bytes -> DE, DE + 4, ... (VB_TILE: one page)
     ld l, (ix+0)
     ld h, (ix+1)
-    ld b, 8
-@row:
-    ld a, (ix+2)
-    or a
-    jr nz, @have
-@runs:
-    ld a, (hl)                       ; a new run
-    or a
-    jr z, @end                       ; the end: zeros from here (the 0 stays)
-    inc hl
-    bit 7, a
-    jr z, @rep
-    and $7F
-    jr z, @runs                      ; (an empty literal)
-    ld (ix+2), a
-    ld (ix+4), 1
-    jr @have
-@rep:
-    ld (ix+2), a
-    ld a, (hl)
-    inc hl
-    ld (ix+3), a
-    ld (ix+4), 0
-    jr @have
-@end:
-    ld (ix+3), a
-    ld (ix+4), a
-    dec a
-    ld (ix+2), a
-@have:
-    dec (ix+2)
+    ld b, (ix+2)                     ; B = left of the run
+    ld c, 8                          ; C = bytes still wanted
     ld a, (ix+4)
     or a
+    jr nz, @lit
     ld a, (ix+3)
-    jr z, +
+@rep:                                ; a repeat of A
+    inc b
+    dec b
+    jr z, @new
+-   ld (de), a
+    inc e
+    inc e
+    inc e
+    inc e
+    dec c
+    jr z, @endrep
+    djnz -
+    jr @new
+@lit:                                ; a literal: the bytes at HL
+    inc b
+    dec b
+    jr z, @new
+-   ld a, (hl)
+    inc hl
+    ld (de), a
+    inc e
+    inc e
+    inc e
+    inc e
+    dec c
+    jr z, @endlit
+    djnz -
+@new:
+    ld a, (hl)                       ; the next run
+    or a
+    jr z, @end
+    inc hl
+    jp m, +
+    ld b, a
     ld a, (hl)
     inc hl
-+   ld (de), a
-    inc de
-    inc de
-    inc de
-    inc de
-    djnz @row
+    ld (ix+4), 0
+    jr @rep
++   and $7F
+    ld b, a
+    ld (ix+4), 1
+    jr @lit
+@end:                                ; the end: zeros from here (the 0 stays)
+    ld b, $FF
+    ld (ix+4), a
+    jr @rep
+@endrep:
+    ld (ix+3), a
+@endlit:
+    dec b
     ld (ix+0), l
     ld (ix+1), h
-    pop de
-    inc de
-    push de
-    ld de, 5
-    add ix, de
-    pop de
-    dec c
-    jr nz, @plane
+    ld (ix+2), b
     ret
 
 Shrink:                              ; VB_TILE -> its record (VB_REC) -> VS_OW / VS_TW (+ VS_OWST) at VT
@@ -11310,82 +11344,130 @@ TileToPix:                           ; VB_TILE -> VB_PIX: 64 palette indices
     jp nz, @row
     ret
 
-PixHist:                             ; VB_HIST: VB_PIX's values counted
-    ld hl, VB_HIST
-    ld b, 16
+PixHist:                             ; VB_TH (16 counts at the start of a page): VB_PIX's values counted
+    ld hl, VB_TH
     xor a
--   ld (hl), a
-    inc hl
-    djnz -
-    ld hl, VB_PIX
-    ld b, 64
-    ld d, VB_HIST >> 8
--   ld a, (hl)
-    inc hl
-    add a, VB_HIST & $FF
-    ld e, a
+.REPT 16
+    ld (hl), a
+    inc l
+.ENDR
+    ld de, VB_PIX
+    ld b, 8
+-
+.REPT 8
     ld a, (de)
-    inc a
-    ld (de), a
+    inc e
+    ld l, a
+    inc (hl)
+.ENDR
     djnz -
     ret
 
-TopTwo:                              ; VB_HIST -> C = the most common value (the first of equals), B = its count,
-    ld hl, VB_HIST                   ; E = the next one, D = its count (0, 0: none)
+TopTwo:                              ; VB_TH -> C = the most common value (the first of equals), B = its count,
+    ld hl, VB_TH                     ; E = the next one (the first of equals), D = its count (0, 0: none)
     ld bc, 0
-    ld d, 0
--   ld a, (hl)
-    cp b
-    jr c, +
-    jr z, +
-    ld b, a
-    ld c, d
-+   inc hl
-    inc d
-    bit 4, d
-    jr z, -
-    push bc
-    ld hl, VB_HIST
     ld de, 0
-    ld b, 0
--   ld a, b
-    cp c
-    jr z, +
+.REPT 16 INDEX N
     ld a, (hl)
+    inc l
     cp d
-    jr c, +
+    jr c, +                          ; (not more than the second)
     jr z, +
-    ld d, a
-    ld e, b
-+   inc hl
-    inc b
-    bit 4, b
-    jr z, -
-    pop bc
+    cp b
+    jr c, ++                         ; (more than the second, not more than the first: the second)
+    jr z, ++
+    ld d, b                          ; (more than the first: the first, and the first the second)
+    ld e, c
+    ld b, a
+    ld c, N
+    jr +
+++  ld d, a
+    ld e, N
++
+.ENDR
     ret
 
-Blocks:                              ; VB_PIX's 16 blocks of 2 x 2 -> VB_TILE (16 indices)
-    ld hl, VB_PIX
-    ld de, VB_TILE
-    ld c, 4
-@brow:
-    ld b, 4
-@bbyte:
-    push bc
-    push de
-    call Block
-    pop de
-    ld (de), a
-    inc de
-    pop bc
-    djnz @bbyte
-    ld a, l                          ; the next block row: past the second pixel row
+Blocks:                              ; VB_PIX's 16 blocks of 2 x 2 -> VB_TILE (16 indices): each its most common
+    ld hl, VB_PIX                    ; index; equals: one that is not the tile's main one (VMain), then the first
+    ld ix, VB_TILE                   ; (top left, top right, bottom left, bottom right)
+@blk:
+    ld b, (hl)                       ; B, C, D, E = the four
+    inc l
+    ld c, (hl)
+    ld a, l
+    add a, 7
+    ld l, a
+    ld d, (hl)
+    inc l
+    ld e, (hl)
+    ld a, l
+    sub 8
+    ld l, a
+    ld a, b
+    cp c
+    jr nz, @bc
+    cp d                             ; B = C: B, unless it is B, B, D, D
+    jr z, @put
+    cp e
+    jr z, @put
+    ld a, d
+    cp e
+    ld a, b
+    jr nz, @put
+    ld a, (VMain)                    ; B, B, D, D: D if B is the main index, else B
+    cp b
+    ld a, b
+    jr nz, @put
+    ld a, d
+    jr @put
+@bc:
+    cp d
+    jr nz, @bd
+    cp e                             ; B = D: B, unless it is B, C, B, C
+    jr z, @put
+    ld a, c
+    cp e
+    ld a, b
+    jr nz, @put
+@two:                                ; B and C twice each, or all four different: C if B is the main index, else B
+    ld a, (VMain)
+    cp b
+    ld a, b
+    jr nz, @put
+    ld a, c
+    jr @put
+@bd:
+    ld a, c
+    cp d
+    jr nz, @cd
+    cp e                             ; C = D: C, unless it is B, C, C, B
+    jr z, @put
+    ld a, b
+    cp e
+    jr z, @two
+    ld a, c
+    jr @put
+@cd:                                 ; B, C, D different: E if it is one of them (a pair)
+    ld a, e
+    cp b
+    jr z, @put
+    cp c
+    jr z, @put
+    cp d
+    jr z, @put
+    jr @two
+@put:
+    ld (ix+0), a
+    inc ix
+    inc l                            ; the next block; past the second pixel row at a block row's end
+    ld a, l
+    and 15
+    jr nz, @blk
+    ld a, l
     add a, 8
     ld l, a
-    jr nc, +
-    inc h
-+   dec c
-    jr nz, @brow
+    cp (VB_PIX + 64) & $FF
+    jr c, @blk
     ret
 
 PackPlanes:                          ; VB_TILE (4 x 4 indices) -> VB_REC + 0-7: a row, 2 bytes: plane 0 + 16 x plane 1,
@@ -11429,87 +11511,6 @@ PackPlanes:                          ; VB_TILE (4 x 4 indices) -> VB_REC + 0-7: 
     jr nz, @row
     ret
 
-Block:                               ; the 2 x 2 at HL (VB_PIX) -> A = the most common index (equals: one that is
-    push de                          ; not the tile's main one, then the first); HL + 2
-    push bc
-    ld b, (hl)                       ; B, C, D, E = the four (top left, top right, bottom left, bottom right)
-    inc hl
-    ld c, (hl)
-    push hl
-    ld de, 7
-    add hl, de
-    ld d, (hl)
-    inc hl
-    ld e, (hl)
-    pop hl
-    inc hl
-    ld a, b                          ; all four the same (most blocks)
-    cp c
-    jr nz, @mixed
-    cp d
-    jr nz, @mixed
-    cp e
-    jr z, @end
-@mixed:
-    push hl
-    ld a, b
-    call BlkKey
-    ld l, a
-    ld (VBlk), hl                    ; VBlk = the best so far, VBlk + 1 = its key
-    ld a, c
-    cp b
-    call nz, BlkTry
-    ld a, d                          ; (one tried already has the same key: not better)
-    cp b
-    jr z, +
-    cp c
-    call nz, BlkTry
-+   ld a, e
-    cp b
-    jr z, +
-    cp c
-    jr z, +
-    cp d
-    call nz, BlkTry
-+   ld a, (VBlk)
-    pop hl
-@end:
-    pop bc
-    pop de
-    ret
-
-BlkKey:                              ; A = one of B, C, D, E -> H = its key: count x 2, + 1 when it is not the main
-    ld h, 0                          ; index; keeps A, BC, DE
-    cp b
-    jr nz, +
-    inc h
-+   cp c
-    jr nz, +
-    inc h
-+   cp d
-    jr nz, +
-    inc h
-+   cp e
-    jr nz, +
-    inc h
-+   sla h
-    ld l, a
-    ld a, (VMain)
-    cp l
-    ld a, l
-    ret z
-    inc h
-    ret
-
-BlkTry:                              ; A = one of the four: a better key than VBlk + 1 makes it the best
-    call BlkKey
-    ld l, a
-    ld a, (VBlk + 1)
-    cp h
-    ret nc
-    ld (VBlk), hl
-    ret
-
 ; the second part: each metatile on the area's screens, from its ROM tiles' 4 x 4
 VbMetas:
     ld hl, VB_TAB                    ; none yet
@@ -11542,8 +11543,8 @@ VbMetas:
     jr nz, @mt
     ret
 
-MtQuads:                             ; HL = 4 x (tile, flags) -> DE: their ROM tiles' 4 x 4 (11 bytes each; their
-    ld b, 4                          ; two indices too with VNoTiles; the sprite palette's: nothing)
+MtQuads:                             ; HL = 4 x (tile, flags) -> DE: their ROM tiles' 4 x 4 (11 bytes each); with
+    ld b, 4                          ; VNoTiles only their two indices (+ 8; the sprite palette's: nothing)
 -   push bc
     ld c, (hl)
     inc hl
@@ -11555,7 +11556,9 @@ MtQuads:                             ; HL = 4 x (tile, flags) -> DE: their ROM t
     jr nz, @on
     and 1
     ld b, a                          ; BC = the ROM tile
-    push bc
+    ld a, (VNoTiles)
+    or a
+    jr nz, @st
     ld h, b
     ld l, c
     add hl, hl
@@ -11568,17 +11571,19 @@ MtQuads:                             ; HL = 4 x (tile, flags) -> DE: their ROM t
     ld bc, VS_TW
 +   add hl, bc
     ld bc, 8
-    call SramCopy                    ; (DE: on to + 8)
-    pop bc
-    ld a, (VNoTiles)
-    or a
-    jr z, @on
+    call SramCopy
+    jr @on
+@st:
     ld h, b
     ld l, c
     add hl, hl
     add hl, bc
     ld bc, VS_OWST
     add hl, bc
+    ex de, hl
+    ld bc, 8
+    add hl, bc
+    ex de, hl
     ld bc, 3
     call SramCopy
 @on:
@@ -11592,12 +11597,14 @@ MtQuads:                             ; HL = 4 x (tile, flags) -> DE: their ROM t
     ret
 
 MtMain:                              ; a planet's picture: VB_MAINS[VM] <- the most common color of its quarters'
-    ld hl, VB_HIST                   ; two most common (counted; the sprite palette's: its first, 64)
-    ld b, 16
-    xor a
--   ld (hl), a
+    ld hl, VB_HIST                   ; two most common (counted; the sprite palette's: its first, 64); the first
+    xor a                            ; of equals (VBlk: the best count so far, VBlk + 1 its color)
+.REPT 16
+    ld (hl), a
     inc hl
-    djnz -
+.ENDR
+    ld (VBlk), a
+    ld (VBlk + 1), a
     ld hl, VB_DESC + 1
     ld de, VB_QUAD + 8
     ld b, 4
@@ -11641,14 +11648,15 @@ MtMain:                              ; a planet's picture: VB_MAINS[VM] <- the m
     inc hl
     pop bc
     djnz @q
-    call TopTwo
     ld a, (VM)
     ld l, a
     ld h, VB_MAINS >> 8
-    ld (hl), c
+    ld a, (VBlk + 1)
+    ld (hl), a
     ret
 
-HistAdd:                             ; A = a color, C = a count: VB_HIST (at most 255); keeps BC, DE
+HistAdd:                             ; A = a color, C = a count: VB_HIST (at most 255); the best so far (VBlk: more,
+    ld (VBlk + 2), a                 ; or as many and a smaller color); keeps BC, DE
     add a, VB_HIST & $FF
     ld l, a
     ld h, VB_HIST >> 8
@@ -11657,94 +11665,78 @@ HistAdd:                             ; A = a color, C = a count: VB_HIST (at mos
     jr nc, +
     ld a, 255                        ; (only all four quarters one color reach 256)
 +   ld (hl), a
+    ld hl, VBlk
+    cp (hl)
+    ret c
+    jr nz, @best
+    ld a, (VBlk + 2)                 ; as many: the smaller color
+    inc hl
+    cp (hl)
+    ret nc
+    ld (hl), a
+    ret
+@best:
+    ld (hl), a
+    inc hl
+    ld a, (VBlk + 2)
+    ld (hl), a
     ret
 
 MtTileMake:                          ; the metatile's tile from its four quarters -> $000- (one the same: that one);
-    ld hl, VB_DESC + 1               ; VS_MAP
+    ld hl, VB_QN                     ; VS_MAP
+    ld (VBlk), hl
+    ld hl, VB_DESC + 1
     ld de, VB_QUAD
-    ld ix, VB_QN
-    ld c, 4
+    ld b, 4
 -   ld a, (hl)
     inc hl
     inc hl
     push hl
     push bc
     push de
+    ld hl, (VBlk)
     call Straight
+    ld (VBlk), hl
     pop de
     ld hl, 11
     add hl, de
     ex de, hl
     pop bc
     pop hl
-    dec c
-    jr nz, -
-    ld ix, VB_QN                     ; the rows: the left quarter's 4 pixels high, the right one's low
-    ld de, VB_OUT
-    ld b, 2
-@half:
-    push bc
-    ld b, 4
-@line:
-    ld a, (ix+0)                     ; plane 0: the low nibbles, plane 1: the high ones
-    add a, a
-    add a, a
-    add a, a
-    add a, a
-    ld c, a
-    ld a, (ix+8)
-    and $0F
-    or c
-    ld (de), a
-    inc de
-    ld a, (ix+0)
-    and $F0
-    ld c, a
-    ld a, (ix+8)
-    rrca
-    rrca
-    rrca
-    rrca
-    and $0F
-    or c
-    ld (de), a
-    inc de
-    ld a, (ix+1)                     ; planes 2 and 3
-    add a, a
-    add a, a
-    add a, a
-    add a, a
-    ld c, a
-    ld a, (ix+9)
-    and $0F
-    or c
-    ld (de), a
-    inc de
-    ld a, (ix+1)
-    and $F0
-    ld c, a
-    ld a, (ix+9)
-    rrca
-    rrca
-    rrca
-    rrca
-    and $0F
-    or c
-    ld (de), a
-    inc de
-    inc ix
-    inc ix
-    djnz @line
-    ld bc, 8                         ; the bottom two quarters
-    add ix, bc
-    pop bc
-    djnz @half
-    ld hl, VB_OUT                    ; its sum: where to look in VB_TAB
-    ld b, 32
-    xor a
--   add a, (hl)
-    inc hl
     djnz -
+    ld hl, VB_QN                     ; the rows: the left quarter's 4 pixels high, the right one's low (RLD: (HL)
+    ld de, VB_OUT                    ; = the planes 0 or 2 of the row, A = 1 or 3 with the nibbles swapped)
+    ld c, 2
+@half:
+    ld b, 8                          ; (4 rows, 2 bytes each)
+-   set 3, l
+    ld a, (hl)
+    res 3, l
+    rld
+    rrca
+    rrca
+    rrca
+    rrca
+    inc e
+    ld (de), a
+    dec e
+    ld a, (hl)
+    ld (de), a
+    inc e
+    inc e
+    inc l
+    djnz -
+    ld a, l                          ; the bottom two quarters
+    add a, 8
+    ld l, a
+    dec c
+    jr nz, @half
+    ld hl, VB_OUT                    ; its sum: where to look in VB_TAB
+    xor a
+.REPT 32
+    add a, (hl)
+    inc l
+.ENDR
     ld (VBlk), a
 @probe:
     ld a, (VBlk)
@@ -11796,9 +11788,69 @@ MtTileMake:                          ; the metatile's tile from its four quarter
     jp SramCopy
 
 Straight:                            ; A = flags (bit 1 mirrored, bit 2 upside down, bit 3 the sprite palette), DE =
-    bit 3, a                         ; the ROM tile's 4 x 4 -> IX: 8 bytes as they are shown (IX + 8)
-    jr z, @tile
-    ld a, (VSpr)                     ; the sprite palette's: VSpr everywhere
+    bit 3, a                         ; the ROM tile's 4 x 4 -> (HL): 8 bytes as they are shown; HL + 8
+    jp nz, @spr
+    ld b, MirrorTab >> 8
+    bit 2, a
+    jr nz, @flip
+    bit 1, a
+    jr nz, @mir
+    ex de, hl
+.REPT 8
+    ldi
+.ENDR
+    ex de, hl
+    ret
+@mir:
+.REPT 8
+    ld a, (de)
+    inc de
+    ld c, a
+    ld a, (bc)
+    ld (hl), a
+    inc hl
+.ENDR
+    ret
+@flip:                               ; upside down: from the last row
+    ex de, hl
+    ld bc, 6
+    add hl, bc
+    bit 1, a
+    jr nz, @fm
+.REPT 4
+    ldi
+    ldi
+    dec hl
+    dec hl
+    dec hl
+    dec hl
+.ENDR
+    ex de, hl
+    ret
+@fm:
+    ld b, MirrorTab >> 8
+.REPT 4
+    ld a, (hl)
+    inc hl
+    ld c, a
+    ld a, (bc)
+    ld (de), a
+    inc de
+    ld a, (hl)
+    inc hl
+    ld c, a
+    ld a, (bc)
+    ld (de), a
+    inc de
+    dec hl
+    dec hl
+    dec hl
+    dec hl
+.ENDR
+    ex de, hl
+    ret
+@spr:                                ; the sprite palette's: VSpr everywhere
+    ld a, (VSpr)
     ld c, 0
     rrca
     jr nc, +
@@ -11819,43 +11871,13 @@ Straight:                            ; A = flags (bit 1 mirrored, bit 2 upside d
     set 5, b
     set 6, b
     set 7, b
-+   ld e, 4
--   ld (ix+0), c
-    ld (ix+1), b
-    inc ix
-    inc ix
-    dec e
-    jr nz, -
-    ret
-@tile:
-    ld c, a                          ; C = the flags
-    ld b, 4                          ; B = the rows
-    bit 2, c
-    jr z, +
-    ld hl, 6                         ; upside down: from the last row
-    add hl, de
-    ex de, hl
 +
-@row:
-    ld a, (de)
-    bit 1, c
-    call nz, Mirror
-    ld (ix+0), a
-    inc de
-    ld a, (de)
-    bit 1, c
-    call nz, Mirror
-    ld (ix+1), a
-    inc ix
-    inc ix
-    inc de
-    bit 2, c
-    jr z, +
-    dec de                           ; (upside down: the row before)
-    dec de
-    dec de
-    dec de
-+   djnz @row
+.REPT 4
+    ld (hl), c
+    inc hl
+    ld (hl), b
+    inc hl
+.ENDR
     ret
 
 Mirror:                              ; A -> A with each nibble's 4 bits the other way round; keeps BC, DE
@@ -11905,7 +11927,7 @@ TileSame:                            ; A = a tile -> Z if VRAM has VB_OUT there
 ; MapPage = a planet (ViewSetup done): its picture -> tiles $000-$0BF, a tile row at a time; colors -> the
 ; sprite palette
 PlanetTiles:
-    push iy
+    push ix
     ld a, 1
     ld (VNoTiles), a
     call ViewBuild                   ; the metatiles' main colors (VB_MAINS); MapTileBak parked
@@ -11934,23 +11956,20 @@ PlanetTiles:
 -   ld (hl), a
     inc hl
     djnz -
-    ld iy, PlPlanes
     xor a
     ld (PlY), a
     ld (PlQ), a
+    ld (PlSc), a
+    ld (PlSy), a
     ld a, 6
     ld (PlQn), a
 @row:
-    ld a, (PlY)                      ; the row's metatiles -> its colors (MapLay)
-    ld (MrY), a
-    xor a
-    ld (MrX), a
-    ld a, 128
-    ld (MrN), a
-    ld hl, VB_IDS
-    ld (MrDst), hl
-    ld a, FAR_MT_ROW
-    call Stub_Far
+    ld a, (PlSc)                     ; a new screen row: its 8 screens' runs from their starts
+    or a
+    call z, RsInit
+    ld hl, PlSc
+    dec (hl)
+    call RsRow                       ; the row's metatiles (VB_IDS) -> its colors (MapLay)
     call PlRow
     ld a, (PlY)                      ; the row's VRAM address: (y / 8) x 512 + (y & 7) x 4
     and $07
@@ -11964,82 +11983,102 @@ PlanetTiles:
     or $40                           ; (a VRAM write)
     ld d, a
     ld (PlAddr), de
-    xor a
-    ld (PlTx), a
+    ld a, (PlQ)                      ; the quarter row's seen bits: MapSeen[quarter row x 2 + x / 8], bit x & 7
+    add a, a
+    ld l, a
+    ld h, 0
+    ld de, MapSeen
+    add hl, de
+    ld e, (hl)
+    inc hl
+    ld d, (hl)
+    ld (PlMask), de
     ld hl, MapLay
 @tile:
-    ld d, 8                          ; 8 pixels: each color's bits into the four planes
--   ld a, (hl)
-    inc hl
-    rrca
-    rl (iy+0)
-    rrca
-    rl (iy+1)
-    rrca
-    rl (iy+2)
-    rrca
-    rl (iy+3)
-    dec d
-    jr nz, -
-    push hl                          ; seen? MapSeen[quarter row x 2 + x / 8], bit x & 7
-    ld a, (PlQ)
-    add a, a
+    ld a, (hl)                       ; all 8 pixels one color (most of a planet): each plane $00 or $FF
+.REPT 7
+    inc l
+    cp (hl)
+    jr nz, @mixed
+.ENDR
+    inc l
     ld e, a
-    ld a, (PlTx)
-    rrca
-    rrca
-    rrca
-    and 1
-    add a, e
-    ld e, a
-    ld d, 0
-    ld hl, MapSeen
-    add hl, de
-    ld a, (PlTx)
-    and 7
-    ld e, (hl)
-    inc a
--   rrc e                            ; (the bit into carry)
-    dec a
-    jr nz, -
-    jr c, +
-    xor a                            ; not seen: black (color 1 of every tile set)
-    ld (iy+1), a
-    ld (iy+2), a
-    ld (iy+3), a
-    dec a
-    ld (iy+0), a
-+   ld de, (PlAddr)                  ; the tile's row: + x x 32
-    ld a, (PlTx)
-    rrca
-    rrca
-    rrca
-    ld l, a
-    and $1F
-    ld h, a                          ; (x x 32: x / 8 into the high byte ...)
-    ld a, l
-    and $E0                          ; (... and (x & 7) x 32 into the low byte)
-    add a, e
-    ld e, a
-    ld a, h
-    adc a, d
+    rr e
+    sbc a, a
+    ld b, a
+    rr e
+    sbc a, a
+    ld c, a
+    rr e
+    sbc a, a
     ld d, a
+    rr e
+    sbc a, a
+    ld e, a
+    jr @planes
+@mixed:
+    ld a, l
+    and $F8
+    ld l, a
+.REPT 8                              ; 8 pixels: each color's bits into the four planes (B, C, D, E)
+    ld a, (hl)
+    inc l
+    rrca
+    rl b
+    rrca
+    rl c
+    rrca
+    rl d
+    rrca
+    rl e
+.ENDR
+@planes:
+    push hl
+    ld hl, (PlMask)                  ; seen? (the bit into carry)
+    srl h
+    rr l
+    ld (PlMask), hl
+    jr c, +
+    ld bc, $FF00                     ; not seen: black (color 1 of every tile set)
+    ld d, c
+    ld e, c
++   ld hl, (PlAddr)
     di
-    rst $08
-    ld a, (iy+0)
+    ld a, l
+    out ($BF), a
+    ld a, h
+    out ($BF), a
+    nop
+    nop
+    nop
+    nop
+    ld a, b
     out ($BE), a
-    ld a, (iy+1)
+    nop
+    nop
+    nop
+    nop
+    ld a, c
     out ($BE), a
-    ld a, (iy+2)
+    nop
+    nop
+    nop
+    nop
+    ld a, d
     out ($BE), a
-    ld a, (iy+3)
+    nop
+    nop
+    nop
+    nop
+    ld a, e
     out ($BE), a
     ei
+    ld de, 32                        ; the next tile
+    add hl, de
+    ld (PlAddr), hl
     pop hl
-    ld a, (PlTx)
-    inc a
-    ld (PlTx), a
-    cp 16
+    ld a, l
+    cp 128
     jp c, @tile
     ld a, (PlQn)                     ; the quarter row: every 6 rows
     dec a
@@ -12054,76 +12093,199 @@ PlanetTiles:
     ld (PlY), a
     cp 96
     jp c, @row
-    pop iy
+    pop ix
     jp VbUnpark
 
-PlRow:                               ; VB_IDS (the row's metatiles) -> MapLay: the row's 128 colors (the main
-    ld hl, VB_IDS                    ; ones; where the columns alternate, smoothed)
-    ld b, 128
--   ld e, (hl)                       ; (VB_IDS: the main colors now)
+RsInit:                              ; the screen row PlSy: where its 8 screens' runs start (VB_RS); PlSc = 12
+    ld a, i
+    push af
+    di
+    ld a, (VScrBank)
+    ld ($FFFE), a
+    ld a, (PlSy)
+    ld c, a
+    inc a
+    ld (PlSy), a
+    ld a, 12
+    ld (PlSc), a
+    ld ix, VB_RS
+    ld b, 0
+-   push bc
+    call ScrAddr35
+    ld (ix+0), l
+    ld (ix+1), h
+    ld (ix+2), 0
+    ld de, 5
+    add ix, de
+    pop bc
+    inc b
+    bit 3, b
+    jr z, -
+    ld a, 1
+    ld ($FFFE), a
+    pop af
+    ret po
+    ei
+    ret
+
+RsRow:                               ; the row's 128 metatiles -> VB_IDS: 16 from each screen, on from VB_RS
+    ld a, i
+    push af
+    di
+    ld a, (VScrBank)
+    ld ($FFFE), a
+    ld ix, VB_RS
+    ld de, VB_IDS
+    ld a, 8
+-   push af
+    call RsTake
+    ld bc, 5
+    add ix, bc
+    pop af
+    dec a
+    jr nz, -
+    ld a, 1
+    ld ($FFFE), a
+    pop af
+    ret po
+    ei
+    ret
+
+RsTake:                              ; the screen at IX (VB_RS): its next 16 cells -> (DE), DE on; slot 1 = the
+    ld l, (ix+0)                     ; screens' bank (a row never reaches a screen's end: 192 cells)
+    ld h, (ix+1)
+    ld b, (ix+2)                     ; B = left of the run
+    ld c, 16                         ; C = cells still wanted
+    ld a, (ix+4)
+    or a
+    jr nz, @lit
+    ld a, (ix+3)
+@rep:                                ; a repeat of A
+    inc b
+    dec b
+    jr z, @new
+-   ld (de), a
+    inc de
+    dec c
+    jr z, @endrep
+    djnz -
+    jr @new
+@lit:                                ; a literal: the cells at HL
+    ld a, b
+    or a
+    jr z, @new
+    cp c
+    jr c, @litall
+    sub c                            ; the cells wanted; the run goes on
+    ld (ix+2), a
+    ld b, 0
+    ldir
+    ld (ix+0), l
+    ld (ix+1), h
+    ret
+@litall:                             ; all of the run, then the next
+    ld a, c
+    sub b
+    ld c, b
+    ld b, 0
+    ldir
+    ld c, a
+@new:
+    ld a, (hl)                       ; the next run
+    inc hl
+    bit 7, a
+    jr nz, +
+    ld b, a
+    ld a, (hl)
+    inc hl
+    ld (ix+4), 0
+    jr @rep
++   and $7F
+    ld b, a
+    ld (ix+4), 1
+    jr @lit
+@endrep:
+    ld (ix+3), a
+    dec b
+    ld (ix+0), l
+    ld (ix+1), h
+    ld (ix+2), b
+    ret
+
+PlRow:                               ; VB_IDS (the row's metatiles) -> their main colors, in VB_IDS and MapLay; where
+    ld hl, VB_IDS                    ; the columns alternate, MapLay smoothed
+    ld bc, MapLay
     ld d, VB_MAINS >> 8
+-
+.REPT 8
+    ld e, (hl)
     ld a, (de)
     ld (hl), a
+    ld (bc), a
     inc hl
-    djnz -
-    ld c, 0                          ; C = x
+    inc c
+.ENDR
+    bit 7, c
+    jr z, -
+    ld hl, (VB_IDS + 126)            ; round at 128: the last two before, the first two after
+    ld (VB_PAD), hl
+    ld hl, (VB_IDS)
+    ld (VB_IDS + 128), hl
+    ld hl, VB_IDS                    ; HL -> M(x)
+    ld a, (VB_IDS - 1)
+    ld c, a                          ; C = M(x - 1)
+    ld b, 128
 @x:
-    ld a, c
-    dec a
-    call PlMain
-    ld d, a                          ; D = M(x - 1)
-    ld a, c
-    inc a
-    call PlMain
+    ld a, (hl)
+    cp c
+    jr nz, @chg
+@next:
+    inc hl
+    djnz @x
+    ret
+@chg:                                ; M(x) <> M(x - 1): smoothed when M(x + 1) = M(x - 1) and M(x - 2) or M(x + 2) =
+    ld e, a                          ; M(x); E = M(x), D = M(x - 1)
+    ld d, c
+    ld c, a
+    inc hl
+    ld a, (hl)
+    dec hl
     cp d
-    jr nz, @plain
-    ld a, c
-    call PlMain
-    ld e, a                          ; E = M(x)
-    cp d
-    jr z, @plain
-    ld a, c
-    sub 2
-    call PlMain
-    cp e
+    jr nz, @next
+    ld a, e
+    dec hl
+    dec hl
+    cp (hl)
+    inc hl
+    inc hl
     jr z, @smooth
-    ld a, c
-    add a, 2
-    call PlMain
-    cp e
-    jr nz, @plain
+    inc hl
+    inc hl
+    cp (hl)
+    dec hl
+    dec hl
+    jr nz, @next
 @smooth:
+    push hl
+    push bc
     ld a, d                          ; the pair (left, this)
     add a, a
     add a, a
     add a, a
     add a, a
     add a, e
+    ld de, $10000 - VB_IDS
+    add hl, de
+    ld c, l                          ; C = x
     push bc
     call PairColor
     pop bc
-    jr @put
-@plain:
-    ld a, c
-    call PlMain
-@put:
     ld l, c
     ld h, MapLay >> 8
     ld (hl), a
-    inc c
-    bit 7, c
-    jr z, @x
-    ret
-
-PlMain:                              ; A = x -> A = the row's main color there (round at 128); keeps BC, DE
-    and $7F
-    add a, VB_IDS & $FF
-    ld l, a
-    ld a, VB_IDS >> 8
-    adc a, 0
-    ld h, a
-    ld a, (hl)
-    ret
+    pop bc
+    pop hl
+    jr @next
 
 PairColor:                           ; A = a pair of main colors (left x 16 + this), C = x -> A = the smoothed
     ld (VBlk + 2), a                 ; color: the first time from the two metatiles' sums (VB_PAIRK / PAIRV)
@@ -12382,7 +12544,10 @@ AbsAdd:                              ; HL += |DE - A x 256|; keeps C
     inc de
 +   add hl, de
     ret
-MirrorTab:                           ; each nibble the other way round
+.ENDS
+
+.SECTION "mirror_tab" ALIGN 256 FREE
+MirrorTab:                           ; each nibble the other way round (a page: Straight)
 .REPT 256 INDEX N
     .DB ((N & 1) << 3) | ((N & 2) << 1) | ((N & 4) >> 1) | ((N & 8) >> 3) | ((N & 16) << 3) | ((N & 32) << 1) | ((N & 64) >> 1) | ((N & 128) >> 3)
 .ENDR

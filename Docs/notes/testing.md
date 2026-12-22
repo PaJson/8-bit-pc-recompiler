@@ -78,6 +78,10 @@ cmake -S . -B build_diag -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=
   the first divergent instruction. Reliable for leaf functions, noisy for outer ones (interrupt placement).
   Function list: `grep -o -E "func_[0-9A-F]{4}" generated/<prefix>_funcs.h`.
 - `-DSMSGG_NATIVE_SPANS=OFF` turns off straight-line span fusion.
+- Cycle profile of our ROM code: the same build with `"-DCMAKE_C_FLAGS=-DSMS_CYC_WATCH"` adds `--cyc-watch <addr>
+  <csv>` (one address a run: each hit's Z80 cycle count and registers). A scripted run is deterministic, so the
+  hit lists of two addresses (a routine's entry and the next step) give its cycles; filter to the window that
+  matters, since banks that share a slot share addresses.
 
 ## Env vars
 
