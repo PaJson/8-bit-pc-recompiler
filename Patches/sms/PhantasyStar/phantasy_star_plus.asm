@@ -151,7 +151,7 @@ SLOT 2 $8000 $4000
 ; 56 test scenarios). Cleared by New Game (LABEL_5E8 clears $C300-$C6FF). 0 = original everywhere.
 ; DAMAGE OUT / IN store 0-7 = X1, X2, X4, X6, X8, X10, X0, X0.5; EXPERIENCE and MONEY 0-10 = X1, X2,
 ; X4, X6, X8, X10, X25, X50, X100, X0, X0.5.
-.DEFINE OptByte0 $C4EA   ; bit 0 GAME (NORMAL / PLUS), bit 1 SET DEFAULTS' row (never set), bits 2-5 free,
+.DEFINE OptByte0 $C4EA   ; bit 0 GAME (NORMAL / PLUS), bit 1 SET DEFAULTS' row (never set), 2 MAP REVEAL, 3-5 free,
                          ; 6-7 BATTLES (NORMAL / DOUBLE / NONE / HALF)
 .DEFINE OptByte1 $C4EB   ; bits 0-2 DAMAGE OUT, 3-5 DAMAGE IN, 6 FREE SHOPS, 7 AUTO BATTLE
 .DEFINE OptByte2 $C4EC   ; bits 0-1 WALK SPEED (X1 / X2 / X4), 2 RUN AWAY, 3 BUG FIXES,
@@ -172,6 +172,7 @@ SLOT 2 $8000 $4000
 .DEFINE SndPrev  $C4FA   ; the one before it (command $D9 plays it again)
 .DEFINE SndCmd   $C4FB   ; the last command seen in $C004
 .DEFINE FM_BANK  44      ; the Japanese sound driver: copied into this bank from another ROM (Tools/ps_fm.py), $FF without
+.DEFINE REVEAL_BIT $04   ; OptByte0: MAP REVEAL = ALL (MAP shows every floor, planet and town whole)
 .DEFINE PLUS_BIT $01     ; OptByte0: GAME = PLUS (our menu entries, the Pause menu, every level the EXP
                          ; reaches). Clear = NORMAL: the game as released, every option off
 ; The start screen's settings (its OPTIONS entry) are kept in the cartridge RAM outside the save slots: the
@@ -471,17 +472,17 @@ MAP "?" = $E9
 .INCLUDE "moved.inc"
 
 .DEFINE OPT_GAME  0                       ; GAME: only on the start screen's first page
-.DEFINE OPT_ADDITEM 16                    ; ADD ITEM: the CHEATS page's fourth row, in game only
-.DEFINE OPT_SONG  18                      ; SOUND TEST (start screen only): button 2 plays the song / effect, or stops
-.DEFINE OPT_EFFECT 19
-.DEFINE OPT_STOP  20
-.DEFINE OPT_SOUND2 21                     ; SOUND again (the same setting), hidden without FM
+.DEFINE OPT_ADDITEM 17                    ; ADD ITEM: the CHEATS page's last row, in game only
+.DEFINE OPT_SONG  19                      ; SOUND TEST (start screen only): button 2 plays the song / effect, or stops
+.DEFINE OPT_EFFECT 20
+.DEFINE OPT_STOP  21
+.DEFINE OPT_SOUND2 22                     ; SOUND again (the same setting), hidden without FM
 .IFDEF HAS_FONT
-.DEFINE OPT_FONT  22                      ; FONT's number in OptionTable (OTHER page)
-.DEFINE OPT_LETTERS 23                    ; LETTERS: the row is there only with FONT = PRISTINE
-.DEFINE N_OPT     27                      ; options (the table PageStart says which page has which)
+.DEFINE OPT_FONT  23                      ; FONT's number in OptionTable (OTHER page)
+.DEFINE OPT_LETTERS 24                    ; LETTERS: the row is there only with FONT = PRISTINE
+.DEFINE N_OPT     28                      ; options (the table PageStart says which page has which)
 .ELSE
-.DEFINE N_OPT     25
+.DEFINE N_OPT     26
 .ENDIF
 .DEFINE OPT_SOUND N_OPT - 2               ; SOUND: the row before SET DEFAULTS, hidden without FM
 .DEFINE OPT_DEFAULTS N_OPT - 1            ; SET DEFAULTS: the last row of the OTHER page
@@ -2617,6 +2618,7 @@ OptionTable:                         ; page 1 MULTIPLIERS: GAME (on the start sc
     OPTION TxtLife,    OptByte2, 4, $01, 2, ValNoYes
     OPTION TxtMagic,   OptByte2, 5, $01, 2, ValNoYes
     OPTION TxtShops,   OptByte1, 6, $01, 2, ValNoYes
+    OPTION TxtReveal,  OptByte0, 2, $01, 2, ValReveal     ; MAP: SEEN = what you explored, ALL = everything
     OPTION TxtAddItem, OptByte0, 1, $01, 1, ValBlank      ; button 2: the item list (no value of its own)
                                      ; page 5 FIXES
     OPTION TxtFixes,   OptByte2, 3, $01, 2, ValNoYes
@@ -2634,7 +2636,7 @@ OptionTable:                         ; page 1 MULTIPLIERS: GAME (on the start sc
     OPTION TxtSound,   SndByte, 0, $01, 2, ValSound      ; only with the FM driver in the ROM (OptHidden)
     OPTION TxtDefaults, OptByte0, 1, $01, 1, ValBlank    ; button 2: "SET DEFAULTS?" (no value of its own)
 
-PageStart:  .DB 1, 5, 8, 13, 17, 18, 22, N_OPT   ; the first option of each page, and the end of the last (the
+PageStart:  .DB 1, 5, 8, 13, 18, 19, 23, N_OPT   ; the first option of each page, and the end of the last (the
                                          ; start screen's first page starts with GAME, option 0)
 PageTitle:  .DW TxtMult, TxtTravel, TxtHelp, TxtCheats, TxtFixesPage, TxtSoundTest, TxtOther
 TxtSoundTest: .DB 12
@@ -2686,6 +2688,8 @@ TxtSound:   .ASC "SOUND             "
 ValSound:   .ASC "   PSG", "    FM"
 TxtWords:   .ASC "FULL WORDS        "
 TxtAddItem: .ASC "ADD ITEM          "
+TxtReveal:  .ASC "MAP REVEAL        "
+ValReveal:  .ASC "  SEEN", "   ALL"
 TxtSong:    .ASC "SONG              "
 TxtEffect:  .ASC "EFFECT            "
 TxtStop:    .ASC "STOP              "
@@ -8571,6 +8575,9 @@ MapScreen:
     ld de, MapFloors
     ld bc, 8
     call SramCopy1
+    ld hl, MapFloors                 ; MAP REVEAL = ALL: every floor
+    ld b, 8
+    call RevealFill
     ld a, (MapPlanetOk)
     or a
     jr z, +
@@ -8578,6 +8585,10 @@ MapScreen:
     ld c, $0C
     call SramRd
     ld a, b
+    ld (MapPlanets), a
+    call RevealOn                    ; (ALL: every planet)
+    jr z, +
+    ld a, 7
     ld (MapPlanets), a
 +   xor a
     ld (ViewLook), a
@@ -8987,6 +8998,21 @@ VramRaw:                             ; BC bytes from HL to VRAM / CRAM at DE (VD
     ei
     ret
 
+RevealOn:                            ; NZ = MAP REVEAL = ALL (everything shown, as if seen; the records stay as
+    ld a, (OptByte0)                 ; explored, so SEEN shows them again)
+    and REVEAL_BIT
+    ret
+RevealSeen:                          ; MAP REVEAL = ALL: MapSeen all seen
+    ld hl, MapSeen
+    ld b, 32
+RevealFill:                          ; MAP REVEAL = ALL: B bytes at HL = $FF
+    call RevealOn
+    ret z
+-   ld (hl), $FF
+    inc hl
+    djnz -
+    ret
+
 CramBlack:                           ; all 32 colors black
     ld de, $C000
     di
@@ -9268,6 +9294,7 @@ MapDraw:
     ld de, MapSeen
     ld bc, 32
     call SramCopy1
+    call RevealSeen                  ; (ALL: the whole floor)
     xor a
     ld (MapHere), a
     ld a, (GameMode)
@@ -9946,6 +9973,8 @@ TownShown:                           ; A = page (a town) -> NZ if it can be show
     ld a, (MapPlanetOk)
     or a
     ret z
+    call RevealOn                    ; (ALL: every town)
+    ret nz
     ld a, b
     call AreaAddr
     ld de, 11
@@ -10053,6 +10082,7 @@ ViewDraw:                            ; the area ViewA from ViewOX / OY, with its
     ld de, MapSeen
     ld bc, 32
     call SramCopy1
+    call RevealSeen                  ; (ALL: the whole planet)
 ViewRedraw:                          ; rows 1-22 made (VCache), to the screen (NtOut), and the party's mark
     xor a
     ld (VcC0), a
@@ -12292,6 +12322,15 @@ PlanetTiles:
     ld de, MapSeen
     ld bc, 32
     call SramCopy1
+    ld a, (OptByte0)                 ; MAP REVEAL = ALL: the whole planet
+    and REVEAL_BIT
+    jr z, +
+    ld hl, MapSeen
+    ld b, 32
+-   ld (hl), $FF
+    inc hl
+    djnz -
++
     ld hl, VB_PAIRK                  ; no smoothed pair yet (VB_PAIRK, VB_PAIRV)
     ld b, 160
     xor a

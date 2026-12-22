@@ -102,7 +102,7 @@ field:
 
 | Byte | Bits |
 | --- | --- |
-| `$C4EA` | 0-5 free (stage 2 kept EXPERIENCE / MONEY here), 6-7 BATTLES (0 normal, 1 double, 2 none, 3 half) |
+| `$C4EA` | 0 GAME, 1 SET DEFAULTS' row (never set), 2 MAP REVEAL, 3-5 free, 6-7 BATTLES (0 normal, 1 double, 2 none, 3 half) |
 | `$C4EB` | 0-2 DAMAGE OUT, 3-5 DAMAGE IN, 6 FREE SHOPS, 7 free |
 | `$C4EC` | 0-1 WALK SPEED (X1, X2, X4), 2 RUN AWAY, 3 BUG FIXES, 4 INFINITE LIFE, 5 INFINITE MAGIC, 6 DIAGONAL WALKING, 7 HOVERCRAFT ON LAND |
 | `$C4ED` | 0-3 EXPERIENCE, 4-7 MONEY |
@@ -296,6 +296,11 @@ brightness). Bank 35 (PLANET_BANK, reached through `Call35` in bank 1): `MapLayo
   dark-red half picture), and the colors from `$C220` last, after a frame interrupt. The frame interrupts meanwhile
   (modes `$08`, `$0C`) do not write the palette. Tested: VRAM, CRAM, `$C900` and the scroll equal before and after,
   in a dungeon and on Palma.
+- **MAP REVEAL = ALL** (`$C4EA` bit 2, `REVEAL_BIT`; CHEATS page): after the records are read, `MapFloors` (every
+  floor), `MapPlanets` (= 7), `TownShown` (every town) and each page's `MapSeen` (floor cells, planet quarters: in
+  `MapDraw`, `ViewDraw` and bank 35's `PlanetTiles`) are filled as if all were seen (`RevealOn` / `RevealSeen` /
+  `RevealFill`). The records themselves stay as explored, so SEEN shows them again. Planets and towns still have
+  pages only when MAP is opened on a map.
 - **Far ids** from FAR_MAP_FIRST (76) go from Far_Call through NameDispatch (bank 33) and Dispatch34 to
   `MapDispatch`; the Pause menu's STATS is FAR_STATS (31, bank 32).
 
