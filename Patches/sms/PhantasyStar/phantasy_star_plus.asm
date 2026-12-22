@@ -7689,6 +7689,25 @@ TitleBottomRow:                      ; row 22, columns 2-24: (C) SEGA 1988  (C) 
 .DEFINE VSpr        $DCB1            ; the tile set's color (0-15) that the sprite palette's first is
 .DEFINE OutPal      $DCC2            ; the tile set's 16 colors (the background palette meanwhile)
 .DEFINE VIntOn      $DCD3            ; ViewBuild: 1 = the interrupts were on (VbSlot1)
+; a ZOOM step is drawn into the name table not shown (the second one at VRAM $2800, tiles $140-$16F, kept in the
+; cartridge RAM's second page meanwhile: NT2_PARK, NT2_PARK2) and shown from the next frame interrupt on (NtApply)
+.DEFINE NtDraw      $DCD4            ; the name table not shown (VDP address high byte): $68 ($2800) or $78 ($3800)
+.DEFINE NtPend      $DCD5            ; 1 = NtDraw holds a finished picture: show it after the next frame interrupt
+.DEFINE NtRows      $DCD6            ; 1 = the second table has rows 0 and 23 (the name, the help line)
+.DEFINE NtSaved     $DCD7            ; 1 = VRAM $2800-$2DFF is kept in NT2_PARK / NT2_PARK2 (NtRestore at the end)
+.DEFINE TbParked    $DCD8            ; 1 = MapTileBak is in TILEBAK_PARK (MAP's whole time, with 32 KB)
+.DEFINE NtOut       $DCD9            ; the name table rows go to (VDP address high byte; $78 but in a ZOOM step)
+.DEFINE VcC0        $DCDA            ; ViewCells: the first screen column and how many
+.DEFINE VcN         $DCDB
+.DEFINE ViewRep     $DCDC            ; ZOOM: the frames an arrow must still be held before it moves on by itself
+.DEFINE VIEW_REPEAT 12
+.DEFINE NT2         $68              ; the second name table at VRAM $2800 (register 2 = $FB; $3800: $FF)
+.DEFINE NT2_PARK    $BB00            ; (second page, after the planets' records: rows 0-19, 1280 bytes)
+.DEFINE NT2_PARK2   $8300            ; (second page, after TILEBAK_PARK: rows 20-23)
+; the cells of rows 1-22 as shown on a town's page or a ZOOM (32 x 22: a tile $000-$0BF, or VC_BLACK), in
+; MapTileBak's room (parked): a ZOOM step moves them and makes only the new row / column
+.DEFINE VCache      $D8A4            ; ($D8A4-$DB63)
+.DEFINE VC_BLACK    $FF
 ; ViewBuild (bank 35): the area's banks; mapped in slot 1 with the interrupts off
 .DEFINE VSlots      $DB64            ; the tiles made so far
 .DEFINE VNoTiles    $DB65            ; 1 = only the metatiles' main colors (a planet's picture), no tiles
@@ -7709,8 +7728,8 @@ TitleBottomRow:                      ; row 22, columns 2-24: (C) SEGA 1988  (C) 
 .DEFINE MrSy        $DBFA            ; the screen's row
 .DEFINE VBlk        $DBFB            ; a 2 x 2 block (4 bytes, $DBFB-$DBFE)
 .DEFINE VMain       $DBFF            ; the ROM tile's main index
-; while ViewBuild and PlanetTiles run, MapTileBak is parked in the cartridge RAM (second page, TILEBAK_PARK)
-; and its room ($D8A4-$DB63) is theirs
+; while MAP is shown (with 32 KB), MapTileBak is parked in the cartridge RAM (second page, TILEBAK_PARK): its
+; room ($D8A4-$DB63) is ViewBuild's and PlanetTiles' buffers, and then VCache
 .DEFINE TILEBAK_PARK $8008           ; (second page: free before the records at $8800)
 .DEFINE VB_USED     $D8A4            ; the metatiles on the area's screens (bits, 32 bytes)
 .DEFINE VB_REF      $D8C4            ; first part: the ROM tiles they use, then those not made yet (bits, 64 bytes)
@@ -8497,6 +8516,14 @@ MapScreen:
     ld (MapDrawn), a
     ld (MapDunDrawn), a
     ld (MapHere), a
+    ld (NtPend), a
+    ld (NtRows), a
+    ld (NtSaved), a
+    ld (TbParked), a
+    ld a, NT2
+    ld (NtDraw), a
+    ld a, $78
+    ld (NtOut), a
     ld hl, MAP_SAVE
     ld de, $7800
     ld bc, 24 << 8 | 64
@@ -8528,6 +8555,12 @@ MapScreen:
 +   call MapReady
     ld hl, TxtNeedRam
     jp nc, @message
+    ld hl, MapTileBak                ; MapTileBak to the cartridge RAM for MAP's time: its room is ViewBuild's
+    ld de, TILEBAK_PARK              ; and then the cells shown (VCache)
+    ld bc, MAP_TILES * 32
+    call SramCopy1
+    ld a, 1
+    ld (TbParked), a
     ld hl, MAP_REC0 + REC_FLOORS
     ld de, MapFloors
     ld bc, 8
@@ -8594,6 +8627,7 @@ MapScreen:
 @loop:
     ld a, $08
     call WaitForVInt
+    call NtApply                     ; (in the vertical blank: a ZOOM step's picture is shown)
     ld a, (PauseReq)
     or a
     jr nz, @exit
@@ -8624,6 +8658,7 @@ MapScreen:
     jr z, +
     xor a
     ld (ViewLook), a
+    call NtHome
     call ShowPage
     jr @loop
 +   call ViewScroll
@@ -8641,16 +8676,22 @@ MapScreen:
 @exit:
     ld a, $D0                        ; (the mark off before the tiles change)
     ld ($C900), a
+    call NtHome                      ; (the name table at $3800 shown)
     ld a, $08
     call WaitForVInt
-    ld hl, MapTileBak                ; everything back
+    call CramBlack                   ; all colors black while the screen is put back (LABEL_3D47 makes the
+    ld a, (TbParked)                 ; game's picture a bit plane at a time): the colors last
+    or a
+    jr z, +
+    ld hl, TILEBAK_PARK
+    ld de, MapTileBak
+    ld bc, MAP_TILES * 32
+    call SramCopy1
++   ld hl, MapTileBak                ; everything back
     ld de, $4000 + MAP_TILE0 * 32
     ld bc, MAP_TILES * 32
     call VramRaw
-    ld hl, $C220                     ; (both palettes: a town's page or a planet's took the background one)
-    ld de, $C000
-    ld bc, 32
-    call VramRaw
+    call NtRestore                   ; (the second name table's tiles, if a ZOOM took them)
     ld a, (MapDunDrawn)              ; a floor's ZOOM took the dungeon view's tiles: the view again (before the
     or a                             ; screen comes back: the menu's windows stay)
     jr z, +
@@ -8681,7 +8722,13 @@ MapScreen:
     jr z, +
     ld a, FAR_MAP_RELOAD
     call Stub_Far
-+   ld hl, MapSat
++   ld a, $08                        ; the colors back (both palettes: a town's page or a planet's took the
+    call WaitForVInt                 ; background one), in the vertical blank
+    ld hl, $C220
+    ld de, $C000
+    ld bc, 32
+    call VramRaw
+    ld hl, MapSat
     ld de, $C900
     ldi
     ldi
@@ -8930,6 +8977,148 @@ VramRaw:                             ; BC bytes from HL to VRAM / CRAM at DE (VD
     or c
     jr nz, -
     ei
+    ret
+
+CramBlack:                           ; all 32 colors black
+    ld de, $C000
+    di
+    rst $08
+    ld b, 32
+    xor a
+-   out ($BE), a
+    push af
+    pop af
+    djnz -
+    ei
+    ret
+
+; --- a ZOOM step without tearing: drawn into the name table not shown, which the next frame interrupt shows ---
+NtApply:                             ; (just after a frame interrupt) NtPend: show NtDraw, the other one is drawn next
+    ld a, (NtPend)
+    or a
+    ret z
+    xor a
+    ld (NtPend), a
+    ld a, (NtDraw)
+    cp $78
+    ld b, $FF                        ; register 2: $FF = $3800, $FB = $2800
+    jr z, +
+    ld b, $FB
++   xor $78 - NT2                    ; (the other one: $78 <-> $68)
+    ld (NtDraw), a
+NtReg2:                              ; register 2 = B
+    di
+    ld a, b
+    out ($BF), a
+    ld a, $82
+    out ($BF), a
+    ei
+    ret
+
+NtHome:                              ; the name table at $3800 shown again (all other drawing goes there)
+    xor a
+    ld (NtPend), a
+    ld (NtRows), a
+    ld a, (NtDraw)
+    cp NT2
+    ret z
+    ld a, NT2
+    ld (NtDraw), a
+    ld a, $08
+    call WaitForVInt
+    ld b, $FF
+    jr NtReg2
+
+NtPrep:                              ; before a ZOOM step: NtOut = the table not shown; the second one has the
+    ld a, (NtDraw)                   ; frame rows of the first (its tiles kept the first time)
+    ld (NtOut), a
+    cp NT2
+    ret nz
+    ld a, (NtRows)
+    or a
+    ret nz
+    inc a
+    ld (NtRows), a
+    ld a, (NtSaved)
+    or a
+    jr nz, @rows
+    inc a
+    ld (NtSaved), a
+    ld de, NT2 << 8                  ; VRAM $2800-$2DFF (rows 0-23 of the second table) -> the cartridge RAM
+    ld hl, NT2_PARK
+    ld b, 24
+-   push bc
+    push hl
+    push de
+    ld hl, MapRow
+    ld bc, 1 << 8 | 64
+    call CopyFromVram
+    pop de
+    pop hl
+    push de
+    ld de, MapRow
+    ex de, hl
+    ld bc, 64
+    call SramCopy1                   ; (DE: on by 64)
+    ex de, hl
+    pop de
+    call NtNext
+    pop bc
+    djnz -
+@rows:
+    ld de, $7800                     ; rows 0 and 23 as the first table has them
+    call NtRowCopy
+    ld de, $7800 + 23 * 64
+NtRowCopy:                           ; the row at DE of $3800 -> the same row of the second table
+    push de
+    ld hl, MapRow
+    ld bc, 1 << 8 | 64
+    call CopyFromVram
+    pop de
+    ld a, d
+    sub $78 - NT2
+    ld d, a
+    ld hl, MapRow
+    ld bc, 64
+    jp VramRaw
+
+NtNext:                              ; DE (VRAM) on a row; HL (the cartridge RAM) to NT2_PARK2 after row 19
+    ex de, hl
+    ld bc, 64
+    add hl, bc
+    ex de, hl
+    ld a, e
+    cp $00
+    ret nz
+    ld a, d
+    cp NT2 + 5                       ; (row 20 = $6D00)
+    ret nz
+    ld hl, NT2_PARK2
+    ret
+
+NtRestore:                           ; (MAP's end) the second table's tiles back, if a ZOOM took them
+    ld a, (NtSaved)
+    or a
+    ret z
+    xor a
+    ld (NtSaved), a
+    ld de, NT2 << 8
+    ld hl, NT2_PARK
+    ld b, 24
+-   push bc
+    push de
+    ld de, MapRow
+    ld bc, 64
+    call SramCopy1                   ; (HL: on by 64)
+    pop de
+    push hl
+    ld hl, MapRow
+    ld bc, 64
+    call VramRaw                     ; (keeps DE)
+    pop hl
+    call NtNext
+    pop bc
+    djnz -
     ret
 
 FloorShown:                          ; A = floor -> NZ if it can be shown (seen, or the party is on it)
@@ -9856,15 +10045,54 @@ ViewDraw:                            ; the area ViewA from ViewOX / OY, with its
     ld de, MapSeen
     ld bc, 32
     call SramCopy1
-ViewRedraw:                          ; rows 1-22 and the party's mark
+ViewRedraw:                          ; rows 1-22 made (VCache), to the screen (NtOut), and the party's mark
+    xor a
+    ld (VcC0), a
+    ld a, 32
+    ld (VcN), a
     ld a, 1
 -   push af
-    call ViewRow
+    call ViewCells
     pop af
     inc a
     cp 23
     jr c, -
+    call ViewOut
     jp ViewMark
+
+ViewOut:                             ; VCache -> rows 1-22 of the name table at NtOut (32 x 22 cells)
+    ld a, (NtOut)
+    ld d, a
+    ld e, $40
+    ld hl, VCache
+    ld c, 22
+--  di
+    rst $08
+    ld b, 32
+-   ld a, (hl)
+    inc hl
+    cp VC_BLACK
+    jr z, @black
+    out ($BE), a                     ; (26 cycles or more between two writes: safe with the display on)
+    xor a
+    jr @attr
+@black:
+    ld a, MT_BLACK
+    out ($BE), a
+    ld a, MAP_ATTR
+    jr @attr
+@attr:
+    out ($BE), a
+    djnz -
+    ei
+    ld a, e                          ; the next row
+    add a, 64
+    ld e, a
+    jr nc, +
+    inc d
++   dec c
+    jr nz, --
+    ret
 
 ViewHelp:                            ; the help line in the bottom frame (row 23)
     call RowBottom
@@ -9880,10 +10108,14 @@ ViewHelp:                            ; the help line in the bottom frame (row 23
     ld de, $7800 + 23 * 64
     jp PutRow
 
-ViewRow:                             ; screen row A (1-22): the area's row ViewOY + A from column ViewOX
-    ld (ViewS), a
-    ld de, MT_BLACK << 8 | MAP_ATTR
-    call RowFill
+ViewCells:                           ; screen row A (1-22), columns VcC0 to VcC0 + VcN - 1: the area's cells there
+    ld (ViewS), a                    ; (row ViewOY + A, columns from ViewOX) -> VCache (VC_BLACK: none / not seen)
+    call VcAddr
+    ld a, (VcN)
+    ld b, a
+-   ld (hl), VC_BLACK
+    inc hl
+    djnz -
     ld a, (ViewS)
     ld hl, ViewOY
     add a, (hl)
@@ -9895,7 +10127,7 @@ ViewRow:                             ; screen row A (1-22): the area's row ViewO
     ld b, a
     ld a, c
     cp b                             ; (a negative row is 128 or more: outside too)
-    jp nc, @put
+    ret nc
     jr @row
 @round:
     ld a, c
@@ -9930,71 +10162,78 @@ ViewRow:                             ; screen row A (1-22): the area's row ViewO
     ld a, (ViewWrap)
     or a
     jr nz, @copyround
-    ld a, (ViewOX)                   ; flat: the columns inside the area
-    ld c, 0                          ; C = the first screen column
+    ld a, (ViewOX)                   ; flat: the screen columns inside the area, of those wanted
+    ld e, 0
     bit 7, a
     jr z, +
     neg
-    ld c, a                          ; (the area starts right of column 0)
-    xor a
-+   ld e, a                          ; E = the first metatile column
-    ld a, (ViewW)
-    sub e
-    ld b, a                          ; B = the columns the area has left
-    ld a, 32
-    sub c
-    cp b
-    jr nc, +
-    ld b, a                          ; (or the screen)
-+   ld a, b
+    ld e, a                          ; (the area starts right of column 0)
++   ld a, (VcC0)
+    cp e
+    jr c, +
+    ld e, a                          ; E = the first screen column made
++   ld a, (ViewW)
+    ld hl, ViewOX
+    sub (hl)                         ; the screen column after the area's last ...
+    cp 33
+    jr c, +
+    ld a, 32                         ; ... or the screen's end
++   ld d, a
+    ld a, (VcC0)
+    ld hl, VcN
+    add a, (hl)                      ; the column after the last one wanted
+    cp d
+    jr c, +
+    ld a, d
++   sub e
+    ret z
+    ret c
+    ld b, a                          ; B = the cells
     ld (MrN), a
+    ld a, (ViewOX)
+    add a, e
+    ld c, a                          ; the area's column
     ld a, (ViewSx)
     add a, a
     add a, a
     add a, a
     add a, a
-    add a, e
+    add a, c
     ld (MrX), a
-    ld a, c
-    add a, ViewBuf & $FF
-    ld l, a
-    ld h, ViewBuf >> 8
+    ld hl, ViewBuf
     ld (MrDst), hl
     push bc
+    push de
     call MtRow
+    pop de
     pop bc
-    ld a, c                          ; MapRow + C x 2 <- tile, $08 (the sprite palette)
-    add a, a
-    ld e, a
-    ld d, 0
-    ld hl, MapRow
-    add hl, de
-    ld a, c
-    add a, ViewBuf & $FF
-    ld e, a
-    ld d, ViewBuf >> 8
+    ld a, e
+    call VcCol
+    ld de, ViewBuf
 -   ld a, (de)
     call MtTile
     ld (hl), a
     inc hl
-    ld (hl), $00
-    inc hl
     inc de
     djnz -
-    jr @put
-@copyround:                          ; a planet: 32 columns from ViewOX, round at 128
-    ld a, (ViewOX)
+    ret
+@copyround:                          ; a planet: the columns from ViewOX + VcC0, round at 128
+    ld a, (VcC0)
+    ld hl, ViewOX
+    add a, (hl)
+    and $7F
     ld (MrX), a
-    ld a, 32
+    ld c, a                          ; C = the metatile column
+    ld a, (VcN)
     ld (MrN), a
+    ld b, a
     ld hl, ViewBuf
     ld (MrDst), hl
+    push bc
     call MtRow
-    ld hl, MapRow
+    call VcAddr
+    pop bc
     ld de, ViewBuf
-    ld a, (ViewOX)
-    ld c, a                          ; C = the metatile column
-    ld b, 32
 -   push bc
     ld a, c
     rrca
@@ -10015,22 +10254,25 @@ ViewRow:                             ; screen row A (1-22): the area's row ViewO
 ++  djnz ---
     pop hl
     rrca
-    jr nc, +                         ; not seen: black (as RowFill left it)
+    jr nc, +                         ; not seen: black (as filled)
     ld a, (de)
     call MtTile
     ld (hl), a
-    inc hl
-    ld (hl), $00
-    dec hl
 +   inc hl
-    inc hl
     inc de
     pop bc
     inc c
     res 7, c
     djnz -
-@put:
-    ld a, (ViewS)                    ; -> the screen row
+    ret
+
+VcAddr:                              ; HL = VCache at row ViewS (1-22), column VcC0 (VcCol: column A); keeps BC, DE
+    ld a, (VcC0)
+VcCol:
+    push de
+    ld e, a
+    ld a, (ViewS)
+    dec a
     ld l, a
     ld h, 0
     add hl, hl
@@ -10038,13 +10280,12 @@ ViewRow:                             ; screen row A (1-22): the area's row ViewO
     add hl, hl
     add hl, hl
     add hl, hl
-    add hl, hl
-    ld de, $7800
+    ld d, 0
     add hl, de
-    ex de, hl
-    ld hl, MapRow
-    ld bc, 64
-    jp VramRaw
+    ld de, VCache
+    add hl, de
+    pop de
+    ret
 
 MtTile:                              ; A = a metatile -> A = its tile (VS_MAP); keeps BC, DE, HL
     push hl
@@ -10277,11 +10518,24 @@ ViewMark:                            ; the party's mark: a sprite on its metatil
     ld (MapBlink), a
     ret
 
-ViewScroll:                          ; ZOOM: an arrow held moves the picture a metatile (a floor: a row)
-    ld a, (Ctrl_1_held)
+ViewScroll:                          ; ZOOM: an arrow moves the picture a metatile (a floor: a row); held, it goes on
+    ld a, (Ctrl_1_held)              ; after VIEW_REPEAT frames
     and $0F
     ret z
     ld c, a
+    ld a, (Ctrl_1_pressed)
+    and $0F
+    jr z, +
+    ld a, VIEW_REPEAT                ; pressed: a step now
+    ld (ViewRep), a
+    jr ++
++   ld a, (ViewRep)                  ; held: a step every frame once the wait is over
+    or a
+    jr z, ++
+    dec a
+    ld (ViewRep), a
+    ret
+++
     ld a, (MapPage)
     cp 3
     jr c, +
@@ -10341,18 +10595,99 @@ ViewScroll:                          ; ZOOM: an arrow held moves the picture a m
     ld a, e
     call Clamp
     ld e, a
-@set:
-    ld a, (ViewOX)
+@set:                                ; the cells shown move (VCache), only the new column / row is made, all into
+    ld b, 0                          ; the name table not shown (NtPrep), shown after the frame interrupt
+    ld a, (ViewOX)                   ; B bit 0: the column moved, bit 1: the row (C: the arrows)
     cp d
-    jr nz, +
-    ld a, (ViewOY)
+    jr z, +
+    set 0, b
++   ld a, (ViewOY)
     cp e
+    jr z, +
+    set 1, b
++   ld a, b
+    or a
     ret z
-+   ld a, d
+    ld a, d
     ld (ViewOX), a
     ld a, e
     ld (ViewOY), a
-    jp ViewRedraw
+    push bc
+    call NtPrep
+    pop bc
+    push bc                          ; (kept to @out)
+    bit 0, b
+    jr z, @y
+    bit 2, c
+    jr z, +
+    ld hl, VCache + 22 * 32 - 2      ; left: the cells one to the right (column 0 made below)
+    ld de, VCache + 22 * 32 - 1
+    ld bc, 22 * 32 - 1
+    lddr
+    jr @y0
++   ld hl, VCache + 1                ; right: one to the left (column 31 made below)
+    ld de, VCache
+    ld bc, 22 * 32 - 1
+    ldir
+@y0:
+    pop bc
+    push bc
+@y:
+    bit 1, b
+    jr z, @make
+    bit 0, c
+    jr z, +
+    ld hl, VCache + 21 * 32 - 1      ; up: the rows one down (row 1 made below)
+    ld de, VCache + 22 * 32 - 1
+    ld bc, 21 * 32
+    lddr
+    jr @make0
++   ld hl, VCache + 32               ; down: one up (row 22 made below)
+    ld de, VCache
+    ld bc, 21 * 32
+    ldir
+@make0:
+    pop bc
+    push bc
+@make:
+    bit 0, b
+    jr z, @row
+    xor a                            ; the new column on every row
+    bit 2, c
+    jr nz, +
+    ld a, 31
++   ld (VcC0), a
+    ld a, 1
+    ld (VcN), a
+    ld a, 1
+-   push af
+    call ViewCells
+    pop af
+    inc a
+    cp 23
+    jr c, -
+    pop bc
+    push bc
+@row:
+    bit 1, b
+    jr z, @out
+    xor a                            ; the new row
+    ld (VcC0), a
+    ld a, 32
+    ld (VcN), a
+    ld a, 1
+    bit 0, c
+    jr nz, +
+    ld a, 22
++   call ViewCells
+@out:
+    pop bc
+    call ViewOut
+    ld a, $78
+    ld (NtOut), a
+    ld a, 1
+    ld (NtPend), a
+    jp ViewMark
 
 Clamp:                               ; A (signed, -1 to B + 1) -> 0 to B
     bit 7, a
@@ -10469,7 +10804,7 @@ ZoomLine:                            ; screen row A: the top (E = 0) or bottom (
     inc c
     djnz -
     ld a, (ViewS)
-RowToScreen:                         ; MapRow -> screen row A
+RowToScreen:                         ; MapRow -> screen row A (of the name table at NtOut)
     ld l, a
     ld h, 0
     add hl, hl
@@ -10478,7 +10813,9 @@ RowToScreen:                         ; MapRow -> screen row A
     add hl, hl
     add hl, hl
     add hl, hl
-    ld de, $7800
+    ld a, (NtOut)
+    ld d, a
+    ld e, 0
     add hl, de
     ex de, hl
     ld hl, MapRow
@@ -10535,8 +10872,10 @@ ZoomCell:                            ; the blink in a ZOOM: symbol C on the part
     add a, a
     add a, a                         ; its column x 2 tiles x 2 bytes
     ld e, a
-    ld d, $78
-    add hl, de                       ; (the name table at $7800)
+    ld a, (NtDraw)
+    xor $78 - NT2
+    ld d, a
+    add hl, de                       ; (the name table shown)
     push hl
     ld hl, ViewBuf
     ld a, c
@@ -10577,7 +10916,13 @@ ZoomScroll:                          ; C = the arrows held: up / down a row
     ret z
     ld a, b
     ld (ViewOY), a
-    jp ZoomRows
+    call NtPrep                      ; into the name table not shown, shown after the frame interrupt
+    call ZoomRows
+    ld a, $78
+    ld (NtOut), a
+    ld a, 1
+    ld (NtPend), a
+    ret
 .ENDS
 
 ; --- the pictures at half size, made by the console from your ROM (bank 35, PLANET_BANK) --------------------
@@ -10599,8 +10944,7 @@ PlanetDispatch:                      ; A = FAR_PLANET_FIRST and up (Call35)
     jp $6AE5
 +   cp FAR_VIEW_BUILD
     jr nz, +
-    call ViewBuild
-    jp VbUnpark
+    jp ViewBuild
 +   cp FAR_MAP_LAYOUT
     jp nz, PlanetTiles
     ld a, (MapF)                     ; MapLayout: the floor's 128 bytes -> MapLay
@@ -10620,24 +10964,14 @@ PlanetDispatch:                      ; A = FAR_PLANET_FIRST and up (Call35)
     ldir
     ret
 
-ViewBuild:                           ; (see above) MapTileBak is parked meanwhile: VbUnpark after
+ViewBuild:                           ; (see above) MapTileBak is parked (MapScreen): its room is ours
     push ix
-    ld hl, MapTileBak
-    ld de, TILEBAK_PARK
-    ld bc, MAP_TILES * 32
-    call SramCopy1
     call VbSetup
     call VbUsed
     call VbTiles
     call VbMetas
     pop ix
     ret
-
-VbUnpark:
-    ld hl, TILEBAK_PARK
-    ld de, MapTileBak
-    ld bc, MAP_TILES * 32
-    jp SramCopy1
 
 VbSetup:                             ; the tile set's banks (LABEL_DF1 + 14 x ViewTs), its colors (OutPal) and VSpr
     ld a, (ViewTs)
@@ -11930,7 +12264,7 @@ PlanetTiles:
     push ix
     ld a, 1
     ld (VNoTiles), a
-    call ViewBuild                   ; the metatiles' main colors (VB_MAINS); MapTileBak parked
+    call ViewBuild                   ; the metatiles' main colors (VB_MAINS)
     ld hl, OutPal
     ld de, $C000
     ld b, 16
@@ -12094,7 +12428,7 @@ PlanetTiles:
     cp 96
     jp c, @row
     pop ix
-    jp VbUnpark
+    ret
 
 RsInit:                              ; the screen row PlSy: where its 8 screens' runs start (VB_RS); PlSc = 12
     ld a, i
