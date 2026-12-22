@@ -287,7 +287,10 @@ brightness). Bank 35 (PLANET_BANK, reached through `Call35` in bank 1): `MapLayo
   our colors in the sprite palette (CRAM 16-31; the sprites are off meanwhile: `$C900` = `$D0`, scroll `$C300` /
   `$C304` = 0); all put back after. Rows go out through LABEL_3A83 (LETTERS applies to the words). With 32 KB,
   `MapTileBak` is parked in page 1 (`TILEBAK_PARK`, `$8008`) for MAP's whole time (`TbParked`): its room is
-  ViewBuild's buffers and then `VCache`.
+  ViewBuild's buffers and then `VCache`. The picture's animation (LABEL_63A5 in the frame interrupt: the sea,
+  the beach and other scenes, `Interaction_Type` 3, 4, 7, 11, while `$C2D6` is set) writes tiles from `$040` and
+  colors 8-15, which are MAP's meanwhile: `$C2D6` is 0 while MAP is shown (`MapAnim` keeps it), so the scene
+  animates again after.
 - **Leaving MAP:** all 32 colors black first (`CramBlack`), then the tiles, the dungeon view (FAR_VIEW_RELOAD), the
   name table and the game's picture (LABEL_3D47 decompresses it a bit plane at a time: shown, those frames were a
   dark-red half picture), and the colors from `$C220` last, after a frame interrupt. The frame interrupts meanwhile
