@@ -7701,6 +7701,8 @@ TitleBottomRow:                      ; row 22, columns 2-24: (C) SEGA 1988  (C) 
 .DEFINE VcN         $DCDB
 .DEFINE ViewRep     $DCDC            ; ZOOM: the frames an arrow must still be held before it moves on by itself
 .DEFINE VIEW_REPEAT 12
+.DEFINE MapAnim     $DCDD            ; $C2D6 as it was: the picture's animation (LABEL_63A5) is off while MAP is shown
+.DEFINE SceneAnim   $C2D6            ; not 0: the frame interrupt animates the picture behind the menu (the sea, ...)
 .DEFINE NT2         $68              ; the second name table at VRAM $2800 (register 2 = $FB; $3800: $FF)
 .DEFINE NT2_PARK    $BB00            ; (second page, after the planets' records: rows 0-19, 1280 bytes)
 .DEFINE NT2_PARK2   $8300            ; (second page, after TILEBAK_PARK: rows 20-23)
@@ -8517,6 +8519,10 @@ MapScreen:
     ld (MapDunDrawn), a
     ld (MapHere), a
     ld (NtPend), a
+    ld a, (SceneAnim)                ; the picture's animation off (it writes tiles from $040 and colors 8-15,
+    ld (MapAnim), a                  ; ours meanwhile); back at the end
+    xor a
+    ld (SceneAnim), a
     ld (NtRows), a
     ld (NtSaved), a
     ld (TbParked), a
@@ -8739,6 +8745,8 @@ MapScreen:
     ld ($C300), a
     ld a, (MapSc4)
     ld ($C304), a
+    ld a, (MapAnim)
+    ld (SceneAnim), a
     ret
 
 ShowPage:
