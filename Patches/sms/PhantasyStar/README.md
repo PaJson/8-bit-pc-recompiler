@@ -111,8 +111,8 @@ the bottom frame says 2 ZOOM): the arrows move the picture, button 1 or 2 goes b
   surface.
 - Planets and towns have pages only when MAP is opened on a planet or in a town: in a dungeon only the floors.
 - The pictures of planets and towns are made by the console from your ROM when a page is shown (the patch holds
-  none of the game's pictures). The first time a town is shown takes about 2 seconds, a planet about 5; the console
-  keeps what it made in the cartridge RAM, so later it takes about 1 second.
+  none of the game's pictures). The first time a town is shown takes about 1 second, a planet about 3; the console
+  keeps what it made in the cartridge RAM, so later a planet takes under 2 seconds and a town under half a second.
 - **A dungeon floor:** one tile a cell (16 x 16), its name in the top frame and a key beside it: stairs up and down,
   the exits (stairs and doors that lead out, on gray), doors, locked and magic doors, chests (an empty box once
   opened), events ("!", gone when done), pits and fake walls. The party's mark blinks and points the way it faces.

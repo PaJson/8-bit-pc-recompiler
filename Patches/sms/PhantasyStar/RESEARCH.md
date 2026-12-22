@@ -305,8 +305,11 @@ brightness). Bank 35 (PLANET_BANK, reached through `Call35` in bank 1): `MapLayo
   record n at `$B800 + $80 n`: 3 x 32 bytes (bit x & 7 of byte y x 2 + x / 8), `+$60` the planets seen; SAVE and a
   load copy it with the floors' record.
 - **Page** (MapDrawPlanet, PlanetTiles): only when MAP was opened over the game's picture on a map (GameMode not
-  `$0B`, Interaction_Type 1-`$1F`): the picture goes to tiles `$000-$0BF` (a tile row at a time: `MtRow` reads the
-  row's 128 metatiles from the screens in the ROM, `PlRow` makes their colors), its colors to the background palette,
+  `$0B`, Interaction_Type 1-`$1F`): the picture goes to tiles `$000-$0BF` (a tile row at a time: `RsRow` reads the
+  row's 128 metatiles from the 8 screens of its screen row, going on in each screen's runs from where the row before
+  stopped (`VB_RS`, set by `RsInit` every 12 rows); `PlRow` makes their colors (the main colors as they are, then
+  only where the color changes the smoothing check); a tile of one color is made without its 8 pixels), its colors
+  to the background palette,
   the name table rows 6-17 / columns 8-23 (attribute `$00`) inside a frame. The party's mark (on the planet itself) is sprite 0, tile `$100 + MT_MARK`, at the cell
   (camera + (128, 96)) / 16 (the leader stands there; `$C800` is cleared in the menu), blinking. Afterwards
   FAR_MAP_RELOAD = LABEL_3D47 (it maps its own banks and returns into Stub_Far) loads the game's picture again
@@ -327,20 +330,27 @@ brightness). Bank 35 (PLANET_BANK, reached through `Call35` in bank 1): `MapLayo
     the 16 colors (`OutPal`) go to the background palette as they are (the frames' and letters' colors 1 and 2 are
     the same in every tile set), `VSpr` = the first of them that equals the sprite palette's color 0 (town metatiles
     with the sprite palette use only that color).
-  - `VbUsed`: the metatiles on the area's screens (decoding their runs), and the ROM tiles they use.
+  - `VbUsed`: the metatiles on the area's screens (decoding their runs; a byte a metatile in `VB_FLAGS` meanwhile,
+    then the bits of `VB_USED`), and the ROM tiles they use.
   - `VbTiles`: each ROM tile not made yet, in the order the ROM packs them (LABEL_3FA's format: four streams, one a
     bit plane; tiles not needed are skipped run by run, `SkipStream`): 4 x 4, each 2 x 2 block its most common palette
-    index; equals: one that is not the tile's most common index, then the first. Kept in the cartridge RAM's first
+    index; equals: one that is not the tile's most common index, then the first (`Blocks` decides it from which of
+    the four are equal, the same result for all 16^5 inputs). Kept in the cartridge RAM's first
     page (MAP needs 32 KB): `VS_OW` (planets, 413 tiles) / `VS_TW` (towns, 405) as bit planes (8 bytes), `VS_OWST`
     (the planets' tiles' two most common indices and counts, 3 bytes), `VS_DONE` (bits), `VS_KEY` ("VW" + version).
     So each ROM tile is made once per save file; every town shares the town set's.
-  - `VbMetas`: each metatile from its four 4 x 4s (mirrored / upside down by `MirrorTab` and the row order) into a tile
-    at `$000-` (the same tile once: a sum table `VB_TAB` + a VRAM compare); `VS_MAP` = metatile -> tile. Palma 185,
+  - `VbMetas`: each metatile from its four 4 x 4s (mirrored / upside down by `MirrorTab`, a page of its own, and the
+    row order; the left and right quarters joined with RLD) into a tile at `$000-` (the same tile once: a sum table
+    `VB_TAB` + a VRAM compare); `VS_MAP` = metatile -> tile; for a planet's picture only each metatile's main color
+    (`VB_MAINS`, from the quarters' `VS_OWST`). Palma 185,
     Motavia 92, Dezoris 34, towns 13-60 tiles: all fit `$000-$0BF` (the build checks it).
   - Work RAM: `MapTileBak` is parked in the cartridge RAM's second page (`$8008`) meanwhile, its 704 bytes are the
     buffers. ROM data is read in slot 1 with the interrupts off (`RomCopy`, `VbSlot1`), bank 1 back before `ei`.
-  - Time (PC build, frames from the press): a town the first time about 120 (2 s), again about 40; Palma's picture the
-    first time about 290 (its 320 ROM tiles), again about 55. Much of it is the frame interrupt's.
+  - Time (PC build, frames from the press until the page is finished): Palma's picture the first time 203 (its 320
+    ROM tiles), again 101; Motavia / Dezoris the first time 166 / 175; Palma's ZOOM (tiles made) 64; Camineet the
+    first time 75, again 26. The frame interrupt takes about 7 %. Measured with a `-DSMS_CYC_WATCH` build of the
+    runner (`--cyc-watch <address> <csv>`: the Z80 cycle at each hit of an address; bank 35 addresses can collide
+    with other banks' in slot 2).
 - **Rows** (`ViewRow`): `MtRow` (bank 34; FAR_MT_ROW for bank 35) decodes the needed screens' runs in the ROM, each
   metatile's tile from `VS_MAP` (`MtTile`), attribute `$00`.
 - **Pages**: 0-2 the planets, 3-63 the floors, 64- the towns (area = page - 61); Left / Right go through `MapOrder`
