@@ -35,8 +35,8 @@ For "Phantasy Star (USA, Europe) (Rev A)".
   floors you have explored, with stairs, exits, doors, chests, events, pits and fake walls, and a blinking mark where
   you stand; left / right shows the other pages, each in a frame. Towns are shown at half size with the game's own
   pixels; button 2 shows a planet or a town at the game's own size (the arrows glide it, the frame comes back when it
-  stands still) and a floor with symbols twice as big; going to another page the screen stays black until that page
-  is finished. The
+  stands still) and a floor with symbols twice as big; going to another page or view the screen stays black until
+  it is finished. The
   console makes these pictures from your ROM (a planet takes about 3 seconds the first time, under 2 later; a town
   about 1, then under half a second). Each saved game keeps its own map. It
   needs 32 KB of cartridge RAM (emulators and flash carts have that; the original cartridge's 8 KB do not).

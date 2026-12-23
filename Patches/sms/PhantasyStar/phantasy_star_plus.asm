@@ -10900,6 +10900,7 @@ FloorZoomOk:                         ; NZ = the tiles under a ZOOM can be given 
 ZoomFloor:                           ; button 2 on a floor's page
     call FloorZoomOk
     ret z
+    call ScreenOff                   ; (the ZOOM's tiles replace the page's: drawn unseen, as leaving it)
     ld a, 1
     ld (ViewLook), a
     ld a, (MapPlanetOk)
@@ -10930,6 +10931,8 @@ ZoomFloor:                           ; button 2 on a floor's page
     call FrameText
     ld de, $7800 + 23 * 64
     call PutRow
+    call ZoomRows
+    jp ScreenOn
 ZoomRows:                            ; screen rows 1-22: the floor's rows ViewOY on, two screen rows each
     ld b, 0
 -   push bc
