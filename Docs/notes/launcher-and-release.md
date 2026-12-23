@@ -38,11 +38,14 @@ the rules, decisions and pitfalls.
   game's window exists (EnumWindows by pid, console classes skipped), `SetForegroundWindow`s it, then hides
   (15 s timeout); the runner hands the focus back through `SMS_FRONTEND_PID`.
 - Not built -> built first. Developer tree: `build.ps1`; release: `Launcher.exe --build "<game dir>"
-  "<rom>"` (hidden child, `build_log.txt`; steps [1/4] SmsRecomp, [2/4] gcc `-O<opt>` on the three
-  generated files in parallel, [3/4] link with `-lhooks_<Family> -lsmsgg_runner` + libs + `app_icon.o`;
-  SDL is linked in, no DLL goes next to the exe; each step also in `build_step.txt`). Progress bar:
-  release step 2 estimated from `<prefix>_full.c` size at ~12 s / MB (PS 4.5 MB ~55 s at O2, Golvellius 21
-  MB ~240 s at O1), stops at 97 %; developer builds show ninja's `[n/m]`.
+  "<rom>"` (hidden child, `build_log.txt`; steps [1/4] SmsRecomp, [2/4] gcc `-O<opt>` on the 18 generated
+  files (the 16 parts `<prefix>_full_NN.c` first, then `_dispatch.c`, `_layout.c`), as many at a time as the
+  PC has logical processors, [3/4] link with `-lhooks_<Family> -lsmsgg_runner` + libs + `app_icon.o`;
+  SDL is linked in, no DLL goes next to the exe; each step also in `build_step.txt`). Release build here (8
+  cores, 16 logical): PS Rev A 14 s, Golvellius 25 s, PS Plus 34 s, Miracle Warriors 9 s. Progress bar:
+  release step 2 estimated by `compile_estimate_ms` (the parts' total spread over the processors, at least
+  the largest part, ~12 s / MB per compiler alone on a core, times logical / physical processors), stops at
+  97 %; developer builds show ninja's `[n/m]`.
 - Every build runs in a **job object** (`JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`, created suspended, assigned
   before it starts): cancelling (`TerminateJobObject`) or closing the launcher ends the whole tree
   (PowerShell, cmake, ninja, gcc). After a cancel an exe written since the build started is deleted (the
