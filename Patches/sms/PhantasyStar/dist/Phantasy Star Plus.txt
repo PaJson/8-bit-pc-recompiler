@@ -6,7 +6,7 @@ at the original game's behavior, and saves from the original game load.
 
 Base ROM:   Phantasy Star (USA, Europe) (Rev A).sms
             512 KB, CRC32 00BEF1D7 (No-Intro). Use the original, unpatched ROM.
-Result:     1 MB, CRC32 3BD6D2C3, header checksum $DEF7 (valid for the real BIOS).
+Result:     1 MB, CRC32 214F35B0, header checksum $DE1E (valid for the real BIOS).
 
 Apply "Phantasy Star Plus.bps" with any BPS patcher (for example Flips). It refuses a wrong base ROM.
 

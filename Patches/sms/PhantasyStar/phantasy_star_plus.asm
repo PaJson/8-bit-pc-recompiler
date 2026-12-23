@@ -8760,8 +8760,10 @@ MapScreen:
     jr z, +
     xor a
     ld (ViewLook), a
+    call ScreenOff                   ; (the floor's page drawn unseen: its tiles replace the ZOOM's)
     call NtHome
     call ShowPage
+    call ScreenOn
     jr @loop
 +   call ViewScroll
     jr @loop
@@ -8781,10 +8783,13 @@ MapScreen:
     ld a, (Ctrl_1_pressed)
     and $30
     jp z, @loop
+    call ScreenOff                   ; (the full view taken down and the page drawn unseen)
     call FvLeave
     call ShowPage
+    call ScreenOn
     jp @loop
-+   call FvLeave
++   call ScreenOff                   ; (on again in @exit, once the colors are black)
+    call FvLeave
     jp @exit
 @message:
     call MapMessage
@@ -8803,7 +8808,8 @@ MapScreen:
     ld a, $08
     call WaitForVInt
     call CramBlack                   ; all colors black while the screen is put back (LABEL_3D47 makes the
-    ld a, (TbParked)                 ; game's picture a bit plane at a time): the colors last
+    call ScreenOnNow                 ; game's picture a bit plane at a time): the colors last (the display:
+    ld a, (TbParked)                 ; on, if the full view's end turned it off)
     or a
     jr z, +
     ld hl, TILEBAK_PARK
@@ -9117,6 +9123,21 @@ RevealFill:                          ; MAP REVEAL = ALL: B bytes at HL = $FF
 -   ld (hl), $FF
     inc hl
     djnz -
+    ret
+
+ScreenOff:                           ; the display off (register 1 = $A0: the backdrop only) while a view is taken
+    ld a, $A0                        ; down and the page drawn again: nothing half made is seen
+    jr +
+ScreenOn:                            ; the display on again (MAP's register 1 = $E0), in the vertical blank
+    ld a, $08
+    call WaitForVInt
+ScreenOnNow:                         ; (now: all colors are black anyway)
+    ld a, $E0
++   di
+    out ($BF), a
+    ld a, $81
+    out ($BF), a
+    ei
     ret
 
 CramBlack:                           ; all 32 colors black

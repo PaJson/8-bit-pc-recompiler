@@ -445,6 +445,11 @@ brightness). Bank 35 (PLANET_BANK, reached through `Call35` in bank 1): `MapLayo
   plays the sound); FvTick writes the scroll registers, sprite 0 (the mark) and reads the pad itself, so the cells
   fit in the blank. The sprite palette's first color is the tile set's 17th (town metatiles with the sprite
   palette use it). Leaving: everything kept, `$C260-$C262` and the game's screens (LABEL_723D for its camera).
+  The display is off meanwhile (`ScreenOff`: register 1 = `$A0`, black backdrop) and while the page is drawn again;
+  `ScreenOn` turns it on in the next vertical blank, so the page appears finished in one frame (before, the full
+  view showed in the page's colors, then the page came row by row). The same for leaving a floor's ZOOM; PAUSE in
+  the full view leaves it off until MAP's end has made all colors black (`ScreenOnNow`). Checked frame by frame
+  (Camineet, Palma, a floor): the full view, then hidden, then the finished page.
 - Tested (PC build): every frame shown while moving and at rest equals the area drawn from the ROM alone, pixel for
   pixel (Palma 8 directions, both speeds, into quarters not seen; Motavia, Dezoris with SEEN and ALL; Camineet and
   Scion, against their edges); 8 pixels a frame each way and diagonally; leaving MAP to the Pause menu after it
