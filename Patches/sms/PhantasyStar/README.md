@@ -223,11 +223,11 @@ Needs the MSYS2 tool chain (`C:\msys64\ucrt64`: gcc, cmake, ninja). Output (git-
 - `Patches/sms/PhantasyStar/build/Phantasy Star Plus.ips` and `.bps` (the BPS refuses a wrong source ROM)
 - `ROMs/sms/Patched/Phantasy Star (USA, Europe) (Rev A) [Phantasy Star Plus].sms`
 
-PC build: `Games/sms/ps-plus`, `Games/sms/ps-plus/build.ps1` after every new
-patch. Its `game.toml` is kept by hand: the `[jump_tables]` entry `0x4034` (the patch's seven-entry player
-menu table) and the `[insn_hooks]` from `python -I Tools/sms/ps_find_hooks.py --update
-Games/sms/ps-plus/game.toml`. The PC overlay menu does not offer the options the ROM has (EXP,
-MESETA, UNLIMITED MESETA, ENCOUNTERS, DAMAGE DEALT / RECEIVED, RUN AWAY, WALK SPEED, ORIGINAL BUG
+PC build: `Games/sms/ps-plus`, `Games/sms/ps-plus/build.ps1` after every new patch (`sh Tools/sms/plus_rebuild.sh
+ps` = the patch, the hooks below and the PC build in one go). Its `game.toml` is kept by hand: the `[jump_tables]`
+entry `0x4034` (the patch's seven-entry player menu table) and the `[insn_hooks]` from `python -I
+Tools/sms/ps_find_hooks.py --update Games/sms/ps-plus/game.toml`. The PC overlay menu does not offer the options the
+ROM has (EXP, MESETA, UNLIMITED MESETA, ENCOUNTERS, DAMAGE DEALT / RECEIVED, RUN AWAY, WALK SPEED, ORIGINAL BUG
 FIXES, DIAGONAL WALKING, HOVERCRAFT ON LAND, AUTO UNLOCK DOORS); they stay at the original values there.
 
 ## Status

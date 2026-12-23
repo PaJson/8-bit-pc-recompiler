@@ -8,13 +8,20 @@
 #       recompiled build only, with QoL options on (default ini below: multipliers, walk x4, diagonal,
 #       hovercraft on land, FLY free, sound chip FM), vehicle buttons every 400 frames and the map
 #       renderer's self-test: looks for dispatch misses, [stack] warnings and early stops.
+#   sh Tools/sms/ps_suite.sh compare <outdir> <old exe> [slug=ps-reva] [ini]
+#       the qol runs with two builds (an exe kept before a change, the current one), state for state
+#       (Tools/compare_builds.sh): for a change that must not change what the game does, expect "differ 0".
 #
 # Boot frame 4500 = Rev A / USA / Brazil / AGES En (the scenarios poke the party in at Camineet). The AGES
 # En lockstep needs PS_SOUND_CHIP=fm (its own mode): in the default PSG mode the sound driver uses less CPU
 # time, so the game paces differently from the interpreter (not a bug). Prints one line per scenario and a total.
 P="$(cd "$(dirname "$0")/../.." && pwd)"
 mode="$1"; out="$2"; g="${3:-ps-reva}"; ini="$4"
-[ -n "$mode" ] && [ -n "$out" ] || { sed -n '2,16p' "$0"; exit 2; }
+if [ "$mode" = compare ]; then old="$3"; g="${4:-ps-reva}"; ini="$5"
+  case "$old" in /*|?:*) ;; *) old="$(pwd)/$old";; esac
+  [ -f "$old" ] || { echo "compare: no old exe $old"; exit 2; }
+fi
+[ -n "$mode" ] && [ -n "$out" ] || { sed -n '2,19p' "$0"; exit 2; }
 mkdir -p "$out"; out="$(cd "$out" && pwd)"; J="$out/jobs.txt"; : > "$J"
 add() { n=$1; f=$2; shift 2; python -I "$P/Tools/sms/ps_scenario.py" "$out/$n" "$@" > /dev/null || echo "GEN FAIL $n"; echo "$n $f" >> "$J"; }
 for k in $(seq 0 23); do add map$k 15000 --map $k --seed $((k+1)) --frames 15000; done
@@ -41,6 +48,9 @@ n=\$1; f=\$2
 if [ "$mode" = lockstep ]; then
   case \$n in bat*) export PS_QOL_INI="$out/enc.ini";; esac
   sh "$P/Tools/lockstep.sh" "$g" "$out/run_\$n" \$f "$out/\$n.press.txt" "$out/\$n.poke.txt" 2>&1 | tail -1 | sed 's/^[^ ]* run_//'
+elif [ "$mode" = compare ]; then
+  echo "\$n: \$(PS_QOL_INI="$ini" PS_WORLDMAP_SELFTEST=1 PS_VEH_PRESS="$VP" sh "$P/Tools/compare_builds.sh" "$old" "$exe" "$rom" \
+    "$out/cmp_\$n" \$f "$out/\$n.press.txt" 60 "$out/\$n.poke.txt" 2>&1 | tail -1)"
 else
   mkdir -p "$out/run_\$n"; cd "$out/run_\$n"
   SMS_NO_SAVE=1 PS_QOL_INI="$ini" PS_WORLDMAP_SELFTEST=1 PS_VEH_PRESS="$VP" "$exe" "$rom" --frames \$f \
@@ -50,4 +60,5 @@ fi
 EOF
 xargs -P 4 -L 1 sh "$out/one.sh" < "$J" | sort -V | tee "$out/results.txt"
 if [ "$mode" = lockstep ]; then echo "total $(wc -l < "$out/results.txt"), final SAME $(grep -c 'final SAME' "$out/results.txt"), misses / stack $(grep -v 'misses 0, stack 0' "$out/results.txt" | wc -l)"
+elif [ "$mode" = compare ]; then echo "total $(wc -l < "$out/results.txt"), differ 0: $(grep -c 'differ 0$' "$out/results.txt")"
 else echo "total $(wc -l < "$out/results.txt"), clean $(grep -c "frames; dispatch misses: 0 stack=0" "$out/results.txt")"; fi

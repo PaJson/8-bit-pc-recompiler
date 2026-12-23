@@ -49,7 +49,10 @@ Games/sms/<slug>/play.ps1 [-Scale 3] [-Speed 1.0]    # saves in Games/sms/<slug>
 - Build folders store absolute paths: `tools/repair_moved_build.ps1 -Build <dir>` (run by every
   `build.ps1` / `Launcher/build.ps1`) repairs a moved one in place; its first build then recompiles fully.
 - `Tools/sms/regen_all.sh <outdir> [slug...]` regenerates games into a scratch folder (passes ROMs as
-  Windows paths: MSYS does not convert `/d/...` arguments with `[ ]`); compare two recompilers with `diff -r`.
+  Windows paths: MSYS does not convert `/d/...` arguments with `[ ]`); compare two recompilers with `diff -r`
+  (`SMSREC_EXE=<SmsRecomp.exe>` runs a copy kept from before the change). A change that leaves functions out:
+  `Tools/sms/left_out.py` (none of them ran in coverage files, the other bodies unchanged). The generated C's
+  largest functions, one function's Z80 code, duplicated code: `Tools/sms/gen_c.py sizes|func|dups <slug>`.
 
 ## Recompiler
 

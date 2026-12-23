@@ -7,7 +7,9 @@ with other features are in `phantasy-star.md`.
 Phantasy Star Plus also has a map inside the ROM (MAP in its Pause menu: dungeon floors and planets): its own Z80 code
 and battery-RAM records, the same "seen" rule as `ps_automap.c`. Player's view:
 `Patches/sms/PhantasyStar/README.md` "The map"; hooks, RAM and layout: `RESEARCH.md` "The map (MAP in the Pause
-menu)". The PC overlay's MAP page of the `ps-plus` build is separate (its `.automap` file).
+menu)". The PC overlay's MAP page of the `ps-plus` build is separate (its `.automap` file). Its tests (55 cases,
+page / full view / frame-by-frame checks against the original ROM, exits, timing, interrupt gaps, lockstep routes):
+`Tools/sms/ps_map/README.md`.
 
 ## Dungeon data (ROM)
 

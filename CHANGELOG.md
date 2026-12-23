@@ -26,7 +26,9 @@ Release for the tag `v<version>` (`.github/workflows/release.yml`); a release br
   `Tools/game.ps1`. `check.ps1` now works in Windows PowerShell 5.1 (it stopped at the game's first message) and also
   shows stack errors and crashes; `build.ps1` stops when the recompiler reports an error (in PowerShell 7 it went on
   and built the previous code); the scripts no longer leave the terminal in the game folder, nor with SMS_NO_SAVE set
-  (a `play.ps1` after a `check.ps1` in the same terminal did not save).
+  (a `play.ps1` after a `check.ps1` in the same terminal did not save). The test tools we used are now in `Tools/`
+  (smoke runs, every game old vs new, the F1 options old vs new, the Phantasy Star Plus MAP tests: the list is in
+  `Docs/notes/testing.md` "Test tools").
 
 ## v0.7.0
 

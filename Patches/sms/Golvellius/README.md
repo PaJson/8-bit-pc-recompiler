@@ -20,7 +20,8 @@ into `External/build/wla-dx`. Output (git-ignored):
 
 - `Patches/sms/Golvellius/build/Golvellius Plus.ips` and `.bps` (the BPS refuses a wrong source ROM)
 - `ROMs/sms/Patched/Golvellius - Valley of Doom (USA, Europe, Brazil) (En) [Golvellius Plus].sms`
-  (used by `Games/sms/golvellius-plus`; rebuild that game after a new patch: `Games/sms/golvellius-plus/build.ps1`)
+  (used by `Games/sms/golvellius-plus`; rebuild that game after a new patch: `Games/sms/golvellius-plus/build.ps1`, or
+  patch and game in one go: `sh Tools/sms/plus_rebuild.sh gv`)
 - `ROMs/sms/Patches/Golvellius - Valley of Doom/Golvellius Plus/`: the same `.ips` / `.bps` +
   `Golvellius Plus.txt` (what the patch does, how to apply it), ready for other emulators / flash carts
 

@@ -484,7 +484,8 @@ floor at a time to `MapLay`, RAM `$DC00`), the planets' pictures and `PlanetTile
     written into `$3800` (`FAR_FV_FILL`, the frame, the colors) is the display off. The backdrop of a display
     turned off is the sprite palette's first color, in the full view the tile set's 17th (a town's green): it is
     written only after the display is on, and `FvOff` makes it black in a vertical blank before the full view ends.
-  - Checked frame by frame (`tx3.py`: before, black or loading screen, then the finished screen, nothing else):
+  - Checked frame by frame (`Tools/sms/ps_map/chk_frames.py`, `frames_all.sh`: before, black or loading screen, then
+    the finished screen, nothing else):
     Palma to Camineet, Camineet to the page before, floor to floor, a floor's ZOOM in and out (out from either
     table), into and out of the full view (Camineet, Palma).
 - Tested (PC build): every frame shown while moving and at rest equals the area drawn from the ROM alone, pixel for
