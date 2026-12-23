@@ -6,4 +6,4 @@ Set-Location $PSScriptRoot
 $fw = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..\Recomp\smsggrecomp')).Path
 $rom = (Resolve-Path (Join-Path $PSScriptRoot '../../../ROMs/sms/Golvellius - Valley of Doom (USA, Europe, Brazil) (En).sms')).Path
 & (Join-Path $fw 'recompiler\build\SmsRecomp.exe') $rom --game game.toml 2>&1 | Select-String 'cg_emit|error|ERROR'
-& (Join-Path $fw 'tools\build_game.ps1') -ProjectRoot $PSScriptRoot -SkipRegenerate -Optimization O1 -Jobs $Jobs 2>&1 | Select-Object -Last 2
+& (Join-Path $fw 'tools\build_game.ps1') -ProjectRoot $PSScriptRoot -SkipRegenerate -Jobs $Jobs 2>&1 | Select-Object -Last 2

@@ -23,17 +23,21 @@ Code: `Common/sms/Golvellius/` (`gv_qol.c` options + hooks, `gv_map.c`, `gv_pane
 
 ## Recompiling
 
-- Builds at `-O1` (`build.ps1 -Optimization O1`; the generated file is ~21 MB: `-O2` takes > 15 min and
-  several GB of RAM; same behavior).
+- Builds at `-O2` like every game: the generated file is ~8 MB (Golvellius Plus ~10 MB).
+- Bank 5's asset table at `$8000` (see Assets below) is NOT a jump table: 14 of its 15 words point at data
+  (the map layouts, the per-screen area table `$9E48`, ...); only asset `$5C` = bank 5 `$A8E7` is code, started from
+  the main loop (`ld a,$5C ; call $0E0B ; ld de,$0429 ; push de ; jp (hl)` at `$041F` / `$27EE`):
+  `[functions] banked = [..., 0xA8E7, 5]`. Listing the whole table decodes the data as code (21.7 MB of C,
+  446 fall-through gaps, same behavior).
 - `[jump_tables]` found by hand (the auto-detector misses idioms with extra instructions between `ld l,a`
-  and `jp (hl)`): bank 5 `$8000` (15 game-state handlers), `$2417` (10), `$24A0` (12), `$39C1` (117),
+  and `jp (hl)`): `$2417` (10), `$24A0` (12), `$39C1` (117),
   `$70F8` (12) + `$7110` (27) sound-command tables, bank 7 `$8000` (10), `$1494` (8), `$1537` (4), `$3D6B`
   (18 movement handlers), `$4091` (4 scroll directions `$4099 / $40A5 / $40B1 / $40BD`, index `($C814) -
   1`), bank 7 `$91A7` (11 shop "buy" handlers, index `($C168) - $28`, from `$9195`), bank 1 `$52F9` /
   `$5325` (4 words each, indexed `($CAD7) - 1` WITHOUT doubling; `$CAD7` = 1 / 3 / 5 / 7).
 - 10 enemy-script tables of the shared dispatcher `$5C18` (step counter `(ix+$11)` indexes HL; callers
   `ld hl,TABLE ; jp $5C18`): `$59C7 $5BC9 $5CE0 $5E31 $5F3D $6043 $6198 $629D $639A $6505`, 3-7 entries
-  each, each ends where its first target starts. ~1430 functions.
+  each, each ends where its first target starts. ~1350 functions.
 - Method for a miss: search the address as a little-endian word in the ROM (`lo hi`); it usually sits in a
   pointer table; dump the words around it. For `ld hl,TABLE ; jp $5C18`: find every such pair and read
   words until the lowest target.

@@ -12,7 +12,7 @@
  *
  * and the game folder's game.toml has, besides the recompiler's own sections, a [release] section:
  * `exe` (the program's file name), `hooks` (the libhooks_<Family>.a it links, "" = none) and
- * `optimization` (O1 / O2 for the generated C; Golvellius' 21 MB file builds at O1).
+ * `optimization` (O1 / O2 / O3 for the generated C; O2 unless the game's build.ps1 asks for another).
  *
  * Steps (each line "[n/4] ..." is what the launcher shows while it runs; everything goes to stdout,
  * which the launcher sends to Games\<platform>\<slug>\build_log.txt):
