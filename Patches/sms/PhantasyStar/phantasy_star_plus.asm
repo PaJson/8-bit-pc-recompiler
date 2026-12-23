@@ -9611,6 +9611,8 @@ RowBlank:                            ; the frame's sides, blanks between; keeps 
     push de
     ld de, $C0 << 8 | $10
     call RowFill
+    pop de
+RowSides:                            ; the frame's sides in MapRow (columns 0 and 31); keeps BC, DE
     ld hl, MapRow
     ld (hl), FRAME_L
     inc hl
@@ -9619,7 +9621,6 @@ RowBlank:                            ; the frame's sides, blanks between; keeps 
     ld (hl), FRAME_R
     inc hl
     ld (hl), FRAME_ATTR_R
-    pop de
     ret
 
 RowTop:                              ; the top frame with the name at HL (length, tiles) in its middle
@@ -10016,24 +10017,28 @@ HomeAxis:                            ; B = the size, C = the party ($FF: none), 
     ret nc
     add a, b                         ; (round the planet)
     ret
-@flat:
+@flat:                               ; (inside the frame: E - 2, from screen column / row 1)
+    dec e
+    dec e
     ld a, b
     sub e
     jr nc, @big
-    neg                              ; smaller than the screen: in its middle (negative)
+    neg                              ; smaller: in its middle (negative)
     srl a
+    inc a
     neg
     ret
 @big:
-    ld d, a                          ; D = the last first metatile
+    ld d, a                          ; D = the last first metatile inside
     srl e
     ld a, c
     sub e
     jr nc, +
     xor a
 +   cp d
-    ret c
+    jr c, +
     ld a, d
++   dec a                            ; (the frame covers screen column / row 0)
     ret
 
 ViewBig:                             ; NZ = the area is bigger than the screen (it can move)
@@ -10148,8 +10153,9 @@ ViewDraw:                            ; the area ViewA from ViewOX / OY, with its
     call RowTop
     ld de, $7800
     call PutRow
-    ld de, MT_BLACK << 8 | MAP_ATTR  ; rows 1-22 black while the tiles change
+    ld de, MT_BLACK << 8 | MAP_ATTR  ; rows 1-22 black while the tiles change, the frame's sides
     call RowFill
+    call RowSides
     ld b, 22
     ld de, $7840
 -   push bc
@@ -10199,15 +10205,22 @@ ViewRedraw:                          ; rows 1-22 made (VCache), to the screen (N
     call ViewOut
     jp ViewMark
 
-ViewOut:                             ; VCache -> rows 1-22 of the name table at NtOut (32 x 22 cells)
-    ld a, (NtOut)
-    ld d, a
+ViewOut:                             ; VCache -> rows 1-22 of the name table at NtOut (32 x 22 cells): columns 1-30,
+    ld a, (NtOut)                    ; the frame's sides on 0 and 31 (the area as before: the frame covers its edge,
+    ld d, a                          ; as rows 0 and 23 do)
     ld e, $40
     ld hl, VCache
     ld c, 22
 --  di
     rst $08
-    ld b, 32
+    ld a, FRAME_L
+    out ($BE), a
+    inc hl                           ; (column 0's cell)
+    ld a, FRAME_ATTR_L
+    nop
+    nop
+    out ($BE), a
+    ld b, 30
 -   ld a, (hl)
     inc hl
     cp VC_BLACK
@@ -10223,6 +10236,14 @@ ViewOut:                             ; VCache -> rows 1-22 of the name table at 
 @attr:
     out ($BE), a
     djnz -
+    inc hl                           ; (column 31's cell)
+    ld a, FRAME_R
+    out ($BE), a
+    ld a, FRAME_ATTR_R
+    nop
+    nop
+    nop
+    out ($BE), a
     ei
     ld a, e                          ; the next row
     add a, 64
@@ -10600,7 +10621,8 @@ ScrAddr:                             ; B = screen column, C = row (slot 1 = the 
     ld l, e
     ret
 
-ViewMark:                            ; the party's mark: a sprite on its metatile, on rows 1-22 only
+ViewMark:                            ; the party's mark: a sprite on its metatile, inside the frame only (rows 1-22,
+                                     ; columns 1-30)
     xor a
     ld (MapHere), a
     ld a, $D0
@@ -10616,7 +10638,9 @@ ViewMark:                            ; the party's mark: a sprite on its metatil
     ld a, b
     jr z, +
     and $7F                          ; (round the planet)
-+   cp 32
++   or a
+    ret z
+    cp 31
     ret nc
     add a, a
     add a, a
@@ -10836,7 +10860,8 @@ Clamp:                               ; A (signed, -1 to B + 1) -> 0 to B
     ret
 
 ; --- a floor's ZOOM: the cells at 16 x 16 (ZoomTiles at $000-, ZoomQuarters: 2 x 2 tiles a symbol), 16 columns
-; and ZOOM_ROWS rows from ViewOY on screen rows 1-22; up / down move it a row --------------------------------
+; (the frame's sides cover the outer half of the first and the last) and ZOOM_ROWS rows from ViewOY on screen rows
+; 1-22; up / down move it a row -----------------------------------------------------------------------------------
 FloorZoomOk:                         ; NZ = the tiles under a ZOOM can be given back: on a map (the game's
     ld a, (MapPlanetOk)              ; picture) or in a dungeon (its view)
     or a
@@ -10939,6 +10964,7 @@ ZoomLine:                            ; screen row A: the top (E = 0) or bottom (
     pop bc
     inc c
     djnz -
+    call RowSides                    ; (the edge cells: their inner halves, the picture in the frame's middle)
     ld a, (ViewS)
 RowToScreen:                         ; MapRow -> screen row A (of the name table at NtOut)
     ld l, a
@@ -11024,13 +11050,29 @@ ZoomCell:                            ; the blink in a ZOOM: symbol C on the part
     pop de
     ld hl, ViewBuf
     ld bc, 4
+    ld a, (MapPos)                   ; an edge cell: its inner tile only (the frame's side on the other)
+    and $0F
+    jr z, +
+    cp 15
+    jr nz, ++
+    ld c, 2
+    jr ++
++   ld c, 2
+    inc hl
+    inc hl
+    inc de
+    inc de
+++  push bc
+    push hl
     call VramRaw                     ; (keeps DE)
     ex de, hl
     ld bc, 64
     add hl, bc
     ex de, hl
-    ld hl, ViewBuf + 4
+    pop hl
     ld bc, 4
+    add hl, bc
+    pop bc
     jp VramRaw
 
 ZoomScroll:                          ; C = the arrows held: up / down a row

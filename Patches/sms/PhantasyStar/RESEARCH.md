@@ -367,17 +367,22 @@ brightness). Bank 35 (PLANET_BANK, reached through `Call35` in bank 1): `MapLayo
     with other banks' in slot 2).
 - **Cells** (`ViewCells`: a screen row, some of its columns): `MtRow` (bank 34; FAR_MT_ROW for bank 35) decodes the
   needed screens' runs in the ROM, each metatile's tile from `VS_MAP` (`MtTile`), into `VCache` (32 x 22 bytes in
-  `MapTileBak`'s room: a tile, or `VC_BLACK` = outside the area / not seen); `ViewOut` writes it to rows 1-22
-  (attribute `$00`; black = tile `$100 + MT_BLACK`, attribute `$09`).
+  `MapTileBak`'s room: a tile, or `VC_BLACK` = outside the area / not seen); `ViewOut` writes its columns 1-30 to
+  rows 1-22 (attribute `$00`; black = tile `$100 + MT_BLACK`, attribute `$09`) and the frame's sides to columns 0
+  and 31 (`FRAME_L` / `FRAME_R`, as the planet page's frame).
 - **Pages**: 0-2 the planets, 3-63 the floors, 64- the towns (area = page - 61); Left / Right go through `MapOrder`
   (each planet, its towns by name, then the floors). A town page needs MAP opened on a map (`MapPlanetOk`, as the
   planets: LABEL_3D47 loads the map's tiles again) and its place visited (`Visited`, TELEPORT's bits, marked every map
   frame from `PlaceScreens`). MAP opens on the town the party is in (`TownHere`: the tile set `$C308` and the party's
   metatile, camera + (128, 96), inside the rectangle).
-- **Screen** (`ViewDraw`): the name in the top frame, the help line in the bottom one, rows 1-22 = 32 x 22 metatiles
-  from `ViewOX` / `ViewOY` (screen row r shows metatile row `ViewOY` + r, so a 2 x 2-screen town's outer rows are
-  under the frames). A town smaller than the screen sits in its middle (negative origin), the rest black; a planet
-  wraps (128 x 96) and its quarters not seen are black. The party's mark is sprite 0 (`ViewMark`). The ZOOM (button
+- **Screen** (`ViewDraw`): the name in the top frame, the help line in the bottom one, the frame's sides on columns
+  0 and 31; inside, rows 1-22 x columns 1-30 = 30 x 22 metatiles (screen row r / column c shows metatile row
+  `ViewOY` + r / column `ViewOX` + c, so a 2 x 2-screen town's outer rows and columns are under the frame: Camineet,
+  32 x 24, loses its outer half of a cell each side). `HomeAxis` centers a town on the party (else on its middle) in
+  the 30 x 22 inside, kept within the town (origin -1 to size - 31 / - 23: its first and last column / row come out
+  from under the frame when the party is there); a town smaller than the inside sits in its middle (negative origin),
+  the rest black. A planet wraps (128 x 96) and its quarters not seen are black. The party's mark is sprite 0
+  (`ViewMark`, inside the frame only). The ZOOM (button
   2: `ViewLook`): each metatile an arrow moves (`ViewScroll`; a town only inside its size) moves `VCache` a column
   and / or a row (`ldir` / `lddr`) and makes only the new column (22 x `ViewCells` of one cell) and row.
 - **No tearing:** a ZOOM step (also a floor's, `ZoomScroll`) is written into the name table not shown: the second
@@ -397,7 +402,8 @@ brightness). Bank 35 (PLANET_BANK, reached through `Call35` in bank 1): `MapLayo
   lockstep routes final SAME.
 - **A floor's ZOOM** (`ZoomFloor`): the 22 symbols at 16 x 16 (`ps_map_inc.py BIG`, 73 tiles after deduplication,
   `ZoomTiles` / `ZoomQuarters`) at `$000-`, 16 columns x 11 rows from `ViewOY` (up / down), the party's cell blinks
-  as 2 x 2 tiles (`ZoomCell`). Only where the tiles can be given back (`FloorZoomOk`): on a map (LABEL_3D47) or in a
+  as 2 x 2 tiles (`ZoomCell`). The frame's sides (`RowSides`) are on screen columns 0 and 31, over the outer half of
+  the first and the last column (the floor in the frame's middle); a blinking edge cell writes only its inner tiles. Only where the tiles can be given back (`FloorZoomOk`): on a map (LABEL_3D47) or in a
   dungeon, where `FAR_VIEW_RELOAD` (bank 35) does `xor a ; jp $6AE5` (the view at rest, as LABEL_6925 after an
   event) before the screen comes back. Every view frame of the game fills 192 tiles (`$000-$0BF` even frames,
   `$100-$1BF` odd ones), so frame 0 gives all of `$000-$0BF` back.

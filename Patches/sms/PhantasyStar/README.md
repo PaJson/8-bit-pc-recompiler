@@ -111,8 +111,9 @@ the bottom frame says 2 ZOOM): the arrows move the picture, button 1 or 2 goes b
 - **A planet** (Palma, Motavia, Dezoris): the whole planet at one pixel a map square (128 x 96, in a frame), the
   parts seen in their colors and the rest black, with a blinking ring where the party is (not in a town). Seen is
   counted in quarter screens (8 x 6 squares): every quarter the view has covered.
-- **A town:** the whole town at half size with the game's own pixels (most towns fill the screen; Scion is larger),
-  its name in the top frame and the party's ring where it stands. A town has a page once it has been
+- **A town:** the town at half size with the game's own pixels inside a frame (most towns fill the screen and their
+  outer edge is under the frame; Scion is larger), its name in the top frame and the party's ring where it stands.
+  The page is centered on the party, or on the town's middle when the party is elsewhere. A town has a page once it has been
   visited (TELEPORT's list of places visited). Skure and Twintown have two pages each: the town and its map on the
   surface.
 - Planets and towns have pages only when MAP is opened on a planet or in a town: in a dungeon only the floors.
@@ -122,7 +123,8 @@ the bottom frame says 2 ZOOM): the arrows move the picture, button 1 or 2 goes b
 - **A dungeon floor:** one tile a cell (16 x 16), its name in the top frame and a key beside it: stairs up and down,
   the exits (stairs and doors that lead out, on gray), doors, locked and magic doors, chests (an empty box once
   opened), events ("!", gone when done), pits and fake walls. The party's mark blinks and points the way it faces.
-  ZOOM shows the same symbols at 16 x 16 pixels, 11 of the floor's 16 rows (up / down move them).
+  ZOOM shows the same symbols at 16 x 16 pixels inside the frame, 11 of the floor's 16 rows (up / down move them);
+  the frame's sides cover the outer half of the first and the last column.
 
 - **Seen** is what the dungeon view has shown at rest (up to three cells ahead and their sides while the way is
   open, the closed cell that ends it, a fourth cell ahead when closed), the eight cells around the party, and
