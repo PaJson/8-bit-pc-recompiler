@@ -104,6 +104,12 @@ game.** A robust variant would compare the word below SP after the call with the
 - Method for a miss: search the address as a little-endian word in the ROM; it usually sits in a pointer
   table; dump the words around it, add `[jump_tables]`. Helpers: `Tools/sms/find_ptr_tables.py` (GetPtr
   helpers, MW), `Tools/sms/ps_find_tables.py`, `Tools/sms/unrolled_runs.py`, `Tools/sms/z80dis.c`.
+- **Check every entry of such a table, not just the missed one** (`z80dis <rom> <addr> 4 <bank>` per entry):
+  a loader's table can mix code and data. Golvellius' bank-5 asset table was listed whole after one miss at
+  `$A8E7`; 14 of its 15 entries are map data, decoded as 13 MB of C that never ran (fixed in #150 with
+  `[functions] banked` for the one code entry). After any `[jump_tables]` / `[functions]` change compare the
+  recompile log's function count and `fall-through gaps` and the size of `<prefix>_full.c` with the run before:
+  a jump means data decoded as code.
 - Calls into banks appended at run time (`glue_add_rom_bank`, PS SOUND CHIP) run in the hybrid interpreter
   silently (no miss log, no seed).
 - Generated C has comments like `op $3A` for some opcodes: cosmetic.

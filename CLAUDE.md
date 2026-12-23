@@ -35,6 +35,10 @@ This file holds what applies to any task; details are in `Docs/notes/`. Those fi
 things work now; no dated build logs (git, the PRs and `CHANGELOG.md` have those). Add to this file
 only what every task needs.
 
+**Lessons (user, 2026-12-23):** every fix also records its lesson where the next task will look, so the
+same mistake is not made twice: a ROM fact in the game's note, a method in `engine.md` / `testing.md`, a
+trap any task can hit in Gotchas below.
+
 ## Rules for every task
 
 - **Never commit or push without the user's explicit go-ahead.** Engine first: in `Recomp/smsggrecomp` a
@@ -111,6 +115,12 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
 - `[jump_tables] bank`: -1 for fixed-slot targets, the slot-2 bank otherwise.
 - Many `fall-through gaps` in the recompile log (`SMSREC_GAP_LOG=1` lists them) = data decoded as code, e.g. a
   table entry that points at data: check every target's bytes (Golvellius' bank-5 asset table was 14 x data).
+- C text with a `%` is never a printf format (`snprintf(b, n, label)`; MW's ENCOUNTERS showed "100(ORIGINAL)"):
+  use `"%s"` or `%%`. Check new C with `gcc -fsyntax-only -Wall -Wextra -Wno-unused-parameter
+  -Wno-misleading-indentation` (+ the game's `-D` / `-I` flags); over hook code, runner and launcher it reports
+  only `hud.c:275` (a missing initializer, harmless).
+- A change that must not change behavior (cleanup, refactor, host code): prove it with
+  `Tools/compare_builds.sh` (old exe vs new, state for state), not only with "0 misses".
 
 ## Current state (replace, don't append)
 
