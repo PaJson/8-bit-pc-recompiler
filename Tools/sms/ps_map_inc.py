@@ -7,6 +7,8 @@ Called by ps_build_patch.py; writes assembler for bank 34 (MAP_BANK) and 35 (PLA
   MapNameTab   a word per floor -> its names: count, then (count > 1) 128 bytes of a name index a cell (a
                nibble, high = even cell), then each name as length + tiles
   MapTiles     our 22 map tiles (4 bits a pixel, the sprite palette) and MapPalette (16 colors)
+  FvMarkTiles  our 16 x 16 mark of the full view (4 tiles)
+  VStreams     (bank 35) where the planets' and the towns' packed tiles' four bit-plane streams start
 The names: every floor is split into 4-connected walkable parts; each dungeon entrance of the TELEPORT
 table names the part it lands in, the names spread through stairs and pits (as ps_fly.c areas_init), and a
 part's name is the floor-name variant that starts with the dungeon's name, else that name. Parts no
@@ -120,6 +122,25 @@ BIG = {
                'WWWRRRRRRRRRWWW', 'WWRRRRRRRRRRRWW', 'WWWWWRRRRRWWWWW', 'WWWWWRRRRRWWWWW', 'WWWWWRRRRRWWWWW',
                'WWWWWRRRRRWWWWW', 'WWWWWRRRRRWWWWW', 'WWWWWRRRRRWWWWW', 'WWWWWWWWWWWWWWW', 'WWWWWWWWWWWWWWW'],
 }
+
+
+# The party's mark in a planet's or a town's full view: a disc filling its 16 x 16 metatile, 4 sprites (2 x 2 tiles:
+# top left, top right, bottom left, bottom right), in MAP's sprite palette (1 the edge, 2 inside, k transparent).
+MARK16 = ['kkkkk111111kkkkk', 'kkk1122222211kkk', 'kk122222222221kk', 'k12222222222221k', 'k12222222222221k',
+          '1222222222222221', '1222222222222221', '1222222222222221', '1222222222222221', '1222222222222221',
+          '1222222222222221', 'k12222222222221k', 'k12222222222221k', 'kk122222222221kk', 'kkk1122222211kkk',
+          'kkkkk111111kkkkk']
+
+
+def _mark16_tiles():
+    """the full view's mark: 4 tiles (128 bytes)"""
+    out = []
+    for ty, tx in ((0, 0), (0, 8), (8, 0), (8, 8)):
+        for y in range(8):
+            px = [PIX[c] for c in MARK16[ty + y][tx:tx + 8]]
+            for plane in range(4):
+                out.append(sum(((px[x] >> plane) & 1) << (7 - x) for x in range(8)))
+    return out
 
 
 def _big_tiles():
@@ -282,6 +303,9 @@ def map_inc(src, dungeons, scripted, special):
         out.append('    .DB ' + ','.join('%d' % v for v in quarters[4 * i:4 * i + 4]) + '   ; %s' % name)
     out.append('ZoomTiles:')
     for data in big: out.append('    .DB ' + ','.join('$%02X' % v for v in data))
+    m = _mark16_tiles()
+    out.append('FvMarkTiles:                        ; the full view\'s mark (MARK16: 2 x 2 tiles)')
+    for r in range(0, 128, 32): out.append('    .DB ' + ','.join('$%02X' % v for v in m[r:r + 32]))
     out.append('.ENDS')
     return '\n'.join(out) + '\n'
 
@@ -309,6 +333,18 @@ def _unpack_tiles(src, bank, addr):
                 v = src[o]; o += 1
                 for _ in range(n): t[a] = v; a += 4
     return t
+
+
+def stream_starts(src, bank, addr):
+    """the four bit planes' streams of a tile set in LABEL_3FA's format -> their starts (slot 2 addresses)"""
+    o = bank * 0x4000 + addr - 0x8000; starts = []
+    for plane in range(4):
+        starts.append(o - bank * 0x4000 + 0x8000)
+        while True:
+            c = src[o]; o += 1
+            if not c: break
+            o += (c & 0x7F) if c & 0x80 else 1
+    return starts
 
 
 def planet_inc(src, towns):
@@ -510,7 +546,10 @@ def view_inc(src, towns):
     for r in range(0, len(order), 32): out.append('    .DB ' + ','.join('%d' % v for v in order[r:r + 32]))
     out.append('.ENDS')
     out += ['.BANK %d SLOT 2' % PLANET_BANK, '.SECTION "fv_areas" FREE',
-            'FvAreaTab:                          ; the full view: each area\'s FV_SLOTS tiles and its mark\'s tile (fv_slots)']
+            'VStreams:                           ; the planets\' and the towns\' tiles: where their four streams start (slot 1)']
+    for t in (OW_TILES, TOWN_TILES):
+        out.append('    .DW ' + ','.join('$%04X' % (s - 0x4000) for s in stream_starts(src, *t)))
+    out += ['FvAreaTab:                          ; the full view: each area\'s FV_SLOTS tiles and its mark\'s tiles (fv_slots)']
     out.append('    .DW ' + ','.join('FvArea%d' % k for k in range(len(areas))))
     for k, a in enumerate(areas):
         slots, mark = fv_slots(src, a)
@@ -524,8 +563,8 @@ FV_SLOTS = 33                                 # the full view's letters, 1, 2, b
 
 def fv_slots(src, area):
     """the full-size view: tiles its screens never use (the area's rectangle: what lies around it is black) ->
-    (FV_SLOTS tiles below $100 for the letters, the frame and black; the first one from $100 on for the mark (a
-    sprite: $100-$1A9, kept and put back))"""
+    (FV_SLOTS tiles below $100 for the letters, the frame and black; the first of 4 in a row from $100 on for the
+    mark (4 sprites: $100-$1A9, kept and put back))"""
     name, ts, x0, y0, x1, y1 = area[:6]
     e = _tileset(src, ts)
     used = set()
@@ -534,6 +573,6 @@ def fv_slots(src, area):
     mt = e[9] * 0x4000
     tiles = {src[mt + m * 8 + 2 * q] | (src[mt + m * 8 + 2 * q + 1] & 1) << 8 for m in used for q in range(4)}
     free = [t for t in range(1, 0x100) if t not in tiles]
-    high = [t for t in range(0x100, 0x1A9) if t not in tiles]
-    if len(free) < FV_SLOTS or not high: raise SystemExit('map: the full view of %s has too few free tiles' % name)
-    return free[:FV_SLOTS], high[0]
+    run = next((t for t in range(0x100, 0x1A9 - 3) if not any(t + k in tiles for k in range(4))), None)
+    if len(free) < FV_SLOTS or run is None: raise SystemExit('map: the full view of %s has too few free tiles' % name)
+    return free[:FV_SLOTS], run
