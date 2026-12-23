@@ -31,9 +31,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <math.h>
 #include "hud.h"
-#include "safe_file.h"
+#include "../Shared/qol.h"
 
 extern uint8_t  sms_read8(uint16_t addr);
 extern void     sms_write8(uint16_t addr, uint8_t val);
@@ -92,22 +91,18 @@ extern int      ps_level_calc_exp(void);
 static const uint8_t k_rate_sig[16] = {0x10,0x0C,0x10,0x0C,0x10,0x0C,0x10,0x0B,0x10,0x0B,0x10,0x05,0x10,0x05,0x10,0x0F};
 
 /* ---- option values (indices into the HUD choice lists) ---- */
-#define N_MULT 101                              /* multipliers x0 .. x100 (= index) */
-static char        s_mult_buf[N_MULT][16];
-static const char *k_mult_names[N_MULT];        /* filled by init_names() */
-static char        s_pct_buf[101][8];
-static const char *k_pct_names[101];           /* 0%..100%, filled by init_names() */
+#define N_MULT 101                              /* multipliers x0 .. x100 (= index; names qol_mult) */
 static const char *const k_enc_names[]  = { "NONE", "25%", "50%", "75%", "100% (ORIGINAL)", "150%", "200%" };
-static const int         k_enc_vals[]   = { 0, 25, 50, 75, 100, 150, 200 };
+static const double      k_enc_vals[]   = { 0, 25, 50, 75, 100, 150, 200 };
 static const char *const k_onoff[]      = { "OFF", "ON" };
 #define N_ENC  7
 /* damage multipliers (percent); the same steps as Phantasy Star Plus's DAMAGE OUT / IN */
 static const char *const k_dmg_names[] = { "X0 (NO DAMAGE)", "X1 (ORIGINAL)", "X2", "X4", "X8" };
 static const int         k_dmg_vals[]  = { 0, 100, 200, 400, 800 };
+static const double      k_dmg_x[]     = { 0, 1, 2, 4, 8 };   /* the same as factors (ini) */
 #define N_DMG  5
 #define DMG_X1 1
 static int s_dealt_i = DMG_X1, s_recv_i = DMG_X1;
-static int nearest_dmg(double v) { int b = 0; for (int i = 1; i < N_DMG; i++) if (abs(k_dmg_vals[i] - (int)(v * 100 + 0.5)) < abs(k_dmg_vals[b] - (int)(v * 100 + 0.5))) b = i; return b; }
 
 static int s_exp_i = 1, s_mes_i = 1, s_enc_i = 4, s_map_i = 0;   /* map side window off: the map is a HUD page */
 static int s_walk_i = 0;                       /* walk speed: 0 = x1 (original), 1 = x2, 2 = x4 */
@@ -130,7 +125,6 @@ static const char *const k_flylist_names[] = { "VISITED", "ALL" };
 static const char *const k_flycost_names[] = { "SPELL (8 MP)", "FREE" };
 int ps_fly_opt_all(void)  { return s_flyall_i; }
 int ps_fly_opt_free(void) { return s_flyfree_i; }
-static int s_bgm_i = 100, s_sfx_i = 100;       /* music / sound effects volume, percent */
 /* SOUND CHIP (ps_sound.c): ini key sound_chip = fm | psg | psg_western (absent = PSG: PSG WEST on the
    Western ROMs, the Japanese driver's PSG on Japanese ROMs and AGES En; user decision 2026-11-17) */
 extern void        ps_sound_init(void);
@@ -143,11 +137,6 @@ extern int         ps_sound_default_mode(void);
 extern int         ps_sound_mode(void);
 extern void        ps_sound_select(int m);
 static int s_chip_pref = -1;                   /* mode from the ini, -1 = the default (PSG) */
-static const double k_ff_vals[] = { 0.5, 1, 2, 4 };   /* fast-forward speed while TAB / pad R2 is held */
-static const char *const k_ff_names[] = { "X0.5 (SLOW)", "X1", "X2", "X4 (DEFAULT)" };
-#define N_FF 4
-static int s_ff_i = 3;
-static const char *s_ini_path = "ps_qol.ini";
 
 /* Phantasy Star Plus (our ROM patch, Patches/sms/PhantasyStar): its OPTIONS window in the player menu
    has EXPERIENCE, MESETA, BATTLES, RUN AWAY, DAMAGE OUT / IN, WALK SPEED, FREE SHOPS and BUG FIXES (kept
@@ -160,118 +149,13 @@ static bool rom_is_plus(void)
     size_t n = 0; const uint8_t *rom = glue_rom_image(&n);
     return rom && n >= 0x80000 + 19 && !memcmp(rom + 0x80000, "PHANTASY STAR PLUS", 19);   /* bank 32 ID block */
 }
-static const char *const k_plus_hidden[] = { "EXP", "MESETA", "DAMAGE DEALT", "DAMAGE RECEIVED", "ENCOUNTERS", "UNLIMITED MESETA",
-                                             "RUN AWAY", "WALK SPEED", "ORIGINAL BUG FIXES",
-                                             "HOVERCRAFT ON LAND", "DIAGONAL WALKING", "AUTO UNLOCK DOORS" };
-static bool opt_hidden(const char *label)
-{
-    if (s_plus) for (size_t i = 0; i < sizeof k_plus_hidden / sizeof k_plus_hidden[0]; i++) if (!strcmp(label, k_plus_hidden[i])) return true;
-    return false;
-}
-static int visible_opts(const HudOption *src, int n, HudOption *dst)
-{
-    int m = 0;
-    for (int i = 0; i < n; i++) if (!opt_hidden(src[i].label)) dst[m++] = src[i];
-    return m;
-}
 
 static unsigned exp_mult(void)  { return s_plus ? 1u : (unsigned)s_exp_i; }
 static unsigned mes_mult(void)  { return s_plus ? 1u : (unsigned)s_mes_i; }
 static unsigned walk_mult(void) { return s_plus ? 1u : 1u << s_walk_i; }      /* 1, 2, 4 */
 static bool     fixes_on(void)  { return !s_plus && s_fix_i; }
-static int    enc_pct(void)  { return s_plus ? 100 : k_enc_vals[s_enc_i]; }
+static int    enc_pct(void)  { return s_plus ? 100 : (int)k_enc_vals[s_enc_i]; }
 
-static int nearest_mult(double v){ int m = (int)(v + 0.5); return m < 0 ? 0 : m > N_MULT - 1 ? N_MULT - 1 : m; }
-static void init_names(void)
-{
-    for (int i = 0; i < N_MULT; i++) {
-        snprintf(s_mult_buf[i], sizeof s_mult_buf[i], i == 0 ? "X0 (NONE)" : i == 1 ? "X1 (ORIGINAL)" : "X%d", i);
-        k_mult_names[i] = s_mult_buf[i];
-    }
-    for (int i = 0; i <= 100; i++) { snprintf(s_pct_buf[i], sizeof s_pct_buf[i], "%d%%", i); k_pct_names[i] = s_pct_buf[i]; }
-}
-static int nearest_enc(int v)    { int b = 0; for (int i = 1; i < N_ENC; i++) if (abs(k_enc_vals[i] - v) < abs(k_enc_vals[b] - v)) b = i; return b; }
-
-static void load_config(void)
-{
-    const char *path = getenv("PS_QOL_INI"); if (path) s_ini_path = path;
-    FILE *f = fopen(s_ini_path, "r");
-    if (!f) return;
-    char line[160];
-    while (fgets(line, sizeof line, f)) {
-        char *p = line; while (*p == ' ' || *p == '\t') p++;
-        if (*p == ';' || *p == '#' || *p == '\n' || *p == 0) continue;
-        char *eq = strchr(p, '='); if (!eq) continue;
-        *eq = 0; char *key = p, *val = eq + 1;
-        for (char *q = key + strlen(key); q > key && (q[-1] == ' ' || q[-1] == '\t'); ) *--q = 0;
-        char *sc = strchr(val, ';'); if (sc) *sc = 0;
-        double v = atof(val);
-        if (!strcmp(key, "exp_multiplier") && v >= 0) s_exp_i = nearest_mult(v);
-        else if (!strcmp(key, "meseta_multiplier") && v >= 0) s_mes_i = nearest_mult(v);
-        else if (!strcmp(key, "unlimited_meseta")) s_freepay_i = v != 0;
-        else if (!strcmp(key, "damage_dealt") && v >= 0) s_dealt_i = nearest_dmg(v);
-        else if (!strcmp(key, "damage_received") && v >= 0) s_recv_i = nearest_dmg(v);
-        else if (!strcmp(key, "automap")) s_map_i = v != 0;
-        else if (!strcmp(key, "item_names")) g_ps_item_custom_names = v != 0;
-        else if (!strcmp(key, "walk_speed")) s_walk_i = v >= 3 ? 2 : v >= 1.5 ? 1 : 0;
-        else if (!strcmp(key, "map_reveal")) s_reveal_i = v != 0;
-        else if (!strcmp(key, "map_secrets")) s_secrets_i = v != 0;
-        else if (!strcmp(key, "side_panel")) s_panel_i = v != 0;
-        else if (!strcmp(key, "hovercraft_land")) s_hover_i = v != 0;
-        else if (!strcmp(key, "diagonal_walking")) s_diag_i = v != 0;
-        else if (!strcmp(key, "auto_unlock_doors")) s_doors_i = v != 0;
-        else if (!strcmp(key, "fly_list_all")) s_flyall_i = v != 0;
-        else if (!strcmp(key, "fly_free")) s_flyfree_i = v != 0;
-        else if (!strcmp(key, "bug_fixes")) s_fix_i = v != 0;
-        else if (!strcmp(key, "run_away")) s_run_i = v != 0;
-        else if (!strcmp(key, "music_volume")) s_bgm_i = v < 0 ? 0 : v > 100 ? 100 : (int)(v + 0.5);
-        else if (!strcmp(key, "sfx_volume")) s_sfx_i = v < 0 ? 0 : v > 100 ? 100 : (int)(v + 0.5);
-        else if (!strcmp(key, "sound_chip")) {
-            char w[32] = ""; sscanf(val, " %31s", w);
-            s_chip_pref = ps_sound_mode_from_key(w);
-        }
-        else if (!strcmp(key, "encounter_percent") && v >= 0) s_enc_i = nearest_enc((int)(v + 0.5));
-        else if (!strcmp(key, "fast_forward") && v > 0) {
-            s_ff_i = 0;
-            for (int i = 1; i < N_FF; i++) if (fabs(k_ff_vals[i] - v) < fabs(k_ff_vals[s_ff_i] - v)) s_ff_i = i;
-        }
-    }
-    fclose(f);
-    fprintf(stderr, "[ps_qol] exp x%u  meseta x%u  damage dealt %d%% received %d%%  encounters %d%%  automap %d  walk x%u (from %s)\n",
-            exp_mult(), mes_mult(), s_plus ? 100 : k_dmg_vals[s_dealt_i], s_plus ? 100 : k_dmg_vals[s_recv_i], enc_pct(), s_map_i, walk_mult(), s_ini_path);
-}
-
-static void save_config(void)
-{
-    FILE *f = safe_fopen_w(s_ini_path, "w");      /* "<ini>.tmp", swapped in when complete */
-    if (!f) { fprintf(stderr, "[ps_qol] cannot write %s\n", s_ini_path); return; }
-    fprintf(f, "; Phantasy Star QoL options (also editable in game: F1 / gamepad L1). Original game = 1.0 / 100.\n");
-    fprintf(f, "exp_multiplier     = %-6u ; battle EXP reward multiplier (0..100, 0 = none)\n", (unsigned)s_exp_i);
-    fprintf(f, "meseta_multiplier  = %-6u ; battle Meseta reward multiplier (0..100, 0 = none)\n", (unsigned)s_mes_i);
-    fprintf(f, "unlimited_meseta   = %d      ; 1 = shops, healers and other fees take no meseta (what you have stays)\n", s_freepay_i);
-    fprintf(f, "damage_dealt       = %-6g ; damage the party deals: 1 = original (0, 1, 2, 4, 8)\n", k_dmg_vals[s_dealt_i] / 100.0);
-    fprintf(f, "damage_received    = %-6g ; damage the party takes: 1 = original, 0 = invincible\n", k_dmg_vals[s_recv_i] / 100.0);
-    fprintf(f, "encounter_percent  = %d      ; random encounter chance: 100 = original, 50 = half, 0 = none\n", k_enc_vals[s_enc_i]);
-    fprintf(f, "run_away           = %d      ; 1 = RUN in battle always gets away (not from the 5 bosses the game never lets you flee)\n", s_run_i);
-    fprintf(f, "automap            = %d      ; extra auto-map side window (the map is always on the HUD's MAP page)\n", s_map_i);
-    fprintf(f, "walk_speed         = %-6u ; 1 = original, 2 or 4 = faster walking on maps (vehicles x2 max)\n", walk_mult());
-    fprintf(f, "map_reveal         = %d      ; dungeon map: 0 = explored cells only, 1 = the whole floor\n", s_reveal_i);
-    fprintf(f, "map_secrets        = %d      ; dungeon map: 1 = mark secret walls, pits, chests, events; 0 = only where you have stood\n", s_secrets_i);
-    fprintf(f, "item_names         = %d      ; HUD ITEMS page: 0 = the game's item names, 1 = ps_item_names.txt\n", g_ps_item_custom_names);
-    fprintf(f, "side_panel         = %d      ; widescreen window with a side panel: party, meseta, map (like SEGA AGES)\n", s_panel_i);
-    fprintf(f, "hovercraft_land    = %d      ; 1 = the hovercraft also drives on land like the Land Rover (board it anywhere)\n", s_hover_i);
-    fprintf(f, "diagonal_walking   = %d      ; 1 = two directions held walk a staircase of whole cells (original: up / down first)\n", s_diag_i);
-    fprintf(f, "auto_unlock_doors  = %d      ; 1 = a button facing a locked door opens it with the key you carry (no item menu)\n", s_doors_i);
-    fprintf(f, "fly_list_all       = %d      ; FLY page: 0 = towns and dungeons visited in this save, 1 = every place (also script-only ones)\n", s_flyall_i);
-    fprintf(f, "fly_free           = %d      ; FLY page: 0 = the Fly spell's rules (8 MP, on a map), 1 = free, also from inside a dungeon\n", s_flyfree_i);
-    fprintf(f, "bug_fixes          = %d      ; 1 = fix bugs of the original game: text box line count, Air Castle and ship soft locks, Myau's level-30 attack (Japan / Korea)\n", s_fix_i);
-    fprintf(f, "music_volume       = %-6d ; music volume in percent (0..100)\n", s_bgm_i);
-    {   int m = ps_sound_mode() >= 0 ? ps_sound_mode() : s_chip_pref;
-        if (m >= 0) fprintf(f, "sound_chip         = %-6s ; fm, psg or psg_western (a sound bank from another PS ROM in the ROM folder is used when needed)\n", ps_sound_mode_key(m)); }
-    fprintf(f, "sfx_volume         = %-6d ; sound effects volume in percent (0..100)\n", s_sfx_i);
-    fprintf(f, "fast_forward       = %-6g ; speed while TAB / pad R2 is held (L2 = x0.5): 0.5, 1, 2 or 4 (default 4)\n", k_ff_vals[s_ff_i]);
-    if (!safe_fclose(f, s_ini_path)) fprintf(stderr, "[ps_qol] cannot write %s (old file kept)\n", s_ini_path);
-}
 
 /* ---- overworld encounter table: scaled from a saved copy of the original ---- */
 static uint8_t s_rate_orig[OVERWORLD_RATE_TABLE_SIZE];
@@ -788,14 +672,13 @@ static void on_enc_changed(void) { apply_overworld_rate(); }
 static void on_map_changed(void) { ps_automap_enable(s_map_i != 0); }
 static void on_panel_changed(void) { hud_set_panel_enabled(s_panel_i != 0); }
 static void on_view_changed(void) { ps_automap_set_view(s_reveal_i, s_secrets_i); }
-static void on_ff_changed(void) { hud_set_turbo_speed(k_ff_vals[s_ff_i]); }
 static void on_fix_changed(void) { ps_fixes_set(fixes_on()); }
-static void on_panel_toggled(bool on) { s_panel_i = on; save_config(); }   /* pad R1 / F2 */
 
 static const char *const k_reveal_names[]  = { "EXPLORED", "WHOLE FLOOR" };
 static const char *const k_secrets_names[] = { "HIDDEN", "SHOWN" };
 
 static const char *const k_walk_names[] = { "X1 (ORIGINAL)", "X2", "X4" };
+static const double      k_walk_x[]     = { 1, 2, 4 };
 
 /* ---- music / sound effects volume ----
  * The sound driver (bank 12 PSG driver, and the FM drivers of the Japanese ROMs / SEGA AGES) keeps
@@ -807,26 +690,22 @@ static const char *const k_walk_names[] = { "X1 (ORIGINAL)", "X2", "X4" };
  * the channels used by a playing SFX slot get the SFX volume and all others the music volume.
  * Measured 2026-11-14 (SMS_PSGLOG_IX): FM mode never makes the PSG audible (SFX on FM 4/5).
  * Exception: SFX $B8 (Rev A) starts in the music slots (it stops the music) = music volume. */
-static unsigned vol_gain(int pct) { double g = pct / 100.0; return (unsigned)(g * g * 256.0 + 0.5); }  /* loudness-like curve */
 static void sound_frame(void)
 {
     static const uint16_t slots[3] = { 0xC0EE, 0xC10E, 0xC12E };
-    bool sfx_psg[4] = { false }, sfx_fm[9] = { false };
+    unsigned psg = 0, fm = 0;                         /* bit n: an SFX slot plays on channel n */
     for (int k = 0; k < 3; k++) {
         if (!(sms_read8(slots[k]) & 0x80)) continue;
         uint8_t c = sms_read8((uint16_t)(slots[k] + 1));
-        if (c & 0x80) sfx_psg[(c >> 5) & 3] = true;
-        else if ((c & 0xF0) == 0x10 && (c & 0x0F) < 9) sfx_fm[c & 0x0F] = true;
+        if (c & 0x80) psg |= 1u << ((c >> 5) & 3);
+        else if ((c & 0xF0) == 0x10 && (c & 0x0F) < 9) fm |= 1u << (c & 0x0F);
     }
-    unsigned gb = vol_gain(s_bgm_i), gs = vol_gain(s_sfx_i);
-    for (unsigned i = 0; i < 4; i++) psg_set_channel_gain(i, sfx_psg[i] ? gs : gb);
-    for (unsigned i = 0; i < 14; i++) fm_set_channel_gain(i, i < 9 && sfx_fm[i] ? gs : gb);
+    qol_psg_gains(psg);
+    qol_fm_gains(fm);
     {   /* test: PS_SND_LOG=1 prints every change of the SFX channel set */
         static int on = -1; static unsigned last;
         if (on < 0) on = getenv("PS_SND_LOG") != NULL;
-        unsigned m = 0;
-        for (int i = 0; i < 4; i++) m |= (unsigned)sfx_psg[i] << i;
-        for (int i = 0; i < 9; i++) m |= (unsigned)sfx_fm[i] << (8 + i);
+        unsigned m = psg | fm << 8;
         if (on && m != last) { fprintf(stderr, "[snd] sfx psg %X fm %03X\n", m & 15, m >> 8); last = m; }
     }
 }
@@ -837,8 +716,71 @@ static int  s_chip_i, s_chip_n, s_chip_modes[3];
 static char s_chip_buf[3][32];
 static const char *s_chip_names[3];
 static void on_chip_changed(void) { if (s_chip_i >= 0 && s_chip_i < s_chip_n) ps_sound_select(s_chip_modes[s_chip_i]); }
-static HudOption k_sound_opts[3];
-static int k_sound_nopts;
+/* sound_chip in the ini: the mode playing, else the one asked for (no line while neither is known) */
+static const char *chip_key(void) { int m = ps_sound_mode() >= 0 ? ps_sound_mode() : s_chip_pref; return m >= 0 ? ps_sound_mode_key(m) : NULL; }
+static void chip_take(const char *w) { s_chip_pref = ps_sound_mode_from_key(w); }
+
+/* the options: the F1 pages (Docs/notes/options-spec.md: a multiplier changes an amount or a rate, a helper changes
+   or automates something, a cheat adds / enables or removes / disables something, fixes are fixes) and ps_qol.ini
+   (Common/sms/Shared/qol.h). Rows without QO_PLUS are Phantasy Star Plus OPTIONS rows (see rom_is_plus): left off
+   the pages with that ROM, their ini lines kept. */
+static QolOpt k_opts[] = {
+    { NULL, { "ITEM NAMES", k_onoff, 2, &g_ps_item_custom_names, NULL, NULL },   /* switched on the ITEMS page */
+      "item_names", QOL_BOOL, "HUD ITEMS page: 0 = the game's item names, 1 = ps_item_names.txt", QO_PLUS },
+    { "MULTIPLIERS", { "EXP", qol_mult, N_MULT, &s_exp_i, NULL, "Battle experience. X1 is the original game." },
+      "exp_multiplier", QOL_INT(0, 100, -1), "battle EXP reward multiplier (0..100, 0 = none)", 0 },
+    { "MULTIPLIERS", { "MESETA", qol_mult, N_MULT, &s_mes_i, NULL, "Battle meseta. X1 is the original game." },
+      "meseta_multiplier", QOL_INT(0, 100, -1), "battle Meseta reward multiplier (0..100, 0 = none)", 0 },
+    { "MULTIPLIERS", { "DAMAGE DEALT", k_dmg_names, N_DMG, &s_dealt_i, NULL, "Damage the party does." },
+      "damage_dealt", QOL_NEAR(k_dmg_x, 0, -1, 100), "damage the party deals: 1 = original (0, 1, 2, 4, 8)", 0 },
+    { "MULTIPLIERS", { "DAMAGE RECEIVED", k_dmg_names, N_DMG, &s_recv_i, NULL, "Damage the party takes." },
+      "damage_received", QOL_NEAR(k_dmg_x, 0, -1, 100), "damage the party takes: 1 = original, 0 = invincible", 0 },
+    { "MULTIPLIERS", { "ENCOUNTERS", k_enc_names, N_ENC, &s_enc_i, on_enc_changed, "How often random battles start." },
+      "encounter_percent", QOL_NEAR(k_enc_vals, 0, -1, 1), "random encounter chance: 100 = original, 50 = half, 0 = none", 0 },
+    { "TRAVEL", { "WALK SPEED", k_walk_names, 3, &s_walk_i, NULL, "Faster walking on the maps (vehicles: X2 at most)." },
+      "walk_speed", QOL_MID(k_walk_x), "1 = original, 2 or 4 = faster walking on maps (vehicles x2 max)", 0 },
+    { "TRAVEL", { "FLY LIST", k_flylist_names, 2, &s_flyall_i, NULL, "Places on the FLY page: visited ones or all." },
+      "fly_list_all", QOL_BOOL, "FLY page: 0 = towns and dungeons visited in this save, 1 = every place (also script-only ones)", QO_PLUS },
+    { "HELPERS", { "RUN AWAY", k_run_names, 2, &s_run_i, NULL, "ALWAYS: RUN works, except against the five bosses." },
+      "run_away", QOL_BOOL, "1 = RUN in battle always gets away (not from the 5 bosses the game never lets you flee)", 0 },
+    { "HELPERS", { "HOVERCRAFT ON LAND", k_onoff, 2, &s_hover_i, NULL, "The Hovercraft also drives on land." },
+      "hovercraft_land", QOL_BOOL, "1 = the hovercraft also drives on land like the Land Rover (board it anywhere)", 0 },
+    { "HELPERS", { "DIAGONAL WALKING", k_onoff, 2, &s_diag_i, NULL, "Hold two directions to walk a staircase of cells." },
+      "diagonal_walking", QOL_BOOL, "1 = two directions held walk a staircase of whole cells (original: up / down first)", 0 },
+    { "HELPERS", { "AUTO UNLOCK DOORS", k_onoff, 2, &s_doors_i, NULL, "A button opens a locked door with your key." },
+      "auto_unlock_doors", QOL_BOOL, "1 = a button facing a locked door opens it with the key you carry (no item menu)", 0 },
+    { "CHEATS", { "FLY COST", k_flycost_names, 2, &s_flyfree_i, NULL, "Free: no MP, also from inside a dungeon." },
+      "fly_free", QOL_BOOL, "FLY page: 0 = the Fly spell's rules (8 MP, on a map), 1 = free, also from inside a dungeon", QO_PLUS },
+    { "CHEATS", { "UNLIMITED MESETA", k_onoff, 2, &s_freepay_i, NULL, "Buying costs nothing; your meseta stays." },
+      "unlimited_meseta", QOL_BOOL, "1 = shops, healers and other fees take no meseta (what you have stays)", 0 },
+    { "FIXES", { "ORIGINAL BUG FIXES", k_onoff, 2, &s_fix_i, on_fix_changed, "Fixes text box, soft lock and level 30 bugs." },
+      "bug_fixes", QOL_BOOL, "1 = fix bugs of the original game: text box line count, Air Castle and ship soft locks, Myau's level-30 attack (Japan / Korea)", 0 },
+    { "DISPLAY", { "SIDE PANEL", k_onoff, 2, &s_panel_i, on_panel_changed, "Party, meseta and map beside the game. Also R1." },
+      "side_panel", QOL_BOOL, "widescreen window with a side panel: party, meseta, map (like SEGA AGES)", QO_PLUS },
+    { "DISPLAY", { "MAP SIDE WINDOW", k_onoff, 2, &s_map_i, on_map_changed, "A second window with the map." },
+      "automap", QOL_BOOL, "extra auto-map side window (the map is always on the HUD's MAP page)", QO_PLUS },
+    { "DISPLAY", { "FAST FORWARD", qol_ff_names, 4, &qol_ff_i, qol_on_ff, "Speed while R2 (Tab) is held." },
+      "fast_forward", QOL_FF, "speed while TAB / pad R2 is held (L2 = x0.5): 0.5, 1, 2 or 4 (default 4)", QO_PLUS },
+    { "DISPLAY", { "MAP REVEAL", k_reveal_names, 2, &s_reveal_i, on_view_changed, "Dungeon maps: explored cells or the whole floor." },
+      "map_reveal", QOL_BOOL, "dungeon map: 0 = explored cells only, 1 = the whole floor", QO_PLUS },
+    { "DISPLAY", { "MAP SECRETS", k_secrets_names, 2, &s_secrets_i, on_view_changed, "Mark secret walls, pits, chests and events." },
+      "map_secrets", QOL_BOOL, "dungeon map: 1 = mark secret walls, pits, chests, events; 0 = only where you have stood", QO_PLUS },
+    { "SOUND", { "MUSIC", qol_pct, 101, &qol_music_i, on_volume_changed, "Volume of the music." },
+      "music_volume", QOL_INT(0, 100, 0), "music volume in percent (0..100)", QO_PLUS },
+    { "SOUND", { "SOUND EFFECTS", qol_pct, 101, &qol_sfx_i, on_volume_changed, "Volume of the sound effects." },
+      "sfx_volume", QOL_INT(0, 100, 0), "sound effects volume in percent (0..100)", QO_PLUS },
+    { "SOUND", { "SOUND CHIP", s_chip_names, 3, &s_chip_i, on_chip_changed, "Which sound chip plays." },   /* build_sound_opts */
+      "sound_chip", QOL_TEXT(chip_key, chip_take), "fm, psg or psg_western (a sound bank from another PS ROM in the ROM folder is used when needed)", QO_PLUS },
+};
+static QolGame s_qol = {
+    .ini = "ps_qol.ini", .ini_env = "PS_QOL_INI", .first_page = "TRAVEL", .opts = k_opts, .nopts = QOL_COUNT(k_opts),
+    .title = "Phantasy Star QoL options (also editable in game: F1 / gamepad L1). Original game = 1.0 / 100.",
+    .plus_keeps = true,
+};
+static void on_close(void) { qol_save(&s_qol); }
+static void on_panel_toggled(bool on) { s_panel_i = on; qol_save(&s_qol); }   /* pad R1 / F2 */
+
+/* SOUND CHIP: the modes this ROM can play, the row shown only with 2+ (before qol_pages) */
 static void build_sound_opts(void)
 {
     s_chip_n = 0;
@@ -854,45 +796,9 @@ static void build_sound_opts(void)
     s_chip_i = 0;
     for (int i = 0; i < s_chip_n; i++) if (s_chip_modes[i] == want) s_chip_i = i;
     if (s_chip_n) ps_sound_select(s_chip_modes[s_chip_i]);
-    k_sound_nopts = 0;
-    k_sound_opts[k_sound_nopts++] = (HudOption){ "MUSIC",         k_pct_names, 101, &s_bgm_i, on_volume_changed, "Volume of the music." };
-    k_sound_opts[k_sound_nopts++] = (HudOption){ "SOUND EFFECTS", k_pct_names, 101, &s_sfx_i, on_volume_changed, "Volume of the sound effects." };
-    if (s_chip_n >= 2)
-        k_sound_opts[k_sound_nopts++] = (HudOption){ "SOUND CHIP", s_chip_names, s_chip_n, &s_chip_i, on_chip_changed, "Which sound chip plays." };
+    QolOpt *o = qol_find(&s_qol, "SOUND CHIP");
+    if (o) { o->hud.nchoices = s_chip_n; if (s_chip_n < 2) o->page = NULL; }
 }
-/* the option pages follow Docs/notes/options-spec.md: a multiplier changes an amount or a rate, a helper changes or
-   automates something, a cheat adds / enables or removes / disables something, fixes are fixes */
-static const HudOption k_mult_opts[] = {     /* MULTIPLIERS */
-    { "EXP",               k_mult_names, N_MULT, &s_exp_i, NULL, "Battle experience. X1 is the original game." },
-    { "MESETA",            k_mult_names, N_MULT, &s_mes_i, NULL, "Battle meseta. X1 is the original game." },
-    { "DAMAGE DEALT",      k_dmg_names,  N_DMG,  &s_dealt_i, NULL, "Damage the party does." },
-    { "DAMAGE RECEIVED",   k_dmg_names,  N_DMG,  &s_recv_i, NULL, "Damage the party takes." },
-    { "ENCOUNTERS",        k_enc_names,  N_ENC,  &s_enc_i, on_enc_changed, "How often random battles start." },
-};
-static const HudOption k_travel_opts[] = {   /* TRAVEL */
-    { "WALK SPEED",        k_walk_names, 3,      &s_walk_i, NULL, "Faster walking on the maps (vehicles: X2 at most)." },
-    { "FLY LIST",          k_flylist_names, 2,   &s_flyall_i, NULL, "Places on the FLY page: visited ones or all." },
-};
-static const HudOption k_helper_opts[] = {   /* HELPERS */
-    { "RUN AWAY",          k_run_names,  2,      &s_run_i, NULL, "ALWAYS: RUN works, except against the five bosses." },
-    { "HOVERCRAFT ON LAND", k_onoff,     2,      &s_hover_i, NULL, "The Hovercraft also drives on land." },
-    { "DIAGONAL WALKING",   k_onoff,     2,      &s_diag_i,  NULL, "Hold two directions to walk a staircase of cells." },
-    { "AUTO UNLOCK DOORS",  k_onoff,     2,      &s_doors_i, NULL, "A button opens a locked door with your key." },
-};
-static const HudOption k_cheat_opts[] = {    /* CHEATS */
-    { "FLY COST",          k_flycost_names, 2,   &s_flyfree_i, NULL, "Free: no MP, also from inside a dungeon." },
-    { "UNLIMITED MESETA",   k_onoff,     2,      &s_freepay_i, NULL, "Buying costs nothing; your meseta stays." },
-};
-static const HudOption k_fix_opts[] = {      /* FIXES */
-    { "ORIGINAL BUG FIXES", k_onoff,     2,      &s_fix_i,   on_fix_changed, "Fixes text box, soft lock and level 30 bugs." },
-};
-static const HudOption k_display_opts[] = {
-    { "SIDE PANEL",        k_onoff,      2,      &s_panel_i, on_panel_changed, "Party, meseta and map beside the game. Also R1." },
-    { "MAP SIDE WINDOW",   k_onoff,      2,      &s_map_i, on_map_changed, "A second window with the map." },
-    { "FAST FORWARD",      k_ff_names,   N_FF,   &s_ff_i, on_ff_changed, "Speed while R2 (Tab) is held." },
-    { "MAP REVEAL",        k_reveal_names, 2,    &s_reveal_i, on_view_changed, "Dungeon maps: explored cells or the whole floor." },
-    { "MAP SECRETS",       k_secrets_names, 2,   &s_secrets_i, on_view_changed, "Mark secret walls, pits, chests and events." },
-};
 static const HudShortcut k_shortcuts[] = {
     { "X",     "ROVER / DIGGER",     "C" },
     { "Y",     "HOVERCRAFT",         "V" },
@@ -1002,9 +908,11 @@ void ps_on_post_reset(void)
 {
     static bool pages_added;
     ps_sound_init();          /* first: may append sound banks from other ROMs to the ROM image */
-    s_plus = rom_is_plus();
-    init_names();
-    load_config();
+    s_plus = s_qol.plus = rom_is_plus();
+    if (qol_load(&s_qol))
+        fprintf(stderr, "[ps_qol] exp x%u  meseta x%u  damage dealt %d%% received %d%%  encounters %d%%  automap %d  walk x%u (from %s)\n",
+                exp_mult(), mes_mult(), s_plus ? 100 : k_dmg_vals[s_dealt_i], s_plus ? 100 : k_dmg_vals[s_recv_i], enc_pct(), s_map_i,
+                walk_mult(), qol_ini_path(&s_qol));
     build_sound_opts();
     ps_automap_init();
     ps_worldmap_init();
@@ -1016,26 +924,13 @@ void ps_on_post_reset(void)
     ps_items_init();
     ps_fly_init();
     s_map_ctx = 0;
-    static HudOption mult_vis[sizeof k_mult_opts / sizeof k_mult_opts[0]], travel_vis[sizeof k_travel_opts / sizeof k_travel_opts[0]],
-                     helper_vis[sizeof k_helper_opts / sizeof k_helper_opts[0]], cheat_vis[sizeof k_cheat_opts / sizeof k_cheat_opts[0]],
-                     fix_vis[sizeof k_fix_opts / sizeof k_fix_opts[0]];
-#define VIS(a, v) visible_opts(a, (int)(sizeof a / sizeof a[0]), v)
-    int n_mult_vis = VIS(k_mult_opts, mult_vis), n_travel_vis = VIS(k_travel_opts, travel_vis),
-        n_helper_vis = VIS(k_helper_opts, helper_vis), n_cheat_vis = VIS(k_cheat_opts, cheat_vis), n_fix_vis = VIS(k_fix_opts, fix_vis);
-#undef VIS
     if (!pages_added) {
-        hud_add_option_page("MULTIPLIERS", mult_vis, n_mult_vis);
-        hud_add_option_page("HELPERS", helper_vis, n_helper_vis);
-        hud_add_option_page("CHEATS", cheat_vis, n_cheat_vis);
-        hud_add_option_page("FIXES", fix_vis, n_fix_vis);
+        qol_pages(&s_qol);                            /* the option pages; TRAVEL takes the GAMEPLAY place */
         hud_add_page("ITEMS", ps_items_hud_draw, ps_items_hud_key);
         hud_set_page_back("ITEMS", ps_items_hud_back);
         hud_add_map_page("MAP", map_page_draw, map_page_key, NULL);
         hud_add_page("FLY", ps_fly_hud_draw, ps_fly_hud_key);
-        hud_add_option_page("DISPLAY", k_display_opts, (int)(sizeof k_display_opts / sizeof k_display_opts[0]));
-        hud_add_option_page("SOUND", k_sound_opts, k_sound_nopts);
         hud_set_shortcuts(k_shortcuts, (int)(sizeof k_shortcuts / sizeof k_shortcuts[0]));
-        hud_set_options_page("TRAVEL", travel_vis, n_travel_vis);   /* the first page gets its name before the order is set */
         static const char *const order[] = { "MAP", "FLY", "ITEMS", "MULTIPLIERS", "TRAVEL", "HELPERS", "CHEATS", "FIXES", "DISPLAY", "SOUND" };
         hud_set_page_order(order, (int)(sizeof order / sizeof order[0]));
         pages_added = true;
@@ -1050,10 +945,9 @@ void ps_on_post_reset(void)
     if (enc_pct() != 100) apply_overworld_rate();
     ps_automap_enable(s_map_i != 0);
     ps_automap_set_view(s_reveal_i, s_secrets_i);
-    hud_set_turbo_speed(k_ff_vals[s_ff_i]);
+    qol_on_ff();
     hud_set_title("PHANTASY STAR - OPTIONS");
-    hud_set_options_page("TRAVEL", travel_vis, n_travel_vis);
-    hud_set_on_close(save_config);
+    hud_set_on_close(on_close);
     hud_set_panel(ps_panel_draw);
     hud_set_panel_enabled(s_panel_i != 0);
     hud_set_on_panel_toggle(on_panel_toggled);

@@ -22,9 +22,8 @@ include("${SMSGG_ROOT}/cmake/SmsGame.cmake")
 sms_add_game(%(proj)s)
 %(extra)s'''
 
-CMAKE_PS = r'''
-# Phantasy Star QoL hooks (auto-map, EXP/Meseta/encounter options) shared by all PS builds.
-target_sources(%(proj)s PRIVATE ../../../Common/%(plat)s/PhantasyStar/ps_automap.c ../../../Common/%(plat)s/PhantasyStar/ps_qol.c ../../../Common/%(plat)s/PhantasyStar/ps_worldmap.c ../../../Common/%(plat)s/PhantasyStar/ps_panel.c ../../../Common/%(plat)s/PhantasyStar/ps_items.c ../../../Common/%(plat)s/PhantasyStar/ps_fly.c ../../../Common/%(plat)s/PhantasyStar/ps_sound.c ../../../Common/%(plat)s/PhantasyStar/ps_fixes.c ../../../Common/%(plat)s/PhantasyStar/ps_level.c)
+CMAKE_PS = r'''include("${CMAKE_CURRENT_SOURCE_DIR}/../../../Common/%(plat)s/hooks.cmake")
+sms_add_hooks(%(proj)s PhantasyStar)
 '''
 
 BUILD = r'''# Regenerate C from the ROM, build the runner. Usage: ./build.ps1 [-Jobs N]   (default 0 = one compiler per processor)

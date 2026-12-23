@@ -39,11 +39,11 @@
 #include <stdlib.h>
 #include <string.h>
 #include "hud.h"
+#include "../Shared/qol.h"
 #include "safe_file.h"
 #include "sms_runtime.h"
 #include "video/sms_vdp.h"
 
-extern const char *glue_save_path(void);
 
 #define COLS  13
 #define ROWS  14
@@ -139,16 +139,7 @@ static void make_cell(int idx)
         }
 }
 
-static void map_path(char *out, size_t n)
-{
-    const char *sp = glue_save_path();
-    out[0] = 0;
-    if (!sp || !sp[0]) return;
-    snprintf(out, n, "%s", sp);
-    size_t l = strlen(out);
-    if (l > 4 && !strcmp(out + l - 4, ".sav")) out[l - 4] = 0;
-    strncat(out, ".gvmap", n - strlen(out) - 1);
-}
+static void map_path(char *out, size_t n) { qol_save_file(out, n, ".gvmap"); }
 void gv_map_save(void)
 {
     if (!s_dirty || getenv("SMS_NO_SAVE")) return;

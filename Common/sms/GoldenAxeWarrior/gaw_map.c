@@ -42,11 +42,11 @@
 #include <stdlib.h>
 #include <string.h>
 #include "hud.h"
+#include "../Shared/qol.h"
 #include "safe_file.h"
 #include "sms_runtime.h"
 
 extern uint8_t *glue_rom_image(size_t *size);
-extern const char *glue_save_path(void);
 extern const uint8_t *glue_sram_image(size_t *size);
 
 #define NROOM   512
@@ -58,8 +58,6 @@ extern const uint8_t *glue_sram_image(size_t *size);
 #define OVH     40
 
 #define BG      0xFF0A1024u
-#define BOX     0xFF141E3Cu
-#define FRAME   0xFF3C6EA0u
 #define WHITE   0xFFFFFFFFu
 #define GREY    0xFF8C96AAu
 #define CYAN    0xFF60D0FFu
@@ -371,16 +369,7 @@ static int pct(const Set *s, int m)
 }
 
 /* ---- the file: "GWM1", then per set: present byte, 512 seen bytes, count, (room u16 + 160 cells) ... ---- */
-static void map_path(char *out, size_t n)
-{
-    const char *sp = glue_save_path();
-    out[0] = 0;
-    if (!sp || !sp[0]) return;
-    snprintf(out, n, "%s", sp);
-    size_t l = strlen(out);
-    if (l > 4 && !strcmp(out + l - 4, ".sav")) out[l - 4] = 0;
-    strncat(out, ".gawmap", n - strlen(out) - 1);
-}
+static void map_path(char *out, size_t n) { qol_save_file(out, n, ".gawmap"); }
 static void map_save(void)
 {
     if (!s_dirty || getenv("SMS_NO_SAVE")) return;
@@ -537,11 +526,6 @@ static void frame_rect(uint32_t *b, int bw, int bh, int space, float x, float y,
     hud_fill(b, bw, bh, (int)x, (int)(y + h) - 1, (int)(x + w), (int)(y + h), c, false);
     hud_fill(b, bw, bh, (int)x, (int)y, (int)x + 1, (int)(y + h), c, false);
     hud_fill(b, bw, bh, (int)(x + w) - 1, (int)y, (int)(x + w), (int)(y + h), c, false);
-}
-static void box(uint32_t *b, int w, int h, int x0, int y0, int x1, int y1)
-{
-    hud_fill(b, w, h, x0, y0, x1, y1, FRAME, false);
-    hud_fill(b, w, h, x0 + 2, y0 + 2, x1 - 2, y1 - 2, BOX, false);
 }
 static void map_name(int m, char *t, size_t n)
 {
@@ -775,7 +759,7 @@ static int stats_box(uint32_t *b, int w, int h, int y, const uint8_t *blk)
     int life = blk ? rd8(blk, 0xC0D9) : sms_read8(0xC318), mlife = rd8(blk, 0xC0DA);
     int mag = rd8(blk, 0xC0DB), mmag = rd8(blk, 0xC0DC), horn = rd8(blk, 0xC0DD), cr = 0;
     for (int i = 1; i <= 9; i++) cr += (rd8(blk, (uint16_t)(0xC0CE + i)) & 0x80) != 0;
-    box(b, w, h, 8, y, w - 8, y + 32);
+    qol_box(b, w, h, 8, y, w - 8, y + 32);
     int x = 16, ly = y + 7;
     hud_text(b, w, h, x, ly, "LIFE", GREY);
     snprintf(t, sizeof t, "%d.%d/%d", life / 8, (life % 8) * 10 / 8, mlife / 8);
@@ -798,7 +782,7 @@ static int stats_box(uint32_t *b, int w, int h, int y, const uint8_t *blk)
 static void around(uint32_t *b, int w, int h, int y, const Set *set, int r, bool hero, int hx, int hy, const char *title, int pc)
 {
     char t[16];
-    box(b, w, h, 8, y, w - 8, y + 24 + VH + 8);
+    qol_box(b, w, h, 8, y, w - 8, y + 24 + VH + 8);
     hud_text_scaled(b, w, h, 16, y + 6, title, CYAN, 2);
     if (pc >= 0) { snprintf(t, sizeof t, "%d%%", pc); hud_text(b, w, h, w - 16 - 6 * (int)strlen(t), y + 10, t, GREY); }
     float mx = 8 + (w - 16 - VW) / 2.f, my = (float)y + 24;
@@ -835,7 +819,7 @@ static void ov_box(uint32_t *b, int w, int h, int y, int which, const Set *set, 
     if (o->h * sc > avail) sc = (float)avail / o->h;
     if (sc <= 0) return;
     float dw = o->w * sc, dh = o->h * sc, ox = 8 + ((w - 16) - dw) / 2, oy = (float)y + 24;
-    box(b, w, h, 8, y, w - 8, y + 24 + (int)dh + 8);
+    qol_box(b, w, h, 8, y, w - 8, y + 24 + (int)dh + 8);
     map_name(m, t, sizeof t);
     hud_text_scaled(b, w, h, 16, y + 6, m == NLAB ? "CASTLE" : t, CYAN, 2);
     snprintf(t, sizeof t, "%d%%", pct(set, m));
@@ -871,7 +855,7 @@ void gaw_map_panel(uint32_t *b, int w, int h)
     int slot = s_rom ? slot_menu(&blk, &used) : 0;
     char t[40];
     if (slot && !used) {                              /* empty slot */
-        box(b, w, h, 8, 8, w - 8, h - 8);
+        qol_box(b, w, h, 8, 8, w - 8, h - 8);
         snprintf(t, sizeof t, "SLOT %d", slot);
         hud_text_scaled(b, w, h, (w - 6 * 12) / 2, h / 2 - 30, t, CYAN, 2);
         hud_text_scaled(b, w, h, (w - 5 * 12) / 2, h / 2 - 6, "EMPTY", GREY, 2);
@@ -880,7 +864,7 @@ void gaw_map_panel(uint32_t *b, int w, int h)
     int st = sms_read8(0xC01D);
     bool ingame = s_rom && st != 0x00 && st != 0x12 && sms_read8(0xC0B0) != 0;   /* $00 title, $12 name entry / intro */
     if (!slot && !ingame) {                           /* title, name entry, intro */
-        box(b, w, h, 8, 8, w - 8, h - 8);
+        qol_box(b, w, h, 8, 8, w - 8, h - 8);
         if (hud_logo(NULL, NULL)) hud_draw_logo(b, w, h, HUD_SPACE_PANEL, 24.f, (float)(h / 2 - 70), (float)(w - 48), 120.f, true);
         else {
             hud_text_scaled(b, w, h, (w - 11 * 12) / 2, h / 2 - 30, "GOLDEN AXE", CYAN, 2);
@@ -889,7 +873,7 @@ void gaw_map_panel(uint32_t *b, int w, int h)
         return;
     }
     int y = 8;
-    box(b, w, h, 8, y, w - 8, y + 56);
+    qol_box(b, w, h, 8, y, w - 8, y + 56);
     if (slot) {
         char nm[12]; name_of(blk, nm);
         snprintf(t, sizeof t, "SLOT %d", slot);

@@ -17,6 +17,16 @@ scenarios and test env vars are in each game's notes; engine features in `engine
   <press file>` runs both on the same input (`SMS_FIXED_R=1`, no save) and compares RAM / VRAM / CRAM hashes
   every 60 frames: "differ 0" = the change did not change what the game does. Copy the old exe away before
   rebuilding. Used for #150 (Golvellius' table fix: rand1-3 x 30000 frames, 0 of 500 differ, both games).
+  The option ini (`<GAME>_QOL_INI`) passes through: run it once with an ini that changes every option, and
+  check that this run's states differ from the default run's (else the options were never used, e.g. random
+  input that never starts a game: Golden Axe Warrior needs `gaw_suite.sh`'s new-game presses and room pokes).
+- **Option code changed** (the shared option table, an option's page or ini line): besides `compare_builds.sh`,
+  (1) pictures of every F1 page, old exe vs new, with no ini and with test inis (valid values and edge values:
+  out of range, fractions, negative): `<GAME>_HUD_OPEN=300 <GAME>_HUD_PAGE=<page name; PS: number>` +
+  `SMS_WINDOW_SHOT` / `_GFRAME=300` / `_SKIP=8` / `_EXIT=1` with `--window 3 --hidden --speed 40`; equal pictures =
+  equal pages and equal loaded values. (2) The saved ini: `SMS_TEST_KEYS="300:F1,300:F1"` (open and close the
+  menu = save; without `SMS_NO_SAVE`, `SMS_SAVE_DIR` = a scratch folder), compare key = value and the comments.
+  (3) `QOL_INI_DUMP=<file>` (the options as loaded): dump, load the dump, dump again = the same file.
 - **Soaks**: `Tools/test_input/rand{1,2,3}.txt` (random input, ~3900 directives each), 20000-30000 frames,
   headless. Pass = 0 dispatch misses, no `[stack]` line, and "stopped after N frames" = the frames asked
   for (an early stop can leave stale dump files that compare as equal: `verify_game.sh` does not delete old
@@ -106,6 +116,8 @@ cmake -S . -B build_diag -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=
   ix iy value`, FM to `<file>.fm`: finds a sound driver's channel slots), `SMS_SPRITE_SCAN=N` (frames with a
   line of >= N sprites), `SMS_IRQ_TRACE` / `SMS_IRQ_LO` / `SMS_IRQ_HI`, `SMS_IC_TRACE`, `SMS_MISSBANK`,
   `SMS_RING_DUMP_FRAME`.
+- Options: `QOL_INI_DUMP=<file>` (our games: the options as each load left them, written in the ini's format,
+  also with `SMS_NO_SAVE`), `<GAME>_QOL_INI=<file>` (another ini; GAME = PS, GV, MW, GAW).
 - Recompiler: `SMSREC_GAP_LOG=1` (fall-through gaps), `SMSREC_TRUNC_LOG=1` (truncated traces),
   `SMSREC_DF_LOG=1` (every stack-dataflow claim), `SMSREC_DF_DUMP=<hex start>` (per-instruction states),
   `SMSREC_DROP_LOG=1` (each function left out because nothing reachable refers to it, with its C size),

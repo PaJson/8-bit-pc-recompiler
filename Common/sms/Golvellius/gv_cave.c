@@ -35,12 +35,12 @@
 #include <stdlib.h>
 #include <string.h>
 #include "hud.h"
+#include "../Shared/qol.h"
 #include "sms_runtime.h"
 #include "video/sms_vdp.h"
 #include "safe_file.h"
 
 extern uint8_t *glue_rom_image(size_t *size);
-extern const char *glue_save_path(void);
 
 #define NCAVE 9
 #define MAXST 768                                   /* steps per dungeon (the longest has 639) */
@@ -124,15 +124,7 @@ const char *gv_boss_name(int id)                    /* the game's names, upper c
     static bool init; if (!init && rom_ok()) { names_init(); init = true; }
     return id >= 0 && id < NCAVE ? s_names[id] : "";
 }
-static void cave_path(char *out, size_t n)
-{
-    const char *sp = glue_save_path(); out[0] = 0;
-    if (!sp || !sp[0]) return;
-    snprintf(out, n, "%s", sp);
-    size_t l = strlen(out);
-    if (l > 4 && !strcmp(out + l - 4, ".sav")) out[l - 4] = 0;
-    strncat(out, ".gvcave", n - strlen(out) - 1);
-}
+static void cave_path(char *out, size_t n) { qol_save_file(out, n, ".gvcave"); }
 void gv_cave_save(void)
 {
     if (!s_dirty || getenv("SMS_NO_SAVE")) return;
@@ -459,11 +451,6 @@ static int explored(void)
     int e = 0; for (int s = 0; s < s_n; s++) e += seen_step(s_id, s);
     return s_n ? e * 100 / s_n : 0;
 }
-static void box(uint32_t *b, int w, int h, int x0, int y0, int x1, int y1)
-{
-    hud_fill(b, w, h, x0, y0, x1, y1, 0xFF3C6EA0u, false);
-    hud_fill(b, w, h, x0 + 2, y0 + 2, x1 - 2, y1 - 2, 0xFF141E3Cu, false);
-}
 static void soft_copy(uint32_t *b, int w, int h, int dx, int dy, int dw, int dh, int sx, int sy, int sw, int sh)
 {
     for (int y = 0; y < dh; y++) {
@@ -478,12 +465,12 @@ bool gv_cave_panel(uint32_t *b, int w, int h)
     update_pic();
     for (int i = 0; i < w * h; i++) b[i] = 0xFF0A1024u;
     char t[48];
-    box(b, w, h, 8, 8, w - 8, 40);
+    qol_box(b, w, h, 8, 8, w - 8, 40);
     hud_text_scaled(b, w, h, 16, 16, gv_cave_title(s_id), 0xFF60D0FFu, 2);
     snprintf(t, sizeof t, "%d%%", explored());
     hud_text(b, w, h, w - 16 - 6 * (int)strlen(t), 20, t, 0xFF8C96AAu);
     int y0 = 48, y1 = h - 8;
-    box(b, w, h, 8, y0, w - 8, y1);
+    qol_box(b, w, h, 8, y0, w - 8, y1);
     if (!s_has_snap[s_id]) { hud_text(b, w, h, w / 2 - 21, (y0 + y1) / 2, "LOADING", 0xFF8C96AAu); return true; }
     if (s_side) { wrap_draw(&s_wpanel, HUD_SPACE_PANEL, b, w, h, 12.f, (float)y0 + 4, (float)(w - 24), (float)(y1 - y0 - 8)); return true; }
     /* top-down: a 1:1 window around the hero + the whole dungeon as a strip beside it */

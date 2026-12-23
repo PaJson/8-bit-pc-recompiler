@@ -38,12 +38,12 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include "hud.h"
+#include "../Shared/qol.h"
 #include "safe_file.h"
 
 extern uint8_t        sms_read8(uint16_t addr);
 extern uint8_t       *glue_rom_image(size_t *size);
 extern const uint8_t *glue_sram_image(size_t *size);
-extern const char    *glue_save_path(void);
 
 #define RAM_GAME_MODE 0xC202
 #define RAM_DNG_DIR   0xC30A
@@ -602,16 +602,7 @@ void ps_automap_set_view(int reveal_all, int show_secrets) { g_reveal_all = reve
 /* ---- persistence: "<save>.automap" = "PSAM" v2, then per slot 1..5: u16 count, entries ---- */
 static char g_path[320];
 
-static void build_path(void)
-{
-    const char *sp = glue_save_path();
-    g_path[0] = 0;
-    if (!sp || !sp[0]) return;                           /* SMS_NO_SAVE / no save file */
-    snprintf(g_path, sizeof g_path, "%s", sp);
-    size_t n = strlen(g_path);
-    if (n > 4 && !strcmp(g_path + n - 4, ".sav")) g_path[n - 4] = 0;
-    strncat(g_path, ".automap", sizeof g_path - strlen(g_path) - 1);
-}
+static void build_path(void) { qol_save_file(g_path, sizeof g_path, ".automap"); }   /* "" = SMS_NO_SAVE / no save file */
 
 static void save_file(void)
 {

@@ -19,6 +19,9 @@ Release for the tag `v<version>` (`.github/workflows/release.yml`); a release br
   reads the controller right before each frame, so it reacts up to one frame sooner.
 - Miracle Warriors: the F1 menu's ENCOUNTERS option shows "100% (ORIGINAL)" and "0% (NONE)" again (the percent
   sign was missing).
+- The option files (`ps_qol.ini`, `gv_qol.ini`, `mw_qol.ini`, `gaw_qol.ini`) now list the options in the order of the
+  F1 menu; your settings are kept. A value that is not a number is ignored (it used to count as 0 in Phantasy Star
+  and Golvellius). Behind it: the four games share one piece of code for their options.
 
 ## v0.7.0
 

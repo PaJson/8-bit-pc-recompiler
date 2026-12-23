@@ -16,6 +16,7 @@
 #include <string.h>
 #include <stdlib.h>
 #include "hud.h"
+#include "../Shared/qol.h"
 #include "video/sms_vdp.h"
 
 extern uint8_t     sms_read8(uint16_t addr);
@@ -30,8 +31,6 @@ extern const char *ps_fly_area_name(int floor, int pos);
 extern int         ps_map_context(void);       /* ps_qol.c: 0 none, 1 dungeon, 2 planet / town */
 
 #define BG      0xFF0A1024u
-#define BOX     0xFF141E3Cu
-#define FRAME   0xFF3C6EA0u
 #define WHITE   0xFFFFFFFFu
 #define GREY    0xFF8C96AAu
 #define CYAN    0xFF60D0FFu
@@ -135,11 +134,6 @@ static void draw_portrait(uint32_t *b, int w, int h, int c, int x, int y, int s,
     }
 }
 
-static void box(uint32_t *b, int w, int h, int x0, int y0, int x1, int y1)
-{
-    hud_fill(b, w, h, x0, y0, x1, y1, FRAME, false);
-    hud_fill(b, w, h, x0 + 2, y0 + 2, x1 - 2, y1 - 2, BOX, false);
-}
 
 static void bar(uint32_t *b, int w, int h, int x, int y, int bw, unsigned cur, unsigned max, uint32_t col)
 {
@@ -224,7 +218,7 @@ void ps_panel_draw(uint32_t *b, int w, int h)
     bool used = false; const uint8_t *blk = NULL;
     int slot = slot_menu(&blk, &used);
     if (slot && !used) {                               /* empty slot */
-        box(b, w, h, 8, 8, w - 8, h - 8);
+        qol_box(b, w, h, 8, 8, w - 8, h - 8);
         snprintf(buf, sizeof buf, "SLOT %d", slot);
         hud_text_scaled(b, w, h, (w - 6 * 12) / 2, h / 2 - 30, buf, CYAN, 2);
         hud_text_scaled(b, w, h, (w - 5 * 12) / 2, h / 2 - 6, "EMPTY", GREY, 2);
@@ -233,7 +227,7 @@ void ps_panel_draw(uint32_t *b, int w, int h)
     g_blk = slot ? blk : NULL;
     /* title / intro, or nothing loaded yet (the CONTINUE question comes before any party data) */
     if (!slot && (sms_read8(0xC202) <= 3 || rd(0xC405) == 0)) {
-        box(b, w, h, 8, 8, w - 8, h - 8);
+        qol_box(b, w, h, 8, 8, w - 8, h - 8);
         if (hud_logo(NULL, NULL))                      /* the user's Images/<title> (logo).png */
             hud_draw_logo(b, w, h, HUD_SPACE_PANEL, 24.f, (float)(h / 2 - 70), (float)(w - 48), 120.f, true);
         else {
@@ -250,7 +244,7 @@ void ps_panel_draw(uint32_t *b, int w, int h)
         if (c >= n) continue;
         uint16_t s = (uint16_t)(0xC400 + 0x10 * c);
         bool alive = rd(s) & 1;
-        box(b, w, h, 8, y, w - 8, y + 62);
+        qol_box(b, w, h, 8, y, w - 8, y + 62);
         if (!g_por_state) portraits_init();
         if (g_por_state > 0) draw_portrait(b, w, h, c, 14, y + 7, 48, alive);
         else {                                         /* placeholder: initial letter */
@@ -273,14 +267,14 @@ void ps_panel_draw(uint32_t *b, int w, int h)
     }
     /* Meseta */
     y = 8 + 4 * 68;
-    box(b, w, h, 8, y, w - 8, y + 30);
+    qol_box(b, w, h, 8, y, w - 8, y + 30);
     hud_text_scaled(b, w, h, 16, y + 8, "MST", GOLD, 2);
     /* + the reserve beyond 65535 (ps_level.c, $C4E7-$C4E9) */
     snprintf(buf, sizeof buf, "%u", (rd(0xC4E0) | (rd(0xC4E1) << 8)) + (rd(0xC4E7) | (rd(0xC4E8) << 8) | ((unsigned)rd(0xC4E9) << 16)));
     text_right(b, w, h, w - 16, y + 8, buf, WHITE, 2);
     /* map box */
     y += 36;
-    box(b, w, h, 8, y, w - 8, h - 8);
+    qol_box(b, w, h, 8, y, w - 8, h - 8);
     int mx0 = 14, mx1 = w - 14, my0 = y + 24, my1 = h - 14;
     int cs = (mx1 - mx0) / 16; if ((my1 - my0) / 16 < cs) cs = (my1 - my0) / 16;
     if (slot) {                                        /* the slot's save position */
