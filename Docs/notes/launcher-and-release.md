@@ -174,3 +174,8 @@ Claude does steps 1-3 and 6 only when the user says so.
 5. The user merges the PR on GitHub.
 6. `git switch main && git pull`, `git tag v<version> && git push origin v<version>` -> Release workflow ->
    GitHub Release with the zip. Tags are not covered by the ruleset.
+
+Between releases every player-visible change adds a line under `## Unreleased` in `CHANGELOG.md` (the first
+change after a release adds that heading). With several PRs open at once, only one of them may add the heading
+or a line at the same spot: the others get their lines in a later PR, else the second merge conflicts (the
+review PRs #150-#153 did it that way).

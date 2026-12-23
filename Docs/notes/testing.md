@@ -13,6 +13,10 @@ scenarios and test env vars are in each game's notes; engine features in `engine
   builds (`sms_test_r()`; also hooked in the vendored superzazu `z80.c`). Needed because R counts every
   instruction incl. the VBlank busy-wait, so recompiled (IRQs at sync points) and `--interp` (cycle exact)
   get different random numbers and battles diverge without a miscompile.
+- **Two builds, same behavior**: `sh Tools/compare_builds.sh <old exe> <new exe> <rom> <outdir> <frames>
+  <press file>` runs both on the same input (`SMS_FIXED_R=1`, no save) and compares RAM / VRAM / CRAM hashes
+  every 60 frames: "differ 0" = the change did not change what the game does. Copy the old exe away before
+  rebuilding. Used for #150 (Golvellius' table fix: rand1-3 x 30000 frames, 0 of 500 differ, both games).
 - **Soaks**: `Tools/test_input/rand{1,2,3}.txt` (random input, ~3900 directives each), 20000-30000 frames,
   headless. Pass = 0 dispatch misses, no `[stack]` line, and "stopped after N frames" = the frames asked
   for (an early stop can leave stale dump files that compare as equal: `verify_game.sh` does not delete old
@@ -120,3 +124,9 @@ cmake -S . -B build_diag -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=
 - "entry trail" addresses in `dispatch_misses.log` are function entry ids (e.g. `0008` = `rst_08`), not
   where the bad jump came from.
 - Bash heredocs turn `\\` into `\` and mangle `\n` in C strings: write scripts with the Write tool.
+- `tools/build_game.ps1` (so every `build.ps1`) passes `-DSMSGG_ROOT` = the real engine, whatever a game's
+  CMakeLists says: to build against a scratch copy of the engine, run `cmake` directly with
+  `-DSMSGG_ROOT=<copy>` (else the "changed" build silently uses the unchanged engine).
+- The window's CPU use / frame rate: `--window 3 --hidden --frames 3000` paces like play without showing a
+  window; read the process's CPU time at the end (PowerShell `Start-Process -PassThru`, `TotalProcessorTime`)
+  and check the wall time (3000 frames = 50.1 s at 59.92 fps, + about 1 s start-up).
