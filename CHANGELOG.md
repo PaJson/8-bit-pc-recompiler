@@ -9,6 +9,10 @@ Release for the tag `v<version>` (`.github/workflows/release.yml`); a release br
 - Golvellius and Golvellius Plus build faster (about 2.5 instead of 4 minutes on our test PC) and their programs are
   about 8 MB smaller: a table of map data was being turned into program code that never ran. The games play
   exactly as before.
+- Every game uses less processor time while you play (about 12 instead of 19 % of one core on our test PC) and
+  reads the controller right before each frame, so it reacts up to one frame sooner.
+- Miracle Warriors: the F1 menu's ENCOUNTERS option shows "100% (ORIGINAL)" and "0% (NONE)" again (the percent
+  sign was missing).
 
 ## v0.7.0
 

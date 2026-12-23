@@ -157,6 +157,11 @@ subsystem) stderr / stdout go to `<exe name>.log`. SDL is linked statically into
   asks the same question). The window's X / Alt+F4
   close at once. Not in the GPU `--internal-scale` path.
 - F11 / Alt+Enter = fullscreen (desktop, letterboxed; black behind the letterbox).
+- **Frame pacing** (`host_sdl.c` `host_pace`): a wall-clock limiter at the game's frame rate, not vsync (`--speed`,
+  turbo and slow motion scale it). Windows 10 1803 and later: a high-resolution waitable timer sleeps to ~0.25 ms
+  before each frame's deadline and the rest is spun (PS Rev A in a 3x window: ~12 % of one core; `SDL_Delay` plus
+  1-2 ms of spinning was ~19 %); without that timer `SDL_Delay` + spin. The keys / pad are read after the wait,
+  right before the next frame runs.
 - A game closed by the player (no `--frames`, no route, no `SMS_STATS`) prints one line "game closed after
   N minutes; dispatch misses: n"; test runs print the full statistics. Exit code 0.
 - `SMS_FRONTEND_PID`: the runner hands the focus back to the launcher (`AllowSetForegroundWindow`).
