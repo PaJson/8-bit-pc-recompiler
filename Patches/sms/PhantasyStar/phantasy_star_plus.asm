@@ -7672,10 +7672,10 @@ TitleBottomRow:                      ; row 22, columns 2-24: (C) SEGA 1988  (C) 
 .DEFINE PIC_COL     8
 .DEFINE TOWN_PAGE0  64               ; pages 64-: the towns (area = page - TOWN_AREA)
 .DEFINE TOWN_AREA   TOWN_PAGE0 - 3
-; the pictures at half size (a town's page, a planet's ZOOM): the rest of the STATS buffer
+; the pictures at half size (a town's page; ViewSetup also for the full view): the rest of the STATS buffer
 .DEFINE ViewA       $DC80            ; the area shown (ViewArea: 0-2 the planets, 3- the towns)
-.DEFINE ViewLook    $DC81            ; 1 = ZOOM: the arrows move the picture
-.DEFINE ViewOX      $DC82            ; the metatile at screen column 0 (signed; a planet wraps)
+.DEFINE ViewLook    $DC81            ; 1 = a floor's ZOOM: the arrows move the picture
+.DEFINE ViewOX      $DC82            ; the metatile at screen column 0 (signed)
 .DEFINE ViewOY      $DC83            ; the metatile row at screen row 0 (rows 1-22 show the picture)
 .DEFINE ViewW       $DC84            ; the area's size in metatiles
 .DEFINE ViewH       $DC85
@@ -7685,7 +7685,6 @@ TitleBottomRow:                      ; row 22, columns 2-24: (C) SEGA 1988  (C) 
 .DEFINE ViewSy      $DC89
 .DEFINE ViewPX      $DC8A            ; the party's metatile in the area ($FF: not in it)
 .DEFINE ViewPY      $DC8B
-.DEFINE ViewMask    $DC8C            ; a planet: the row's quarters seen (2 bytes)
 .DEFINE ViewS       $DC8E            ; the screen row being drawn
 .DEFINE MapSprMode  $DC8F            ; 1 = the party's mark is a sprite (a planet or a town)
 .DEFINE ViewBuf     $DC90            ; a row's metatiles (32 bytes, $DC90-$DCAF)
@@ -7788,8 +7787,8 @@ TitleBottomRow:                      ; row 22, columns 2-24: (C) SEGA 1988  (C) 
 .DEFINE FV_REG0     $06              ; register 0 as the game has it; + $20 hides column 0 (while moving)
 .DEFINE FAR_FV_TILES   88            ; bank 35: the planet's tiles $000-$0FF from the ROM
 .DEFINE FAR_FV_SCREENS 89            ; bank 34: LABEL_723D (the 2 x 2 screens around $C302 / $C306)
-; the cells of rows 1-22 as shown on a town's page or a ZOOM (32 x 22: a tile $000-$0BF, or VC_BLACK), in
-; MapTileBak's room (parked): a ZOOM step moves them and makes only the new row / column
+; the cells of rows 1-22 as shown on a town's page (32 x 22: a tile $000-$0BF, or VC_BLACK), in MapTileBak's
+; room (parked)
 .DEFINE VCache      $D8A4            ; ($D8A4-$DB63)
 .DEFINE VC_BLACK    $FF
 ; ViewBuild (bank 35): the area's banks; mapped in slot 1 with the interrupts off
@@ -7846,9 +7845,9 @@ TitleBottomRow:                      ; row 22, columns 2-24: (C) SEGA 1988  (C) 
 .DEFINE VB_SST      $DB08            ; counts (4 x 3 bytes), the sums (3 words) and the nearest color's search
 .DEFINE VB_SSUM     $DB18            ; (VB_SSUM: 16 bytes)
 ; the cartridge RAM's first page above the save slots and window buffers (MAP needs 32 KB: MapReady): each ROM
-; tile made 4 x 4 once (kept: VS_DONE), in palette indices, so every area of its set uses it
-.DEFINE VS_OW       $A000            ; the planets' ROM tiles 0-412: 4 x 4 indices (as VB_REC, 8 bytes each) ...
-.DEFINE VS_OWST     $ACE8            ; ... and their two most common indices (+ 16 x the second) and counts (3 bytes)
+; tile made once (kept: VS_DONE), in palette indices, so every area of its set uses it: a town's 4 x 4, a planet's
+; two main colors ($A000-$ACE7 is free: the planets' 4 x 4s were the half-size planet ZOOM's, gone)
+.DEFINE VS_OWST     $ACE8            ; the planets' ROM tiles 0-412: two most common indices (+ 16 x the second) and counts (3 bytes)
 .DEFINE VS_TW       $B1BF            ; the towns' ROM tiles 0-404: 4 x 4 indices (as VB_REC, 8 bytes each)
 .DEFINE VS_DONE     $BE67            ; the ROM tiles made (bits): the planets' (52 bytes), the towns' (+ 52)
 .DEFINE OW_TILES_N  413
@@ -9948,11 +9947,11 @@ TxtNoMap:    .DB 16
              .ASC "EXPLORED YET."
 .ENDS
 
-; --- the pictures at half size: a town's page, a planet's ZOOM (the areas: view_inc in build/moved.inc) ----
-; One tile a metatile (tiles $000-$0BF, made from the ROM by ViewBuild in bank 35; the sprite palette = the
-; area's 16 colors); the screen shows 32 x 22 of them on rows 1-22 under the name, over the help line. Each row's
-; metatiles come from the ROM's screens (MtRow), their tiles from VS_MAP. A planet's quarters not seen are black;
-; a town is shown whole.
+; --- a town's page at half size (the areas: view_inc in build/moved.inc) ------------------------------------
+; One tile a metatile (tiles $000-$0BF, made from the ROM by ViewBuild in bank 35; the background palette = the
+; area's 16 colors); the screen shows 30 x 22 of them on rows 1-22 under the name, over the help line. Each row's
+; metatiles come from the ROM's screens (MtRow), their tiles from VS_MAP. ViewSetup also serves the planets (the
+; full view, TownHere).
 .SECTION "map_view" FREE
 AreaAddr:                            ; A = area -> HL = its ViewArea entry (16 bytes); keeps BC, DE
     push de
@@ -10124,17 +10123,7 @@ HomeAxis:                            ; B = the size, C = the party ($FF: none), 
     ld a, b
     srl a
     ld c, a                          ; none: the middle
-+   ld a, (ViewWrap)
-    or a
-    jr z, @flat
-    srl e
-    ld a, c
-    sub e
-    ret nc
-    add a, b                         ; (round the planet)
-    ret
-@flat:                               ; (inside the frame: E - 2, from screen column / row 1)
-    dec e
++   dec e                            ; (inside the frame: E - 2, from screen column / row 1)
     dec e
     ld a, b
     sub e
@@ -10155,21 +10144,6 @@ HomeAxis:                            ; B = the size, C = the party ($FF: none), 
     jr c, +
     ld a, d
 +   dec a                            ; (the frame covers screen column / row 0)
-    ret
-
-ViewBig:                             ; NZ = the area is bigger than the screen (it can move)
-    ld a, (ViewWrap)
-    or a
-    ret nz
-    ld a, (ViewW)
-    cp 33
-    jr nc, +
-    ld a, (ViewH)
-    cp 25
-    jr nc, +
-    xor a
-    ret
-+   or 1
     ret
 
 TownHere:                            ; the town the party is in: NZ, A = its page (ViewSetup done for it)
@@ -10248,7 +10222,7 @@ ZoomIn:                              ; button 2 on a page: a floor's ZOOM, a pla
     call ViewSetup
     jp FvEnter
 
-ViewDraw:                            ; the area ViewA from ViewOX / OY, with its name and the help line
+ViewDraw:                            ; the town ViewA from ViewOX / OY, with its name and the help line
     ld a, 1
     ld (MapDrawn), a
     ld (MapSprMode), a
@@ -10293,19 +10267,6 @@ ViewDraw:                            ; the area ViewA from ViewOX / OY, with its
     ld de, $C000
     ld bc, 16
     call VramRaw
-    ld a, (ViewWrap)                 ; a planet: its quarters seen -> MapSeen
-    or a
-    jr z, ViewRedraw
-    ld a, (ViewA)
-    rrca
-    rrca
-    rrca
-    ld l, a
-    ld h, PREC0 >> 8
-    ld de, MapSeen
-    ld bc, 32
-    call SramCopy1
-    call RevealSeen                  ; (ALL: the whole planet)
 ViewRedraw:                          ; rows 1-22 made (VCache), to the screen (NtOut), and the party's mark
     xor a
     ld (VcC0), a
@@ -10372,12 +10333,8 @@ ViewOut:                             ; VCache -> rows 1-22 of the name table at 
 
 ViewHelp:                            ; the help line in the bottom frame (row 23)
     call RowBottom
-    ld hl, TxtLookHelp
-    ld a, (ViewLook)
-    or a
-    jr nz, +
     ld hl, TxtZoomHelp               ; (every town has its full view)
-+   call FrameText
+    call FrameText
     ld de, $7800 + 23 * 64
     jp PutRow
 
@@ -10393,37 +10350,11 @@ ViewCells:                           ; screen row A (1-22), columns VcC0 to VcC0
     ld hl, ViewOY
     add a, (hl)
     ld c, a                          ; C = the metatile row
-    ld a, (ViewWrap)
-    or a
-    jr nz, @round
     ld a, (ViewH)
     ld b, a
     ld a, c
     cp b                             ; (a negative row is 128 or more: outside too)
     ret nc
-    jr @row
-@round:
-    ld a, c
-    cp 96
-    jr c, +
-    sub 96
-+   ld c, a
-    ld b, 0                          ; the row's quarters seen: MapSeen + (row / 6) x 2
--   sub 6
-    jr c, +
-    inc b
-    jr -
-+   ld a, b
-    add a, a
-    ld e, a
-    ld d, 0
-    ld hl, MapSeen
-    add hl, de
-    ld e, (hl)
-    inc hl
-    ld d, (hl)
-    ld (ViewMask), de
-@row:
     ld a, (ViewSy)                   ; MrY = the row on the tile set's map
     ld b, a
     add a, a
@@ -10432,10 +10363,7 @@ ViewCells:                           ; screen row A (1-22), columns VcC0 to VcC0
     add a, a                         ; (x 12)
     add a, c
     ld (MrY), a
-    ld a, (ViewWrap)
-    or a
-    jr nz, @copyround
-    ld a, (ViewOX)                   ; flat: the screen columns inside the area, of those wanted
+    ld a, (ViewOX)                   ; the screen columns inside the area, of those wanted
     ld e, 0
     bit 7, a
     jr z, +
@@ -10490,55 +10418,6 @@ ViewCells:                           ; screen row A (1-22), columns VcC0 to VcC0
     inc de
     djnz -
     ret
-@copyround:                          ; a planet: the columns from ViewOX + VcC0, round at 128
-    ld a, (VcC0)
-    ld hl, ViewOX
-    add a, (hl)
-    and $7F
-    ld (MrX), a
-    ld c, a                          ; C = the metatile column
-    ld a, (VcN)
-    ld (MrN), a
-    ld b, a
-    ld hl, ViewBuf
-    ld (MrDst), hl
-    push bc
-    call MtRow
-    call VcAddr
-    pop bc
-    ld de, ViewBuf
--   push bc
-    ld a, c
-    rrca
-    rrca
-    rrca
-    and $0F                          ; its quarter column: seen?
-    push hl
-    ld hl, ViewMask
-    bit 3, a
-    jr z, +
-    inc hl
-+   and 7
-    ld b, a
-    ld a, (hl)
-    inc b
-    jr ++
----	rrca
-++  djnz ---
-    pop hl
-    rrca
-    jr nc, +                         ; not seen: black (as filled)
-    ld a, (de)
-    call MtTile
-    ld (hl), a
-+   inc hl
-    inc de
-    pop bc
-    inc c
-    res 7, c
-    djnz -
-    ret
-
 VcAddr:                              ; HL = VCache at row ViewS (1-22), column VcC0 (VcCol: column A); keeps BC, DE
     ld a, (VcC0)
 VcCol:
@@ -10748,13 +10627,6 @@ ViewMark:                            ; the party's mark: a sprite on its metatil
     ret z
     ld hl, ViewOX
     sub (hl)                         ; the screen column
-    ld b, a
-    ld a, (ViewWrap)
-    or a
-    ld a, b
-    jr z, +
-    and $7F                          ; (round the planet)
-+   or a
     ret z
     cp 31
     ret nc
@@ -10766,15 +10638,6 @@ ViewMark:                            ; the party's mark: a sprite on its metatil
     ld a, (ViewPY)
     ld hl, ViewOY
     sub (hl)                         ; the screen row
-    ld b, a
-    ld a, (ViewWrap)
-    or a
-    ld a, b
-    jr z, +
-    bit 7, a
-    jr z, +
-    add a, 96                        ; (round the planet)
-+   or a
     ret z
     cp 23
     ret nc
@@ -10794,8 +10657,8 @@ ViewMark:                            ; the party's mark: a sprite on its metatil
     ld (MapBlink), a
     ret
 
-ViewScroll:                          ; ZOOM: an arrow moves the picture a metatile (a floor: a row); held, it goes on
-    ld a, (Ctrl_1_held)              ; after VIEW_REPEAT frames
+ViewScroll:                          ; a floor's ZOOM: an arrow moves the picture a row; held, it goes on after
+    ld a, (Ctrl_1_held)              ; VIEW_REPEAT frames
     and $0F
     ret z
     ld c, a
@@ -10812,168 +10675,7 @@ ViewScroll:                          ; ZOOM: an arrow moves the picture a metati
     ld (ViewRep), a
     ret
 ++
-    ld a, (MapPage)
-    cp 3
-    jr c, +
-    cp TOWN_PAGE0
-    jp c, ZoomScroll
-+   ld a, c
-    ld c, a
-    ld a, (ViewOX)
-    ld d, a
-    ld a, (ViewOY)
-    ld e, a
-    bit 0, c                         ; up
-    jr z, +
-    dec e
-+   bit 1, c                         ; down
-    jr z, +
-    inc e
-+   bit 2, c                         ; left
-    jr z, +
-    dec d
-+   bit 3, c                         ; right
-    jr z, +
-    inc d
-+   ld a, (ViewWrap)
-    or a
-    jr z, @flat
-    ld a, d                          ; a planet: round
-    and $7F
-    ld d, a
-    ld a, e
-    cp 96
-    jr c, @set
-    sub 96
-    bit 7, e
-    jr z, +
-    add a, 192                       ; (-1 -> 95)
-+   ld e, a
-    jr @set
-@flat:                               ; a town: inside 0 to size - screen
-    ld a, (ViewW)
-    sub 32
-    jr nc, +
-    ld a, (ViewOX)                   ; (smaller than the screen: as it is)
-    ld d, a
-    jr ++
-+   ld b, a
-    ld a, d
-    call Clamp
-    ld d, a
-++  ld a, (ViewH)
-    sub 24
-    jr nc, +
-    ld a, (ViewOY)
-    ld e, a
-    jr @set
-+   ld b, a
-    ld a, e
-    call Clamp
-    ld e, a
-@set:                                ; the cells shown move (VCache), only the new column / row is made, all into
-    ld b, 0                          ; the name table not shown (NtPrep), shown after the frame interrupt
-    ld a, (ViewOX)                   ; B bit 0: the column moved, bit 1: the row (C: the arrows)
-    cp d
-    jr z, +
-    set 0, b
-+   ld a, (ViewOY)
-    cp e
-    jr z, +
-    set 1, b
-+   ld a, b
-    or a
-    ret z
-    ld a, d
-    ld (ViewOX), a
-    ld a, e
-    ld (ViewOY), a
-    push bc
-    call NtPrep
-    pop bc
-    push bc                          ; (kept to @out)
-    bit 0, b
-    jr z, @y
-    bit 2, c
-    jr z, +
-    ld hl, VCache + 22 * 32 - 2      ; left: the cells one to the right (column 0 made below)
-    ld de, VCache + 22 * 32 - 1
-    ld bc, 22 * 32 - 1
-    lddr
-    jr @y0
-+   ld hl, VCache + 1                ; right: one to the left (column 31 made below)
-    ld de, VCache
-    ld bc, 22 * 32 - 1
-    ldir
-@y0:
-    pop bc
-    push bc
-@y:
-    bit 1, b
-    jr z, @make
-    bit 0, c
-    jr z, +
-    ld hl, VCache + 21 * 32 - 1      ; up: the rows one down (row 1 made below)
-    ld de, VCache + 22 * 32 - 1
-    ld bc, 21 * 32
-    lddr
-    jr @make0
-+   ld hl, VCache + 32               ; down: one up (row 22 made below)
-    ld de, VCache
-    ld bc, 21 * 32
-    ldir
-@make0:
-    pop bc
-    push bc
-@make:
-    bit 0, b
-    jr z, @row
-    xor a                            ; the new column on every row
-    bit 2, c
-    jr nz, +
-    ld a, 31
-+   ld (VcC0), a
-    ld a, 1
-    ld (VcN), a
-    ld a, 1
--   push af
-    call ViewCells
-    pop af
-    inc a
-    cp 23
-    jr c, -
-    pop bc
-    push bc
-@row:
-    bit 1, b
-    jr z, @out
-    xor a                            ; the new row
-    ld (VcC0), a
-    ld a, 32
-    ld (VcN), a
-    ld a, 1
-    bit 0, c
-    jr nz, +
-    ld a, 22
-+   call ViewCells
-@out:
-    pop bc
-    call ViewOut
-    ld a, $78
-    ld (NtOut), a
-    ld a, 1
-    ld (NtPend), a
-    jp ViewMark
-
-Clamp:                               ; A (signed, -1 to B + 1) -> 0 to B
-    bit 7, a
-    jr z, +
-    xor a
-    ret
-+   cp b
-    ret c
-    ld a, b
-    ret
+    jp ZoomScroll
 
 ; --- a floor's ZOOM: the cells at 16 x 16 (ZoomTiles at $000-, ZoomQuarters: 2 x 2 tiles a symbol), 16 columns
 ; (the frame's sides cover the outer half of the first and the last) and ZOOM_ROWS rows from ViewOY on screen rows
@@ -12941,9 +12643,10 @@ FvMark:                              ; the party's mark (sprite 0) on its metati
 
 ; --- the pictures at half size, made by the console from your ROM (bank 35, PLANET_BANK) --------------------
 ; The patch holds none of the game's pictures. ViewBuild (FAR_VIEW_BUILD; ViewSetup first) makes the area's:
-; first each ROM tile its metatiles use that is not made yet, 4 x 4 in palette indices (bit planes), into the
-; cartridge RAM (VS_OW / VS_TW, kept: VS_DONE, VS_KEY; every area of the set uses them), in the order the ROM
-; packs them; then one tile a metatile from its four (tiles $000-, the same tile once; VS_MAP), or for a planet's
+; first each ROM tile its metatiles use that is not made yet, into the cartridge RAM (kept: VS_DONE, VS_KEY;
+; every area of the set uses them), in the order the ROM packs them: a town's 4 x 4 in palette indices (bit
+; planes, VS_TW), a planet's two main colors (VS_OWST); then a town's one tile a metatile from its four (tiles
+; $000-, the same tile once; VS_MAP), or for a planet's
 ; picture each metatile's main color (VB_MAINS: PlanetTiles, one pixel a metatile, 128 x 96 = 16 x 12 tiles into
 ; $000-$0BF; quarters not seen black). The colors are the tile set's (the background palette; the frames' and
 ; letters' colors 1 and 2 are the same in every tile set); the sprite palette's first color is the background
@@ -13679,8 +13382,8 @@ StrTake:                             ; the stream at IX: its next 8 bytes -> DE,
     ld (ix+2), b
     ret
 
-Shrink:                              ; VB_TILE -> its record (VB_REC) -> VS_OW / VS_TW (+ VS_OWST) at VT
-    call TileToPix
+Shrink:                              ; VB_TILE -> its record (VB_REC) -> a town's: VS_TW; a planet's: only its two
+    call TileToPix                   ; indices and counts (VS_OWST) at VT
     call PixHist
     call TopTwo
     ld a, c
@@ -13697,26 +13400,23 @@ Shrink:                              ; VB_TILE -> its record (VB_REC) -> VS_OW /
     ld (hl), b
     inc hl
     ld (hl), d
+    ld a, (ViewTs)
+    cp 4
+    jr c, @planet
     call Blocks
     call PackPlanes
     ld hl, (VT)
     add hl, hl
     add hl, hl
     add hl, hl
-    ld a, (ViewTs)
-    cp 4
-    ld de, VS_OW
-    jr c, +
     ld de, VS_TW
-+   add hl, de
+    add hl, de
     ex de, hl
     ld hl, VB_REC
     ld bc, 8
-    call SramCopy
-    ld a, (ViewTs)
-    cp 4
-    ret nc
-    ld hl, (VT)                      ; a planet's tile: its two indices too
+    jp SramCopy
+@planet:
+    ld hl, (VT)                      ; a planet's tile: its two indices
     ld d, h
     ld e, l
     add hl, hl
@@ -13984,12 +13684,8 @@ MtQuads:                             ; HL = 4 x (tile, flags) -> DE: their ROM t
     add hl, hl
     add hl, hl
     add hl, hl
-    ld a, (ViewTs)
-    cp 4
-    ld bc, VS_OW
-    jr c, +
-    ld bc, VS_TW
-+   add hl, bc
+    ld bc, VS_TW                     ; (a town's: a planet's picture takes only the indices)
+    add hl, bc
     ld bc, 8
     call SramCopy
     jr @on

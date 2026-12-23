@@ -241,7 +241,7 @@ FIXES, DIAGONAL WALKING, HOVERCRAFT ON LAND, AUTO UNLOCK DOORS); they stay at th
 | 12 | Upper and lower case (LETTERS = SMALL with FONT = PRISTINE) | built |
 | 13 | MAP in the Pause menu: the dungeon floors explored, per save slot | built |
 | 14 | MAP: the planets (Palma, Motavia, Dezoris), the parts seen | built |
-| 15 | MAP: the towns at half size, ZOOM (planets, Scion, the floors); the pictures made by the console | built |
+| 15 | MAP: the towns at half size, ZOOM (the floors; planets and Scion until stage 16 replaced it); the pictures made by the console | built |
 | 16 | MAP: ZOOM on a planet or a town = the full view (the game's own size, smooth scrolling) | built (draft) |
 
 ## FM sound (optional)
