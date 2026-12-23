@@ -33,13 +33,14 @@ For "Phantasy Star (USA, Europe) (Rev A)".
 - PAUSE opens MAP, STATS (level, HP, MP and EXP to the next level for each character) and OPTIONS.
 - MAP: the planets you have seen (the parts you have walked through), the towns you have visited and the dungeon
   floors you have explored, with stairs, exits, doors, chests, events, pits and fake walls, and a blinking mark where
-  you stand; left / right shows the other pages, each in a frame. Towns are shown at half size with the game's own
-  pixels; button 2 shows a planet or a town at the game's own size (the arrows glide it, the frame comes back when it
-  stands still, a blinking disc fills the square you stand on) and a floor with symbols twice as big; going to another page or view, the frame (and the new name)
-  is shown while it is made, then the finished page at once. The
-  console makes these pictures from your ROM (a planet takes about 3 seconds the first time, under 2 later; a town
-  about 1, then under half a second). Each saved game keeps its own map. It
-  needs 32 KB of cartridge RAM (emulators and flash carts have that; the original cartridge's 8 KB do not).
+  you stand; left / right goes from place to place (each planet with its towns and dungeons), up / down from floor to
+  floor in a dungeon (or from planet to planet), each page in a frame. Towns are shown at half size with the game's
+  own pixels; button 2 shows a planet or a town at the game's own size (the arrows glide it, the frame comes back
+  when it stands still, a blinking disc fills the square you stand on) and a floor with symbols twice as big; going
+  to another page or view, the frame (and the new name) is shown while it is made, then the finished page at once.
+  The console makes these pictures from your ROM (a planet takes about 3 seconds the first time, under 2 later; a
+  town about 1, then under half a second), and the music plays on evenly meanwhile. Each saved game keeps its own
+  map. It needs 32 KB of cartridge RAM (emulators and flash carts have that; the original cartridge's 8 KB do not).
 - Items can be sorted by type or name.
 - FONT: two other fonts, one of them also in capitals and small letters, in the text, the menus and the windows,
   and in START, CONTINUE and OPTIONS on the title screen.

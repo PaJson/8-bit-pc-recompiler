@@ -97,10 +97,13 @@ the game as before.
 
 ## The map
 
-MAP has a page for each planet the game has seen, each town visited and each dungeon floor explored; Left / Right
-goes through them (each planet, then its towns by name, then the floors), button 1 goes back to the menu. It opens
-on the floor or the town the party is in, else on the planet, else on the floor seen last. Button 2 is ZOOM (where
-the bottom frame says 2 ZOOM): the arrows move the picture, button 1 or 2 goes back to the page.
+MAP has a page for each planet the game has seen, each town visited and each dungeon floor explored. Left / Right
+goes from place to place: each planet, then its towns by name, then its dungeons by name (the Credits Dungeon
+last). In a dungeon, Up / Down goes to the floor above / below (floors not explored are skipped); Left / Right
+arrives on the floor the party is on, else on the floor with the way in, else on the explored floor nearest to it.
+On a planet's or a town's page Up / Down goes to the planet before / after. Button 1 goes back to the menu. MAP
+opens on the floor or the town the party is in, else on the planet, else on the floor seen last. Button 2 is ZOOM
+(where the bottom frame says 2 ZOOM): the arrows move the picture, button 1 or 2 goes back to the page.
 
 - **ZOOM on a planet or a town** shows it at the game's own size, as when walking, around the party (else around its
   middle). The arrows glide it a map square at a time, faster from the third square on, also diagonally; a planet
@@ -126,7 +129,9 @@ the bottom frame says 2 ZOOM): the arrows move the picture, button 1 or 2 goes b
   the exits (stairs and doors that lead out, on gray), doors, locked and magic doors, chests (an empty box once
   opened), events ("!", gone when done), pits and fake walls. The party's mark blinks and points the way it faces.
   ZOOM shows the same symbols at 16 x 16 pixels inside the frame, 11 of the floor's 16 rows (up / down move them);
-  the frame's sides cover the outer half of the first and the last column.
+  the frame's sides cover the outer half of the first and the last column. The game keeps some places on one floor
+  (Medusa Tower 5F-7F and Baya Malay Tower B3F-B1F, Iala and Naula Cave, ...): each is a page of its own dungeon,
+  showing only its part (and the walls around it).
 
 - **Seen** is what the dungeon view has shown at rest (up to three cells ahead and their sides while the way is
   open, the closed cell that ends it, a fourth cell ahead when closed), the eight cells around the party, and

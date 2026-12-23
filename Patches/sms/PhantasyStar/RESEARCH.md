@@ -252,11 +252,25 @@ Built: dungeon floors, planets and towns, a full view for planets and towns and 
 (`map_code`, the Pause menu moved there from bank 32 to have room for a third entry); data from the user's ROM by
 `Tools/sms/ps_map_inc.py` (into `build/moved.inc`): `MapLayouts` (B15_DungeonLayouts, 61 x 128 bytes),
 `MapObjects` (B03_ObjectData: floor, cell, flag, kind; bit 7 = the two chests the new game hides, `$C600` and
-`$C604`), `MapNameTab` (per floor its names; a floor with several gets a nibble per cell saying which: the parts of
-the floor named from the TELEPORT table's entrances and spread through stairs and pits, as `ps_fly.c areas_init`),
-`MapTiles` / `MapPalette` (our 22 tiles, the last two the planet mark and a spare; told apart by shape and
-brightness). Bank 35 (PLANET_BANK, reached through `Call35` in bank 1): `MapLayouts` (copied a floor at a time to
-`MapLay`, RAM `$DC00`), the planets' pictures and `PlanetTiles`.
+`$C604`), `MapNameTab` (per floor its names; a floor with several gets a nibble per cell saying which, 15 for a
+wall: the parts of the floor named from the TELEPORT table's entrances and spread through stairs and pits, as
+`ps_fly.c areas_init`), `MapTiles` / `MapPalette` (our 22 tiles, the last two the planet mark and a spare; told
+apart by shape and brightness). Bank 35 (PLANET_BANK, reached through `Call35` in bank 1): `MapLayouts` (copied a
+floor at a time to `MapLay`, RAM `$DC00`), the planets' pictures and `PlanetTiles`.
+
+- **Dungeon pages:** a page is a part of a floor (a floor's name: 81 parts on 61 floors, 36 of them on the 16 floors
+  that hold several places), page = 3 + part (`FloorPart0`, `PartFloor`, `PartK`; `PartPage` from a floor and a
+  cell). A part's page shows only its cells and the walls touching them, also corner to corner (`PartMask`: the
+  part's bits grown by a cell, AND the walls, OR the part, AND `MapSeen`); its title is the part's name
+  (`PartName`), the party's mark only in its part. A page can be shown (`PartShown`) when the party is in the part,
+  or the floor was seen and (a floor of several names) a seen cell is the part's, or with MAP REVEAL = ALL.
+- **Order** (`ps_map_inc.py view_inc` / `dungeon_groups`): groups in `MapOrder` (`OrderGroup`, `MapGroups`: first
+  place, count, the way in's place): each planet, its towns by name, its dungeons by name (`DUNGEONS` of
+  `ps_build_patch.py` gives the planet; a dungeon's floors from the lowest up, by the name's level: B3F < 1F), then
+  the Credits Dungeon. Left / Right (`MapNextPage`) go from group to group; a dungeon's page (`GroupLand`) is the
+  party's floor (`MapParty`), else the way in's (`DUNGEONS`' first cell, `SCRIPTED`, `SPECIAL`), else the floor
+  shown nearest to it (the lower first). Up / Down (`MapUpDown`) go to the next floor shown in the group (none past
+  its ends); on a planet's or a town's page to the planet page before / after in `MapOrder` (round).
 
 | Where (Rev A) | Was | Now |
 | --- | --- | --- |
@@ -379,8 +393,8 @@ brightness). Bank 35 (PLANET_BANK, reached through `Call35` in bank 1): `MapLayo
   `MapTileBak`'s room: a tile, or `VC_BLACK` = outside the area / not seen); `ViewOut` writes its columns 1-30 to
   rows 1-22 (attribute `$00`; black = tile `$100 + MT_BLACK`, attribute `$09`) and the frame's sides to columns 0
   and 31 (`FRAME_L` / `FRAME_R`, as the planet page's frame).
-- **Pages**: 0-2 the planets, 3-63 the floors, 64- the towns (area = page - 61); Left / Right go through `MapOrder`
-  (each planet, its towns by name, then the floors). A town page needs MAP opened on a map (`MapPlanetOk`, as the
+- **Pages**: 0-2 the planets, 3- the floors' parts, 128- the towns (area = page - 125); Left / Right go through the
+  groups of `MapOrder` ("Dungeon pages" above). A town page needs MAP opened on a map (`MapPlanetOk`, as the
   planets: LABEL_3D47 loads the map's tiles again) and its place visited (`Visited`, TELEPORT's bits, marked every map
   frame from `PlaceScreens`). MAP opens on the town the party is in (`TownHere`: the tile set `$C308` and the party's
   metatile, camera + (128, 96), inside the rectangle).

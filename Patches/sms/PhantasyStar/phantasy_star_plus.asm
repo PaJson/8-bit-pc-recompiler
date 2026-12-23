@@ -7670,7 +7670,16 @@ TitleBottomRow:                      ; row 22, columns 2-24: (C) SEGA 1988  (C) 
 .DEFINE PLAN_SEEN   $60              ; seen (bits)
 .DEFINE PIC_ROW     6                ; the planet's picture: screen rows 6-17, columns 8-23
 .DEFINE PIC_COL     8
-.DEFINE TOWN_PAGE0  64               ; pages 64-: the towns (area = page - TOWN_AREA)
+.DEFINE TOWN_PAGE0  128              ; pages 3 + part (MAP_PARTS: a floor's name), 128-: the towns (area = page -
+                                     ; TOWN_AREA); ps_map_inc.py TOWN_PAGE0 is the same
+.DEFINE MapK        $DC8C            ; the part of the floor shown (its name index; a page: PartFloor / PartK)
+.DEFINE MapParty    $DC8D            ; the party's page in a dungeon ($FF: none)
+.DEFINE PartTmpK    $DBF2            ; PartShown: the part's name index
+.DEFINE WALL_PART   15               ; a wall's name index in MapNameTab's nibbles
+.DEFINE GrpFirst    $DCB2            ; GroupSet: a group's first place in MapOrder, how many, its way in's place
+.DEFINE GrpCount    $DCB3            ; (a dungeon's floor; from the first)
+.DEFINE GrpEntry    $DCB4
+.DEFINE GrpDist     $DCB5            ; GroupLand: the distance from the way in; MapUpDown: the place in the group
 .DEFINE TOWN_AREA   TOWN_PAGE0 - 3
 ; the pictures at half size (a town's page; ViewSetup also for the full view): the rest of the STATS buffer
 .DEFINE ViewA       $DC80            ; the area shown (ViewArea: 0-2 the planets, 3- the towns)
@@ -8676,13 +8685,18 @@ MapScreen:
     ld (MapPlanets), a
 +   xor a
     ld (ViewLook), a
-    ld a, (GameMode)                 ; the first page: in a dungeon its floor
+    dec a
+    ld (MapParty), a
+    ld a, (GameMode)                 ; the first page: in a dungeon the party's (its floor's part)
     cp $0B
     jr nz, +
+    ld a, ($C30C)
+    ld c, a
     ld a, ($C30D)
     cp MAP_FLOORS
     jr nc, +
-    add a, 3
+    call PartPage
+    ld (MapParty), a
     jr @show
 +   ld a, (MapPlanetOk)              ; on a map: its town, else its planet
     or a
@@ -8702,11 +8716,13 @@ MapScreen:
     pop bc
     ld a, b
     jr nz, @show
-+   ld a, (MapLast)                  ; else the floor seen last, else the first page there is
++   ld a, (MapLastPos)               ; else the floor seen last (its part), else the first page there is
+    ld c, a
+    ld a, (MapLast)
     dec a
     cp MAP_FLOORS
     jr nc, +
-    add a, 3
+    call PartPage
     push af
     call MapPageShown
     pop bc
@@ -8747,13 +8763,21 @@ MapScreen:
     call ZoomIn
     jr @loop
 +   ld c, $FF
-    bit 2, a                         ; left / right: the page before / after
-    jr nz, +
+    bit 2, a                         ; left / right: the group before / after (a planet, a town, a dungeon)
+    jr nz, ++
     ld c, 1
     bit 3, a
+    jr nz, ++
+    ld c, 1
+    bit 0, a                         ; up / down: a dungeon's floor above / below; the planet before / after
+    jr nz, +
+    ld c, $FF
+    bit 1, a
     jr z, @loop
-+   call MapNextPage
-    jr z, @loop
++   call MapUpDown
+    jr +++
+++  call MapNextPage
++++ jr z, @loop
     call PageLoad                    ; (the loading screen while the page is drawn)
     jr @loop
 @look:                               ; ZOOM: the arrows move the picture, a button goes back to the page
@@ -8876,8 +8900,17 @@ ShowPage:
     jp nc, ShowTown
     cp 3
     jp c, MapDrawPlanet
-    sub 3
+    sub 3                            ; a part: its floor and its name index there
+    ld e, a
+    ld d, 0
+    ld hl, PartFloor
+    add hl, de
+    ld a, (hl)
     ld (MapF), a
+    ld hl, PartK
+    add hl, de
+    ld a, (hl)
+    ld (MapK), a
     xor a                            ; the party's mark is a tile
     ld (MapSprMode), a
     ld a, $D0                        ; no mark sprite
@@ -8892,7 +8925,7 @@ MapPageShown:                           ; A = page -> NZ if it can be shown
     cp TOWN_PAGE0
     jp nc, TownShown
     cp 3
-    jr nc, @floor
+    jr nc, @part
     ld b, a
     ld a, (MapPlanets)
     inc b
@@ -8901,55 +8934,346 @@ MapPageShown:                           ; A = page -> NZ if it can be shown
 +   djnz -
     and 1
     ret
-@floor:
+@part:
     sub 3
-    jp FloorShown
+    jp PartShown
 
-MapNextPage:                            ; C = +1 / -1: MapPage = the next page in MapOrder that can be shown that
-    ld a, (MapPage)                     ; way; Z = none
-    ld hl, MapOrder
-    ld b, N_ORDER
-    ld e, 0                             ; E = the page's place in MapOrder
--   cp (hl)
-    jr z, +
+; --- the dungeon pages: a page a part of a floor (a floor's name; the game packs several places onto some
+; floors: each is a page of its own dungeon), grouped by dungeon (MapGroups: Left / Right), its floors from the
+; lowest up (Up / Down) -----------------------------------------------------------------------------------------
+FloorNames:                          ; A = floor -> HL = its names (MapNameTab: the count, then with a count over 1
+    add a, a                         ; the cells' name indices, 128 bytes, then the names), A = the count; keeps BC
+    ld e, a
+    ld d, 0
+    ld hl, MapNameTab
+    add hl, de
+    ld a, (hl)
     inc hl
-    inc e
-    djnz -
-    ld e, 0
-+   ld b, N_ORDER - 1
-@next:
-    ld a, e
-    add a, c
-    cp N_ORDER
-    jr c, +
-    ld a, N_ORDER - 1                   ; before the first: the last
-    bit 7, c
-    jr nz, +
-    xor a                               ; after the last: the first
-+   ld e, a
-    ld hl, MapOrder
+    ld h, (hl)
+    ld l, a
+    ld a, (hl)
+    ret
+
+NibbleOf:                            ; A = floor, C = cell -> A = the cell's name index (0 on a floor of one name;
+    call FloorNames                  ; WALL_PART: a wall); keeps BC
+    cp 2
+    jr nc, +
+    xor a
+    ret
++   inc hl
+    ld a, c
+    srl a
     add a, l
     ld l, a
     adc a, h
     sub l
     ld h, a
     ld a, (hl)
+    bit 0, c
+    jr nz, +
+    rrca
+    rrca
+    rrca
+    rrca
++   and $0F
+    ret
+
+PartPage:                            ; A = floor, C = a cell on it -> A = the page of its part (3 + part)
     push af
+    call NibbleOf
+    cp WALL_PART                     ; (a wall: the floor's first part)
+    jr c, +
+    xor a
++   ld b, a
+    pop af
+    ld e, a
+    ld d, 0
+    ld hl, FloorPart0
+    add hl, de
+    ld a, (hl)
+    add a, b
+    add a, 3
+    ret
+
+PartShown:                           ; A = part -> NZ if its page can be shown: the party is in it, or its floor was
+    ld e, a                          ; seen and (a floor of several names) a cell of the part (MAP REVEAL = ALL:
+    ld d, 0                          ; every part)
+    ld hl, PartK
+    add hl, de
+    ld a, (hl)
+    ld (PartTmpK), a
+    ld hl, PartFloor
+    add hl, de
+    ld c, (hl)                       ; C = the floor
+    ld a, (GameMode)
+    cp $0B
+    jr nz, @seen
+    ld a, ($C30D)
+    cp c
+    jr nz, @seen
+    push bc
+    ld a, ($C30C)
+    ld c, a
+    ld a, ($C30D)
+    call NibbleOf
+    pop bc
+    ld hl, PartTmpK
+    cp (hl)
+    jr nz, @seen
+    or 1
+    ret
+@seen:
+    push bc
+    ld a, c
+    ld hl, MapFloors
+    call BitAddr
+    ld a, (hl)
+    and b
+    pop bc
+    ret z
+    call RevealOn
+    ret nz
+    ld a, c
+    call FloorNames
+    cp 2
+    jr nc, +
+    or a                             ; (one name: NZ)
+    ret
++   inc hl
+    push hl                          ; (the cells' name indices)
+    ld a, c
+    call FloorBase                   ; its cells seen -> MapRow (bits)
+    ld de, MapRow
+    ld bc, 32
+    call SramCopy1
+    pop hl
+    ld de, MapRow
+    ld c, 1                          ; C = the cell's bit in (DE)
+    ld b, 128
+-   ld a, (hl)
+    rrca
+    rrca
+    rrca
+    rrca
+    call @cell
+    ret nz
+    ld a, (hl)
+    call @cell
+    ret nz
+    inc hl
+    djnz -
+    xor a
+    ret
+@cell:                               ; A = a cell's name index (low nibble) -> NZ: it is the part's and seen
+    and $0F
+    push hl
+    ld hl, PartTmpK
+    cp (hl)
+    pop hl
+    jr nz, +
+    ld a, (de)
+    and c
+    ret nz
++   rlc c
+    jr nc, +
+    inc de
++   xor a
+    ret
+
+PagePlace:                           ; E = MapPage's place in MapOrder (none: 0), D = 0
+    ld a, (MapPage)
+    ld hl, MapOrder
+    ld b, N_ORDER
+    ld de, 0
+-   cp (hl)
+    ret z
+    inc hl
+    inc e
+    djnz -
+    ld e, d
+    ret
+
+GroupSet:                            ; A = group -> GrpFirst, GrpCount, GrpEntry
+    ld l, a
+    add a, a
+    add a, l
+    ld e, a
+    ld d, 0
+    ld hl, MapGroups
+    add hl, de
+    ld a, (hl)
+    ld (GrpFirst), a
+    inc hl
+    ld a, (hl)
+    ld (GrpCount), a
+    inc hl
+    ld a, (hl)
+    ld (GrpEntry), a
+    ret
+
+TryPlace:                            ; A = a place in the group (GrpFirst) -> NZ, A = its page if it can be shown
+    ld hl, GrpFirst
+    add a, (hl)
+    ld e, a
+    ld d, 0
+    ld hl, MapOrder
+    add hl, de
+    ld a, (hl)
+    push af
+    call MapPageShown
+    pop bc
+    ld a, b
+    ret
+
+GroupLand:                           ; A = group -> NZ, A = the page Left / Right shows there: a dungeon's the
+    call GroupSet                    ; party's floor, else its way in's, else the floor seen nearest to that
+    ld a, (GrpFirst)                 ; (the lower one first)
+    ld e, a
+    ld d, 0
+    ld hl, MapOrder
+    add hl, de
+    ld a, (GrpCount)
+    ld b, a
+    ld a, (MapParty)
+-   cp (hl)
+    jr z, @party
+    inc hl
+    djnz -
+    xor a
+    ld (GrpDist), a
+@try:
+    ld a, (GrpEntry)                 ; the way in - GrpDist ...
+    ld hl, GrpDist
+    sub (hl)
+    jr c, +
+    call TryPlace
+    ret nz
++   ld a, (GrpDist)                  ; ... and + GrpDist
+    or a
+    jr z, +
+    ld hl, GrpEntry
+    add a, (hl)
+    ld hl, GrpCount
+    cp (hl)
+    jr nc, +
+    call TryPlace
+    ret nz
++   ld hl, GrpDist
+    inc (hl)
+    ld a, (hl)
+    ld hl, GrpCount
+    cp (hl)
+    jr c, @try
+    xor a
+    ret
+@party:
+    ld a, (MapParty)
+    or a                             ; (a page from 3 on: NZ)
+    ret
+
+MapNextPage:                            ; C = +1 / -1: MapPage = the page of the next group that way that has one
+    call PagePlace                      ; (GroupLand); Z = none
+    ld hl, OrderGroup
+    add hl, de
+    ld d, (hl)                          ; D = the group
+    ld b, N_GROUPS - 1
+@next:
+    ld a, d
+    add a, c
+    cp N_GROUPS
+    jr c, +
+    ld a, N_GROUPS - 1                  ; before the first: the last
+    bit 7, c
+    jr nz, +
+    xor a                               ; after the last: the first
++   ld d, a
     push bc
     push de
-    call MapPageShown
+    call GroupLand
     pop de
     pop bc
     jr nz, @found
-    pop af
     djnz @next
     xor a
     ret
 @found:
-    pop af
     ld (MapPage), a
     or 1
     ret
+
+MapUpDown:                           ; C = +1 (up) / -1 (down): a dungeon's floor above / below that can be shown
+    ld a, (MapPage)                  ; (none past its top or bottom); on a planet's or a town's page the planet
+    cp TOWN_PAGE0                    ; before / after in MapOrder; Z = none
+    jr nc, @planet
+    cp 3
+    jr c, @planet
+    call PagePlace
+    ld hl, OrderGroup
+    add hl, de
+    ld a, (hl)
+    call GroupSet
+    call PagePlace
+    ld a, (GrpFirst)
+    ld b, a
+    ld a, e
+    sub b
+    ld (GrpDist), a                  ; (the page's place in its group)
+-   ld a, (GrpDist)
+    add a, c
+    ld hl, GrpCount
+    cp (hl)
+    jr nc, @none                     ; (-1 is 255: past too)
+    ld (GrpDist), a
+    push bc
+    call TryPlace
+    pop bc
+    jr z, -
+    ld (MapPage), a
+    or 1
+    ret
+@none:
+    xor a
+    ret
+@planet:                             ; the places before (up) / after (down), round, to a planet's page shown
+    ld a, c
+    neg
+    ld c, a
+    call PagePlace
+    ld b, N_ORDER - 1
+@p:
+    ld a, e
+    add a, c
+    cp N_ORDER
+    jr c, +
+    ld a, N_ORDER - 1
+    bit 7, c
+    jr nz, +
+    xor a
++   ld e, a
+    ld d, 0
+    ld hl, MapOrder
+    add hl, de
+    ld a, (hl)
+    cp 3
+    jr nc, @pn
+    push bc
+    push de
+    push af
+    call MapPageShown
+    pop hl                           ; (H = the page)
+    pop de
+    pop bc
+    jr z, @pn
+    ld a, h
+    ld hl, MapPage
+    cp (hl)
+    jr z, @none                      ; (the only planet)
+    ld (MapPage), a
+    or 1
+    ret
+@pn:
+    djnz @p
+    jr @none
 
 ; a planet page: the name, the picture (built in bank 35: tiles $000-$0BF, the colors in the sprite palette),
 ; the party's mark (a sprite) when it is on that planet
@@ -9378,23 +9702,6 @@ NtRestore:                           ; (MAP's end) the second table's tiles back
     djnz -
     ret
 
-FloorShown:                          ; A = floor -> NZ if it can be shown (seen, or the party is on it)
-    ld c, a
-    ld a, (GameMode)
-    cp $0B
-    jr nz, +
-    ld a, ($C30D)
-    cp c
-    jr nz, +
-    or 1
-    ret
-+   ld a, c
-    ld hl, MapFloors
-    call BitAddr
-    ld a, (hl)
-    and b
-    ret
-
 CellValue:                           ; A = cell of the floor shown -> A = its value (0-15); keeps BC, DE
     push de
     ld e, a
@@ -9518,6 +9825,7 @@ MapDraw:
     ld bc, 32
     call SramCopy1
     call RevealSeen                  ; (ALL: the whole floor)
+    call PartMask                    ; (a floor of several names: only the part's cells)
     xor a
     ld (MapHere), a
     ld a, (GameMode)
@@ -9527,12 +9835,18 @@ MapDraw:
     ld hl, $C30D
     cp (hl)
     jr nz, +
+    ld a, ($C30C)                    ; (the party on the floor: in this part?)
+    ld c, a
+    ld a, (MapF)
+    call NibbleOf
+    ld hl, MapK
+    cp (hl)
+    jr nz, +
     ld a, 1
     ld (MapHere), a
     ld a, ($C30C)
     ld (MapPos), a
-+   call NameCell
-    call FindName                    ; HL = the name: length, tiles
++   call PartName                    ; HL = the name: length, tiles
     call RowTop
     ld de, $7800
     call PutRow
@@ -9655,47 +9969,173 @@ NameCell:                            ; A = the cell whose name is shown: the par
     xor a
     ret
 
-FindName:                            ; A = a cell of the floor shown -> HL = its name (length, tiles)
-    ld c, a
+PartName:                            ; HL = the name of the part shown (MapF, MapK): length, tiles
     ld a, (MapF)
-    add a, a
-    ld e, a
-    ld d, 0
-    ld hl, MapNameTab
-    add hl, de
-    ld a, (hl)
-    inc hl
-    ld h, (hl)
-    ld l, a
-    ld a, (hl)                       ; how many names the floor has
+    call FloorNames
     inc hl
     cp 2
-    ret c
-    push hl                          ; a nibble a cell: which
-    ld a, c
-    srl a
-    ld e, a
-    ld d, 0
+    jr c, +
+    ld de, 128                       ; (past the cells' name indices)
     add hl, de
-    ld a, (hl)
-    bit 0, c
-    jr nz, +
-    rrca
-    rrca
-    rrca
-    rrca
-+   and $0F
-    ld b, a
-    pop hl
-    ld de, 128
-    add hl, de
-    ld a, b
++   ld a, (MapK)
     or a
     ret z
+    ld b, a
 -   ld e, (hl)
+    ld d, 0
     inc hl
     add hl, de
     djnz -
+    ret
+
+; a floor of several names: MapSeen keeps only the part's cells and the walls that touch them (also corner to
+; corner). MapRow: the part's cells (bits as MapSeen's: a row 2 bytes, bit = column), MapRow + 32: the walls.
+PartMask:
+    ld a, (MapF)
+    call FloorNames
+    cp 2
+    ret c
+    inc hl
+    push hl
+    ld hl, MapRow
+    ld b, 64
+    xor a
+-   ld (hl), a
+    inc hl
+    djnz -
+    pop hl                           ; HL = the cells' name indices (a nibble a cell, the even cell high)
+    ld de, MapRow
+    ld c, 1                          ; C = the cell's bit in (DE)
+    ld b, 128
+-   ld a, (hl)
+    rrca
+    rrca
+    rrca
+    rrca
+    call @cell
+    ld a, (hl)
+    call @cell
+    inc hl
+    djnz -
+    ld b, 0                          ; each row B: MapSeen &= the part's | (walls & the part's grown by a cell)
+@row:
+    ld a, b
+    dec a
+    call GrowRow
+    ex de, hl
+    ld a, b
+    call GrowRow
+    call OrDeHl
+    ld a, b
+    inc a
+    call GrowRow
+    call OrDeHl                      ; DE = the part's cells of rows B - 1 to B + 1, a cell wider
+    ld a, b
+    add a, a
+    ld l, a
+    ld h, 0
+    push hl
+    push bc
+    ld bc, MapRow + 32
+    add hl, bc
+    ld a, (hl)                       ; & the walls
+    and e
+    ld e, a
+    inc hl
+    ld a, (hl)
+    and d
+    ld d, a
+    ld bc, -33
+    add hl, bc                       ; (row B's part cells, MapRow + 2B)
+    ld a, (hl)
+    or e
+    ld e, a
+    inc hl
+    ld a, (hl)
+    or d
+    ld d, a
+    pop bc
+    pop hl
+    push bc
+    ld bc, MapSeen
+    add hl, bc
+    ld a, (hl)
+    and e
+    ld (hl), a
+    inc hl
+    ld a, (hl)
+    and d
+    ld (hl), a
+    pop bc
+    inc b
+    ld a, b
+    cp 16
+    jr c, @row
+    ret
+@cell:                               ; A = a cell's name index (low nibble): its bit C in (DE) (the part's) or in
+    and $0F                          ; (DE + 32) (a wall); C, DE on to the next cell
+    push hl
+    ld hl, MapK
+    cp (hl)
+    jr nz, +
+    ld a, (de)
+    or c
+    ld (de), a
+    jr ++
++   cp WALL_PART
+    jr nz, ++
+    ld hl, 32
+    add hl, de
+    ld a, (hl)
+    or c
+    ld (hl), a
+++  pop hl
+    rlc c
+    ret nc
+    inc de
+    ret
+
+GrowRow:                             ; A = row (-1 to 16) -> HL = its part cells (MapRow) with the cells left and
+    cp 16                            ; right of them (outside the floor: none); keeps BC, DE
+    jr c, +
+    ld hl, 0
+    ret
++   push de
+    add a, a
+    ld e, a
+    ld d, 0
+    ld hl, MapRow
+    add hl, de
+    ld e, (hl)
+    inc hl
+    ld d, (hl)                       ; DE = the row (bit = column)
+    ld h, d
+    ld l, e
+    add hl, hl                       ; HL = it moved a column right ...
+    ld a, l
+    or e
+    ld l, a
+    ld a, h
+    or d
+    ld h, a
+    srl d                            ; ... and left
+    rr e
+    ld a, l
+    or e
+    ld l, a
+    ld a, h
+    or d
+    ld h, a
+    pop de
+    ret
+
+OrDeHl:                              ; DE |= HL
+    ld a, e
+    or l
+    ld e, a
+    ld a, d
+    or h
+    ld d, a
     ret
 
 PutRow:                              ; MapRow to the screen row at DE (DE: the next row); while a page is drawn
@@ -9958,10 +10398,10 @@ MapKey:
     .ASC "PIT       "
     .DB MT_SECRET
     .ASC "FAKE WALL "
-TxtMapHelp:  .DB 23                  ; in the bottom frame
-             .ASC "LEFT RIGHT PAGE  1 BACK"
-TxtZoomHelp: .DB 26                  ; a page with a ZOOM (button 2)
-             .ASC "LEFT RIGHT  2 ZOOM  1 BACK"
+TxtMapHelp:  .DB 19                  ; in the bottom frame (left / right: a place, up / down: a floor, a planet)
+             .ASC "ARROWS PAGE  1 BACK"
+TxtZoomHelp: .DB 27                  ; a page with a ZOOM (button 2)
+             .ASC "ARROWS PAGE  2 ZOOM  1 BACK"
 TxtLookHelp: .DB 21                  ; in the ZOOM
              .ASC "ARROWS MOVE  1 2 BACK"
 TxtMapTitle: .DB 3
