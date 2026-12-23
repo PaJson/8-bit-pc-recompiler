@@ -102,12 +102,17 @@ goes through them (each planet, then its towns by name, then the floors), button
 on the floor or the town the party is in, else on the planet, else on the floor seen last. Button 2 is ZOOM (where
 the bottom frame says 2 ZOOM): the arrows move the picture, button 1 or 2 goes back to the page.
 
+- **ZOOM on a planet or a town** shows it at the game's own size, as when walking, around the party (else around its
+  middle). The arrows glide it a map square at a time, faster from the third square on, also diagonally; a planet
+  goes round, a town stops at its edges. Parts of a planet not seen are black (MAP REVEAL = ALL: none). While it
+  moves the frame is taken away; it comes back with the name and the help line when the picture stands still.
+  It takes about two thirds of a second to open.
+
 - **A planet** (Palma, Motavia, Dezoris): the whole planet at one pixel a map square (128 x 96, in a frame), the
   parts seen in their colors and the rest black, with a blinking ring where the party is (not in a town). Seen is
-  counted in quarter screens (8 x 6 squares): every quarter the view has covered. ZOOM shows the planet at half
-  size with the game's own pixels (a map square is 8 x 8), around the party, the parts not seen black.
-- **A town:** the whole town at half size with the game's own pixels (most towns fill the screen; Scion is larger:
-  ZOOM moves it), its name in the top frame and the party's ring where it stands. A town has a page once it has been
+  counted in quarter screens (8 x 6 squares): every quarter the view has covered.
+- **A town:** the whole town at half size with the game's own pixels (most towns fill the screen; Scion is larger),
+  its name in the top frame and the party's ring where it stands. A town has a page once it has been
   visited (TELEPORT's list of places visited). Skure and Twintown have two pages each: the town and its map on the
   surface.
 - Planets and towns have pages only when MAP is opened on a planet or in a town: in a dungeon only the floors.
@@ -235,6 +240,7 @@ FIXES, DIAGONAL WALKING, HOVERCRAFT ON LAND, AUTO UNLOCK DOORS); they stay at th
 | 13 | MAP in the Pause menu: the dungeon floors explored, per save slot | built |
 | 14 | MAP: the planets (Palma, Motavia, Dezoris), the parts seen | built |
 | 15 | MAP: the towns at half size, ZOOM (planets, Scion, the floors); the pictures made by the console | built |
+| 16 | MAP: ZOOM on a planet or a town = the full view (the game's own size, smooth scrolling) | built (draft) |
 
 ## FM sound (optional)
 

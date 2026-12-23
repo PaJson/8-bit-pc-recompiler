@@ -248,7 +248,7 @@ Each stage is playable and testable on its own.
 
 ## The map (MAP in the Pause menu)
 
-Built: dungeon floors, planets and towns, with a ZOOM for planets, Scion and the floors. The player's view: [README.md](README.md) "The map". Code: bank 34
+Built: dungeon floors, planets and towns, a full view for planets and towns and a ZOOM for the floors. The player's view: [README.md](README.md) "The map". Code: bank 34
 (`map_code`, the Pause menu moved there from bank 32 to have room for a third entry); data from the user's ROM by
 `Tools/sms/ps_map_inc.py` (into `build/moved.inc`): `MapLayouts` (B15_DungeonLayouts, 61 x 128 bytes),
 `MapObjects` (B03_ObjectData: floor, cell, flag, kind; bit 7 = the two chests the new game hides, `$C600` and
@@ -409,33 +409,44 @@ brightness). Bank 35 (PLANET_BANK, reached through `Call35` in bank 1): `MapLayo
   taken at other points; the same after); the 56 suite scenarios (dng12 ends on a VRAM-only blip at frame 15000, the
   same at 15060).
 
-### The full view (TEST build, Palma only; branch `ps-plus/map-fullsize-test`)
+### The full view (button 2 on a planet's or a town's page; draft PR #143)
 
-- Button 2 on Palma's page: the planet at the game's own size (its tiles and metatiles, as when walking), the
-  party's metatile in the middle (else the planet's). Arrows: a step of a metatile (16 pixels), 4 pixels a frame for
-  the first two, then 8; diagonals too; the planet goes round. Standing still for 8 frames: the frame, the name and
-  the help line over the edge; an arrow takes them away first (column 0 hidden while moving: register 0 bit 5).
-  Button 1 / 2: the page again; PAUSE closes MAP. Code: `map_full` (bank 34: entering, leaving, the frame's text),
-  `map_full35` and `FvTiles` (bank 35: the scroll, the cells).
-- The Pause menu's tiles: `$000-$0BF` the picture, `$0C0-$0FF` the font, `$100-$19C` still the planet set from
-  walking (MAP's own `$100-$115`, which Palma never uses). So only `$000-$0FF` are unpacked (`FvTiles`: LABEL_3FA's
-  four streams a tile at a time, 32 bytes straight to VRAM; about 30 frames from the press to the picture). The font
-  and the name table's rows 24-27 (the frames' tiles `$1F0-`) go to the cartridge RAM's second page meanwhile
-  (`FV_PARK_A/B/C` in NT2_PARK's room: NtRestore first). The letters and frame pieces the screen needs are copied
-  to 19 tiles below `$100` that Palma's map never uses (`FvSlots`, from `ps_map_inc.py fv_slots`: tile numbers only).
-- The scroll: `$C300` = -x, `$C304` = FvVs (moves with y round the name table's 28 rows). The name table holds tile
-  columns c0 + 1 to c0 + 32 and rows r0 to r0 + 24 of the camera; each frame the new column / row (25 / 32 cells,
-  from the game's 2 x 2 screens at `$CC00-$CFFF`, made by its own LABEL_723D as the camera crosses a screen) is made
-  after the move and written in the next vertical blank, the top row first. MAP's frame wait is `$02` meanwhile
-  (the interrupt only plays the sound); FvTick writes the scroll registers, sprite 0 (the mark) and reads the pad
-  itself, so the cells fit in the blank. Leaving: the font, rows 24-27, `$C260-$C262` and the game's screens
-  (LABEL_723D for its own camera) back.
-- Tested (PC build): at rest every cell of the screen and tiles `$000-$0FF` equal the ROM's (8 directions); 64
-  frames shown while moving (8 directions, both speeds) equal the planet drawn from the ROM alone, pixel for pixel;
-  8 pixels a frame each way and diagonally; Palma's page after the full view equals the page before (VRAM, CRAM);
-  leaving MAP to the Pause menu after it (also after a ZOOM step on Scion had parked the second name table) equals
-  `main`'s (VRAM, CRAM, registers; RAM but the stack and the cursor's blink); lockstep of a full view route and the
-  four MAP routes final SAME (isolated one-checkpoint blips).
+- The area at the game's own size (its tiles and metatiles, as when walking), the party's metatile in the middle
+  (else the area's). Arrows: a step of a metatile (16 pixels), 4 pixels a frame for the first two, then 8;
+  diagonals too. A planet goes round, its quarters not seen are black (MAP REVEAL = ALL: none); a town's camera
+  stays inside its rectangle (its screens in `TOWN_SCREENS`; what lies around is black). Standing still for 8
+  frames: the frame, the name and the help line over the edge; an arrow takes them away first (column 0 hidden
+  while moving: register 0 bit 5). Button 1 / 2: the page again; PAUSE closes MAP. The town pages' help line says
+  2 ZOOM now (every town has its full view); the half-size ZOOM is a floor's only. Code: `map_full` (bank 34:
+  entering, leaving, the frame's text), `map_full35`, `FvTiles` and `fv_areas` (bank 35).
+- The Pause menu's tiles: `$000-$0BB` the picture, `$0BC-$0BF` what MAP's page left, `$0C0-$0FF` the font,
+  `$100-$19C` still the set the game walks on (MAP's own `$100-$115`). The area's set is unpacked from `$000` on
+  (`FvTiles`: LABEL_3FA's four streams a tile at a time, 32 bytes straight to VRAM): to `$115` when it is the set
+  the game walks on, else all of it (the planets' 413, the towns' 405), and on leaving the walking set's
+  `$116-$194` again. Kept in the cartridge RAM meanwhile: the font (`FV_PARK_A/B`), the name table's rows 24-27
+  (the frames' tiles `$1F0-`, `FV_PARK_C`), `$195-$19C` (`FV_PARK_F`; NtRestore has freed NT2_PARK / NT2_PARK2
+  first), and in the first page after STAT_LAST's 30 bytes the mark's tile (`FV_PARK_D`) and `$0BC-$0BF`
+  (`FV_PARK_E`). MAP's own tiles from the ROM again. About 40 frames from the press to the picture (55 for a set
+  the game does not walk on).
+- The letters (A-Z, 1, 2, the blank), the three frame pieces and a black tile are copied to 33 tiles below `$100`
+  that the area's map never uses, the mark to one from `$100` on (`FvAreaTab`, made by `ps_map_inc.py fv_slots`
+  for every area: tile numbers only); `FvCodeIx` finds a tile's copy.
+- The scroll: `$C300` = -x, `$C304` = FvVs (moves with y round the name table's 28 rows). The camera is the tile
+  set's map pixel (2048 x 1536). The name table holds tile columns c0 + 1 to c0 + 32 and rows r0 to r0 + 24 of the
+  camera; each frame the new column / row (25 / 32 cells, from the game's 2 x 2 screens at `$CC00-$CFFF`, made by
+  its own LABEL_723D as the camera crosses a screen; black where not seen or outside) is made after the move and
+  written in the next vertical blank, the top row first. MAP's frame wait is `$02` meanwhile (the interrupt only
+  plays the sound); FvTick writes the scroll registers, sprite 0 (the mark) and reads the pad itself, so the cells
+  fit in the blank. The sprite palette's first color is the tile set's 17th (town metatiles with the sprite
+  palette use it). Leaving: everything kept, `$C260-$C262` and the game's screens (LABEL_723D for its camera).
+- Tested (PC build): every frame shown while moving and at rest equals the area drawn from the ROM alone, pixel for
+  pixel (Palma 8 directions, both speeds, into quarters not seen; Motavia, Dezoris with SEEN and ALL; Camineet and
+  Scion, against their edges); 8 pixels a frame each way and diagonally; leaving MAP to the Pause menu after it
+  equals `main`'s (VRAM, CRAM, registers; RAM but the stack, the sound driver's and the cursor's blink) for Palma,
+  Motavia, Camineet, Scion, a town seen from its planet, Palma and Dezoris seen from a town, and after a ZOOM step on
+  a floor or Scion had parked the second name table; lockstep of a full view route and the four MAP routes final
+  SAME (isolated one-checkpoint blips); the 55 MAP cases equal `main`'s but the ZOOM ones and the town pages' help
+  line.
 
 ### A PiP map in dungeons (research, not built)
 

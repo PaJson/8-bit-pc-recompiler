@@ -7710,13 +7710,14 @@ TitleBottomRow:                      ; row 22, columns 2-24: (C) SEGA 1988  (C) 
 .DEFINE NT2         $68              ; the second name table at VRAM $2800 (register 2 = $FB; $3800: $FF)
 .DEFINE NT2_PARK    $BB00            ; (second page, after the planets' records: rows 0-19, 1280 bytes)
 .DEFINE NT2_PARK2   $8300            ; (second page, after TILEBAK_PARK: rows 20-23)
-; the full view (TEST, Palma only: button 2 on its page): the game's own tiles and metatiles at full size, moved
-; with the scroll registers; the frame and the help line are drawn over the edge when it stands still. The
-; planet's tiles go to $000-$0FF (the font and the frame rows 24-27 are kept in the cartridge RAM meanwhile:
-; NtRestore has freed NT2_PARK / NT2_PARK2 first); the letters and the frame go to tiles its map never uses
-; (FvSlots); the game's 2 x 2 screens around the camera are at $CC00-$CFFF (LABEL_723D), as when walking.
+; the full view (button 2 on a planet's or a town's page): the game's own tiles and metatiles at full size, moved
+; with the scroll registers; the frame and the help line are drawn over the edge when it stands still. The area's
+; tile set goes to $000- (the font, the frame rows 24-27 and the mark's tile are kept in the cartridge RAM
+; meanwhile: NtRestore has freed NT2_PARK / NT2_PARK2 first); the letters, the frame pieces and black go to tiles
+; its map never uses (FvAreaTab, made by the build); the game's 2 x 2 screens around the camera are at
+; $CC00-$CFFF (LABEL_723D), as when walking.
 .DEFINE FvOn        $DCDE            ; 1 = the full view is shown
-.DEFINE FvCX        $DCDF            ; (2) the camera: the planet's pixel at the screen's top left (0-2047)
+.DEFINE FvCX        $DCDF            ; (2) the camera: the map's pixel at the screen's top left (0-2047)
 .DEFINE FvCY        $DCE1            ; (2) (0-1535)
 .DEFINE FvVs        $DCE3            ; the vertical scroll register (0-223; the name table's 28 rows)
 .DEFINE FvDX        $DCE4            ; a step under way: -1 / 0 / 1 each way
@@ -7736,7 +7737,7 @@ TitleBottomRow:                      ; row 22, columns 2-24: (C) SEGA 1988  (C) 
 .DEFINE FvSave      $DCF2            ; $C260-$C262, $C302, $C306 as they were (5 bytes)
 .DEFINE FvMask      $DCF7            ; register 0 for the next vertical blank ($FF: none)
 .DEFINE FvMtBank    $DCF8            ; the metatiles' bank (at $4000 + 8 n in slot 1)
-.DEFINE FvT         $DCF9            ; (4 bytes) scratch: a cell's planet column / row, the cells left
+.DEFINE FvT         $DCF9            ; (2 bytes) scratch: the side's tile / a column's seen byte and bit
 .DEFINE FvDst       $DCFD            ; (2) where the next cell goes
 .DEFINE FvPc        $DCFF            ; FvPutRow / FvPutCol: the name table column, row
 .DEFINE FvPr        $DD00
@@ -7749,6 +7750,30 @@ TitleBottomRow:                      ; row 22, columns 2-24: (C) SEGA 1988  (C) 
 .DEFINE MapVMode    $DD07            ; MAP's frame wait: $08 (the game's menus: scroll, sprites, pad), the full
                                      ; view $02 (sound only: it does the rest itself, the blank is its)
 .DEFINE FvRowTop    $DD08            ; 1 = the row waiting is the screen's top one (written before the column)
+.DEFINE FvAreaP     $DD09            ; (2) the area's FV_N free tiles (FvAreaTab)
+.DEFINE FvMarkT     $DD0B            ; (2) the tile the mark is copied to ($100-; the sprite's tile = - $100)
+.DEFINE FvBlack     $DD0D            ; the black tile (the last of the FV_N)
+.DEFINE FvTSet      $DD0E            ; FvTiles: the set (0 the planets', 1 the towns'), the first tile, how many
+.DEFINE FvTFirst    $DD0F            ; (2)
+.DEFINE FvTN        $DD11            ; (2)
+.DEFINE FvTown      $DD13            ; 1 = a town (bounds, no seen quarters), 0 = a planet (round)
+.DEFINE FvAreaX0    $DD14            ; a town's first tile column, its width in tiles, first tile row, height
+.DEFINE FvAreaW2    $DD15
+.DEFINE FvAreaY0    $DD16
+.DEFINE FvAreaH2    $DD17
+.DEFINE FvMinX      $DD18            ; (2 each) a town: the camera's first and last x, y
+.DEFINE FvMaxX      $DD1A
+.DEFINE FvMinY      $DD1C
+.DEFINE FvMaxY      $DD1E
+.DEFINE FvPal       $DD20            ; (2) the tile set's 17 colors
+.DEFINE FvSeenP     $DD22            ; (2) FvRowMake: the quarter row's bytes in MapSeen ($DD23: StatsBuf's end)
+.DEFINE FV_N        33               ; the tiles copied to each area's free ones (FvCodes)
+.DEFINE FV_PARK_D   $9E20            ; (the first page: after STAT_LAST's 30 bytes) the mark's tile and the next
+.DEFINE FV_PARK_E   $9E60            ; (the first page) tiles $0BC-$0BF (128 bytes, to $9EDF)
+.DEFINE FV_PARK_F   $BF00            ; tiles $195-$19C (256 bytes: past the towns' set, the planets' go on)
+.DEFINE FvPg        $DCFC            ; FvPark / FvUnpark: the cartridge RAM's page ($08 the first, $0C the second)
+.DEFINE FAR_FV_PREP    93            ; bank 35: the area's free tiles, bounds, tile set, camera (FvEnter)
+.DEFINE FAR_FV_GLYPHS  94            ; ... the letters, frame pieces, black to its free tiles
 .DEFINE FAR_FV_TICK    90            ; bank 35: a frame of the full view
 .DEFINE FAR_FV_FILL    91            ; ... the whole screen from the camera
 .DEFINE FAR_FV_FRAME   92            ; ... the frame rows / sides FvFrameOn made, to the screen
@@ -10087,7 +10112,7 @@ ShowTown:                            ; MapPage = a town: the picture in the midd
     call ViewHome
     jp ViewDraw
 
-ZoomIn:                              ; button 2 on a page: a planet's ZOOM, a big town moves
+ZoomIn:                              ; button 2 on a page: a floor's ZOOM, a planet's or a town's full view
     xor a
     ld (ViewLook), a
     ld a, (MapPage)
@@ -10095,21 +10120,12 @@ ZoomIn:                              ; button 2 on a page: a planet's ZOOM, a bi
     jr nc, @town
     cp 3
     jp nc, ZoomFloor
-    or a                             ; (TEST: Palma's ZOOM is the full view)
-    jr nz, +
     call ViewSetup
     jp FvEnter
-+   call ViewSetup
-    call ViewHome
-    ld a, 1
-    ld (ViewLook), a
-    jp ViewDraw
 @town:
-    call ViewBig
-    ret z
-    ld a, 1
-    ld (ViewLook), a
-    jp ViewHelp
+    sub TOWN_AREA
+    call ViewSetup
+    jp FvEnter
 
 ViewDraw:                            ; the area ViewA from ViewOX / OY, with its name and the help line
     ld a, 1
@@ -10223,10 +10239,7 @@ ViewHelp:                            ; the help line in the bottom frame (row 23
     ld a, (ViewLook)
     or a
     jr nz, +
-    call ViewBig
-    ld hl, TxtZoomHelp
-    jr nz, +
-    ld hl, TxtMapHelp
+    ld hl, TxtZoomHelp               ; (every town has its full view)
 +   call FrameText
     ld de, $7800 + 23 * 64
     jp PutRow
@@ -11048,21 +11061,18 @@ ZoomScroll:                          ; C = the arrows held: up / down a row
     ret
 .ENDS
 
-; --- the full view (TEST: Palma only): the game's own tiles at full size, smooth scrolling --------------------
-; The camera (FvCX, FvCY) is the planet's pixel at the screen's top left; the scroll registers show it
-; ($C300 = -x, $C304 = FvVs: the name table's 28 rows go round on their own, FvVs moves with y). The name
-; table holds the planet's tile columns c0 + 1 to c0 + 32 (c0 = x / 8: column 0 is hidden while moving) and
-; rows r0 to r0 + 24 (r0 = y / 8). A step (16 pixels, a metatile) goes at 4 pixels a frame, 8 from the third
-; step on; each frame the new column / row is made and written in the next vertical blank, with the scroll
-; that shows it. Standing still for FV_IDLE frames: the frame, the name and the help line over the edge;
-; an arrow takes them away first.
+; --- the full view: the game's own tiles at full size, smooth scrolling (button 2 on a planet's or a town's page) -
+; The camera (FvCX, FvCY) is the tile set's map pixel at the screen's top left (its 8 x 8 screens: 2048 x 1536);
+; the scroll registers show it ($C300 = -x, $C304 = FvVs: the name table's 28 rows go round on their own, FvVs
+; moves with y). The name table holds the map's tile columns c0 + 1 to c0 + 32 (c0 = x / 8: column 0 is hidden
+; while moving) and rows r0 to r0 + 24 (r0 = y / 8). A planet goes round; a town's camera stays inside its
+; rectangle and what lies around it is black, as a planet's quarters not seen (MAP REVEAL = ALL: none). A step (16
+; pixels, a metatile) goes at 4 pixels a frame, 8 from the third step on; each frame the new column / row is made
+; and written in the next vertical blank, with the scroll that shows it. Standing still for FV_IDLE frames: the
+; frame, the name and the help line over the edge; an arrow takes them away first.
 .BANK 34 SLOT 2
 .SECTION "map_full" FREE
-FvCodes:                             ; the tiles copied to FvSlots: the letters the screen needs, the frame's
-    .ASC " ABCEKLMOPRSVW12"
-    .DB FRAME_TL, FRAME_H, FRAME_L
-
-FvEnter:                             ; button 2 on Palma's page
+FvEnter:                             ; (ViewSetup done for the page's area)
     ld a, $D0
     ld ($C900), a
     call NtHome
@@ -11070,6 +11080,8 @@ FvEnter:                             ; button 2 on Palma's page
     ld a, $08
     call WaitForVInt
     call CramBlack
+    ld a, $0C
+    ld (FvPg), a
     ld de, $5800                     ; the font -> the cartridge RAM
     ld hl, FV_PARK_A
     ld b, 20
@@ -11081,76 +11093,34 @@ FvEnter:                             ; button 2 on Palma's page
     ld hl, FV_PARK_C
     ld b, 4
     call FvPark
-    ld a, FAR_FV_TILES               ; the planet's tiles -> $000-$0FF (a moment)
+    ld de, $4000 + $195 * 32         ; tiles $195-$19C (the planets' set reaches them, the towns' does not)
+    ld hl, FV_PARK_F
+    ld b, 4
+    call FvPark
+    ld a, $08
+    ld (FvPg), a
+    ld de, $4000 + $0BC * 32         ; tiles $0BC-$0BF (below the font; what MAP's page left there)
+    ld hl, FV_PARK_E
+    ld b, 2
+    call FvPark
+    ld a, FAR_FV_PREP                ; (bank 35) the area: its free tiles, bounds, tile set, camera; the mark's
+    call Stub_Far                    ; tile kept
+    ld a, FAR_FV_TILES               ; its tile set -> $000- (a moment)
     call Stub_Far
-    call FvGlyphs
-    ld hl, $C260                     ; the game's tile set (LABEL_723D) and screens, as they are
-    ld de, FvSave
-    ld bc, 3
-    ldir
-    ld a, ($C302)
-    ld (de), a
-    inc de
-    ld a, ($C306)
-    ld (de), a
-    ld a, (ViewTs)                   ; the planet's tile set: $0DF1 + 14 x
-    ld l, a
-    ld h, 0
-    ld d, h
-    ld e, l
+    ld a, FAR_FV_GLYPHS              ; the letters, the frame pieces, black -> its free tiles
+    call Stub_Far
+    ld hl, (FvMarkT)                 ; MAP's mark -> its free tile from $100 on
     add hl, hl
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    ld de, $4000
     add hl, de
-    add hl, hl
-    add hl, de
-    add hl, hl
-    ld de, $0DF1
-    add hl, de
-    ld de, $C260                     ; its screens' table and bank
-    ld bc, 3
-    ldir
-    ld bc, 6
-    add hl, bc
-    ld a, (hl)                       ; its metatiles' bank
-    ld (FvMtBank), a
-    inc hl
-    ld a, (hl)
-    inc hl
-    ld h, (hl)
-    ld l, a
-    push hl                          ; its colors
-    ld a, (ViewPX)                   ; the camera: the party's metatile in the middle (else the planet's)
-    ld c, a
-    ld a, (ViewPY)
-    ld b, a
-    inc c
-    jr nz, +
-    ld bc, 48 << 8 | 65
-+   dec c
-    ld l, c
-    ld h, 0
-    add hl, hl
-    add hl, hl
-    add hl, hl
-    add hl, hl
-    ld de, -128
-    add hl, de
-    ld a, h
-    and 7
-    ld h, a
-    ld (FvCX), hl
-    ld l, b
-    ld h, 0
-    add hl, hl
-    add hl, hl
-    add hl, hl
-    add hl, hl
-    ld de, -96
-    add hl, de
-    bit 7, h
-    jr z, +
-    ld de, 1536
-    add hl, de
-+   ld (FvCY), hl
+    ex de, hl
+    ld hl, MapTiles + MT_MARK * 32
+    ld bc, 32
+    call VramRaw
     xor a
     ld (FvVs), a
     ld (FvDX), a
@@ -11161,12 +11131,11 @@ FvEnter:                             ; button 2 on Palma's page
     ld (FvPendC), a
     ld (FvPendR), a
     ld (FvRowTop), a
+    ld (FvWant), a
     dec a
     ld (FvMask), a
     ld (FvSx), a
     ld (FvSy), a
-    inc a
-    ld (FvWant), a
     ld a, 1
     ld (FvOn), a
     ld (MapSprMode), a
@@ -11187,10 +11156,18 @@ FvEnter:                             ; button 2 on Palma's page
     call WaitForVInt                 ; (the scroll applied)
     ld a, $02                        ; MAP's frame wait: the sound only from here on (FvTick does the rest)
     ld (MapVMode), a
-    pop hl                           ; the planet's colors, MAP's sprite colors (the mark)
-    ld de, $C000
+    ld hl, (FvPal)                   ; the tile set's colors; the sprites': MAP's (the mark), the first the tile
+    ld de, $C000                     ; set's 17th (its town metatiles with the sprite palette; column 0)
     ld bc, 16
     call VramRaw
+    call FvSprColors
+    ld hl, (FvPal)
+    ld de, 16
+    add hl, de
+    ld de, $C010
+    ld bc, 1
+    jp VramRaw
+
 FvSprColors:
     ld hl, MapPalette
     ld de, $C010
@@ -11216,6 +11193,8 @@ FvLeave:                             ; the full view ends: the tiles, the font a
     ld a, $80
     out ($BF), a
     ei
+    ld a, $0C
+    ld (FvPg), a
     ld hl, FV_PARK_A
     ld de, $5800
     ld b, 20
@@ -11227,6 +11206,47 @@ FvLeave:                             ; the full view ends: the tiles, the font a
     ld de, $7E00
     ld b, 4
     call FvUnpark
+    ld hl, FV_PARK_F
+    ld de, $4000 + $195 * 32
+    ld b, 4
+    call FvUnpark
+    ld a, $08
+    ld (FvPg), a
+    ld hl, FV_PARK_E
+    ld de, $4000 + $0BC * 32
+    ld b, 2
+    call FvUnpark
+    ld a, ($C308)                    ; the tile set the game walks on: if ours was the other one, its tiles
+    cp 4                             ; $116-$194 back (as far as both sets go)
+    ld a, 0
+    jr c, +
+    inc a
++   ld hl, FvTSet
+    cp (hl)
+    jr z, +
+    ld (hl), a
+    ld hl, $116
+    ld (FvTFirst), hl
+    ld hl, TW_TILES_N - $116
+    ld (FvTN), hl
+    ld a, FAR_FV_TILES
+    call Stub_Far
++   ld hl, (FvMarkT)                 ; the mark's tile and the next, as they were
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    ld de, $4000
+    add hl, de
+    ex de, hl
+    ld hl, FV_PARK_D                 ; (FvPg: the first page)
+    ld b, 1
+    call FvUnpark
+    ld hl, MapTiles                  ; MAP's own tiles
+    ld de, $4000 + MAP_TILE0 * 32
+    ld bc, MAP_TILES * 32
+    call VramRaw
     ld hl, FvSave
     ld de, $C260
     ld bc, 3
@@ -11237,7 +11257,7 @@ FvLeave:                             ; the full view ends: the tiles, the font a
     ld de, $C000
     ld bc, 16
     call VramRaw
-    jr FvSprColors
+    jp FvSprColors
 
 FvPark:                              ; B x 64 bytes from VRAM at DE to the cartridge RAM's second page at HL
 -   push bc
@@ -11252,7 +11272,7 @@ FvPark:                              ; B x 64 bytes from VRAM at DE to the cartr
     ex de, hl
     ld hl, MapRow
     ld bc, 64
-    call SramCopy1                   ; (DE: on by 64)
+    call FvSram                      ; (DE: on by 64)
     ex de, hl
     pop de
     push hl
@@ -11269,7 +11289,7 @@ FvUnpark:                            ; B x 64 bytes from the second page at HL t
     push de
     ld de, MapRow
     ld bc, 64
-    call SramCopy1                   ; (HL: on by 64)
+    call FvSram                      ; (HL: on by 64)
     pop de
     push hl
     ld hl, MapRow
@@ -11283,18 +11303,308 @@ FvUnpark:                            ; B x 64 bytes from the second page at HL t
     djnz -
     ret
 
-FvGlyphs:                            ; FvCodes' tiles (from the parked font and frame rows) -> FvSlots
-    ld b, 0
--   push bc
-    ld hl, FvCodes
+FvSram:                              ; BC bytes from HL to DE with the cartridge RAM's page FvPg in slot 2
+    ld a, (FvPg)
+    jp SramCopy + 2
+
+FvFrameOn:                           ; at rest (the camera on whole tiles): the frame, the name, the help line
+    ld a, (ViewA)
+    add a, a
+    ld e, a
+    ld d, 0
+    ld hl, ViewName
+    add hl, de
+    ld a, (hl)
+    inc hl
+    ld h, (hl)
+    ld l, a
+    call RowTop                      ; the top row -> FvRowBuf, the bottom one in MapRow
+    ld hl, MapRow
+    ld de, FvRowBuf
+    ld bc, 64
+    ldir
+    call RowBottom
+    ld hl, TxtLookHelp
+    call FrameText
+    ld a, FAR_FV_FRAME               ; (bank 35) their letters and pieces to the copies, all to the screen
+    jp Stub_Far
+.ENDS
+
+.BANK 35 SLOT 2
+.SECTION "map_full35" FREE
+FvCodes:                             ; the tiles each area's FvAreaTab entry has copies of, in this order: the
+    .ASC " ABCDEFGHIJKLMNOPQRSTUVWXYZ12"   ; blank (the first: for any other), the letters, 1, 2, the frame pieces,
+    .DB FRAME_TL, FRAME_H, FRAME_L, $FF    ; black ($FF, made here)
+FvCodeIx:                            ; tile $C0 + n -> its entry in FvCodes (0: the blank)
+    .DB 0, 0, 27, 28, 0, 0, 0, 0, 0, 0, 0                ; $C0-$CA: blank, 0, 1, 2, 3-9
+    .DB 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13        ; $CB-$D7: A-M
+    .DB 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26   ; $D8-$E4: N-Z
+    .DB 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0              ; $E5-$F0
+    .DB 29, 30, 31, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 32     ; $F1-$FF: FRAME_TL, FRAME_H, FRAME_L, ..., black
+.IF FRAME_TL != $F1 || FRAME_H != $F2 || FRAME_L != $F3
+.FAIL "FvCodeIx: the frame pieces are not $F1-$F3"
+.ENDIF
+
+FvPrep:                              ; FvEnter's bank 35 part: the area ViewA's free tiles (FvAreaTab), its tile
+    ld a, (ViewA)                    ; set, bounds, colors, the quarters seen, the camera; the mark's tile kept
+    add a, a
+    ld l, a
+    ld h, 0
+    ld de, FvAreaTab
+    add hl, de
+    ld a, (hl)
+    inc hl
+    ld h, (hl)
+    ld l, a
+    ld e, (hl)
+    inc hl
+    ld d, (hl)
+    inc hl
+    ld (FvMarkT), de
+    ld (FvAreaP), hl
+    ld de, FV_N - 1
+    add hl, de
+    ld a, (hl)
+    ld (FvBlack), a
+    ld a, (ViewTs)                   ; the tile set: its tiles from $000 on, all of them; only to $115 when the
+    cp 4                             ; game walks on the same set (the Pause menu has replaced only $000-$0FF,
+    ld hl, OW_TILES_N                ; MAP $100-$115)
+    ld a, 0
+    jr c, +
+    ld hl, TW_TILES_N
+    inc a
++   ld (FvTSet), a
+    ld (FvTN), hl
+    ld b, a
+    ld a, ($C308)
+    cp 4
+    ld a, 0
+    jr c, +
+    inc a
++   cp b
+    jr nz, +
+    ld hl, $116
+    ld (FvTN), hl
++   ld hl, 0
+    ld (FvTFirst), hl
+    ld a, (ViewWrap)                 ; the bounds (a town): tile columns / rows, the camera's pixels
+    xor 1
+    ld (FvTown), a
+    ld a, (ViewSx)
+    add a, a
+    add a, a
+    add a, a
+    add a, a
+    add a, a
+    ld (FvAreaX0), a
+    ld l, a
+    ld h, 0
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    ld (FvMinX), hl
+    ld a, (ViewW)
+    add a, a
+    ld (FvAreaW2), a
+    ld a, (ViewW)
+    ld l, a
+    ld h, 0
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    ld de, -256
+    add hl, de
+    ld de, (FvMinX)
+    add hl, de
+    ld (FvMaxX), hl
+    ld a, (ViewSy)
+    ld b, a
+    add a, a
+    add a, b
+    add a, a
+    add a, a
+    add a, a
+    ld (FvAreaY0), a
+    ld l, a
+    ld h, 0
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    ld (FvMinY), hl
+    ld a, (ViewH)
+    add a, a
+    ld (FvAreaH2), a
+    ld a, (ViewH)
+    ld l, a
+    ld h, 0
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    ld de, -192
+    add hl, de
+    ld de, (FvMinY)
+    add hl, de
+    ld (FvMaxY), hl
+    ld hl, (FvMarkT)                 ; the mark's tile and the next -> FV_PARK_D
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    ld de, $4000
+    add hl, de
+    ex de, hl
+    ld hl, MapRow
+    ld bc, 1 << 8 | 64
+    call CopyFromVram
+    ld hl, MapRow
+    ld de, FV_PARK_D
+    ld bc, 64
+    call SramCopy
+    ld hl, $C260                     ; the game's tile set (LABEL_723D) and screens, as they are
+    ld de, FvSave
+    ld bc, 3
+    ldir
+    ld a, ($C302)
+    ld (de), a
+    inc de
+    ld a, ($C306)
+    ld (de), a
+    ld a, (ViewTs)                   ; the area's: $0DF1 + 14 x (bank 0)
+    ld l, a
+    ld h, 0
+    ld d, h
+    ld e, l
+    add hl, hl
+    add hl, de
+    add hl, hl
+    add hl, de
+    add hl, hl
+    ld de, $0DF1
+    add hl, de
+    ld de, $C260                     ; its screens' table and bank
+    ld bc, 3
+    ldir
+    ld bc, 6
+    add hl, bc
+    ld a, (hl)                       ; its metatiles' bank
+    ld (FvMtBank), a
+    inc hl
+    ld a, (hl)
+    inc hl
+    ld h, (hl)
+    ld l, a
+    ld (FvPal), hl                   ; its 17 colors (bank 0 / 1)
+    ld a, (FvTown)                   ; a planet: its quarters seen (MAP REVEAL = ALL: all)
+    or a
+    jr nz, @cam
+    ld a, (ViewA)
+    rrca
+    rrca
+    rrca
+    ld l, a
+    ld h, PREC0 >> 8
+    ld de, MapSeen
+    ld bc, 32
+    call SramCopy1
+    ld a, (OptByte0)
+    and REVEAL_BIT
+    jr z, @cam
+    ld hl, MapSeen
+    ld b, 32
+-   ld (hl), $FF
+    inc hl
+    djnz -
+@cam:                                ; the camera: the party's metatile in the middle (else the area's)
+    ld a, (ViewW)
+    srl a
+    ld c, a
+    ld a, (ViewH)
+    srl a
+    ld b, a
+    ld a, (ViewPX)
+    cp $FF
+    jr z, +
+    ld c, a
+    ld a, (ViewPY)
+    ld b, a
++   ld a, (FvAreaX0)
+    srl a
+    add a, c
+    ld l, a
+    ld h, 0
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    ld de, -128
+    add hl, de
+    ld a, h
+    and 7
+    ld h, a
+    ld (FvCX), hl
+    ld a, (FvAreaY0)
+    srl a
+    add a, b
+    ld l, a
+    ld h, 0
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    ld de, -96
+    add hl, de
+    bit 7, h
+    jr z, +
+    ld de, 1536
+    add hl, de
++   ld (FvCY), hl
+    ld a, (FvTown)                   ; a town: inside its rectangle
+    or a
+    ret z
+    ld hl, (FvCX)
+    ld de, (FvMinX)
+    ld bc, (FvMaxX)
+    call FvClamp
+    ld (FvCX), hl
+    ld hl, (FvCY)
+    ld de, (FvMinY)
+    ld bc, (FvMaxY)
+    call FvClamp
+    ld (FvCY), hl
+    ret
+
+FvClamp:                             ; HL -> DE to BC
+    push hl
+    or a
+    sbc hl, de
+    pop hl
+    jr nc, +
+    ex de, hl
+    ret
++   push hl
+    or a
+    sbc hl, bc
+    pop hl
+    ret c
+    ld h, b
+    ld l, c
+    ret
+
+FvGlyphs:                            ; FvCodes' tiles (from the parked font and frame rows; black made here) -> the
+    ld b, 0                          ; area's free tiles (FvAreaP)
+@loop:
+    push bc
     ld c, b
     ld b, 0
+    ld hl, FvCodes
     add hl, bc
     ld a, (hl)
-    ld b, a
-    ld a, c
-    cp 16
-    ld a, b
+    cp $FF
+    jr z, @black
+    cp $F0
     jr nc, @frame
     sub $C0                          ; a letter: tile $0C0 + n, parked in FV_PARK_A, then FV_PARK_B
     ld l, a
@@ -11308,9 +11618,9 @@ FvGlyphs:                            ; FvCodes' tiles (from the parked font and 
     add hl, de
     jr c, +
     ld de, 1280 + FV_PARK_A
-    jr ++
+    jr @copy
 +   ld de, FV_PARK_B
-    jr ++
+    jr @copy
 @frame:
     sub $F0                          ; a frame piece: tile $1F0 + n, parked in FV_PARK_C
     ld l, a
@@ -11321,13 +11631,28 @@ FvGlyphs:                            ; FvCodes' tiles (from the parked font and 
     add hl, hl
     add hl, hl
     ld de, FV_PARK_C
-++  add hl, de
+@copy:
+    add hl, de
     ld de, FvGlyph
     push bc
     ld bc, 32
     call SramCopy1
     pop bc
-    ld hl, FvSlots                   ; -> its slot
+    jr @out
+@black:                              ; color 1 everywhere (black in every tile set)
+    ld hl, FvGlyph
+    ld b, 8
+-   ld (hl), $FF
+    inc hl
+    ld (hl), 0
+    inc hl
+    ld (hl), 0
+    inc hl
+    ld (hl), 0
+    inc hl
+    djnz -
+@out:
+    ld hl, (FvAreaP)
     ld b, 0
     add hl, bc
     ld l, (hl)
@@ -11342,47 +11667,49 @@ FvGlyphs:                            ; FvCodes' tiles (from the parked font and 
     ex de, hl
     ld hl, FvGlyph
     ld bc, 32
-    call VramRaw
+    call FvVram
     pop bc
     inc b
     ld a, b
-    cp 19
-    jr c, -
+    cp FV_N
+    jr c, @loop
     ret
 
-FvSlotOf:                            ; A = the game's tile, E = FvCodes' first entry to look in, D = how many ->
-    push hl                          ; A = its copy (FvSlots; none: the blank's)
-    push bc
-    ld hl, FvCodes
-    ld c, e
-    ld b, 0
-    add hl, bc
-    ld b, d
--   cp (hl)
-    jr z, +
+FvVram:                              ; BC bytes from HL to VRAM at DE (48 cycles a byte)
+    di
+    rst $08
+-   ld a, (hl)
+    out ($BE), a
     inc hl
-    inc c
-    djnz -
-    ld c, 0
-+   ld b, 0
-    ld hl, FvSlots
-    add hl, bc
+    dec bc
+    ld a, b
+    or c
+    jr nz, -
+    ei
+    ret
+
+FvSlotOf:                            ; A = the game's tile (a letter, a frame piece) -> A = the area's copy of it
+    push hl                          ; (none: the blank's); FvCodeIx: $C0-$FF -> its place in FvCodes
+    push de
+    sub $C0
+    jr nc, +
+    xor a                            ; (below $C0: the blank)
++   ld e, a
+    ld d, 0
+    ld hl, FvCodeIx
+    add hl, de
+    ld e, (hl)
+    ld hl, (FvAreaP)
+    add hl, de
     ld a, (hl)
-    pop bc
+    pop de
     pop hl
     ret
 
-FvRemap:                             ; MapRow's 32 cells: the game's letters and frame pieces -> their copies
-    ld hl, MapRow
+FvRemap:                             ; the 32 cells at HL: the game's letters and frame pieces -> their copies
     ld b, 32
 -   ld a, (hl)
-    inc hl
-    bit 0, (hl)
-    dec hl
-    ld de, 16 << 8 | 0
-    jr z, +
-    ld de, 3 << 8 | 16
-+   call FvSlotOf
+    call FvSlotOf
     ld (hl), a
     inc hl
     res 0, (hl)
@@ -11390,37 +11717,15 @@ FvRemap:                             ; MapRow's 32 cells: the game's letters and
     djnz -
     ret
 
-FvFrameOn:                           ; at rest (the camera on whole tiles): the frame, the name, the help line
-    ld a, (ViewA)
-    add a, a
-    ld e, a
-    ld d, 0
-    ld hl, ViewName
-    add hl, de
-    ld a, (hl)
-    inc hl
-    ld h, (hl)
-    ld l, a
-    call RowTop                      ; the top row -> FvRowBuf, the bottom one in MapRow, the sides' tile in FvT
-    call FvRemap
-    ld hl, MapRow
-    ld de, FvRowBuf
-    ld bc, 64
-    ldir
-    call RowBottom
-    ld hl, TxtLookHelp
-    call FrameText
-    call FvRemap
-    ld a, FRAME_L
-    ld de, 3 << 8 | 16
-    call FvSlotOf
-    ld (FvT), a
-    ld a, FAR_FV_FRAME               ; (bank 35) all to the screen
-    jp Stub_Far
-.ENDS
+FvBlackOut:                          ; a black cell at DE (DE on)
+    ld a, (FvBlack)
+    ld (de), a
+    inc de
+    xor a
+    ld (de), a
+    inc de
+    ret
 
-.BANK 35 SLOT 2
-.SECTION "map_full35" FREE
 FvFill:                              ; the whole screen from the camera (name table rows 0-24: FvVs = 0), the mark
     call FvScreenCheck
     xor a
@@ -11454,6 +11759,13 @@ FvFill:                              ; the whole screen from the camera (name ta
     jp FvMark
 
 FvFrameOut:                          ; FvFrameOn's rows and sides to the screen's edge (the camera on whole tiles)
+    ld hl, FvRowBuf                  ; (their letters and frame pieces -> the area's copies)
+    call FvRemap
+    ld hl, MapRow
+    call FvRemap
+    ld a, FRAME_L
+    call FvSlotOf
+    ld (FvT), a
     call FvRow0
     ld b, a
     call FvTileX
@@ -11680,7 +11992,7 @@ FvMove:                              ; the arrows: a step, its new column / row 
     ld b, a
     ld a, (FvDY)
     or b
-    jr nz, @go
+    jp nz, @go
     ld a, (Ctrl_1_held)
     and $0F
     jr nz, @start
@@ -11721,6 +12033,40 @@ FvMove:                              ; the arrows: a step, its new column / row 
     ld (FvDX), a
     ld a, d
     ld (FvDY), a
+    ld a, (FvTown)                   ; a town: not past its edge
+    or a
+    jr z, @free
+    ld a, (FvDX)
+    or a
+    jr z, @cy
+    ld hl, (FvCX)
+    bit 7, a
+    ld de, (FvMinX)
+    jr nz, +
+    ld de, (FvMaxX)
++   or a
+    sbc hl, de
+    jr nz, @cy
+    xor a
+    ld (FvDX), a
+@cy:
+    ld a, (FvDY)
+    or a
+    jr z, @free
+    ld hl, (FvCY)
+    bit 7, a
+    ld de, (FvMinY)
+    jr nz, +
+    ld de, (FvMaxY)
++   or a
+    sbc hl, de
+    jr nz, @free
+    xor a
+    ld (FvDY), a
+@free:
+    ld a, (FvDX)
+    ld e, a
+    ld a, (FvDY)
     or e
     ret z
     ld a, (FvSteps)
@@ -11902,19 +12248,51 @@ FvScreens:                           ; $CC00-$CFFF = the 2 x 2 screens from (FvS
     ld ($C302), a
     ret
 
-FvRowMake:                           ; FvRowBuf = 32 cells: the planet's tile row B from tile column C on
-    ld a, b                          ; (the row's screen and place in it once; a metatile's 8 bytes at
-    and 1                            ; $4000 + 8 n in slot 1 = the metatiles' bank)
+FvRowMake:                           ; FvRowBuf = 32 cells: the map's tile row B from tile column C on (black: a
+    ld de, FvRowBuf                  ; town's outside, a planet's quarters not seen). The row's screen and place
+    ld a, (FvTown)                   ; in it once; a metatile's 8 bytes at $4000 + 8 n in slot 1 = its bank
+    or a
+    jr z, @planet
+    ld a, b                          ; a town: the row inside its rectangle?
+    ld hl, FvAreaY0
+    sub (hl)
+    jr c, @none
+    ld hl, FvAreaH2
+    cp (hl)
+    jr c, @rowok
+@none:
+    ld b, 32
+-   call FvBlackOut
+    djnz -
+    ret
+@planet:
+    ld a, b                          ; a planet: its quarter row's bits (metatile row / 6)
+    srl a
+    ld l, 0
+-   cp 6
+    jr c, +
+    sub 6
+    inc l
+    jr -
++   ld a, l
+    add a, a
+    add a, MapSeen & $FF
+    ld l, a
+    ld h, MapSeen >> 8
+    ld (FvSeenP), hl
+@rowok:
+    ld a, b
+    and 1
     add a, a
     add a, a
     ld (FvQ), a                      ; its quarter row: bytes 0-3 or 4-7
     srl b
     ld a, b
-    ld d, 0
+    ld h, 0
 -   cp 12
     jr c, +
     sub 12
-    inc d
+    inc h
     jr -
 +   add a, a
     add a, a
@@ -11923,14 +12301,53 @@ FvRowMake:                           ; FvRowBuf = 32 cells: the planet's tile ro
     ld (FvIr), a                     ; the metatile row in its screen x 16
     ld a, (FvSy)
     neg
-    add a, d
+    add a, h
     and 1
     add a, a
     add a, $CC
     ld (FvHb), a                     ; its screens at $CC00 / $CE00
-    ld de, FvRowBuf
     ld b, 32
--   push bc
+@cell:
+    push bc
+    ld a, (FvTown)
+    or a
+    jr z, @seen
+    ld a, c                          ; a town: the column inside?
+    ld hl, FvAreaX0
+    sub (hl)
+    ld hl, FvAreaW2
+    cp (hl)
+    jr nc, @black
+    jr @meta
+@seen:
+    ld a, c                          ; a planet: the quarter (column / 16) seen?
+    rrca
+    rrca
+    rrca
+    rrca
+    and $0F
+    ld b, a
+    rrca
+    rrca
+    rrca
+    and 1
+    ld hl, (FvSeenP)
+    add a, l
+    ld l, a
+    ld a, b
+    and 7
+    push hl
+    ld hl, VBitTab
+    add a, l
+    ld l, a
+    adc a, h
+    sub l
+    ld h, a
+    ld a, (hl)
+    pop hl
+    and (hl)
+    jr z, @black
+@meta:
     ld a, c
     rrca
     and $7F                          ; the metatile column
@@ -11977,13 +12394,56 @@ FvRowMake:                           ; FvRowBuf = 32 cells: the planet's tile ro
     ld a, 1
     ld ($FFFE), a
     ei
+    jr @next
+@black:
+    call FvBlackOut
+@next:
     pop bc
     inc c                            ; (round at 256)
-    djnz -
+    dec b
+    jp nz, @cell
     ret
 
-FvColMake:                           ; FvColBuf = 25 cells: the planet's tile column C from tile row B on
-    ld a, c                          ; (the column's screen and place in it once)
+FvColMake:                           ; FvColBuf = 25 cells: the map's tile column C from tile row B on (black as
+    ld de, FvColBuf                  ; FvRowMake's; the column's screen and place in it once)
+    ld a, (FvTown)
+    or a
+    jr z, @planet
+    ld a, c                          ; a town: the column inside?
+    ld hl, FvAreaX0
+    sub (hl)
+    ld hl, FvAreaW2
+    cp (hl)
+    jr c, @colok
+    ld b, 25
+-   call FvBlackOut
+    djnz -
+    ret
+@planet:
+    ld a, c                          ; a planet: the quarter column's byte and bit (FvT, FvT + 1)
+    rrca
+    rrca
+    rrca
+    rrca
+    and $0F
+    push af
+    rrca
+    rrca
+    rrca
+    and 1
+    ld (FvT), a
+    pop af
+    and 7
+    ld hl, VBitTab
+    add a, l
+    ld l, a
+    adc a, h
+    sub l
+    ld h, a
+    ld a, (hl)
+    ld (FvT + 1), a
+@colok:
+    ld a, c
     and 1
     add a, a
     ld (FvQ), a                      ; its quarter column: bytes 0-1 or 2-3
@@ -12005,17 +12465,49 @@ FvColMake:                           ; FvColBuf = 25 cells: the planet's tile co
     add a, $CC
     ld (FvHb), a                     ; its screens at $CC00 / $CD00 (+ $200 the next row)
     ld c, b
-    ld de, FvColBuf
     ld b, 25
--   push bc
+@cell:
+    push bc
+    ld a, (FvTown)
+    or a
+    jr z, @seen
+    ld a, c                          ; a town: the row inside?
+    ld hl, FvAreaY0
+    sub (hl)
+    jr c, @black
+    ld hl, FvAreaH2
+    cp (hl)
+    jr nc, @black
+    jr @meta
+@seen:
+    ld a, c                          ; a planet: the quarter (metatile row / 6) seen?
+    srl a
+    ld l, 0
+-   cp 6
+    jr c, +
+    sub 6
+    inc l
+    jr -
++   ld a, l
+    add a, a
+    ld l, a
+    ld a, (FvT)
+    add a, l
+    add a, MapSeen & $FF
+    ld l, a
+    ld h, MapSeen >> 8
+    ld a, (FvT + 1)
+    and (hl)
+    jr z, @black
+@meta:
     ld a, c
     srl a                            ; the metatile row
     ld h, 0
---  cp 12
+-   cp 12
     jr c, +
     sub 12
     inc h
-    jr --
+    jr -
 +   add a, a
     add a, a
     add a, a
@@ -12055,6 +12547,10 @@ FvColMake:                           ; FvColBuf = 25 cells: the planet's tile co
     ld a, 1
     ld ($FFFE), a
     ei
+    jr @next
+@black:
+    call FvBlackOut
+@next:
     pop bc
     ld a, c
     inc a
@@ -12062,7 +12558,8 @@ FvColMake:                           ; FvColBuf = 25 cells: the planet's tile co
     jr c, +
     xor a
 +   ld c, a
-    djnz -
+    dec b
+    jp nz, @cell
     ret
 
 FvPutRow:                            ; 32 cells at HL -> name table row A, the first to column C (round at 32)
@@ -12162,6 +12659,10 @@ FvMark:                              ; the party's mark (sprite 0) on its metati
     ld a, (ViewPX)
     cp $FF
     ret z
+    ld c, a                          ; (+ the area's first metatile column / row on the map)
+    ld a, (FvAreaX0)
+    srl a
+    add a, c
     ld l, a
     ld h, 0
     add hl, hl
@@ -12180,6 +12681,10 @@ FvMark:                              ; the party's mark (sprite 0) on its metati
     add a, 4
     ld ($C980), a
     ld a, (ViewPY)
+    ld c, a
+    ld a, (FvAreaY0)
+    srl a
+    add a, c
     ld l, a
     ld h, 0
     add hl, hl
@@ -12206,7 +12711,7 @@ FvMark:                              ; the party's mark (sprite 0) on its metati
     jr z, +
     ld a, b
     ld ($C900), a
-+   ld a, MT_MARK
++   ld a, (FvMarkT)                  ; (its copy: sprite tile = the tile - $100)
     ld ($C981), a
     ld a, $D0
     ld ($C901), a
@@ -12236,6 +12741,10 @@ PlanetDispatch:                      ; A = FAR_PLANET_FIRST and up (Call35)
     jp z, FvFill
     cp FAR_FV_FRAME
     jp z, FvFrameOut
+    cp FAR_FV_PREP
+    jp z, FvPrep
+    cp FAR_FV_GLYPHS
+    jp z, FvGlyphs
     cp FAR_VIEW_RELOAD
     jr nz, +
     xor a                            ; the view at rest, as after an event (LABEL_6925); it returns into Stub_Far
@@ -12262,11 +12771,16 @@ PlanetDispatch:                      ; A = FAR_PLANET_FIRST and up (Call35)
     ldir
     ret
 
-FvTiles:                             ; the full view: the planets' tiles 0-255 (LABEL_3FA's four streams) straight
-    push ix                          ; to VRAM $000-$0FF, a tile at a time (the colors are black meanwhile)
+FvTiles:                             ; the full view: tiles FvTFirst on (FvTN of them) of the set FvTSet (0 the
+    push ix                          ; planets', 1 the towns'; LABEL_3FA's four streams) straight to VRAM, a tile at
+    ld a, (FvTSet)                   ; a time (the colors are black meanwhile)
+    or a
     ld hl, VIEW_OW_TILES - $4000     ; (slot 1)
     ld a, VIEW_OW_BANK
-    ld (VM), a
+    jr z, +
+    ld hl, VIEW_TOWN_TILES - $4000
+    ld a, VIEW_TOWN_BANK
++   ld (VM), a
     call VbSlot1
     ld ix, VB_STR
     ld b, 4
@@ -12277,9 +12791,22 @@ FvTiles:                             ; the full view: the planets' tiles 0-255 (
     ld de, 5
     add ix, de
     djnz -
+    ld hl, (FvTFirst)                ; (8 bytes a tile in each stream)
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    call SkipAll
     call VbSlot1End
+    ld hl, (FvTFirst)
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    add hl, hl
     ld de, $4000
-    ld b, 0
+    add hl, de
+    ex de, hl
+    ld bc, (FvTN)
 -   push bc
     push de
     call VbSlot1
@@ -12297,7 +12824,10 @@ FvTiles:                             ; the full view: the planets' tiles 0-255 (
     add hl, de
     ex de, hl
     pop bc
-    djnz -
+    dec bc
+    ld a, b
+    or c
+    jr nz, -
     pop ix
     ret
 

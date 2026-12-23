@@ -34,7 +34,8 @@ For "Phantasy Star (USA, Europe) (Rev A)".
 - MAP: the planets you have seen (the parts you have walked through), the towns you have visited and the dungeon
   floors you have explored, with stairs, exits, doors, chests, events, pits and fake walls, and a blinking mark where
   you stand; left / right shows the other pages. Towns are shown at half size with the game's own pixels; button 2
-  zooms a planet to the same half size and a floor to symbols twice as big, and the arrows move it smoothly. The
+  shows a planet or a town at the game's own size (the arrows glide it, the frame comes back when it stands still)
+  and a floor with symbols twice as big. The
   console makes these pictures from your ROM (a planet takes about 3 seconds the first time, under 2 later; a town
   about 1, then under half a second). Each saved game keeps its own map. It
   needs 32 KB of cartridge RAM (emulators and flash carts have that; the original cartridge's 8 KB do not).

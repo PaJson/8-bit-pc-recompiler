@@ -508,26 +508,32 @@ def view_inc(src, towns):
     order += [3 + f for f in range(N_FLOORS)]
     out += ['.DEFINE N_ORDER %d' % len(order), 'MapOrder:']
     for r in range(0, len(order), 32): out.append('    .DB ' + ','.join('%d' % v for v in order[r:r + 32]))
-    slots = fv_slots(src, src[0x0DC1 + PLANETS[0][1]])
-    out.append('FvSlots:                            ; the full view (Palma): tiles below $100 its map never uses')
-    out.append('    .DB ' + ','.join('$%02X' % t for t in slots))
+    out.append('.ENDS')
+    out += ['.BANK %d SLOT 2' % PLANET_BANK, '.SECTION "fv_areas" FREE',
+            'FvAreaTab:                          ; the full view: each area\'s FV_SLOTS tiles and its mark\'s tile (fv_slots)']
+    out.append('    .DW ' + ','.join('FvArea%d' % k for k in range(len(areas))))
+    for k, a in enumerate(areas):
+        slots, mark = fv_slots(src, a)
+        out.append('FvArea%d: .DW $%03X\n    .DB ' % (k, mark) + ','.join('$%02X' % t for t in slots) + '   ; ' + a[0])
     out.append('.ENDS')
     return '\n'.join(out) + '\n'
 
 
-FV_SLOTS = 19                                 # the full view's letters (16) and frame pieces (3)
+FV_SLOTS = 33                                 # the full view's letters, 1, 2, blank (29), frame pieces (3), black (1)
 
 
-def fv_slots(src, ts):
-    """the full-size view (test: Palma): the first FV_SLOTS tiles below $100 that no metatile on the planet's
-    screens uses (its letters and frame go there); MAP's own tiles $100-$115 must be unused too (the mark)"""
+def fv_slots(src, area):
+    """the full-size view: tiles its screens never use (the area's rectangle: what lies around it is black) ->
+    (FV_SLOTS tiles below $100 for the letters, the frame and black; the first one from $100 on for the mark (a
+    sprite: $100-$1A9, kept and put back))"""
+    name, ts, x0, y0, x1, y1 = area[:6]
     e = _tileset(src, ts)
     used = set()
-    for sy in range(8):
-        for sx in range(8): used |= set(_screen(src, ts, sx, sy))
+    for sy in range(y0, y1 + 1):
+        for sx in range(x0, x1 + 1): used |= set(_screen(src, ts, sx, sy))
     mt = e[9] * 0x4000
     tiles = {src[mt + m * 8 + 2 * q] | (src[mt + m * 8 + 2 * q + 1] & 1) << 8 for m in used for q in range(4)}
-    if tiles & set(range(0x100, 0x116)): raise SystemExit('map: the full view needs tiles $100-$115 free')
     free = [t for t in range(1, 0x100) if t not in tiles]
-    if len(free) < FV_SLOTS: raise SystemExit('map: the full view has %d free tiles' % len(free))
-    return free[:FV_SLOTS]
+    high = [t for t in range(0x100, 0x1A9) if t not in tiles]
+    if len(free) < FV_SLOTS or not high: raise SystemExit('map: the full view of %s has too few free tiles' % name)
+    return free[:FV_SLOTS], high[0]
