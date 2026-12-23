@@ -5,9 +5,19 @@
 # (Tools/test_input/rand1-3.txt, shifted) until the end. Rooms: the 10 labyrinth start rooms + 10 overworld rooms.
 # Prints one lockstep line per scenario (Tools/lockstep.sh; the stack page $DF00-$DFFF is left out: the
 # interrupt-pushed PC differs by timing). Known: s_1F8 drifts by interrupt timing (Docs/notes/golden-axe-warrior.md).
+#   sh Tools/sms/gaw_suite.sh compare <outdir> <old exe> [frames=8500] [ini] [slug=golden-axe-warrior]
+# The same scenarios with two builds (an exe kept before a change, the current one), state for state
+# (Tools/compare_builds.sh), with the options of ini (a file or a name in Tools/sms/test_ini/, e.g. gaw_a; default
+# none): for a change that must not change what the game does, expect "differ 0".
 P="$(cd "$(dirname "$0")/../.." && pwd)"
-out="$1"; frames="${2:-8500}"
-[ -n "$out" ] || { echo "usage: gaw_suite.sh <outdir> [frames]"; exit 2; }
+. "$P/Tools/game_paths.sh"
+mode=lockstep; g=golden-axe-warrior
+if [ "$1" = compare ]; then mode=compare; out="$2"; old="$3"; frames="${4:-8500}"; ini="$5"; g="${6:-golden-axe-warrior}"
+  case "$old" in /*|?:*) ;; *) old="$(pwd)/$old";; esac
+  [ -f "$old" ] || { echo "compare: no old exe $old"; exit 2; }
+  case "$ini" in "") ;; */*|*.ini) ;; *) ini="$P/Tools/sms/test_ini/$ini.ini";; esac
+else out="$1"; frames="${2:-8500}"; fi
+[ -n "$out" ] || { sed -n '2,12p' "$0"; exit 2; }
 mkdir -p "$out"
 base="$out/base.txt"
 {   # title: button 2 x3 -> NEW GAME; name "A": button 2, Down x3, Left (wraps to "9"), Down (END), button 2;
@@ -26,8 +36,13 @@ for sc in $SC; do
   cp "$base" "$d/press.txt"
   awk -F: -v off=$((2500 + k * 37)) -v end="$frames" '/^[0-9]/ { f = $1 + off - 400; if (f >= 2500 && f < end) print f ":" $2 }' \
       "$P/Tools/test_input/rand$r.txt" >> "$d/press.txt"
+  if [ $mode = compare ]; then
+    ( r=$(GAW_QOL_INI="${ini:-$d/none.ini}" sh "$P/Tools/compare_builds.sh" "$old" "$(game_exe "$g")" "$(game_rom "$g")" \
+          "$d/cmp" "$frames" "$d/press.txt" 60 "$d/poke.txt" 2>&1 | tail -1); echo "s_$room: $r" > "$d/result.txt" ) &
+  else
   ( sh "$P/Tools/lockstep.sh" golden-axe-warrior "$d/ls" "$frames" "$d/press.txt" "$d/poke.txt" 60 DF00-DFFF \
       | sed "s/ ls:/ s_$room:/" > "$d/result.txt" 2>&1 ) &
+  fi
   while [ $(jobs -r | wc -l) -ge 6 ]; do sleep 1; done
 done
 wait

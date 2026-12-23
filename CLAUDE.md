@@ -105,6 +105,8 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
 - Lockstep (recomp vs `--interp`, `SMS_FIXED_R=1`) with "final SAME" is the correctness metric;
   isolated one-checkpoint blips = interrupt timing. AGES En: lockstep with `PS_SOUND_CHIP=fm`.
 - `SMS_NO_SAVE=1` for reproducible runs; for scripted tests run the exe directly (`check.ps1` filters the output).
+- More test tools (smoke runs, all games old vs new, F1 options old vs new, the PS Plus MAP tests): `testing.md`
+  "Test tools".
 - Any `[stack] call at ...` line or dispatch miss (`dispatch_misses.log`) is a bug to analyze
   statically (no hand-added entries from the log alone). Check "stopped after N frames" = requested.
 

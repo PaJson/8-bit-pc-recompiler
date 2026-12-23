@@ -16,17 +16,20 @@ scenarios and test env vars are in each game's notes; engine features in `engine
 - **Two builds, same behavior**: `sh Tools/compare_builds.sh <old exe> <new exe> <rom> <outdir> <frames>
   <press file>` runs both on the same input (`SMS_FIXED_R=1`, no save) and compares RAM / VRAM / CRAM hashes
   every 60 frames: "differ 0" = the change did not change what the game does. Copy the old exe away before
-  rebuilding. Used for #150 (Golvellius' table fix: rand1-3 x 30000 frames, 0 of 500 differ, both games).
+  rebuilding. Used for #150 (Golvellius' table fix: rand1-3 x 30000 frames, 0 of 500 differ, both games). For
+  every game at once: `Tools/compare_games.sh save <dir>` before the change, `Tools/compare_games.sh <dir> <outdir>
+  <frames> <press file>` after it; the scenario suites compare too (`ps_suite.sh compare`, `gaw_suite.sh compare`).
   The option ini (`<GAME>_QOL_INI`) passes through: run it once with an ini that changes every option, and
   check that this run's states differ from the default run's (else the options were never used, e.g. random
   input that never starts a game: Golden Axe Warrior needs `gaw_suite.sh`'s new-game presses and room pokes).
 - **Option code changed** (the shared option table, an option's page or ini line): besides `compare_builds.sh`,
-  (1) pictures of every F1 page, old exe vs new, with no ini and with test inis (valid values and edge values:
-  out of range, fractions, negative): `<GAME>_HUD_OPEN=300 <GAME>_HUD_PAGE=<page name; PS: number>` +
-  `SMS_WINDOW_SHOT` / `_GFRAME=300` / `_SKIP=8` / `_EXIT=1` with `--window 3 --hidden --speed 40`; equal pictures =
-  equal pages and equal loaded values. (2) The saved ini: `SMS_TEST_KEYS="300:F1,300:F1"` (open and close the
-  menu = save; without `SMS_NO_SAVE`, `SMS_SAVE_DIR` = a scratch folder), compare key = value and the comments.
-  (3) `QOL_INI_DUMP=<file>` (the options as loaded): dump, load the dump, dump again = the same file.
+  `Tools/sms/option_check.sh shots|save <old exe> <new exe> <slug> <outdir> [ini]` with no ini and with the test
+  inis in `Tools/sms/test_ini/` (`<game>_a` every option changed, `_b` / `_c` edge values: out of range, fractions,
+  negative). (1) `shots`: pictures of every F1 page (`<GAME>_HUD_OPEN=300 <GAME>_HUD_PAGE=<page name; PS: number>`
+  with `SMS_WINDOW_SHOT` / `_GFRAME=300` / `_SKIP=8` / `_EXIT=1` and `--window 3 --hidden --speed 40`); equal
+  pictures = equal pages and equal loaded values. (2) `save`: the saved ini (`SMS_TEST_KEYS="300:F1,300:F1"` = open and
+  close the menu = save; without `SMS_NO_SAVE`), key = value and the comments compared. (3) `QOL_INI_DUMP=<file>`
+  (the options as loaded): dump, load the dump, dump again = the same file.
 - **Soaks**: `Tools/test_input/rand{1,2,3}.txt` (random input, ~3900 directives each), 20000-30000 frames,
   headless. Pass = 0 dispatch misses, no `[stack]` line, and "stopped after N frames" = the frames asked
   for (an early stop can leave stale dump files that compare as equal: `verify_game.sh` does not delete old
@@ -42,6 +45,28 @@ scenarios and test env vars are in each game's notes; engine features in `engine
 - `sh Tools/verify_game.sh <slug>`: build + recompiled vs `--interp` frames at 250 / 1500 / 2900 with
   `Tools/sms/templates/generic_press.txt`.
 - Static check for new games: `Tools/sms/stack_shapes.py` (see `engine.md` "Call contract").
+
+## Test tools
+
+Besides the ones above (each script's first lines say how to run it):
+
+| Tool | For |
+| --- | --- |
+| `Tools/smoke.sh <frames> [slug...]` | built games run headless: frames reached, misses, `[stack]` lines (after a rebuild) |
+| `Tools/build_games.ps1 [slug...]` | build several games one after the other (default: every game with a build folder) |
+| `Tools/compare_games.sh` | `compare_builds.sh` for every game (`save` first) |
+| `Tools/mkproj.sh` + `Tools/time_builds.ps1` | a scratch project tree (junctions) to build against an engine copy; build times from empty, compiler memory |
+| `Tools/time_release_builds.sh <release dir> <slug>...` | the release launcher's build steps timed (recompile, compile, link) |
+| `Tools/sms/dumpdiff.py <a.png> <b.png>` | two runner dumps: tiles, name table, sprites, colors, registers, RAM ranges |
+| `Tools/ppm2png.py` | a window picture (`SMS_WINDOW_SHOT`, PPM) as PNG |
+| `Tools/sms/option_check.sh` | F1 pages and saved ini, old exe vs new (above) |
+| `Tools/sms/gen_c.py sizes\|func\|dups` | a game's generated C: largest functions, one function's Z80 code, duplicated code |
+| `Tools/sms/left_out.py ran\|lost\|kept` | a recompiler change that leaves functions out: none of them ran (coverage), the rest unchanged |
+| `Tools/sms/plus_rebuild.sh ps\|gv\|mw\|gaw` | a Plus patch rebuilt, then its PC build (PS Plus: its `[insn_hooks]` too) |
+| `Tools/sms/ps_map/` | the Phantasy Star Plus MAP tests (55 cases, page / view / frame checks, exits, timing, interrupts, lockstep routes): its `README.md` |
+
+Shell tools find a game's ROM and exe with `Tools/game_paths.sh` (from `game.toml` and the CMakeLists, as
+`Tools/game.ps1` does).
 
 ## Known timing drifts (not bugs)
 
