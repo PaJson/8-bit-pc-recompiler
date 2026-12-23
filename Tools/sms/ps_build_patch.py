@@ -741,7 +741,7 @@ def main(argv):
     open(os.path.join(OUT_DIR, 'moved.inc'), 'w').write(moved_inc(src) + menu_inc(src) + font_inc(src) + teleport_inc(src) + item_inc(src) + words_inc(src) + stats_inc(src) + names_inc(src)
                                                                  + ps_map_inc.map_inc(src, DUNGEONS, SCRIPTED, SPECIAL)
                                                                  + ps_map_inc.planet_inc(src, TOWNS)
-                                                                 + ps_map_inc.view_inc(src, view_towns(src)))
+                                                                 + ps_map_inc.view_inc(src, view_towns(src), DUNGEONS, SCRIPTED, SPECIAL))
     shutil.copyfile(os.path.join(SRC_DIR, ASM), os.path.join(OUT_DIR, ASM))
     run([wla, '-o', 'psplus.o', ASM], cwd=OUT_DIR)
     open(os.path.join(OUT_DIR, 'link.txt'), 'w').write('[objects]\npsplus.o\n')

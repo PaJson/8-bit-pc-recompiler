@@ -198,8 +198,11 @@ def find_objects(src):
     return objs
 
 
+WALL_PART = 15                      # a wall's name index (walls belong to no part)
+
+
 def part_names(src, lo, objs, dungeons, scripted, special):
-    """per floor: a name index per cell and the names"""
+    """per floor: a name index per cell (WALL_PART for a wall) and the names"""
     def cells(f):
         b = src[lo + 128 * f: lo + 128 * f + 128]
         return [n for x in b for n in (x >> 4, x & 15)]
@@ -249,18 +252,55 @@ def part_names(src, lo, objs, dungeons, scripted, special):
                 if v.upper() == b.upper() or v.upper().startswith(b.upper() + ' '): return v
             return b
         names = []
-        idx = [0] * 256
+        idx = [WALL_PART] * 256
         for p in range(256):
             if lab[p] < 0: continue
             nm = shown(base[(f, lab[p])]) if (f, lab[p]) in base else variants[0]
             if nm not in names: names.append(nm)
             idx[p] = names.index(nm)
         if not names: names = [variants[0]]
-        if len(names) > 16: raise SystemExit('map: floor %02X has %d names' % (f, len(names)))
+        if len(names) > WALL_PART: raise SystemExit('map: floor %02X has %d names' % (f, len(names)))
         for nm in names:
             if len(nm) > TITLE_MAX: raise SystemExit('map: name too long: %s' % nm)
         result.append((names, idx))
     return result
+
+
+def floor_parts(names):
+    """the dungeon pages: [(floor, name index, name)], a floor's names in order"""
+    return [(f, k, nm) for f, (nl, idx) in enumerate(names) for k, nm in enumerate(nl)]
+
+
+def split_level(name):
+    """'Medusa Tower B2F' -> ('Medusa Tower', -2); a name without a floor -> (name, 0)"""
+    m = re.match(r'(.*?) (B?)(\d+)F$', name)
+    return (m[1], (-1 if m[2] else 1) * int(m[3])) if m else (name, 0)
+
+
+def dungeon_groups(src, dungeons, scripted, special):
+    """{planet (3: SPECIAL): [(dungeon, [parts from the lowest floor up], the part of its way in)] by name}"""
+    lo = find_layouts(src)
+    names = part_names(src, lo, find_objects(src), dungeons, scripted, special)
+    parts = floor_parts(names)
+    groups = {}
+    for i, (f, k, nm) in enumerate(parts):
+        d, lv = split_level(nm)
+        groups.setdefault(d, []).append((lv, i))
+    way_in = {n: c[0] for n, (_, c) in dungeons.items() if c}
+    way_in.update({n: (s[0], s[1]) for n, s in scripted.items()})
+    way_in.update({s[0]: (s[1], s[2]) for s in special})
+    planet = {n: p for n, (p, _) in dungeons.items()}
+    planet.update({s[0]: 3 for s in special})
+    out = {}
+    for d, l in groups.items():
+        if d not in planet: raise SystemExit('map: the floors of %s belong to no dungeon' % d)
+        l.sort()
+        if len({lv for lv, _ in l}) != len(l): raise SystemExit('map: %s has two floors of one level' % d)
+        f, cell = way_in[d]
+        entry = [i for _, i in l].index(next(i for i, p in enumerate(parts) if p[0] == f and p[1] == names[f][1][cell]))
+        out.setdefault(planet[d], []).append((d, [i for _, i in l], entry))
+    for p in out: out[p].sort()
+    return out
 
 
 def map_inc(src, dungeons, scripted, special):
@@ -291,6 +331,15 @@ def map_inc(src, dungeons, scripted, special):
         for nm in nl:
             t = text_tiles(nm)
             out.append('    .DB %d,' % len(t) + ','.join('$%02X' % v for v in t))
+    parts = floor_parts(names)
+    out.append('.DEFINE MAP_PARTS %d' % len(parts))
+    out.append('FloorPart0:                         ; a floor\'s first part (its parts: one a name; page = 3 + part)')
+    first = [next(i for i, p in enumerate(parts) if p[0] == f) for f in range(N_FLOORS)]
+    for r in range(0, N_FLOORS, 32): out.append('    .DB ' + ','.join('%d' % v for v in first[r:r + 32]))
+    out.append('PartFloor:                          ; a part\'s floor ...')
+    for r in range(0, len(parts), 32): out.append('    .DB ' + ','.join('$%02X' % p[0] for p in parts[r:r + 32]))
+    out.append('PartK:                              ; ... and its name index on it')
+    for r in range(0, len(parts), 32): out.append('    .DB ' + ','.join('%d' % p[1] for p in parts[r:r + 32]))
     out.append('MapPalette:')
     out.append('    .DB ' + ','.join('$%02X' % v for v in PALETTE))
     out.append('MapTiles:')
@@ -514,13 +563,17 @@ def view_areas(src, towns):
     return areas
 
 
-def view_inc(src, towns):
+TOWN_PAGE0 = 128                              # MAP's pages: 0-2 the planets, 3 + part (a floor's name), 128 + town
+
+
+def view_inc(src, towns, dungeons, scripted, special):
     """towns: [(tile set, x0, y0, x1, y1, name, place, planet)] (screens). Writes (bank 34):
       ViewArea  16 bytes an area (0-2 the planets, then the towns): 0, first screen column and row, width, height
                 (metatiles), 0, 0, 0, 0, flags (bit 0: a planet, it wraps), planet, place (TELEPORT's visited bit; $FF a planet), tile set,
                 the first metatile column and row on the tile set's map, 0
       ViewName  a word an area -> length, tiles
-      MapOrder  the pages in the order Left / Right go through them (0-2 planets, 3 + floor, 64 + town), N_ORDER
+      MapOrder  the pages in the order Left / Right go through them (0-2 planets, 3 + part, TOWN_PAGE0 + town),
+                N_ORDER; OrderGroup (a place's group), MapGroups (N_GROUPS x first place, count, way in)
     Nothing of the ROM's pictures: the console makes them (view_build checks they fit)."""
     areas = view_areas(src, towns)
     for a in areas: view_build(src, a)
@@ -536,14 +589,26 @@ def view_inc(src, towns):
     for k, a in enumerate(areas):
         t = text_tiles(a[0])
         out.append('ViewName%d: .DB %d,' % (k, len(t)) + ','.join('$%02X' % v for v in t))
-    order = []                                # each planet, then its towns by name; then the floors
-    for p in range(len(PLANETS)):
-        order.append(p)
-        order += [64 + k - len(PLANETS) for k in sorted(range(len(PLANETS), len(areas)), key=lambda k: (areas[k][0], areas[k][1]))
-                  if areas[k][6] == p]
-    order += [3 + f for f in range(N_FLOORS)]
-    out += ['.DEFINE N_ORDER %d' % len(order), 'MapOrder:']
+    # Left / Right go from group to group: each planet, its towns by name, its dungeons by name (a group of
+    # floors, from the lowest up: Up / Down); then the dungeons of no planet (the Credits Dungeon)
+    dg = dungeon_groups(src, dungeons, scripted, special)
+    if 3 + sum(len(d[1]) for l in dg.values() for d in l) > TOWN_PAGE0: raise SystemExit('map: too many floors')
+    order, groups = [], []                    # groups: (first place in MapOrder, how many, the way in's place)
+    def add(pages, entry=0):
+        groups.append((len(order), len(pages), entry)); order.extend(pages)
+    for p in range(len(PLANETS) + 1):
+        if p < len(PLANETS):
+            add([p])
+            for k in sorted(range(len(PLANETS), len(areas)), key=lambda k: (areas[k][0], areas[k][1])):
+                if areas[k][6] == p: add([TOWN_PAGE0 + k - len(PLANETS)])
+        for d, pl, entry in dg.get(p, []): add([3 + i for i in pl], entry)
+    out += ['.DEFINE N_ORDER %d' % len(order), '.DEFINE N_GROUPS %d' % len(groups), 'MapOrder:']
     for r in range(0, len(order), 32): out.append('    .DB ' + ','.join('%d' % v for v in order[r:r + 32]))
+    out.append('OrderGroup:                         ; each place in MapOrder: its group')
+    og = [g for g, (s, n, e) in enumerate(groups) for _ in range(n)]
+    for r in range(0, len(og), 32): out.append('    .DB ' + ','.join('%d' % v for v in og[r:r + 32]))
+    out.append('MapGroups:                          ; first place, how many, the way in (a dungeon\'s: its floor)')
+    for s, n, e in groups: out.append('    .DB %d,%d,%d' % (s, n, e))
     out.append('.ENDS')
     out += ['.BANK %d SLOT 2' % PLANET_BANK, '.SECTION "fv_areas" FREE',
             'VStreams:                           ; the planets\' and the towns\' tiles: where their four streams start (slot 1)']
