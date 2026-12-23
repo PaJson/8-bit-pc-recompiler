@@ -71,6 +71,15 @@ Games/sms/<slug>/play.ps1 [-Scale 3] [-Speed 1.0]    # saves in Games/sms/<slug>
 
 - Mapper writes `ld hl,$FFFx ; ld (hl),n|a` (`BankState.hl_known`); a `jp` / `jp cc` that crosses a 16 KB
   slot is an external tail jump (its target registered as a function, also for `jp cc`).
+- Bank state starts with the function's own slot known (`bankstate_init`): its explicit bank, or for a fixed
+  (-1) entry the reset mapping (slot 2 = bank 2: it is read from there, and the dispatch runs it only then).
+  Before, a slot-2 routine registered with bank -1 (Sonic 1's `[jump_tables]` `$2AF6`) could not resolve its
+  own calls into slot 2: they went to `call_by_address` and missed at run time, or were registered only by
+  luck (Sonic 1 `$BB84` -> `$BCA5` through bytes decoded as code that wrote bank 2 first in address order).
+  Sonic 1 gained 17 functions, Sonic 2 lost 5 of its run-time misses.
+- Known imprecision, harmless now: `jp T` to a label of the same function after an unrelated push can be
+  taken as a computed call (PS `$10E1 jp $10E7` after `push hl` at `$10D7`), which registers T as an entry;
+  nothing calls it, so it is left out (see below).
 - **Pagers** (`detect_pager`): a routine that writes the mapper and returns counts only if its
   straight-line walk reaches an unconditional `ret`; an instruction that loads A unpredictably (`ld a,(nn)`)
   makes A unknown until a constant load, and a mapper write of an unknown A cancels the pager.
@@ -78,7 +87,13 @@ Games/sms/<slug>/play.ps1 [-Scale 3] [-Speed 1.0]    # saves in Games/sms/<slug>
   `T: push hl` (`trace_trampoline_call`: PS sound driver `$851C`), but not when T's straight-line code pops
   that word again itself (`pops_pushed_word`: a saved register, e.g. PS `LABEL_3A68` `push bc ; ... ; pop bc ;
   djnz ; ret`, so `ld bc,$0918 ; jr $7CF7` is a tail jump, not a call returning to the count); `ld de,cont ; push de ; call F` where F drops its own return
-  (`trace_push_call`: PS LABEL_787B `pop hl ; ret`); a jump to ANOTHER function while this function's own
+  (`trace_push_call`: PS LABEL_787B `pop hl ; ret`), unless F is proven to return normally
+  (`returns_normally`: every path ends in a RET at depth 0 and every routine it calls is proven the same way;
+  anything unclear, e.g. a pop at depth 0, a computed jump, a mapper address, slot-2 code of an unknown bank or
+  recursion, keeps the old reading). Without that proof the pushed word, often a data pointer (`ld hl,text ;
+  push hl ; call print`), was traced as code: Golvellius C -10 %, PS Plus -5 %, Sonic 2 -35 %, the fall-through
+  gaps of Golvellius and PS Plus went to 0 (`SMSREC_OLD_PUSHCALL=1`: the old reading, for comparisons). A
+  jump to ANOTHER function while this function's own
   constant continuation is on the stack = a call with that continuation (`trace_tail_jump_cont`, MW sound
   driver `$8F60`). Continuations must be < `$C000`.
 - Computed jumps: `push hl ; ... ; ret` and `push target ; ... ; ret [cc]` (`trace_ret_jump`, a RET
