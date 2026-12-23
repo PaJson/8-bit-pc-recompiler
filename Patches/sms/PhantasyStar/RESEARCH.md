@@ -445,12 +445,29 @@ brightness). Bank 35 (PLANET_BANK, reached through `Call35` in bank 1): `MapLayo
   plays the sound); FvTick writes the scroll registers, sprite 0 (the mark) and reads the pad itself, so the cells
   fit in the blank. The sprite palette's first color is the tile set's 17th (town metatiles with the sprite
   palette use it). Leaving: everything kept, `$C260-$C262` and the game's screens (LABEL_723D for its camera).
-  The display is off meanwhile (`ScreenOff`: register 1 = `$A0`, black backdrop) and while the page is drawn again;
-  `ScreenOn` turns it on in the next vertical blank, so the page appears finished in one frame (before, the full
-  view showed in the page's colors, then the page came row by row). The same for entering and leaving a floor's
-  ZOOM (entering: its tiles went over the page's while the page was shown) and for Left / Right to another page (before: the new name over the old picture, the last frame half drawn); PAUSE in
-  the full view leaves it off until MAP's end has made all colors black (`ScreenOnNow`). Checked frame by frame
-  (Camineet, Palma, a floor): the full view, then hidden, then the finished page.
+  The display is off meanwhile (`ScreenOff`: register 1 = `$A0`, black backdrop), then the page comes behind the
+  loading screen (below); PAUSE in the full view leaves it off until MAP's end has made all colors black
+  (`ScreenOnNow`).
+- **The loading screen** (every change of page or view): the screen shows the frame with black inside while the
+  new one is drawn into the name table not shown, which is then shown in a vertical blank (`NtShow1` / `NtShow2`:
+  register 2, `NtDraw`, the display on). Before, the new name sat over the old picture, a page came row by row and
+  a floor's ZOOM was written over the page in view.
+  - Left / Right and back from the full view (`PageLoad`): `LoadScreen` writes the frame without words and
+    `MT_BLACK` inside into `$2800` (its tiles parked by `NtPrep`), shown; `ShowPage` draws into `$3800`, and while
+    `NtMirror` is set `PutRow` also writes rows 0 and 23 to `$2800`, so the new name and help line appear on the
+    loading screen as soon as the page writes them; then `$3800` is shown.
+  - A floor's ZOOM: entering, its rows and help line go into the table not shown (`NtPrep`, its tiles at `$000-`,
+    which the page does not use) and `NtPend` shows it; leaving (`ZoomLeave`), the ZOOM is copied to `$2800` if
+    `$3800` shows it, the page is drawn into `$3800`, then shown. No black at all.
+  - Into the full view: its tiles cover the font (so no name), `MT_BLACK` and `$2800`. The loading screen goes to
+    `$2800` (shown), then to `$3800` with a frame tile in the sprite palette inside, the sprite palette all black
+    (`SprBlack`); `$2800`'s tiles back (`NtRestore`), and the tiles change behind it. Only while the picture is
+    written into `$3800` (`FAR_FV_FILL`, the frame, the colors) is the display off. The backdrop of a display
+    turned off is the sprite palette's first color, in the full view the tile set's 17th (a town's green): it is
+    written only after the display is on, and `FvOff` makes it black in a vertical blank before the full view ends.
+  - Checked frame by frame (`tx3.py`: before, black or loading screen, then the finished screen, nothing else):
+    Palma to Camineet, Camineet to the page before, floor to floor, a floor's ZOOM in and out (out from either
+    table), into and out of the full view (Camineet, Palma).
 - Tested (PC build): every frame shown while moving and at rest equals the area drawn from the ROM alone, pixel for
   pixel (Palma 8 directions, both speeds, into quarters not seen; Motavia, Dezoris with SEEN and ALL; Camineet and
   Scion, against their edges); 8 pixels a frame each way and diagonally; leaving MAP to the Pause menu after it

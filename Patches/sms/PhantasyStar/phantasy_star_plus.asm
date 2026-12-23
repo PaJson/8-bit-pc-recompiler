@@ -7738,6 +7738,7 @@ TitleBottomRow:                      ; row 22, columns 2-24: (C) SEGA 1988  (C) 
 .DEFINE FvMask      $DCF7            ; register 0 for the next vertical blank ($FF: none)
 .DEFINE FvMtBank    $DCF8            ; the metatiles' bank (at $4000 + 8 n in slot 1)
 .DEFINE FvT         $DCF9            ; (2 bytes) scratch: the side's tile / a column's seen byte and bit
+.DEFINE NtMirror    $DCFB            ; 1 = a page is drawn behind the loading screen: rows 0 / 23 also to $2800
 .DEFINE FvDst       $DCFD            ; (2) where the next cell goes
 .DEFINE FvPc        $DCFF            ; FvPutRow / FvPutCol: the name table column, row
 .DEFINE FvPr        $DD00
@@ -8752,9 +8753,7 @@ MapScreen:
     jr z, @loop
 +   call MapNextPage
     jr z, @loop
-    call ScreenOff                   ; (the next page drawn unseen, as after the full view)
-    call ShowPage
-    call ScreenOn
+    call PageLoad                    ; (the loading screen while the page is drawn)
     jr @loop
 @look:                               ; ZOOM: the arrows move the picture, a button goes back to the page
     ld a, (Ctrl_1_pressed)
@@ -8762,10 +8761,7 @@ MapScreen:
     jr z, +
     xor a
     ld (ViewLook), a
-    call ScreenOff                   ; (the floor's page drawn unseen: its tiles replace the ZOOM's)
-    call NtHome
-    call ShowPage
-    call ScreenOn
+    call ZoomLeave
     jr @loop
 +   call ViewScroll
     jr @loop
@@ -8785,12 +8781,11 @@ MapScreen:
     ld a, (Ctrl_1_pressed)
     and $30
     jp z, @loop
-    call ScreenOff                   ; (the full view taken down and the page drawn unseen)
+    call FvOff                       ; (the full view taken down unseen, then the page behind the loading screen)
     call FvLeave
-    call ShowPage
-    call ScreenOn
+    call PageLoad
     jp @loop
-+   call ScreenOff                   ; (on again in @exit, once the colors are black)
++   call FvOff                       ; (on again in @exit, once the colors are black)
     call FvLeave
     jp @exit
 @message:
@@ -9127,14 +9122,11 @@ RevealFill:                          ; MAP REVEAL = ALL: B bytes at HL = $FF
     djnz -
     ret
 
-ScreenOff:                           ; the display off (register 1 = $A0: the backdrop only) while a view is taken
-    ld a, $A0                        ; down and the page drawn again: nothing half made is seen
+ScreenOff:                           ; the display off (register 1 = $A0: the backdrop only) while the full view
+    ld a, $A0                        ; is taken down or written: nothing half made is seen
     jr +
-ScreenOn:                            ; the display on again (MAP's register 1 = $E0), in the vertical blank
-    ld a, $08
-    call WaitForVInt
-ScreenOnNow:                         ; (now: all colors are black anyway)
-    ld a, $E0
+ScreenOnNow:                         ; the display on (MAP's register 1 = $E0): in a vertical blank, or with all
+    ld a, $E0                        ; colors black
 +   di
     out ($BF), a
     ld a, $81
@@ -9142,11 +9134,85 @@ ScreenOnNow:                         ; (now: all colors are black anyway)
     ei
     ret
 
+; --- the loading screen: a new page or view is drawn into the name table not shown, while the one shown has the
+; frame (with the new name as soon as the page writes it: NtMirror), black inside; then it is shown at once -------
+PageLoad:                            ; Left / Right, back from the full view: ShowPage behind the loading screen
+    ld a, $D0
+    ld ($C900), a                    ; (no mark on the loading screen)
+    call NtHome                      ; ($3800 shown, NtDraw = NT2)
+    call NtPrep                      ; ($2800's tiles kept in the cartridge RAM)
+    ld d, NT2
+    ld bc, MT_BLACK << 8 | MAP_ATTR
+    call LoadScreen
+    call NtShow2
+    ld a, 1
+    ld (NtMirror), a
+    ld a, $78
+    ld (NtOut), a                    ; (ViewOut: $3800)
+    call ShowPage
+    xor a
+    ld (NtMirror), a
+    jp NtShow1
+
+LoadScreen:                          ; the frame without words into the name table at D (VDP address high byte),
+    ld e, 0                          ; inside tile B, attribute C (black)
+    push bc
+    push de
+    call RowTopPlain
+    pop de
+    call LsRow
+    pop bc
+    ld a, 22
+-   push af
+    push bc
+    push de
+    ld d, b
+    ld e, c
+    call RowFill
+    call RowSides
+    pop de
+    call LsRow
+    pop bc
+    pop af
+    dec a
+    jr nz, -
+    call RowBottom                   ; (keeps DE)
+LsRow:                               ; MapRow -> the name table row at DE; DE on to the next
+    ld hl, MapRow
+    ld bc, 64
+    call VramRaw                     ; (keeps DE)
+    ex de, hl
+    ld bc, 64
+    add hl, bc
+    ex de, hl
+    ret
+
+NtShow2:                             ; after the next frame interrupt: $2800 shown, $3800 drawn next; the display on
+    ld a, $08
+    call WaitForVInt
+    ld b, $FB
+    ld a, $78
+    jr +
+NtShow1:                             ; after the next frame interrupt: $3800 shown, $2800 drawn next; the display on
+    ld a, $08
+    call WaitForVInt
+    ld b, $FF
+    ld a, NT2
++   ld (NtDraw), a
+    xor a
+    ld (NtPend), a
+    call NtReg2
+    jp ScreenOnNow
+
+SprBlack:                            ; the sprite palette's 16 colors black
+    ld de, $C010
+    ld b, 16
+    jr +
 CramBlack:                           ; all 32 colors black
     ld de, $C000
-    di
-    rst $08
     ld b, 32
++   di
+    rst $08
     xor a
 -   out ($BE), a
     push af
@@ -9604,7 +9670,30 @@ FindName:                            ; A = a cell of the floor shown -> HL = its
     djnz -
     ret
 
-PutRow:                              ; MapRow to the screen row at DE (DE: the next row)
+PutRow:                              ; MapRow to the screen row at DE (DE: the next row); while a page is drawn
+    ld a, (NtMirror)                 ; behind the loading screen, its rows 0 and 23 (the name, the help line) also
+    or a                             ; go to the loading screen ($2800, shown)
+    jr z, PutRowNow
+    ld a, d
+    cp $78
+    jr nz, +
+    ld a, e
+    or a
+    jr z, @both
+    jr PutRowNow
++   cp $7D
+    jr nz, PutRowNow
+    ld a, e
+    cp $C0
+    jr nz, PutRowNow
+@both:
+    push de
+    ld a, d
+    sub $78 - NT2
+    ld d, a
+    call PutRowNow
+    pop de
+PutRowNow:
     ld hl, MapRow
     ld bc, 1 << 8 | 64
     jp DrawFromBank27Now             ; (as the game's windows: with the letters' case of LETTERS)
@@ -9646,8 +9735,7 @@ RowSides:                            ; the frame's sides in MapRow (columns 0 an
     ld (hl), FRAME_ATTR_R
     ret
 
-RowTop:                              ; the top frame with the name at HL (length, tiles) in its middle
-    push hl
+RowTopPlain:                         ; the top frame, no name
     ld de, FRAME_H << 8 | FRAME_ATTR_TOP
     call RowFill
     ld hl, MapRow
@@ -9658,6 +9746,11 @@ RowTop:                              ; the top frame with the name at HL (length
     ld (hl), FRAME_TR
     inc hl
     ld (hl), FRAME_ATTR_TOP | 2
+    ret
+
+RowTop:                              ; the top frame with the name at HL (length, tiles) in its middle
+    push hl
+    call RowTopPlain
     pop hl
 FrameText:                           ; the text at HL (length, tiles) in the middle of the frame row in MapRow,
     push de                          ; with a blank on each side; keeps DE
@@ -10900,7 +10993,8 @@ FloorZoomOk:                         ; NZ = the tiles under a ZOOM can be given 
 ZoomFloor:                           ; button 2 on a floor's page
     call FloorZoomOk
     ret z
-    call ScreenOff                   ; (the ZOOM's tiles replace the page's: drawn unseen, as leaving it)
+    call NtHome                      ; the ZOOM into the name table not shown ($2800; its tiles go to $000-, which
+    call NtPrep                      ; the page does not use), shown after the next frame interrupt
     ld a, 1
     ld (ViewLook), a
     ld a, (MapPlanetOk)
@@ -10929,11 +11023,41 @@ ZoomFloor:                           ; button 2 on a floor's page
     call RowBottom
     ld hl, TxtLookHelp
     call FrameText
-    ld de, $7800 + 23 * 64
-    call PutRow
+    ld de, (NT2 << 8) + 23 * 64      ; the help line (into $3800 too once it is not shown: the steps draw into
+    call PutRow                      ; either table)
     call ZoomRows
-    jp ScreenOn
-ZoomRows:                            ; screen rows 1-22: the floor's rows ViewOY on, two screen rows each
+    ld a, $78
+    ld (NtOut), a
+    call NtShow2
+    call RowBottom
+    ld hl, TxtLookHelp
+    call FrameText
+    ld de, $7800 + 23 * 64
+    jp PutRow
+
+ZoomLeave:                           ; a button in a floor's ZOOM: the ZOOM stays shown (in $2800: copied there if
+    ld a, (NtDraw)                   ; $3800 shows it) while the floor's page is drawn into $3800, then the page
+    cp NT2
+    jr nz, @shown
+    call NtPrep
+    ld de, $7800
+    ld b, 24
+-   push bc
+    push de
+    call NtRowCopy
+    pop de
+    ld hl, 64
+    add hl, de
+    ex de, hl
+    pop bc
+    djnz -
+    call NtShow2
+@shown:
+    ld a, $78
+    ld (NtOut), a
+    call ShowPage
+    jp NtShow1
+ZoomRows:                           ; screen rows 1-22: the floor's rows ViewOY on, two screen rows each
     ld b, 0
 -   push bc
     ld a, (ViewOY)
@@ -11143,11 +11267,18 @@ ZoomScroll:                          ; C = the arrows held: up / down a row
 FvEnter:                             ; (ViewSetup done for the page's area)
     ld a, $D0
     ld ($C900), a
-    call NtHome
+    call NtHome                      ; the loading screen while the tiles change: the frame without words (the
+    call NtPrep                      ; letters' tiles are taken), black inside; first in $2800 (shown), then in
+    ld d, NT2                        ; $3800 with a frame tile in the sprite palette, all black meanwhile (the
+    ld bc, MT_BLACK << 8 | MAP_ATTR  ; full view's tiles cover $2800 and MAP's black tile)
+    call LoadScreen
+    call NtShow2
+    call SprBlack
+    ld d, $78
+    ld bc, FRAME_H << 8 | $09
+    call LoadScreen
+    call NtShow1
     call NtRestore                   ; (the second name table's tiles are the planet's; its park is ours now)
-    ld a, $08
-    call WaitForVInt
-    call CramBlack
     ld a, $0C
     ld (FvPg), a
     ld de, $5800                     ; the font -> the cartridge RAM
@@ -11210,6 +11341,7 @@ FvEnter:                             ; (ViewSetup done for the page's area)
     ld (MapShown), a
     xor a
     ld (MapBlink), a
+    call ScreenOff                   ; (the picture is written over the loading screen: unseen)
     ld a, FAR_FV_FILL                ; (bank 35) the whole screen, the mark
     call Stub_Far
     call FvFrameOn
@@ -11220,21 +11352,40 @@ FvEnter:                             ; (ViewSetup done for the page's area)
     ld ($C304), a
     ld a, $FF
     ld (FvMask), a
-    ld a, $08
-    call WaitForVInt                 ; (the scroll applied)
-    ld a, $02                        ; MAP's frame wait: the sound only from here on (FvTick does the rest)
-    ld (MapVMode), a
     ld hl, (FvPal)                   ; the tile set's colors; the sprites': MAP's (the mark), the first the tile
     ld de, $C000                     ; set's 17th (its town metatiles with the sprite palette; column 0)
     ld bc, 16
     call VramRaw
     call FvSprColors
-    ld hl, (FvPal)
-    ld de, 16
+    di
+    ld a, FV_REG0                    ; (column 0 hidden from the first frame on)
+    out ($BF), a
+    ld a, $80
+    out ($BF), a
+    ei
+    ld a, $08
+    call WaitForVInt                 ; (the scroll applied)
+    call ScreenOnNow                 ; (in the same vertical blank)
+    ld hl, (FvPal)                   ; the sprite palette's first color only now: it is the backdrop while the
+    ld de, 16                        ; display is off
     add hl, de
     ld de, $C010
     ld bc, 1
-    jp VramRaw
+    call VramRaw
+    ld a, $02                        ; MAP's frame wait: the sound only from here on (FvTick does the rest)
+    ld (MapVMode), a
+    ret
+
+FvOff:                               ; the full view's end begins: in a vertical blank the backdrop (the sprite
+    ld a, (MapVMode)                 ; palette's first color, the tile set's 17th) black and the display off
+    call WaitForVInt
+    ld de, $C010
+    di
+    rst $08
+    xor a
+    out ($BE), a
+    ei
+    jp ScreenOff
 
 FvSprColors:
     ld hl, MapPalette

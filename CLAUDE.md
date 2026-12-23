@@ -142,7 +142,9 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
      seen (per save slot, in a second 16 KB of battery RAM: 32 KB needed); details in `Patches/sms/PhantasyStar/RESEARCH.md`
      "The map". Built while the user slept; the defaults picked then are in the memory note. Not tried by the user.
      Towns (half size, the game's pixels) and ZOOM (planets at half size, Scion, floors at 16 px): DONE 2026-12-21; the
-     console makes those pictures from the ROM (no SEGA art in the patch). A PiP map in dungeons: researched
+     console makes those pictures from the ROM (no SEGA art in the patch). Full view (button 2: planets and towns at
+     the game's size, gliding, the frame at rest), framed pages and a loading screen on every page / view change: DONE
+     2026-12-23 (PR #143); the half-size planet ZOOM code is unused, kept until the user decides. A PiP map in dungeons: researched
      (RESEARCH.md), mockups shown; the user decides.
   - PS item stacking: the user is undecided; do not build it without a yes.
   - MW AUTO BATTLE: only if enemy weaknesses make it possible to pick the right character.
