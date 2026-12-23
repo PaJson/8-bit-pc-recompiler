@@ -1,5 +1,5 @@
-# Regenerate C from the ROM, build the runner. Usage: ./build.ps1 [-Jobs 4]
-param([int]$Jobs=4)
+# Regenerate C from the ROM, build the runner. Usage: ./build.ps1 [-Jobs N]   (default 0 = one compiler per processor)
+param([int]$Jobs=0)
 $ErrorActionPreference='Stop'
 $env:PATH="C:\msys64\ucrt64\bin;$env:PATH"
 Set-Location $PSScriptRoot

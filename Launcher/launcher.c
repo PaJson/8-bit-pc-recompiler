@@ -700,8 +700,8 @@ static char g_q_fail[64];                     /* the first failed game's slug (s
 static int  g_msg_sel = -1;                   /* main loop: the selection the shown message belongs to */
 /* build progress (drawn under the status line): elapsed time + a bar. Release builds (release_build.c)
    report 4 steps; step 2 (compiling) is long and silent, so its share of the bar follows an estimate
-   from the size of the generated <prefix>_full.c (~12 s per MB measured here, at -O1 and -O2) and stops
-   at 97 % of the step until the step really ends. Developer builds: ninja's [n/m]. */
+   from the sizes of the generated <prefix>_full_NN.c (compile_estimate_ms) and stops at 97 % of the step
+   until the step really ends. Developer builds: ninja's [n/m]. */
 static Uint32 g_build_t0, g_step_t0;
 static int g_build_step;                      /* release build step 1..4, 0 = none / developer build */
 static float g_build_frac;                    /* 0..1 */
@@ -834,21 +834,50 @@ static void build_log_tail(char *out, size_t n)
     snprintf(out, n, "%s", s);
 }
 
-/* the build's stage from the log's last line: ninja's "[n/m] Building / Linking ...", else the
-   recompiler / CMake steps before it */
-/* estimated compile time of the generated C (release build step 2) from the size of <prefix>_full.c */
-static double compile_estimate_ms(void)
+/* physical processor cores (0 = unknown) */
+static int physical_cores(void)
 {
-    char toml[MAX_PATH], prefix[128], full[MAX_PATH];
-    snprintf(toml, sizeof toml, "%s\\game.toml", g_build_dir);
-    if (!toml_str(toml, "output_prefix", prefix, sizeof prefix)) return 60000;
-    snprintf(full, sizeof full, "%s\\generated\\%s_full.c", g_build_dir, prefix);
-    WIN32_FILE_ATTRIBUTE_DATA fa;
-    if (!GetFileAttributesExA(full, GetFileExInfoStandard, &fa)) return 60000;
-    double mb = ((double)fa.nFileSizeHigh * 4294967296.0 + fa.nFileSizeLow) / 1e6;
-    return mb * 12000.0 + 3000.0;
+    DWORD len = 0;
+    GetLogicalProcessorInformation(NULL, &len);
+    SYSTEM_LOGICAL_PROCESSOR_INFORMATION *p = len ? (SYSTEM_LOGICAL_PROCESSOR_INFORMATION *)malloc(len) : NULL;
+    int n = 0;
+    if (p && GetLogicalProcessorInformation(p, &len))
+        for (DWORD i = 0; i < len / sizeof *p; i++) n += p[i].Relationship == RelationProcessorCore;
+    free(p);
+    return n;
 }
 
+/* estimated compile time of the generated C (release build step 2) from the sizes of the FULL_PARTS files
+   <prefix>_full_NN.c, which release_build.c compiles at the same time (at most one per logical processor):
+   their total spread over the processors, but at least the largest part, at COMPILE_MS_PER_MB per compiler
+   alone on a core, times the compilers sharing a core (logical / physical processors). Measured here (8
+   cores, 16 logical): PS Rev A 12.6 s (estimate 10.9), Golvellius 23.8 (23.2), PS Plus 32.7 (31.6), Miracle
+   Warriors 7.3 (11.2), Golden Axe Warrior 12.5 (14.0); one _full.c on one core took ~12 s per MB. */
+#define COMPILE_MS_PER_MB 12000.0
+static double compile_estimate_ms(void)
+{
+    char toml[MAX_PATH], prefix[128], part[MAX_PATH];
+    snprintf(toml, sizeof toml, "%s\\game.toml", g_build_dir);
+    if (!toml_str(toml, "output_prefix", prefix, sizeof prefix)) return 60000;
+    double total = 0, largest = 0;
+    for (int i = 0; i < FULL_PARTS; i++) {
+        snprintf(part, sizeof part, "%s\\generated\\%s_full_%02d.c", g_build_dir, prefix, i);
+        WIN32_FILE_ATTRIBUTE_DATA fa;
+        if (!GetFileAttributesExA(part, GetFileExInfoStandard, &fa)) return 60000;
+        double mb = ((double)fa.nFileSizeHigh * 4294967296.0 + fa.nFileSizeLow) / 1e6;
+        total += mb;
+        if (mb > largest) largest = mb;
+    }
+    SYSTEM_INFO sys; GetSystemInfo(&sys);
+    double logical = sys.dwNumberOfProcessors < 1 ? 1 : sys.dwNumberOfProcessors, cores = physical_cores();
+    double jobs = logical > FULL_PARTS ? FULL_PARTS : logical;
+    double share = cores >= 1 && logical > cores ? logical / cores : 1;   /* compilers per core (hyper-threading) */
+    double mb = total / jobs > largest ? total / jobs : largest;
+    return mb * COMPILE_MS_PER_MB * share + 3000.0;
+}
+
+/* the build's stage from the log's last line: ninja's "[n/m] Building / Linking ...", else the
+   recompiler / CMake steps before it */
 static void build_stage(const char *tail, char *out, size_t n)
 {
     int a, b;

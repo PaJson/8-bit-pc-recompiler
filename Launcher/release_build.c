@@ -17,7 +17,9 @@
  * Steps (each line "[n/4] ..." is what the launcher shows while it runs; everything goes to stdout,
  * which the launcher sends to Games\<platform>\<slug>\build_log.txt):
  *   1 recompile: <recompiler> "<rom>" --game game.toml   (cwd = the game folder -> generated\)
- *   2 compile <prefix>_full.c, _dispatch.c, _layout.c at the same time -> build\obj\
+ *   2 compile the generated C -> build\obj\: the function bodies <prefix>_full_00.c .. _15.c (FULL_PARTS
+ *     files of about equal size), then _dispatch.c and _layout.c; as many compilers at a time as the PC has
+ *     logical processors
  *   3 link -> build\<exe> (SDL linked in: no DLL beside it)
  *   4 done
  * The compiler runs with Engine\Compiler\ucrt64\bin first in PATH (its DLLs live there).
@@ -132,7 +134,7 @@ int release_build(const char *root, const char *gdir, const char *rom)
     }
 
     step(gdir, 1, "Recompiling the ROM to C");
-    char cmd[8192];
+    static char cmd[32768];
     snprintf(cmd, sizeof cmd, "\"%s\" \"%s\" --game \"%s\"", recomp_exe, rom, toml);
     say("> %s\n", cmd);
     if (finish(spawn(cmd, gdir))) { say("recompiling failed\n"); return 1; }
@@ -141,24 +143,44 @@ int release_build(const char *root, const char *gdir, const char *rom)
     snprintf(bdir, sizeof bdir, "%s\\build", gdir); CreateDirectoryA(bdir, NULL);
     snprintf(obj, sizeof obj, "%s\\obj", bdir); CreateDirectoryA(obj, NULL);
     step(gdir, 2, "Compiling the C code");
-    const char *parts[3] = { "full", "dispatch", "layout" };
-    HANDLE hs[3];
-    for (int i = 0; i < 3; i++) {
-        snprintf(cmd, sizeof cmd, "\"%s\" -%s %s -I\"%s\" -I\"%s\\generated\" -c \"%s\\generated\\%s_%s.c\" -o \"%s\\%s.o\"",
-                 gcc, opt, cflags, inc, gdir, gdir, prefix, parts[i], obj, parts[i]);
-        say("> %s\n", cmd);
-        hs[i] = spawn(cmd, gdir);
+    /* the function bodies first (the big ones), then the two small files; at most one compiler per logical
+       processor (each needs a few hundred MB); after a failure no new one starts, the running ones finish */
+    enum { NSRC = FULL_PARTS + 2 };
+    char src[NSRC][16];
+    for (int i = 0; i < FULL_PARTS; i++) snprintf(src[i], sizeof src[i], "full_%02d", i);
+    snprintf(src[FULL_PARTS], sizeof src[0], "dispatch");
+    snprintf(src[FULL_PARTS + 1], sizeof src[0], "layout");
+    SYSTEM_INFO sys; GetSystemInfo(&sys);
+    int jobs = (int)sys.dwNumberOfProcessors;
+    if (jobs < 1) jobs = 1;
+    if (jobs > NSRC) jobs = NSRC;
+    HANDLE run[NSRC]; int nrun = 0, next = 0; DWORD bad = 0;
+    for (;;) {
+        while (!bad && next < NSRC && nrun < jobs) {
+            snprintf(cmd, sizeof cmd, "\"%s\" -%s %s -I\"%s\" -I\"%s\\generated\" -c \"%s\\generated\\%s_%s.c\" -o \"%s\\%s.o\"",
+                     gcc, opt, cflags, inc, gdir, gdir, prefix, src[next], obj, src[next]);
+            say("> %s\n", cmd);
+            HANDLE h = spawn(cmd, gdir);
+            if (!h) { bad = 1; break; }
+            run[nrun++] = h; next++;
+        }
+        if (!nrun) break;
+        DWORD w = WaitForMultipleObjects((DWORD)nrun, run, FALSE, INFINITE);
+        int k = w - WAIT_OBJECT_0 < (DWORD)nrun ? (int)(w - WAIT_OBJECT_0) : 0;
+        if (w == WAIT_FAILED) bad = 1;               /* (finish() then waits for that compiler itself) */
+        bad |= finish(run[k]);
+        run[k] = run[--nrun];
     }
-    DWORD bad = 0;
-    for (int i = 0; i < 3; i++) bad |= finish(hs[i]);
     if (bad) { say("compiling failed\n"); return 1; }
 
     step(gdir, 3, "Linking the game");
     char out[MAX_PATH]; snprintf(out, sizeof out, "%s\\%s", bdir, exe);
     char hl[200] = "";
     if (hooks[0]) snprintf(hl, sizeof hl, "-lhooks_%s ", hooks);
-    snprintf(cmd, sizeof cmd, "\"%s\" -o \"%s\" \"%s\\full.o\" \"%s\\dispatch.o\" \"%s\\layout.o\" \"%s\\app_icon.o\" -L\"%s\" %s-lsmsgg_runner %s",
-             gcc, out, obj, obj, obj, lib, lib, hl, libs);
+    size_t len = (size_t)snprintf(cmd, sizeof cmd, "\"%s\" -o \"%s\"", gcc, out);
+    for (int i = 0; i < NSRC && len < sizeof cmd; i++) len += (size_t)snprintf(cmd + len, sizeof cmd - len, " \"%s\\%s.o\"", obj, src[i]);
+    if (len < sizeof cmd) len += (size_t)snprintf(cmd + len, sizeof cmd - len, " \"%s\\app_icon.o\" -L\"%s\" %s-lsmsgg_runner %s", lib, lib, hl, libs);
+    if (len >= sizeof cmd) { say("the link command is too long\n"); return 1; }
     say("> %s\n", cmd);
     if (finish(spawn(cmd, gdir)) || !exists(out)) { say("linking failed\n"); return 1; }
     step(gdir, 4, "Build ready");

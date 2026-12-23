@@ -124,9 +124,15 @@ cmake -S . -B build_diag -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=
 - "entry trail" addresses in `dispatch_misses.log` are function entry ids (e.g. `0008` = `rst_08`), not
   where the bad jump came from.
 - Bash heredocs turn `\\` into `\` and mangle `\n` in C strings: write scripts with the Write tool.
-- `tools/build_game.ps1` (so every `build.ps1`) passes `-DSMSGG_ROOT` = the real engine, whatever a game's
-  CMakeLists says: to build against a scratch copy of the engine, run `cmake` directly with
-  `-DSMSGG_ROOT=<copy>` (else the "changed" build silently uses the unchanged engine).
+- `tools/build_game.ps1` (so every `build.ps1`) passes `-DSMSGG_ROOT` = the engine it lives in, whatever a
+  game's CMakeLists says: to build against a scratch copy of the engine, run `cmake` directly with
+  `-DSMSGG_ROOT=<copy>` (else the "changed" build silently uses the unchanged engine), or build in a scratch
+  project tree: `Recomp/smsggrecomp`, `Common`, `ROMs`, `Images` as junctions (`cmd //c mklink /J <link>
+  <target>`, the engine one to the copy) and copies of the game folders' build inputs (`game.toml`,
+  `CMakeLists.txt`, `build.ps1`, manifests, `*.ini`). Two such trees (old and new engine) give fair timings.
+- The Check workflow's MSYS2 has only what `check.yml` installs (gcc, cmake, ninja, SDL2, mesa) plus the base
+  (coreutils, sed, grep): no diffutils (`cmp`, `diff`), so `tests/run_selftests.sh` compares with `cksum`. Git
+  Bash here has no `bc` (use `awk`).
 - The window's CPU use / frame rate: `--window 3 --hidden --frames 3000` paces like play without showing a
   window; read the process's CPU time at the end (PowerShell `Start-Process -PassThru`, `TotalProcessorTime`)
   and check the wall time (3000 frames = 50.1 s at 59.92 fps, + about 1 s start-up).

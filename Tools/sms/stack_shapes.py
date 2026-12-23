@@ -3,7 +3,7 @@ function, fall-through; calls stack-neutral), tracking this function's own push 
 instruction that removes or swaps a word it did not push itself (pop / ex (sp) / inc sp at depth 0) =
 the function touches its caller's stack: drop-own-return (`pop hl ; ret`), callee-cleans-arguments,
 inline-data-after-call, abort-N-frames. Prints the instructions from that point so they can be classified.
-usage: python -I Tools/sms/stack_shapes.py <generated _full.c> ..."""
+usage: python -I Tools/sms/stack_shapes.py Games/sms/<slug>/generated/*_full_*.c   (one report per file)"""
 import sys, re
 INS = re.compile(r'^    /\* ([0-9A-F]{4})  (.*) \*/$')
 FUN = re.compile(r'^void (\w+)\(void\)\{')

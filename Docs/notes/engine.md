@@ -22,6 +22,16 @@ Games/sms/<slug>/play.ps1 [-Scale 3] [-Speed 1.0]    # saves in Games/sms/<slug>
   template). Every build is tied to its ROM's CRC32 (the exe refuses another ROM).
 - **`cmake --build` does NOT regenerate** (build folders have `SMSGG_REGENERATE=OFF`): after a `game.toml`
   change run `build.ps1` (or `SmsRecomp.exe <rom> --game game.toml` in the game folder).
+- `generated/` = the function bodies in 16 files `<prefix>_full_00.c` .. `_15.c` (whole functions in table
+  order, about equal size), `_dispatch.c`, `_layout.c`, `_funcs.h`. The 16 compile at the same time
+  (`build.ps1 -Jobs`, default 0 = one compiler per logical processor; the launcher's release build too): from
+  an empty build folder on this PC (16 threads) PS Rev A 16 s instead of 69 s with one `_full.c`, Golvellius
+  36 s instead of 155 s, PS Plus 45 s instead of 200 s; all compilers together peak at 2-4 GB. A part is as
+  slow as its largest function (PS Plus: one 1.2 MB part is never-called code). The count is in three places
+  that must match: `SMS_FULL_PARTS` (`recompiler/src/game_config.h`), `SMSGG_FULL_PARTS`
+  (`cmake/SmsGame.cmake`), `FULL_PARTS` (`Launcher/release_build.h`). The recompiler deletes a stale
+  `_full.c` and parts beyond the count. A config made by hand with `full_parts` 0 (the self-tests) gets one
+  `_full.c`.
 - Build folders store absolute paths: `tools/repair_moved_build.ps1 -Build <dir>` (run by every
   `build.ps1` / `Launcher/build.ps1`) repairs a moved one in place; its first build then recompiles fully.
 - `Tools/sms/regen_all.sh <outdir> [slug...]` regenerates games into a scratch folder (passes ROMs as
@@ -90,7 +100,7 @@ Games/sms/<slug>/play.ps1 [-Scale 3] [-Speed 1.0]    # saves in Games/sms/<slug>
 
 The codegen decides "returned normally / dropped its return / unwound" from SP alone. A callee-clean
 routine (pop return ; pop argument ; push return ; ret) would be mishandled. `python -I
-Tools/sms/stack_shapes.py Games/sms/<slug>/generated/*_full.c` lists every pop / `ex (sp)` / `inc sp` of a
+Tools/sms/stack_shapes.py Games/sms/<slug>/generated/*_full_*.c` lists every pop / `ex (sp)` / `inc sp` of a
 word a function did not push itself; no callee-clean routine in any of our games. **Run it on every new
 game.** A robust variant would compare the word below SP after the call with the return address.
 
@@ -108,7 +118,7 @@ game.** A robust variant would compare the word below SP after the call with the
   a loader's table can mix code and data. Golvellius' bank-5 asset table was listed whole after one miss at
   `$A8E7`; 14 of its 15 entries are map data, decoded as 13 MB of C that never ran (fixed in #150 with
   `[functions] banked` for the one code entry). After any `[jump_tables]` / `[functions]` change compare the
-  recompile log's function count and `fall-through gaps` and the size of `<prefix>_full.c` with the run before:
+  recompile log's function count and `fall-through gaps` and the total size of `<prefix>_full_*.c` with the run before:
   a jump means data decoded as code.
 - Calls into banks appended at run time (`glue_add_rom_bank`, PS SOUND CHIP) run in the hybrid interpreter
   silently (no miss log, no seed).
