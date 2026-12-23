@@ -138,8 +138,8 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
   launcher's Build all queue (worked in the 2026-12-23 Dist build); GAW CRYSTAL RETURN after a real boss fight
   (tested with a spawned heart).
 - 2026-12-23 review: fixed in #150 (Golvellius' bank-5 asset table: -O2, C -61 %), #151 (MW ENCOUNTERS label),
-  PaJson/smsggrecomp#6 (frame limiter: CPU 18.6 -> 11.7 % of a core; input read right before each frame; the
-  submodule bump follows its merge) and a docs update. Not started, discuss first: split each game's generated C into
+  PaJson/smsggrecomp#6 (frame limiter: CPU 18.6 -> 11.7 % of a core; input read right before each frame) and a
+  docs update. Not started, discuss first: split each game's generated C into
   several files (PS build 69 s -> 12 s on 8 cores); recompiler precision (`trace_push_call` never checks the
   callee; drop functions nothing references, e.g. 1.47 MB in PS Plus; Sonic 1's `func_BCA5` is only found
   through such a path today); shared helpers for the hook code (`box`, ini, map files, `sound_frame`) with one
