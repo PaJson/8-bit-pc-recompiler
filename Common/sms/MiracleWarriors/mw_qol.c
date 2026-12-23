@@ -435,7 +435,7 @@ void mw_on_post_reset(void)
         if (!pages) { pages = true;
             for (int i = 0; i <= 100; i++) { snprintf(s_pct_buf[i], sizeof s_pct_buf[i], "%d%%", i); k_pct[i] = s_pct_buf[i]; }
             for (int i = 0; i < N_ENC; i++) {
-                snprintf(s_enc_buf[i], sizeof s_enc_buf[i], i == 0 ? "0% (NONE)" : i == 10 ? "100% (ORIGINAL)" : "%d%%", i * 10);
+                snprintf(s_enc_buf[i], sizeof s_enc_buf[i], "%d%%%s", i * 10, i == 0 ? " (NONE)" : i == 10 ? " (ORIGINAL)" : "");
                 k_enc[i] = s_enc_buf[i]; }
             for (int i = 0; i < N_MULT; i++) {
                 snprintf(s_mult_buf[i], sizeof s_mult_buf[i], i == 0 ? "X0 (NONE)" : i == 1 ? "X1 (ORIGINAL)" : "X%d", i);
