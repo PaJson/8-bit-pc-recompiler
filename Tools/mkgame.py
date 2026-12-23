@@ -26,43 +26,27 @@ CMAKE_PS = r'''include("${CMAKE_CURRENT_SOURCE_DIR}/../../../Common/%(plat)s/hoo
 sms_add_hooks(%(proj)s PhantasyStar)
 '''
 
-BUILD = r'''# Regenerate C from the ROM, build the runner. Usage: ./build.ps1 [-Jobs N]   (default 0 = one compiler per processor)
-param([int]$Jobs=0)
-$ErrorActionPreference='Stop'
-$env:PATH="C:\msys64\ucrt64\bin;$env:PATH"
-Set-Location $PSScriptRoot
-$fw = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..\Recomp\%(engine)s')).Path
-$rom = (Resolve-Path (Join-Path $PSScriptRoot '%(rompath)s')).Path
-& (Join-Path $fw 'recompiler\build\SmsRecomp.exe') $rom --game game.toml 2>&1 | Select-String 'cg_emit|error|ERROR'
-& (Join-Path $fw 'tools\build_game.ps1') -ProjectRoot $PSScriptRoot -SkipRegenerate -Jobs $Jobs 2>&1 | Select-Object -Last 2
+# Every game folder gets the same three wrappers; Tools/game.ps1 does the work (ROM from game.toml, exe from project()).
+BUILD = r'''# Regenerate C from the ROM and build the game: ./build.ps1 [-Jobs N]   (Tools/game.ps1 does the work)
+param([int]$Jobs = 0)
+& "$PSScriptRoot\..\..\..\Tools\game.ps1" build $PSScriptRoot -Jobs $Jobs
 '''
 
-CHECK = r'''# Headless soak test: ./check.ps1 [-Frames 20000] [-Press <press file>]  -> prints dispatch misses
-param([int]$Frames=20000, [string]$Press='')
-$ErrorActionPreference='Stop'
-$env:SMS_NO_SAVE=1
-Set-Location $PSScriptRoot
-$rom = (Resolve-Path -LiteralPath '%(rompath)s').Path
-$args2 = @($rom,'--frames',$Frames,'--report','report.json')
-if($Press){ $args2 += @('--press-file',(Resolve-Path $Press).Path) }
-Set-Location build; Remove-Item dispatch_misses.log -ErrorAction SilentlyContinue
-& .\%(proj)s.exe @args2 2>&1 | Select-String 'miss|exec\]|timing|stopped|does not match'
-"--- dispatch_misses.log:"; Get-Content dispatch_misses.log -ErrorAction SilentlyContinue
+CHECK = r'''# Headless soak test, prints dispatch misses: ./check.ps1 [-Frames 20000] [-Press <press file>]   (Tools/game.ps1)
+param([int]$Frames = 20000, [string]$Press = '')
+& "$PSScriptRoot\..\..\..\Tools\game.ps1" check $PSScriptRoot -Frames $Frames -Press $Press
 '''
 
-PLAY = r'''# Play. ./play.ps1 [-Scale 3] [-Speed 1.0]   Keys: arrows, Z/X = buttons, Enter = Start, Tab = x4 turbo, Esc = quit
+PLAY = r'''# Play: ./play.ps1 [-Scale 3] [-Speed 1.0]   Keys: arrows, Z/X = buttons, Enter = Start, Tab = x4 turbo, Esc = quit
 param([int]$Scale = 3, [double]$Speed = 1.0)
-Set-Location $PSScriptRoot
-New-Item -ItemType Directory -Force saves | Out-Null
-$env:SMS_SAVE_DIR = (Resolve-Path saves).Path
-& .\build\%(proj)s.exe (Resolve-Path -LiteralPath '%(rompath)s').Path --window $Scale --speed $Speed
+& "$PSScriptRoot\..\..\..\Tools\game.ps1" play $PSScriptRoot -Scale $Scale -Speed $Speed
 '''
 
 def toml_header(name, rom_file, rom_bytes, template):
     """The comment block at the top of game.toml, made from the ROM itself (not copied from the template)."""
     size = len(rom_bytes)
     banks = "%d x 16 KB banks" % (size // 0x4000) if size % 0x4000 == 0 else "%d x 16 KB banks + %d bytes" % (size // 0x4000, size % 0x4000)
-    return ("# game.toml - %s\n# ROM: ROMs/%s\n#      %d KB (%s), CRC32 %08X (the build refuses any other ROM)\n"
+    return ("# game.toml - %s\n# ROM: ROMs/%s\n#      %d KB (%s), CRC32 %08X (the built game refuses any other ROM)\n"
             "# Made by Tools/mkgame.py from Tools/sms/templates/%s.game.toml.\n"
             % (name, rom_file, size // 1024, banks, zlib.crc32(rom_bytes) & 0xFFFFFFFF, template))
 
@@ -161,8 +145,8 @@ def main():
     w = lambda n, t: open(os.path.join(d, n), "w", encoding="utf-8", newline="\n").write(t)
     w("game.toml", toml)
     plat = dict(plat=a.platform, engine=ENGINES[a.platform])
-    v = dict(proj=proj, rompath=rel, extra=CMAKE_PS % dict(proj=proj, **plat) if a.hooks == "ps" else "", **plat)
-    w("CMakeLists.txt", CMAKE % v); w("build.ps1", BUILD % v); w("check.ps1", CHECK % v); w("play.ps1", PLAY % v)
+    v = dict(proj=proj, extra=CMAKE_PS % dict(proj=proj, **plat) if a.hooks == "ps" else "", **plat)
+    w("CMakeLists.txt", CMAKE % v); w("build.ps1", BUILD); w("check.ps1", CHECK); w("play.ps1", PLAY)
     print("created", d, "project", proj, "prefix", prefix)
 
 if __name__ == "__main__":

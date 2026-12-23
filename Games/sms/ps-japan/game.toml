@@ -1,6 +1,6 @@
 # game.toml - Phantasy Star (Japan)
 # ROM: ROMs/sms/Phantasy Star (Japan).sms
-#      512 KB (32 x 16 KB banks), CRC32 6605D36A (the build refuses any other ROM)
+#      512 KB (32 x 16 KB banks), CRC32 6605D36A (the built game refuses any other ROM)
 # Made by Tools/mkgame.py from Tools/sms/templates/ps_reva.game.toml.
 
 [game]

@@ -1,9 +1,3 @@
-# Regenerate C from the ROM, build the runner. Usage: ./build.ps1 [-Jobs N]   (default 0 = one compiler per processor)
-param([int]$Jobs=0)
-$ErrorActionPreference='Stop'
-$env:PATH="C:\msys64\ucrt64\bin;$env:PATH"
-Set-Location $PSScriptRoot
-$fw = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..\Recomp\smsggrecomp')).Path
-$rom = (Resolve-Path (Join-Path $PSScriptRoot '../../../ROMs/sms/Patched/Phantasy Star (Japan) [Retranslation 2.6.1 FR extended].sms')).Path
-& (Join-Path $fw 'recompiler\build\SmsRecomp.exe') $rom --game game.toml 2>&1 | Select-String 'cg_emit|error|ERROR'
-& (Join-Path $fw 'tools\build_game.ps1') -ProjectRoot $PSScriptRoot -SkipRegenerate -Jobs $Jobs 2>&1 | Select-Object -Last 2
+# Regenerate C from the ROM and build the game: ./build.ps1 [-Jobs N]   (Tools/game.ps1 does the work)
+param([int]$Jobs = 0)
+& "$PSScriptRoot\..\..\..\Tools\game.ps1" build $PSScriptRoot -Jobs $Jobs

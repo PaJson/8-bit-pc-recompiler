@@ -1,6 +1,6 @@
 # game.toml - Phantasy Star (USA, Europe)
 # ROM: ROMs/sms/Phantasy Star (USA, Europe).sms
-#      512 KB (32 x 16 KB banks), CRC32 E4A65E79 (the build refuses any other ROM)
+#      512 KB (32 x 16 KB banks), CRC32 E4A65E79 (the built game refuses any other ROM)
 # Made by Tools/mkgame.py from Tools/sms/templates/ps_reva.game.toml.
 
 [game]

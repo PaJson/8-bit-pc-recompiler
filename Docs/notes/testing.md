@@ -133,8 +133,12 @@ cmake -S . -B build_diag -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=
   without returning: check whether `--interp` hangs on the same input (then the ROM itself loops).
 - **One ninja per build folder**: a second start fails with "failed recompaction: Permission denied" (use
   another `-Build <dir>`).
-- `check.ps1` aborts on the runner's stderr (PowerShell NativeCommandError): for regressions run the exe
-  directly (`SMS_NO_SAVE=1 <exe> <rom> --frames N --press-file ...`).
+- A PowerShell script that runs a native program with `2>&1` under `$ErrorActionPreference = 'Stop'`: Windows
+  PowerShell 5.1 (the launcher's `powershell`) stops at the program's first stderr line (NativeCommandError; the
+  runner writes its messages there, so the old `check.ps1` stopped at once), PowerShell 7 does not, and neither
+  stops on a failing exit code. Run natives with `'Continue'` and check `$LASTEXITCODE` (`Tools/game.ps1`
+  `Invoke-Quiet`); test a script with both `powershell -File` and `pwsh -File`. For regressions run the exe
+  directly (`SMS_NO_SAVE=1 <exe> <rom> --frames N --press-file ...`): `check.ps1` filters the output.
 - Patched-ROM file names contain `[ ]`: pass them from bash as `cygpath -m` paths (MSYS mangles them).
 - A `( ... ) &` wrapper reports "completed" at once while the job keeps running: wait on a log file or
   marker.
@@ -144,7 +148,7 @@ cmake -S . -B build_diag -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=
 - `tools/build_game.ps1` (so every `build.ps1`) passes `-DSMSGG_ROOT` = the engine it lives in, whatever a
   game's CMakeLists says: to build against a scratch copy of the engine, run `cmake` directly with
   `-DSMSGG_ROOT=<copy>` (else the "changed" build silently uses the unchanged engine), or build in a scratch
-  project tree: `Recomp/smsggrecomp`, `Common`, `ROMs`, `Images` as junctions (`cmd //c mklink /J <link>
+  project tree: `Recomp/smsggrecomp`, `Common`, `ROMs`, `Images`, `Tools` as junctions (`cmd //c mklink /J <link>
   <target>`, the engine one to the copy) and copies of the game folders' build inputs (`game.toml`,
   `CMakeLists.txt`, `build.ps1`, manifests, `*.ini`). Two such trees (old and new engine) give fair timings.
 - The Check workflow's MSYS2 has only what `check.yml` installs (gcc, cmake, ninja, SDL2, mesa) plus the base

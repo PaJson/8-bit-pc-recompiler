@@ -10,10 +10,20 @@ working in it. Test methods and debug env vars: `testing.md`. Git workflow for e
 python -I Tools/mkgame.py <slug> "<file in ROMs/<platform>/>" "<window title>" [--platform sms]
     [--template ps_reva|sonic1|sms_generic] [--hooks ps|none] [--auto-tables] [--qol-hooks] [--unrolled]
     [--byte-table ADDR:BANK:COUNT:PAGE] [--table-count ADDR=N] [--banked ADDR:BANK]
-Games/sms/<slug>/build.ps1    # recompile ROM -> C (generated/), build the exe (build/)
-Games/sms/<slug>/check.ps1 -Frames 20000 -Press ..\..\..\Tools\test_input\rand1.txt
+Games/sms/<slug>/build.ps1 [-Jobs N]    # recompile ROM -> C (generated/), build the exe (build/)
+Games/sms/<slug>/check.ps1 [-Frames 20000] [-Press Tools\test_input\rand1.txt]   # headless, SMS_NO_SAVE=1
 Games/sms/<slug>/play.ps1 [-Scale 3] [-Speed 1.0]    # saves in Games/sms/<slug>/saves/ (SMS_SAVE_DIR)
 ```
+
+- The three scripts are the same in every game folder: wrappers of `Tools/game.ps1 build|check|play <game
+  folder>` (the launcher runs `build.ps1`), which takes the ROM from `game.toml`'s `rom` and the exe name from the
+  CMakeLists' `project()`. A change for all games goes into `Tools/game.ps1`; a game that needs another gcc level
+  than O2 passes `-Optimization O3` in its `build.ps1` (`make_release.py` reads it there). `build` stops when the
+  recompiler fails (exit code); `check` runs in `build/` (no ini) and shows the runner's timing, exec and stopped
+  lines, dispatch misses, `[stack]` lines and crashes; `-Press` is relative to the current folder or the game
+  folder. The script works in Windows PowerShell 5.1 (the launcher's `powershell`) and PowerShell 7, and puts the
+  caller's folder and environment back (an old `check.ps1` left `SMS_NO_SAVE=1` set, so a `play.ps1` after it in
+  the same terminal did not save).
 
 - `--auto-tables` = PS only (`Tools/sms/ps_find_tables.py`); `--qol-hooks` adds the PS `[insn_hooks]`
   block found in the ROM; `--unrolled` registers unrolled block-I/O runs (Golvellius).

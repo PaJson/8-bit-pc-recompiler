@@ -1,6 +1,6 @@
 # game.toml - Sonic The Hedgehog (USA, Europe, Brazil) (En)
 # ROM: ROMs/sms/Sonic The Hedgehog (USA, Europe, Brazil) (En).sms
-#      256 KB (16 x 16 KB banks), CRC32 B519E833 (the build refuses any other ROM)
+#      256 KB (16 x 16 KB banks), CRC32 B519E833 (the built game refuses any other ROM)
 # Made by Tools/mkgame.py from Tools/sms/templates/sonic1.game.toml.
 
 [game]

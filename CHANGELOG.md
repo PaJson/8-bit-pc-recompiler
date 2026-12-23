@@ -22,6 +22,11 @@ Release for the tag `v<version>` (`.github/workflows/release.yml`); a release br
 - The option files (`ps_qol.ini`, `gv_qol.ini`, `mw_qol.ini`, `gaw_qol.ini`) now list the options in the order of the
   F1 menu; your settings are kept. A value that is not a number is ignored (it used to count as 0 in Phantasy Star
   and Golvellius). Behind it: the four games share one piece of code for their options.
+- For building from the source: the build, check and play scripts in each game folder now call one shared script,
+  `Tools/game.ps1`. `check.ps1` now works in Windows PowerShell 5.1 (it stopped at the game's first message) and also
+  shows stack errors and crashes; `build.ps1` stops when the recompiler reports an error (in PowerShell 7 it went on
+  and built the previous code); the scripts no longer leave the terminal in the game folder, nor with SMS_NO_SAVE set
+  (a `play.ps1` after a `check.ps1` in the same terminal did not save).
 
 ## v0.7.0
 
