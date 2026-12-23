@@ -1,6 +1,6 @@
 # game.toml - Phantasy Star (Brazil)
 # ROM: ROMs/sms/Phantasy Star (Brazil).sms
-#      512 KB (32 x 16 KB banks), CRC32 75971BEF (the build refuses any other ROM)
+#      512 KB (32 x 16 KB banks), CRC32 75971BEF (the built game refuses any other ROM)
 # Made by Tools/mkgame.py from Tools/sms/templates/ps_reva.game.toml.
 
 [game]

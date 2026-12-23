@@ -1,6 +1,6 @@
 # game.toml - Phantasy Star (SEGA AGES, En)
 # ROM: ROMs/sms/Phantasy Star (World) (En) (Sega Ages).sms
-#      528 KB (33 x 16 KB banks), CRC32 A1E090B9 (the build refuses any other ROM)
+#      528 KB (33 x 16 KB banks), CRC32 A1E090B9 (the built game refuses any other ROM)
 # Made by Tools/mkgame.py from Tools/sms/templates/ps_reva.game.toml.
 
 [game]

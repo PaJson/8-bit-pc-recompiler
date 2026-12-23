@@ -70,7 +70,7 @@ Python scripts: `python -I`.
 
 | Path | What |
 | --- | --- |
-| `Games/<platform>/<slug>/` | one folder per ROM (made by `Tools/mkgame.py`): game.toml, CMakeLists, build/check/play.ps1 |
+| `Games/<platform>/<slug>/` | one folder per ROM (made by `Tools/mkgame.py`): game.toml, CMakeLists, build/check/play.ps1 (wrappers of `Tools/game.ps1`) |
 | `ROMs/<platform>/` (+ `Patches/`, `Patched/`) | the user's ROMs and patch downloads (git-ignored) |
 | `Common/<platform>/<Game>/` | our per-game hook code (PS, Golvellius, MW, GAW) |
 | `Common/<platform>/Shared/`, `hooks.cmake` | code all our games share (option table: F1 pages + ini, volume, panel box); `sms_add_hooks` |
@@ -90,6 +90,7 @@ Paths from a game folder: ROM `../../../ROMs/sms/<file>`, engine `../../../Recom
 ```sh
 python -I Tools/mkgame.py <slug> "<ROM file>" "<title>" [--platform sms] [--template ...] [--hooks ps|none]
 Games/sms/<slug>/build.ps1        # recompile + build (cmake --build alone does NOT regenerate)
+Games/sms/<slug>/check.ps1        # headless soak: misses, [stack] lines (all three = Tools/game.ps1)
 Games/sms/<slug>/play.ps1         # or Launcher.cmd
 sh Tools/lockstep.sh <slug> <outdir> <frames> Tools/test_input/rand1.txt   # recomp vs --interp
 sh Tools/sms/ps_suite.sh lockstep|qol <outdir> [slug] [ini]                # 56 PS scenarios
@@ -103,7 +104,7 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
 
 - Lockstep (recomp vs `--interp`, `SMS_FIXED_R=1`) with "final SAME" is the correctness metric;
   isolated one-checkpoint blips = interrupt timing. AGES En: lockstep with `PS_SOUND_CHIP=fm`.
-- `SMS_NO_SAVE=1` for reproducible runs; run the exe directly (check.ps1 aborts on stderr).
+- `SMS_NO_SAVE=1` for reproducible runs; for scripted tests run the exe directly (`check.ps1` filters the output).
 - Any `[stack] call at ...` line or dispatch miss (`dispatch_misses.log`) is a bug to analyze
   statically (no hand-added entries from the log alone). Check "stopped after N frames" = requested.
 

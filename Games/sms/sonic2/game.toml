@@ -1,6 +1,6 @@
 # game.toml - Sonic The Hedgehog 2 (Europe, Brazil) (En)
 # ROM: ROMs/sms/Sonic The Hedgehog 2 (Europe, Brazil) (En).sms
-#      512 KB (32 x 16 KB banks), CRC32 5B3B922C (the build refuses any other ROM)
+#      512 KB (32 x 16 KB banks), CRC32 5B3B922C (the built game refuses any other ROM)
 # Made by Tools/mkgame.py from Tools/sms/templates/sms_generic.game.toml.
 
 [game]

@@ -1,6 +1,6 @@
 # game.toml - Phantasy Star (Retranslation 2.6.1 ES)
 # ROM: ROMs/sms/Patched/Phantasy Star (Japan) [Retranslation 2.6.1 ES].sms
-#      512 KB (32 x 16 KB banks), CRC32 04D4E21B (the build refuses any other ROM)
+#      512 KB (32 x 16 KB banks), CRC32 04D4E21B (the built game refuses any other ROM)
 # Made by Tools/mkgame.py from Tools/sms/templates/ps_reva.game.toml.
 
 [game]
