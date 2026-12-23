@@ -111,7 +111,8 @@ cmake -S . -B build_diag -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=
   `SMSREC_DROP_LOG=1` (each function left out because nothing reachable refers to it, with its C size),
   `SMSREC_WHO=<hex addr>:<bank>` (bank -1 = fixed: which traced function registered that entry, at which
   instruction, in which discovery pass), `SMSREC_KEEP_ALL=1` (leave nothing out: compare with an older
-  recompiler's output).
+  recompiler's output), `SMSREC_OLD_PUSHCALL=1` (`push cont ; call F` read as a call with a continuation
+  without proving that F can drop its return address, as before).
 
 ## Gotchas
 
