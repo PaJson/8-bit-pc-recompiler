@@ -9,6 +9,7 @@ Keep the current build as one before changing the patch, to compare the next bui
 The runner's --dump-out x.png writes x.png and x.png.vram (16 KB), .cram, .ram (8 KB, $C000-$DFFF), .regs (the VDP
 registers), .cpu and .psg. The MAP variables are read by name from the .DEFINE lines of the patch source, so a
 variable that moves needs no change in the tools."""
+import glob
 import os
 import re
 import shutil
@@ -62,12 +63,13 @@ _defs = None
 
 
 def defs():
-    """{name: value} of the `.DEFINE NAME $XX` / `.DEFINE NAME 12` lines of the patch source and of the build's
-    moved.inc (the frame tiles, MT_BLACK, ...: Tools/sms/ps_build_patch.py writes it)."""
+    """{name: value} of the `.DEFINE NAME $XX` / `.DEFINE NAME 12` lines of the patch source (the main file and its
+    parts in src/) and of the build's moved.inc (the frame tiles, MT_BLACK, ...: Tools/sms/ps_build_patch.py)."""
     global _defs
     if _defs is None:
         _defs = {}
-        for f in (ASM, MOVED):
+        parts = sorted(glob.glob(os.path.join(os.path.dirname(ASM), "src", "*.asm")))
+        for f in [ASM] + parts + [MOVED]:
             if os.path.isfile(f):
                 for m in re.finditer(r"^\s*\.DEFINE\s+(\w+)\s+(\$[0-9A-Fa-f]+|\d+)\b",
                                      open(f, encoding="utf-8", errors="replace").read(), re.M):

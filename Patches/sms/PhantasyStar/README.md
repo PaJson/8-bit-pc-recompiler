@@ -208,8 +208,14 @@ one as in the original, with a "level up" message for each and at most one about
 longer shows a wrapped number after a large reward, and a character at 65535 experience still levels up (the
 original skips the check then). A save that shows the wrong number catches up after its next battle.
 
-This folder holds only our own source (`phantasy_star_plus.asm`). No ROM data is stored here: the
-patch is always built from your own ROM. Research: [RESEARCH.md](RESEARCH.md).
+This folder holds only our own source: `phantasy_star_plus.asm` (the memory map, the shared names and macros) and
+the parts it includes from `src/`, one source in this order: `hooks` (the hooks in the game's code), `stubs` (the
+fixed banks), `menus` (bank 32's windows, the damage arithmetic, OPTIONS), `teleport`, `add_item`, `pause`, `words`
+(FULL WORDS), `items` (ITEM SORT), `title` (the start screen), `text_sound` (LOWERCASE, the banked SOUND part),
+`map`, `map_views`, `map_full`, `map_planets` (MAP). New code goes into the part it belongs to; a new part is cut
+only between sections (a heading inside a `.SECTION` is no place to cut), and a pure move is checked by building
+before and after: `psplus.sms`, the `.bps` / `.ips` and the patched ROM must be byte for byte the same. No ROM data
+is stored here: the patch is always built from your own ROM. Research: [RESEARCH.md](RESEARCH.md).
 
 ## Build
 

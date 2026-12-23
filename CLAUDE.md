@@ -74,7 +74,7 @@ Python scripts: `python -I`.
 | `ROMs/<platform>/` (+ `Patches/`, `Patched/`) | the user's ROMs and patch downloads (git-ignored) |
 | `Common/<platform>/<Game>/` | our per-game hook code (PS, Golvellius, MW, GAW) |
 | `Common/<platform>/Shared/`, `hooks.cmake` | code all our games share (option table: F1 pages + ini, volume, panel box); `sms_add_hooks` |
-| `Patches/<platform>/<Game>/` | our own ROM patches (Golvellius Plus; built files in `dist/`) |
+| `Patches/<platform>/<Game>/` | our own ROM patches (the four Plus patches; PS Plus's source in parts: `src/`; built files in `dist/`) |
 | `Recomp/smsggrecomp/` | engine submodule (recompiler + runner); `External/wla-dx` assembler submodule |
 | `Launcher/` | the launcher (`launcher.c`, `release_build.c`) |
 | `Tools/` shared, `Tools/<platform>/` game-specific | scripts; `Tools/test_input/rand{1,2,3}.txt` soak inputs |

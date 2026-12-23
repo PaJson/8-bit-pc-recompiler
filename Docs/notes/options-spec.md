@@ -198,3 +198,31 @@ callback, help line), the ini key, how an ini value maps to the index (`QOL_INT`
   `qol_psg_gains` / `qol_fm_gains` (volume: the game's `sound_frame` only finds the channels its effects
   use), `qol_mult` / `qol_pct` (value names), `qol_box` (panel box), `qol_save_file` (files beside the save).
 - Golvellius keeps its own value names (`1X (ORIGINAL)`, like its Plus OPTIONS page).
+
+## The OPTIONS code in the four Plus patches
+
+The four patches show the same pages, but each has its own copy of the menu code, written one after the other
+(PS first). What differs is mostly how a row is described:
+
+| Patch | A row | Pages | Settings at the start screen |
+| --- | --- | --- | --- |
+| Phantasy Star Plus | `OPTION text, byte, shift, mask, count, names[, width]`, one flat table | `PageStart` ranges of that table, `OptHidden` skips rows | 6 bytes at SRAM `$9F00` + check byte (`$5A` + sum) |
+| Golvellius Plus | `OPTION byte index, shift, mask, count, names, label`, one flat table | `OptPages`: per page a list of row numbers (`$FF` = end) | 4 bytes at SRAM `$8010` + check byte (sum xor `$A5`) |
+| Miracle Warriors Plus | `[option id, label, names]` (5 bytes); the id gives the byte (`OptAddr`) | `PageTable`: per page a count, a title and its rows | 16 bytes at SRAM `$9A00` + check byte (`$A5` + sum) |
+| Golden Axe Warrior Plus | `ROW label, address, mask, count, names` (records reached through IX) | `PAGE_HEAD text, length, count` + row pointers | 7 bytes at SRAM `$9F00` + check byte (sum xor `$A5`) |
+
+The same in all four: a page has a title and rows; a row has a label, where its value lives (a byte, or a bit
+field of one), the number of values and their names; GAME (NORMAL / PLUS) leads the start screen's first page;
+SET DEFAULTS is the last row (no value; every setting 0 = the original game); SOUND TEST rows have no setting; Left /
+Right step a value with wrap, Up / Down move between rows, and a page change redraws; the start screen's settings
+sit in the cartridge RAM behind a check byte. What each game must do its own way: drawing (its letters, window
+frames and name table), reading the pad, its cursor sounds, where the settings live in RAM and in a save, and how
+the Pause menu enters and leaves the page.
+
+Plan (review 2026-12-23): the next Plus patch (Ultima IV, Wonder Boy or Ys) gets a shared include,
+`Patches/sms/Shared/options.inc`: macros for one row and page format (label, address, shift, mask, count, names,
+flags such as hidden or no value) and the game-independent routines (find a page's rows, get / set / step a value,
+skip hidden rows, SET DEFAULTS, the check byte, the cursor's moves), which call a few routines the game supplies
+(draw a row, draw the frame and title, read the pad, play a sound) and use RAM the game names with `.DEFINE`s. The
+four patches keep their own code: it works and is tested. One of them moves onto the include only together with a
+test that its pages look and store the same as before (pictures of every page, the settings bytes after each change).
