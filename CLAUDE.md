@@ -112,8 +112,8 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
 
 ## Current state (replace, don't append)
 
-- Latest release v0.6.2. What is on `main` since then: `CHANGELOG.md` "Unreleased". No release or tag until the
-  user says so.
+- Latest release v0.7.0 (2026-12-23). What is on `main` since then: `CHANGELOG.md` "Unreleased" (start that
+  section with the first change after it). No release or tag until the user says so.
 - Decided: common options pages for all four games, patched into the ROMs (`Docs/notes/options-spec.md`); the PC
   overlay is for maps / stats; no raised level / money maximums; vehicle quick-mount (X / Y) stays PC-only.
   Original-game saves must always load in our patched ROMs.
@@ -151,7 +151,7 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
   - PS item stacking: the user is undecided; do not build it without a yes.
   - MW AUTO BATTLE: only if enemy weaknesses make it possible to pick the right character.
 - Later: in-ROM maps for MW.
-- Built, not yet tried by the user in play: everything under "Unreleased", the Golvellius Plus map page and
+- Built, not yet tried by the user in play: everything new in v0.7.0, the Golvellius Plus map page and
   full-size screen. The user is play testing (findings -> fix, PR); PR #99-#107 are such fixes and features. The
   test checklist is a page the user ticks (link in the memory note).
 - Not specifically tried by the user: MW unlimited money in a shop (nor in tests); MW Plus FREE SHOPS / FANGS,
