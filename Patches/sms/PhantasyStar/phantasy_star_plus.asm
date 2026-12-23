@@ -7751,7 +7751,8 @@ TitleBottomRow:                      ; row 22, columns 2-24: (C) SEGA 1988  (C) 
                                      ; view $02 (sound only: it does the rest itself, the blank is its)
 .DEFINE FvRowTop    $DD08            ; 1 = the row waiting is the screen's top one (written before the column)
 .DEFINE FvAreaP     $DD09            ; (2) the area's FV_N free tiles (FvAreaTab)
-.DEFINE FvMarkT     $DD0B            ; (2) the tile the mark is copied to ($100-; the sprite's tile = - $100)
+.DEFINE FvMarkT     $DD0B            ; (2) the first of the 4 tiles the mark is copied to ($100-; the sprites' tile
+                                     ; = - $100)
 .DEFINE FvBlack     $DD0D            ; the black tile (the last of the FV_N)
 .DEFINE FvTSet      $DD0E            ; FvTiles: the set (0 the planets', 1 the towns'), the first tile, how many
 .DEFINE FvTFirst    $DD0F            ; (2)
@@ -7768,7 +7769,8 @@ TitleBottomRow:                      ; row 22, columns 2-24: (C) SEGA 1988  (C) 
 .DEFINE FvPal       $DD20            ; (2) the tile set's 17 colors
 .DEFINE FvSeenP     $DD22            ; (2) FvRowMake: the quarter row's bytes in MapSeen ($DD23: StatsBuf's end)
 .DEFINE FV_N        33               ; the tiles copied to each area's free ones (FvCodes)
-.DEFINE FV_PARK_D   $9E20            ; (the first page: after STAT_LAST's 30 bytes) the mark's tile and the next
+.DEFINE FV_PARK_D   $A000            ; (the first page, 128 bytes: the room the planets' 4 x 4s had) the mark's 4
+                                     ; tiles ($9E20-$9E5F after STAT_LAST's 30 bytes: free)
 .DEFINE FV_PARK_E   $9E60            ; (the first page) tiles $0BC-$0BF (128 bytes, to $9EDF)
 .DEFINE FV_PARK_F   $BF00            ; tiles $195-$19C (256 bytes: past the towns' set, the planets' go on)
 .DEFINE FvPg        $DCFC            ; FvPark / FvUnpark: the cartridge RAM's page ($08 the first, $0C the second)
@@ -7846,7 +7848,7 @@ TitleBottomRow:                      ; row 22, columns 2-24: (C) SEGA 1988  (C) 
 .DEFINE VB_SSUM     $DB18            ; (VB_SSUM: 16 bytes)
 ; the cartridge RAM's first page above the save slots and window buffers (MAP needs 32 KB: MapReady): each ROM
 ; tile made once (kept: VS_DONE), in palette indices, so every area of its set uses it: a town's 4 x 4, a planet's
-; two main colors ($A000-$ACE7 is free: the planets' 4 x 4s were the half-size planet ZOOM's, gone)
+; two main colors ($A000-$ACE7 held the planets' 4 x 4s for the half-size planet ZOOM, gone: FV_PARK_D is there)
 .DEFINE VS_OWST     $ACE8            ; the planets' ROM tiles 0-412: two most common indices (+ 16 x the second) and counts (3 bytes)
 .DEFINE VS_TW       $B1BF            ; the towns' ROM tiles 0-404: 4 x 4 indices (as VB_REC, 8 bytes each)
 .DEFINE VS_DONE     $BE67            ; the ROM tiles made (bits): the planets' (52 bytes), the towns' (+ 52)
@@ -9093,17 +9095,44 @@ MapDrawPlanet:
     ld (MapBlink), a
     ret
 
-VramRaw:                             ; BC bytes from HL to VRAM / CRAM at DE (VDP address form); keeps DE
+VramRaw:                             ; BC bytes (1 or more) from HL to VRAM / CRAM at DE (VDP address form); keeps
+    push de                          ; DE. In pieces of 128 bytes with the interrupts on a moment between them (the
+@piece:                              ; frame interrupt plays the music: never held off a frame); each piece sets the
+    ld a, b                          ; address again (the interrupt writes the VDP's too)
+    or a
+    jr nz, +
+    ld a, c
+    cp 129
+    jr c, ++
++   ld a, 128
+++  push bc
+    ld b, a
+    push af
     di
     rst $08
 -   ld a, (hl)
-    out ($BE), a                     ; (48 cycles a byte: safe with the display on)
+    out ($BE), a                     ; (37 cycles a byte: safe with the display on)
     inc hl
-    dec bc
+    djnz -
+    ei
+    pop af
+    pop bc
+    push hl
+    ld l, a                          ; DE on by the piece, BC down by it
+    ld h, 0
+    ex de, hl
+    add hl, de
+    ex de, hl
+    ld a, c
+    sub l
+    ld c, a
+    jr nc, +
+    dec b
++   pop hl
     ld a, b
     or c
-    jr nz, -
-    ei
+    jr nz, @piece
+    pop de
     ret
 
 RevealOn:                            ; NZ = MAP REVEAL = ALL (everything shown, as if seen; the records stay as
@@ -11004,23 +11033,19 @@ FvEnter:                             ; (ViewSetup done for the page's area)
     ld hl, FV_PARK_E
     ld b, 2
     call FvPark
-    ld a, FAR_FV_PREP                ; (bank 35) the area: its free tiles, bounds, tile set, camera; the mark's
-    call Stub_Far                    ; tile kept
+    ld a, FAR_FV_PREP                ; (bank 35) the area: its free tiles, bounds, tile set, camera
+    call Stub_Far
+    call FvMarkAddr                  ; the mark's 4 tiles as they are -> FV_PARK_D (FvPg: the first page)
+    ld hl, FV_PARK_D
+    ld b, 2
+    call FvPark
     ld a, FAR_FV_TILES               ; its tile set -> $000- (a moment)
     call Stub_Far
     ld a, FAR_FV_GLYPHS              ; the letters, the frame pieces, black -> its free tiles
     call Stub_Far
-    ld hl, (FvMarkT)                 ; MAP's mark -> its free tile from $100 on
-    add hl, hl
-    add hl, hl
-    add hl, hl
-    add hl, hl
-    add hl, hl
-    ld de, $4000
-    add hl, de
-    ex de, hl
-    ld hl, MapTiles + MT_MARK * 32
-    ld bc, 32
+    call FvMarkAddr                  ; the full view's mark (16 x 16) -> its 4 free tiles from $100 on
+    ld hl, FvMarkTiles
+    ld bc, 128
     call VramRaw
     xor a
     ld (FvVs), a
@@ -11152,17 +11177,9 @@ FvLeave:                             ; the full view ends: the tiles, the font a
     ld (FvTN), hl
     ld a, FAR_FV_TILES
     call Stub_Far
-+   ld hl, (FvMarkT)                 ; the mark's tile and the next, as they were
-    add hl, hl
-    add hl, hl
-    add hl, hl
-    add hl, hl
-    add hl, hl
-    ld de, $4000
-    add hl, de
-    ex de, hl
++   call FvMarkAddr                  ; the mark's 4 tiles as they were
     ld hl, FV_PARK_D                 ; (FvPg: the first page)
-    ld b, 1
+    ld b, 2
     call FvUnpark
     ld hl, MapTiles                  ; MAP's own tiles
     ld de, $4000 + MAP_TILE0 * 32
@@ -11180,7 +11197,19 @@ FvLeave:                             ; the full view ends: the tiles, the font a
     call VramRaw
     jp FvSprColors
 
-FvPark:                              ; B x 64 bytes from VRAM at DE to the cartridge RAM's second page at HL
+FvMarkAddr:                          ; DE = the VRAM address of the mark's first tile (FvMarkT)
+    ld hl, (FvMarkT)
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    ld de, $4000
+    add hl, de
+    ex de, hl
+    ret
+
+FvPark:                              ; B x 64 bytes from VRAM at DE to the cartridge RAM's page FvPg at HL
 -   push bc
     push hl
     push de
@@ -11368,22 +11397,6 @@ FvPrep:                              ; FvEnter's bank 35 part: the area ViewA's 
     ld de, (FvMinY)
     add hl, de
     ld (FvMaxY), hl
-    ld hl, (FvMarkT)                 ; the mark's tile and the next -> FV_PARK_D
-    add hl, hl
-    add hl, hl
-    add hl, hl
-    add hl, hl
-    add hl, hl
-    ld de, $4000
-    add hl, de
-    ex de, hl
-    ld hl, MapRow
-    ld bc, 1 << 8 | 64
-    call CopyFromVram
-    ld hl, MapRow
-    ld de, FV_PARK_D
-    ld bc, 64
-    call SramCopy
     ld hl, $C260                     ; the game's tile set (LABEL_723D) and screens, as they are
     ld de, FvSave
     ld bc, 3
@@ -11843,7 +11856,7 @@ FvTileY:                             ; A = the planet's tile row at the screen's
 
 FvTick:                              ; a frame of the full view, just after the frame interrupt (MapVMode $02: it
     di                               ; only played the sound): in the vertical blank the scroll registers,
-    ld a, ($C300)                    ; register 0, the mark (sprite 0, the only one), the cells the new scroll
+    ld a, ($C300)                    ; register 0, the mark (sprites 0-3, the only ones), the cells the new scroll
     out ($BF), a                     ; shows (the top row first: it is shown first), then the pad
     ld a, $88
     out ($BF), a
@@ -11859,22 +11872,52 @@ FvTick:                              ; a frame of the full view, just after the 
     out ($BF), a
     ld a, $FF
     ld (FvMask), a
-+   ld de, $7F00
-    rst $08
++   ld de, $7F00                     ; the mark: sprites 0-3, 2 x 2 from $C900 (y; $D0: none) and $C980 / $C981
+    rst $08                          ; (x, the first of its 4 tiles)
     ld a, ($C900)
+    out ($BE), a
+    cp $D0
+    jr z, @nomark
+    nop
+    out ($BE), a
+    add a, 8
+    nop
     out ($BE), a
     push af
     pop af
+    out ($BE), a
     ld a, $D0
+    nop
     out ($BE), a
     ld de, $7F80
     rst $08
-    ld a, ($C980)
-    out ($BE), a
-    push af
-    pop af
     ld a, ($C981)
+    ld b, a
+    ld a, ($C980)
+    ld c, a
+    out ($BE), a                     ; (x, tile: top left, top right, bottom left, bottom right)
+    ld a, b
+    nop
     out ($BE), a
+    ld a, c
+    add a, 8
+    out ($BE), a
+    inc b
+    ld a, b
+    out ($BE), a
+    ld a, c
+    nop
+    out ($BE), a
+    inc b
+    ld a, b
+    out ($BE), a
+    ld a, c
+    add a, 8
+    out ($BE), a
+    inc b
+    ld a, b
+    out ($BE), a
+@nomark:
     ei
     ld a, (FvRowTop)
     or a
@@ -12572,7 +12615,8 @@ FvPutCol:                            ; B cells at HL -> name table column A from
     djnz -
     ret
 
-FvMark:                              ; the party's mark (sprite 0) on its metatile, if that is on the screen
+FvMark:                              ; the party's mark (sprites 0-3, FvTick: $C900 its y, $C980 / $C981 its x and
+                                     ; first tile) over its metatile, if that is on the screen
     xor a
     ld (MapHere), a
     ld a, $D0
@@ -12599,8 +12643,7 @@ FvMark:                              ; the party's mark (sprite 0) on its metati
     ld a, l
     cp 241
     ret nc
-    add a, 4
-    ld ($C980), a
+    ld ($C980), a                    ; (the 2 x 2 sprites cover the metatile)
     ld a, (ViewPY)
     ld c, a
     ld a, (FvAreaY0)
@@ -12624,7 +12667,7 @@ FvMark:                              ; the party's mark (sprite 0) on its metati
     ld a, l
     cp 177
     ret nc
-    add a, 3                         ; (a sprite shows a line below its y)
+    dec a                            ; (a sprite shows a line below its y; 0 -> $FF: the top line)
     ld (MapSprY), a
     ld b, a
     ld a, (MapShown)
@@ -12697,22 +12740,13 @@ FvTiles:                             ; the full view: tiles FvTFirst on (FvTN of
     push ix                          ; planets', 1 the towns'; LABEL_3FA's four streams) straight to VRAM, a tile at
     ld a, (FvTSet)                   ; a time (the colors are black meanwhile)
     or a
-    ld hl, VIEW_OW_TILES - $4000     ; (slot 1)
     ld a, VIEW_OW_BANK
     jr z, +
-    ld hl, VIEW_TOWN_TILES - $4000
     ld a, VIEW_TOWN_BANK
 +   ld (VM), a
+    ld a, (FvTSet)
+    call StreamsInit
     call VbSlot1
-    ld ix, VB_STR
-    ld b, 4
--   ld (ix+0), l
-    ld (ix+1), h
-    ld (ix+2), 0
-    call StreamEnd
-    ld de, 5
-    add ix, de
-    djnz -
     ld hl, (FvTFirst)                ; (8 bytes a tile in each stream)
     add hl, hl
     add hl, hl
@@ -13069,23 +13103,14 @@ VbTiles:
     ld (VTmax), hl
     ld a, (ViewTs)                   ; the streams: the four planes one after the other
     cp 4
-    ld hl, VIEW_OW_TILES - $4000     ; (slot 1)
     ld a, VIEW_OW_BANK
+    ld c, 0
     jr c, +
-    ld hl, VIEW_TOWN_TILES - $4000
     ld a, VIEW_TOWN_BANK
+    inc c
 +   ld (VM), a
-    call VbSlot1
-    ld ix, VB_STR
-    ld b, 4
--   ld (ix+0), l
-    ld (ix+1), h
-    ld (ix+2), 0
-    call StreamEnd
-    ld de, 5
-    add ix, de
-    djnz -
-    call VbSlot1End
+    ld a, c
+    call StreamsInit
     ld hl, 0
     ld (VT), hl
 @tile:
@@ -13208,23 +13233,49 @@ VbCache:                             ; VS_KEY: else no ROM tile is made (VS_DONE
     ld bc, 3
     jp SramCopy
 
-StreamEnd:                           ; HL = a stream -> HL = after its end
-    ld a, (hl)
-    inc hl
+StreamsInit:                         ; A = 0 the planets' tiles, else the towns' -> VB_STR: the four streams from
+    ld hl, VStreams                  ; their starts (VStreams, made by the build: no scan with the interrupts off)
     or a
-    ret z
-    bit 7, a
-    jr nz, +
-    inc hl                           ; a repeat: its byte
-    jr StreamEnd
-+   and $7F
-    add a, l
-    ld l, a
-    jr nc, StreamEnd
-    inc h
-    jr StreamEnd
+    jr z, +
+    ld hl, VStreams + 8
++   ld ix, VB_STR
+    ld b, 4
+-   ld a, (hl)
+    ld (ix+0), a
+    inc hl
+    ld a, (hl)
+    ld (ix+1), a
+    inc hl
+    ld (ix+2), 0
+    ld de, 5
+    add ix, de
+    djnz -
+    ret
 
-SkipAll:                             ; HL = bytes to skip in each of the four streams (slot 1 = their bank)
+SkipAll:                             ; HL = bytes to skip in each of the four streams (VbSlot1 done: slot 1 = their
+    ld a, h                          ; bank); in pieces of 64, with the interrupts on a moment between them (the
+    or l                             ; frame interrupt plays the music: never a frame without it)
+    ret z
+    ld bc, 64
+    ld a, h
+    or a
+    jr nz, +
+    ld a, l
+    cp c
+    jr nc, +
+    ld c, l                          ; (less than 64: the rest)
++   or a
+    sbc hl, bc
+    push hl
+    ld h, b
+    ld l, c
+    call SkipPiece
+    call VbSlot1End                  ; (a frame interrupt waiting is taken here)
+    call VbSlot1
+    pop hl
+    jr SkipAll
+
+SkipPiece:                           ; HL = bytes to skip in each of the four streams
     ld ix, VB_STR
     ld b, 4
 -   push bc

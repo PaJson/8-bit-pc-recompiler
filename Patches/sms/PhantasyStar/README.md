@@ -106,7 +106,9 @@ the bottom frame says 2 ZOOM): the arrows move the picture, button 1 or 2 goes b
   middle). The arrows glide it a map square at a time, faster from the third square on, also diagonally; a planet
   goes round, a town stops at its edges. Parts of a planet not seen are black (MAP REVEAL = ALL: none). While it
   moves the frame is taken away; it comes back with the name and the help line when the picture stands still.
-  It takes about two thirds of a second to open.
+  A blinking disc fills the map square the party stands on. It takes about two thirds of a second to open.
+
+- The music plays on evenly while MAP makes its pictures.
 
 - **A planet** (Palma, Motavia, Dezoris): the whole planet at one pixel a map square (128 x 96, in a frame), the
   parts seen in their colors and the rest black, with a blinking ring where the party is (not in a town). Seen is

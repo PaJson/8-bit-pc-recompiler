@@ -361,11 +361,19 @@ brightness). Bank 35 (PLANET_BANK, reached through `Call35` in bank 1): `MapLayo
     it).
   - Work RAM: `MapTileBak`'s room (parked in the cartridge RAM's second page while MAP is shown), 704 bytes.
     ROM data is read in slot 1 with the interrupts off (`RomCopy`, `VbSlot1`), bank 1 back before `ei`.
+  - **The music:** the frame interrupt plays it, so nothing in MAP keeps the interrupts off for long. The four
+    streams' starts come from the build (`VStreams`, `ps_map_inc.py stream_starts`: positions in the ROM), not from
+    a scan of the whole set; `SkipAll` skips in pieces of 64 bytes and `VramRaw` copies in pieces of 128 (each
+    sets the VRAM address again: the interrupt writes the VDP's), with the interrupts on a moment between them.
+    Before, a town's first page, a page change, the full view's way in and out and a floor's ZOOM held the
+    interrupt off for up to 5 frames: music ticks were lost (11 on a route through Palma, a town and its full
+    view). Measured with the runner's `SMS_IRQ_TRACE` (the time between frame interrupts): on five MAP routes no
+    gap of more than 1.5 frames in MAP's code now.
   - Time (PC build, frames from the press until the page is finished): Palma's picture the first time 203 (its 320
-    ROM tiles), again 101; Motavia / Dezoris the first time 166 / 175; Palma's ZOOM (tiles made) 64; Camineet the
-    first time 75, again 26. The frame interrupt takes about 7 %. Measured with a `-DSMS_CYC_WATCH` build of the
-    runner (`--cyc-watch <address> <csv>`: the Z80 cycle at each hit of an address; bank 35 addresses can collide
-    with other banks' in slot 2).
+    ROM tiles), again 101; Motavia / Dezoris the first time 166 / 175; Camineet the first time 75, again 26
+    (measured before the music fix). The frame interrupt takes about 7 %. Measured with a `-DSMS_CYC_WATCH` build
+    of the runner (`--cyc-watch <address> <csv>`: the Z80 cycle at each hit of an address; bank 35 addresses can
+    collide with other banks' in slot 2).
 - **Cells** (`ViewCells`: a screen row, some of its columns): `MtRow` (bank 34; FAR_MT_ROW for bank 35) decodes the
   needed screens' runs in the ROM, each metatile's tile from `VS_MAP` (`MtTile`), into `VCache` (32 x 22 bytes in
   `MapTileBak`'s room: a tile, or `VC_BLACK` = outside the area / not seen); `ViewOut` writes its columns 1-30 to
@@ -409,7 +417,7 @@ brightness). Bank 35 (PLANET_BANK, reached through `Call35` in bank 1): `MapLayo
   taken at other points; the same after); the 56 suite scenarios (dng12 ends on a VRAM-only blip at frame 15000, the
   same at 15060).
 
-### The full view (button 2 on a planet's or a town's page; draft PR #143)
+### The full view (button 2 on a planet's or a town's page)
 
 - The area at the game's own size (its tiles and metatiles, as when walking), the party's metatile in the middle
   (else the area's). Arrows: a step of a metatile (16 pixels), 4 pixels a frame for the first two, then 8;
@@ -425,12 +433,15 @@ brightness). Bank 35 (PLANET_BANK, reached through `Call35` in bank 1): `MapLayo
   the game walks on, else all of it (the planets' 413, the towns' 405), and on leaving the walking set's
   `$116-$194` again. Kept in the cartridge RAM meanwhile: the font (`FV_PARK_A/B`), the name table's rows 24-27
   (the frames' tiles `$1F0-`, `FV_PARK_C`), `$195-$19C` (`FV_PARK_F`; NtRestore has freed NT2_PARK / NT2_PARK2
-  first), and in the first page after STAT_LAST's 30 bytes the mark's tile (`FV_PARK_D`) and `$0BC-$0BF`
-  (`FV_PARK_E`). MAP's own tiles from the ROM again. About 40 frames from the press to the picture (55 for a set
-  the game does not walk on).
+  first), in the first page `$0BC-$0BF` (`FV_PARK_E`, after STAT_LAST's 30 bytes) and the mark's 4 tiles
+  (`FV_PARK_D`, `$A000`: the room the planets' 4 x 4s had). MAP's own tiles from the ROM again. About 40 frames
+  from the press to the picture (55 for a set the game does not walk on).
 - The letters (A-Z, 1, 2, the blank), the three frame pieces and a black tile are copied to 33 tiles below `$100`
-  that the area's map never uses, the mark to one from `$100` on (`FvAreaTab`, made by `ps_map_inc.py fv_slots`
-  for every area: tile numbers only); `FvCodeIx` finds a tile's copy.
+  that the area's map never uses, the mark to 4 in a row from `$100` on (`FvAreaTab`, made by `ps_map_inc.py
+  fv_slots` for every area: tile numbers only); `FvCodeIx` finds a tile's copy.
+- The party's mark: a disc filling its 16 x 16 metatile (`MARK16` in `ps_map_inc.py`, `FvMarkTiles`; MAP's sprite
+  palette: gray edge, light blue inside), sprites 0-3 as 2 x 2 tiles, blinking. `FvMark` puts its corner on the
+  metatile's (`$C900` y, `$C980` x, `$C981` the first tile); `FvTick` writes the four in the vertical blank.
 - The scroll: `$C300` = -x, `$C304` = FvVs (moves with y round the name table's 28 rows). The camera is the tile
   set's map pixel (2048 x 1536). The name table holds tile columns c0 + 1 to c0 + 32 and rows r0 to r0 + 24 of the
   camera; each frame the new column / row (25 / 32 cells, from the game's 2 x 2 screens at `$CC00-$CFFF`, made by
