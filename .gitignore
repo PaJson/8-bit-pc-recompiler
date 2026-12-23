@@ -76,6 +76,9 @@ Release/
 # the launcher's Export folder (game exes + ROMs)
 Export/
 
+# Tools/make_dist.py output: a release folder with the user's ROMs and built games (for their own PCs)
+Dist/
+
 # Claude Code: personal settings and helper agents (not part of the project)
 .claude/
 

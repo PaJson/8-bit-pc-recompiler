@@ -4,7 +4,7 @@ One section per release, newest first. The section `## v<version>` becomes the t
 Release for the tag `v<version>` (`.github/workflows/release.yml`); a release branch is checked for it
 (`.github/workflows/check.yml`).
 
-## Unreleased
+## v0.7.0
 
 Options inside the games themselves: Phantasy Star, Miracle Warriors and Golden Axe Warrior each get a Plus
 version (our own patch), and Golvellius Plus grows a lot. The patched games also work in emulators and on flash
@@ -47,7 +47,7 @@ For "Phantasy Star (USA, Europe) (Rev A)".
   FULL WORDS: item, enemy, spell, command and status words spelled out, in wider windows.
 - A character gets every level earned in a battle at once.
 - BUG FIXES also moves a misplaced period: "Odin." reads "Odin".
-- SOUND = PSG or FM (the TEXT page of OPTIONS, also on the title screen; kept apart from the saves). FM is the
+- SOUND = PSG or FM (the OTHER page of OPTIONS, also on the title screen; kept apart from the saves). FM is the
   Japanese FM sound unit's music. It needs a ROM that has the Japanese sound driver (Phantasy Star Japan, Japan
   Rev 1, SEGA AGES English or Japanese, Korea) beside your Rev A ROM: the launcher then makes the Plus ROM with
   FM, also later, when you add such a ROM (the game is built again). The row is not there without it.

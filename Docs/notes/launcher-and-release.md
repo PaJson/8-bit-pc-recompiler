@@ -129,6 +129,14 @@ the rules, decisions and pitfalls.
 - Unzipped ~553 MB, zip ~164 MB. Version = semver in `app_info.toml` (name, version, repository; read by
   make_release.py, the workflows and the Launcher CMake).
 
+## Dist folder for the user's other PCs (`Tools/make_dist.py`)
+
+`python -I Tools/make_dist.py [<out>] [--saves] [--no-titles]` = `make_release.py Dist` (no zip) + the user's
+ROMs a profile is for (CRC32, incl. patch bases) + every game built by the release's `Launcher.exe` (Build all via
+`LAUNCHER_AUTO=buildall`, PATH = Windows only, so it also tests the release build path and makes the patched ROMs),
+then the captured title screens; `--saves` copies each game's `saves/` and `*.ini`. Ends with a built / not built list.
+`Dist/` is git-ignored: ROMs and game exes, never shared.
+
 ## Windows Sandbox test
 
 `Tools/sandbox_test.ps1 [-Zip <file>] [-MemoryMB 8192]` (default: the newest `Release/*.zip`) writes
