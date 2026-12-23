@@ -508,5 +508,26 @@ def view_inc(src, towns):
     order += [3 + f for f in range(N_FLOORS)]
     out += ['.DEFINE N_ORDER %d' % len(order), 'MapOrder:']
     for r in range(0, len(order), 32): out.append('    .DB ' + ','.join('%d' % v for v in order[r:r + 32]))
+    slots = fv_slots(src, src[0x0DC1 + PLANETS[0][1]])
+    out.append('FvSlots:                            ; the full view (Palma): tiles below $100 its map never uses')
+    out.append('    .DB ' + ','.join('$%02X' % t for t in slots))
     out.append('.ENDS')
     return '\n'.join(out) + '\n'
+
+
+FV_SLOTS = 19                                 # the full view's letters (16) and frame pieces (3)
+
+
+def fv_slots(src, ts):
+    """the full-size view (test: Palma): the first FV_SLOTS tiles below $100 that no metatile on the planet's
+    screens uses (its letters and frame go there); MAP's own tiles $100-$115 must be unused too (the mark)"""
+    e = _tileset(src, ts)
+    used = set()
+    for sy in range(8):
+        for sx in range(8): used |= set(_screen(src, ts, sx, sy))
+    mt = e[9] * 0x4000
+    tiles = {src[mt + m * 8 + 2 * q] | (src[mt + m * 8 + 2 * q + 1] & 1) << 8 for m in used for q in range(4)}
+    if tiles & set(range(0x100, 0x116)): raise SystemExit('map: the full view needs tiles $100-$115 free')
+    free = [t for t in range(1, 0x100) if t not in tiles]
+    if len(free) < FV_SLOTS: raise SystemExit('map: the full view has %d free tiles' % len(free))
+    return free[:FV_SLOTS]
