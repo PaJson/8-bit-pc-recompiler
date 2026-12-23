@@ -43,7 +43,7 @@ param([int]$Frames=20000, [string]$Press='')
 $ErrorActionPreference='Stop'
 $env:SMS_NO_SAVE=1
 Set-Location $PSScriptRoot
-$rom = (Resolve-Path '%(rompath)s').Path
+$rom = (Resolve-Path -LiteralPath '%(rompath)s').Path
 $args2 = @($rom,'--frames',$Frames,'--report','report.json')
 if($Press){ $args2 += @('--press-file',(Resolve-Path $Press).Path) }
 Set-Location build; Remove-Item dispatch_misses.log -ErrorAction SilentlyContinue
@@ -56,7 +56,7 @@ param([int]$Scale = 3, [double]$Speed = 1.0)
 Set-Location $PSScriptRoot
 New-Item -ItemType Directory -Force saves | Out-Null
 $env:SMS_SAVE_DIR = (Resolve-Path saves).Path
-& .\build\%(proj)s.exe (Resolve-Path '%(rompath)s').Path --window $Scale --speed $Speed
+& .\build\%(proj)s.exe (Resolve-Path -LiteralPath '%(rompath)s').Path --window $Scale --speed $Speed
 '''
 
 def toml_header(name, rom_file, rom_bytes, template):

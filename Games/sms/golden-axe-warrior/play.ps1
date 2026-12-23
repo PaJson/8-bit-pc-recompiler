@@ -3,4 +3,4 @@ param([int]$Scale = 3, [double]$Speed = 1.0)
 Set-Location $PSScriptRoot
 New-Item -ItemType Directory -Force saves | Out-Null
 $env:SMS_SAVE_DIR = (Resolve-Path saves).Path
-& .\build\GoldenAxeWarriorRecomp.exe (Resolve-Path '../../../ROMs/sms/Golden Axe Warrior (USA, Europe, Brazil) (En).sms').Path --window $Scale --speed $Speed
+& .\build\GoldenAxeWarriorRecomp.exe (Resolve-Path -LiteralPath '../../../ROMs/sms/Golden Axe Warrior (USA, Europe, Brazil) (En).sms').Path --window $Scale --speed $Speed

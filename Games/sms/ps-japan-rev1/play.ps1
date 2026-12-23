@@ -3,4 +3,4 @@ param([int]$Scale = 3, [double]$Speed = 1.0)
 Set-Location $PSScriptRoot
 New-Item -ItemType Directory -Force saves | Out-Null
 $env:SMS_SAVE_DIR = (Resolve-Path saves).Path
-& .\build\PsJapanRev1Recomp.exe (Resolve-Path '../../../ROMs/sms/Phantasy Star (Japan) (Rev 1).sms').Path --window $Scale --speed $Speed
+& .\build\PsJapanRev1Recomp.exe (Resolve-Path -LiteralPath '../../../ROMs/sms/Phantasy Star (Japan) (Rev 1).sms').Path --window $Scale --speed $Speed
