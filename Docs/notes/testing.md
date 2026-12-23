@@ -107,7 +107,11 @@ cmake -S . -B build_diag -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=
   line of >= N sprites), `SMS_IRQ_TRACE` / `SMS_IRQ_LO` / `SMS_IRQ_HI`, `SMS_IC_TRACE`, `SMS_MISSBANK`,
   `SMS_RING_DUMP_FRAME`.
 - Recompiler: `SMSREC_GAP_LOG=1` (fall-through gaps), `SMSREC_TRUNC_LOG=1` (truncated traces),
-  `SMSREC_DF_LOG=1` (every stack-dataflow claim), `SMSREC_DF_DUMP=<hex start>` (per-instruction states).
+  `SMSREC_DF_LOG=1` (every stack-dataflow claim), `SMSREC_DF_DUMP=<hex start>` (per-instruction states),
+  `SMSREC_DROP_LOG=1` (each function left out because nothing reachable refers to it, with its C size),
+  `SMSREC_WHO=<hex addr>:<bank>` (bank -1 = fixed: which traced function registered that entry, at which
+  instruction, in which discovery pass), `SMSREC_KEEP_ALL=1` (leave nothing out: compare with an older
+  recompiler's output).
 
 ## Gotchas
 

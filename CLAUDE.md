@@ -151,12 +151,12 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
   (tested with a spawned heart).
 - 2026-12-23 review: fixed in #150 (Golvellius' bank-5 asset table: -O2, C -61 %), #151 (MW ENCOUNTERS label),
   PaJson/smsggrecomp#6 (frame limiter: CPU 18.6 -> 11.7 % of a core; input read right before each frame), the
-  generated C in 16 parts compiled at the same time (builds about 4x faster) and docs updates. Next, in the
-  user's order, before Ultima IV (the small build options were dropped): recompiler precision
-  (`trace_push_call` never checks the callee; drop functions nothing references, e.g. 1.47 MB in PS Plus; Sonic
-  1's `func_BCA5` is only found through such a path today); shared helpers for the hook code (`box`, ini, map
-  files, `sound_frame`) with one option table per game; one shared build / check / play script; the test tools
-  from session scratchpads into `Tools/`; ROM patches: a shared options include with the next Plus patch,
-  optionally the PS Plus asm split per bank.
+  generated C in 16 parts compiled at the same time (builds about 4x faster), entries nothing reaches left out
+  (PS Plus C -20 %) and docs updates. Next, in the user's order, before Ultima IV (the small build options were
+  dropped): `trace_push_call` never checks the callee (Sonic 1's `func_BCA5` is only found through such a path
+  today; also `trace_computed_call_push` scans back across CALLs: PS `jp $10E7`); shared helpers for the hook
+  code (`box`, ini, map files, `sound_frame`) with one option table per game; one shared build / check / play
+  script; the test tools from session scratchpads into `Tools/`; ROM patches: a shared options include with the
+  next Plus patch, optionally the PS Plus asm split per bank.
 - Later: in-ROM maps for MW. Then (user's plan) new profiles Ultima IV, Wonder Boy, Ys (ROMs are in `ROMs/sms/`;
   discuss each before building).

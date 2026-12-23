@@ -11,6 +11,9 @@ Release for the tag `v<version>` (`.github/workflows/release.yml`); a release br
   Star in about 14 seconds instead of a minute, and Golvellius in about 25 seconds instead of 4 minutes.
 - Golvellius and Golvellius Plus programs are about 8 MB smaller: a table of map data was being turned into program
   code that never ran. The games play exactly as before.
+- Phantasy Star Plus builds faster (about 27 instead of 45 seconds on our test PC) and its program is almost 1 MB
+  smaller: 2 MB of program code that nothing in the game can reach (text read as code) is left out. Every Phantasy
+  Star build loses a smaller unused piece too. The games play exactly as before.
 - Every game uses less processor time while you play (about 12 instead of 19 % of one core on our test PC) and
   reads the controller right before each frame, so it reacts up to one frame sooner.
 - Miracle Warriors: the F1 menu's ENCOUNTERS option shows "100% (ORIGINAL)" and "0% (NONE)" again (the percent

@@ -95,6 +95,18 @@ Games/sms/<slug>/play.ps1 [-Scale 3] [-Speed 1.0]    # saves in Games/sms/<slug>
   list with `SMSREC_GAP_LOG=1`. All cases seen were in data decoded as code.
 - Discovery uses only the `visible` entries of the trace (an old bug made the function ORDER depend on
   memory layout).
+- **Entries nothing reaches are left out.** Discovery never forgets an entry, so one found through code that
+  a later pass no longer traces stayed registered and became C nothing could call: 2.1 MB in PS Plus
+  (`func_9220_b12` from bank-2 text read as `call c,$9220`, plus what its trace found), and `func_10E7` in
+  every PS build (`jp $10E7` was taken as a computed call, which registered its target; the caller holds
+  that code anyway). Now `ff_discover` notes in each pass which traced function refers to which entry
+  (`ff_ref`, `FuncList.ref_from` / `ref_to`), and `cg_emit` writes only the entries reachable from the roots
+  (`FuncEntry.root`: registered before discovery = vectors, `game.toml`, the dispatch manifest) over those
+  references and over every name and literal `call_by_address` / `SMS_CALL_BANKED` address in the kept
+  functions' C. Kept functions' C stays byte for byte; an `[insn_hooks]` address only in left-out code is an
+  ERROR. `SMSREC_DROP_LOG=1` lists what was left out, `SMSREC_WHO` shows what registered an entry,
+  `SMSREC_KEEP_ALL=1` keeps everything. Hook code that calls a routine by address the game never reaches
+  itself would need it as a root (`[functions] extra`); nothing left out today is such a routine.
 
 ### Call contract and its limit
 
