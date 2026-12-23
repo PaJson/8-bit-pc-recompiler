@@ -3,4 +3,4 @@ param([int]$Scale = 3, [double]$Speed = 1.0)
 Set-Location $PSScriptRoot
 New-Item -ItemType Directory -Force saves | Out-Null
 $env:SMS_SAVE_DIR = (Resolve-Path saves).Path
-& .\build\SonicchaosRecomp.exe (Resolve-Path '../../../ROMs/sms/Sonic Chaos (Europe, Brazil) (En).sms').Path --window $Scale --speed $Speed
+& .\build\SonicchaosRecomp.exe (Resolve-Path -LiteralPath '../../../ROMs/sms/Sonic Chaos (Europe, Brazil) (En).sms').Path --window $Scale --speed $Speed
