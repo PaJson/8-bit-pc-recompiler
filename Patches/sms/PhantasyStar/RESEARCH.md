@@ -347,17 +347,18 @@ brightness). Bank 35 (PLANET_BANK, reached through `Call35` in bank 1): `MapLayo
   - `VbUsed`: the metatiles on the area's screens (decoding their runs; a byte a metatile in `VB_FLAGS` meanwhile,
     then the bits of `VB_USED`), and the ROM tiles they use.
   - `VbTiles`: each ROM tile not made yet, in the order the ROM packs them (LABEL_3FA's format: four streams, one a
-    bit plane; tiles not needed are skipped run by run, `SkipStream`): 4 x 4, each 2 x 2 block its most common palette
-    index; equals: one that is not the tile's most common index, then the first (`Blocks` decides it from which of
-    the four are equal, the same result for all 16^5 inputs). Kept in the cartridge RAM's first
-    page (MAP needs 32 KB): `VS_OW` (planets, 413 tiles) / `VS_TW` (towns, 405) as bit planes (8 bytes), `VS_OWST`
-    (the planets' tiles' two most common indices and counts, 3 bytes), `VS_DONE` (bits), `VS_KEY` ("VW" + version).
-    So each ROM tile is made once per save file; every town shares the town set's.
-  - `VbMetas`: each metatile from its four 4 x 4s (mirrored / upside down by `MirrorTab`, a page of its own, and the
-    row order; the left and right quarters joined with RLD) into a tile at `$000-` (the same tile once: a sum table
-    `VB_TAB` + a VRAM compare); `VS_MAP` = metatile -> tile; for a planet's picture only each metatile's main color
-    (`VB_MAINS`, from the quarters' `VS_OWST`). Palma 185,
-    Motavia 92, Dezoris 34, towns 13-60 tiles: all fit `$000-$0BF` (the build checks it).
+    bit plane; tiles not needed are skipped run by run, `SkipStream`). A town's: 4 x 4, each 2 x 2 block its most
+    common palette index; equals: one that is not the tile's most common index, then the first (`Blocks` decides it
+    from which of the four are equal, the same result for all 16^5 inputs). A planet's: only its two most common
+    indices and counts. Kept in the cartridge RAM's first page (MAP needs 32 KB): `VS_TW` (towns, 405 tiles) as bit
+    planes (8 bytes), `VS_OWST` (planets, 413 tiles, 3 bytes), `VS_DONE` (bits), `VS_KEY` ("VW" + version). So each
+    ROM tile is made once per save file; every town shares the town set's. `$A000-$ACE7` is free (it held the
+    planets' 4 x 4s for the half-size planet ZOOM, which the full view replaced).
+  - `VbMetas`: a town's metatiles from their four 4 x 4s (mirrored / upside down by `MirrorTab`, a page of its own,
+    and the row order; the left and right quarters joined with RLD) into a tile at `$000-` (the same tile once: a
+    sum table `VB_TAB` + a VRAM compare); `VS_MAP` = metatile -> tile; for a planet's picture only each metatile's
+    main color (`VB_MAINS`, from the quarters' `VS_OWST`). Towns 13-60 tiles: all fit `$000-$0BF` (the build checks
+    it).
   - Work RAM: `MapTileBak`'s room (parked in the cartridge RAM's second page while MAP is shown), 704 bytes.
     ROM data is read in slot 1 with the interrupts off (`RomCopy`, `VbSlot1`), bank 1 back before `ei`.
   - Time (PC build, frames from the press until the page is finished): Palma's picture the first time 203 (its 320
@@ -381,11 +382,10 @@ brightness). Bank 35 (PLANET_BANK, reached through `Call35` in bank 1): `MapLayo
   32 x 24, loses its outer half of a cell each side). `HomeAxis` centers a town on the party (else on its middle) in
   the 30 x 22 inside, kept within the town (origin -1 to size - 31 / - 23: its first and last column / row come out
   from under the frame when the party is there); a town smaller than the inside sits in its middle (negative origin),
-  the rest black. A planet wraps (128 x 96) and its quarters not seen are black. The party's mark is sprite 0
-  (`ViewMark`, inside the frame only). The ZOOM (button
-  2: `ViewLook`): each metatile an arrow moves (`ViewScroll`; a town only inside its size) moves `VCache` a column
-  and / or a row (`ldir` / `lddr`) and makes only the new column (22 x `ViewCells` of one cell) and row.
-- **No tearing:** a ZOOM step (also a floor's, `ZoomScroll`) is written into the name table not shown: the second
+  the rest black. The party's mark is sprite 0 (`ViewMark`, inside the frame only). Button 2 is the town's full
+  view (below). A planet's and a town's half-size ZOOM (`ViewScroll` moved `VCache` a column / row and made only
+  the new one) was removed once the full view replaced it; `ViewScroll` is a floor's ZOOM now.
+- **No tearing:** a floor's ZOOM step (`ZoomScroll`) is written into the name table not shown: the second
   one at VRAM `$2800` (register 2 = `$FB`; tiles `$140-$16F`, which MAP does not use; kept in page 1 at `NT2_PARK`
   `$BB00` rows 0-19 and `NT2_PARK2` `$8300` rows 20-23 from the first step on, put back at MAP's end: `NtPrep`,
   `NtRestore`; rows 0 and 23 copied from `$3800`). `NtApply` sets register 2 right after the next frame interrupt
@@ -393,13 +393,7 @@ brightness). Bank 35 (PLANET_BANK, reached through `Call35` in bank 1): `MapLayo
   the ZOOM ends or MAP closes, since everything else draws there. The blinking floor cell (`ZoomCell`) goes to the
   table shown. Before, the 22 rows went straight to the screen over about 11 frames a step (Palma).
 - An arrow pressed moves one step; held, it goes on by itself after `VIEW_REPEAT` (12) frames (`ViewRep`), so a
-  short press is one step. Time (PC build, an arrow held 120 frames in Palma's ZOOM): 35 metatiles (was 11; about
-  3 frames a step, 2 for a row).
-- Tested (PC build): every cell of rows 1-22 of the table shown (register 2) equals `ps_map_inc.py` after moves in
-  all four directions on Palma (all quarters marked seen, past the wrap) and Scion; the 55 MAP cases equal `main`'s
-  (VRAM, CRAM, the whole .sav); after ZOOM moves and leaving MAP, VRAM / CRAM / registers equal `main`'s (the
-  dungeon: only the menu cursor's blink); leaving MAP frame by frame: black, then the finished screen; the four
-  lockstep routes final SAME.
+  short press is one step.
 - **A floor's ZOOM** (`ZoomFloor`): the 22 symbols at 16 x 16 (`ps_map_inc.py BIG`, 73 tiles after deduplication,
   `ZoomTiles` / `ZoomQuarters`) at `$000-`, 16 columns x 11 rows from `ViewOY` (up / down), the party's cell blinks
   as 2 x 2 tiles (`ZoomCell`). The frame's sides (`RowSides`) are on screen columns 0 and 31, over the outer half of
@@ -408,7 +402,7 @@ brightness). Bank 35 (PLANET_BANK, reached through `Call35` in bank 1): `MapLayo
   event) before the screen comes back. Every view frame of the game fills 192 tiles (`$000-$0BF` even frames,
   `$100-$1BF` odd ones), so frame 0 gives all of `$000-$0BF` back.
 - Tested (PC build): the tiles, background palette and every name table cell equal `ps_map_inc.py view_build` for
-  Camineet, Camineet shown from Palma, Scion (after the ZOOM moved it), Palma's, Motavia's and Dezoris's ZOOM; the
+  Camineet, Camineet shown from Palma and Scion; the
   planet pictures' seen tiles equal `planet_picture` (Palma, Dezoris); VRAM / both palettes / name table of the Pause
   menu before and after equal (Palma: the unused `$0BC-$0BF` as before; the dungeon: only the menu cursor's blink);
   lockstep of the four routes final SAME (during the long builds the RAM differs at a few checkpoints: interrupts
