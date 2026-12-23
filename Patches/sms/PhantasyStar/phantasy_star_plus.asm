@@ -9884,10 +9884,10 @@ ViewHome:                            ; ViewOX / OY: the party in the middle (els
     ld b, a
     ld a, (ViewPX)
     inc a
-    jr z, +
+    jr z, +                          ; (A = 0: not in it)
     ld a, (ViewPY)
-    dec a
-+   inc a
+    inc a
++   dec a
     ld c, a                          ; ($FF when ViewPX is)
     ld e, 24
     call HomeAxis
