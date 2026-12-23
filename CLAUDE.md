@@ -106,9 +106,11 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
 
 - Bash tool: heredocs turn `\\` into `\` (and mangle `\n` in strings): write scripts with the Write tool.
 - MSYS mangles `[ ]` in paths: pass ROM paths as `cygpath -m` from bash.
-- One ninja per build dir at a time. Golvellius builds at -O1 (21 MB generated file).
+- One ninja per build dir at a time.
 - `dispatch_manifest.txt` seeds the recompiler: delete stale/junk seeds when static analysis is fixed.
 - `[jump_tables] bank`: -1 for fixed-slot targets, the slot-2 bank otherwise.
+- Many `fall-through gaps` in the recompile log (`SMSREC_GAP_LOG=1` lists them) = data decoded as code, e.g. a
+  table entry that points at data: check every target's bytes (Golvellius' bank-5 asset table was 14 x data).
 
 ## Current state (replace, don't append)
 

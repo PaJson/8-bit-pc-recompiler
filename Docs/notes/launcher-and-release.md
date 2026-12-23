@@ -112,7 +112,7 @@ the rules, decisions and pitfalls.
   charge) + `THIRD-PARTY.md`; empty `ROMs/sms/Patched/`.
 - `Games/sms/<slug>/game.toml` = the dev file with `rom` = file name only + `[release]`: `crc32` (from a
   `crc32` key or the header comment), `exe` (CMakeLists `project()`), `hooks` (the `Common/sms/<Family>/` in
-  CMakeLists), `optimization` (O1 for both Golvellius), `rom_name`, the patch recipe from the BPS footers of
+  CMakeLists), `optimization` (build.ps1's `-Optimization`, else O2), `rom_name`, the patch recipe from the BPS footers of
   the SHIPPED patch files; plus the family's data files (`ps_item_names.txt`).
 - `Engine/SmsRecomp.exe`; `Engine/Compiler/` = **complete MSYS2 packages** (user decision, no trimmed copy):
   `Tools/make_toolchain.py` copies the pacman dependency closure of `mingw-w64-ucrt-x86_64-gcc` + `-SDL2` (21

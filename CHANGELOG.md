@@ -4,6 +4,12 @@ One section per release, newest first. The section `## v<version>` becomes the t
 Release for the tag `v<version>` (`.github/workflows/release.yml`); a release branch is checked for it
 (`.github/workflows/check.yml`).
 
+## Unreleased
+
+- Golvellius and Golvellius Plus build faster (about 2.5 instead of 4 minutes on our test PC) and their programs are
+  about 8 MB smaller: a table of map data was being turned into program code that never ran. The games play
+  exactly as before.
+
 ## v0.7.0
 
 Options inside the games themselves: Phantasy Star, Miracle Warriors and Golden Axe Warrior each get a Plus
