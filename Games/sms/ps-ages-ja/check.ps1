@@ -3,7 +3,7 @@ param([int]$Frames=20000, [string]$Press='')
 $ErrorActionPreference='Stop'
 $env:SMS_NO_SAVE=1
 Set-Location $PSScriptRoot
-$rom = (Resolve-Path '../../../ROMs/sms/Phantasy Star (World) (Ja) (Sega Ages).sms').Path
+$rom = (Resolve-Path -LiteralPath '../../../ROMs/sms/Phantasy Star (World) (Ja) (Sega Ages).sms').Path
 $args2 = @($rom,'--frames',$Frames,'--report','report.json')
 if($Press){ $args2 += @('--press-file',(Resolve-Path $Press).Path) }
 Set-Location build; Remove-Item dispatch_misses.log -ErrorAction SilentlyContinue
