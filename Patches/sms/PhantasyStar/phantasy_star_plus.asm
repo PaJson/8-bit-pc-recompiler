@@ -8752,7 +8752,9 @@ MapScreen:
     jr z, @loop
 +   call MapNextPage
     jr z, @loop
+    call ScreenOff                   ; (the next page drawn unseen, as after the full view)
     call ShowPage
+    call ScreenOn
     jr @loop
 @look:                               ; ZOOM: the arrows move the picture, a button goes back to the page
     ld a, (Ctrl_1_pressed)

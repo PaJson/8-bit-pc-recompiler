@@ -447,7 +447,8 @@ brightness). Bank 35 (PLANET_BANK, reached through `Call35` in bank 1): `MapLayo
   palette use it). Leaving: everything kept, `$C260-$C262` and the game's screens (LABEL_723D for its camera).
   The display is off meanwhile (`ScreenOff`: register 1 = `$A0`, black backdrop) and while the page is drawn again;
   `ScreenOn` turns it on in the next vertical blank, so the page appears finished in one frame (before, the full
-  view showed in the page's colors, then the page came row by row). The same for leaving a floor's ZOOM; PAUSE in
+  view showed in the page's colors, then the page came row by row). The same for leaving a floor's ZOOM and for
+  Left / Right to another page (before: the new name over the old picture, the last frame half drawn); PAUSE in
   the full view leaves it off until MAP's end has made all colors black (`ScreenOnNow`). Checked frame by frame
   (Camineet, Palma, a floor): the full view, then hidden, then the finished page.
 - Tested (PC build): every frame shown while moving and at rest equals the area drawn from the ROM alone, pixel for
