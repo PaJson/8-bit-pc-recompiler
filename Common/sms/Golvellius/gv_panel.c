@@ -31,6 +31,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "hud.h"
+#include "../Shared/qol.h"
 #include "sms_runtime.h"
 #include "video/sms_vdp.h"
 
@@ -51,8 +52,6 @@ extern const uint32_t *gv_map_overview(int *w, int *h, uint32_t *gen);
 #define WIN 3
 
 #define BG      0xFF0A1024u
-#define BOX     0xFF141E3Cu
-#define FRAME   0xFF3C6EA0u
 #define WHITE   0xFFFFFFFFu
 #define GREY    0xFF8C96AAu
 #define CYAN    0xFF60D0FFu
@@ -366,11 +365,6 @@ static void render(int hero)
     s_gen++;
 }
 
-static void box(uint32_t *b, int w, int h, int x0, int y0, int x1, int y1)
-{
-    hud_fill(b, w, h, x0, y0, x1, y1, FRAME, false);
-    hud_fill(b, w, h, x0 + 2, y0 + 2, x1 - 2, y1 - 2, BOX, false);
-}
 static int bcd(uint8_t v) { return (v >> 4) * 10 + (v & 15); }
 
 /* ---- save-slot preview (Golvellius Plus) ----
@@ -518,7 +512,7 @@ static bool slot_preview(uint32_t *b, int w, int h)
     for (int i = 0; i < w * h; i++) b[i] = BG;
     if (rec[0] != 0xA5 || (uint8_t)(sum ^ 0x5A) != rec[63]) {          /* empty (or damaged: the ROM shows EMPTY too) */
         s_pv.fresh = false;
-        box(b, w, h, 8, 8, w - 8, h - 8);
+        qol_box(b, w, h, 8, 8, w - 8, h - 8);
         hud_text_scaled(b, w, h, (w - 12 * (int)strlen(nm)) / 2, h / 2 - 30, nm, CYAN, 2);
         hud_text_scaled(b, w, h, (w - 5 * 12) / 2, h / 2 - 6, "EMPTY", GREY, 2);
         return true;
@@ -530,7 +524,7 @@ static bool slot_preview(uint32_t *b, int w, int h)
     int y = 8;
 
     /* name, play time, crystals */
-    box(b, w, h, 8, y, w - 8, y + 70);
+    qol_box(b, w, h, 8, y, w - 8, y + 70);
     hud_text_scaled(b, w, h, 16, y + 8, nm, CYAN, 2);
     snprintf(t, sizeof t, "%d:%02d:%02d", bcd(s_pv.rec[7]), bcd(s_pv.rec[6]), s_pv.rec[5] % 60);   /* seconds binary (PlayTick) */
     hud_text_scaled(b, w, h, w - 16 - 12 * (int)strlen(t), y + 8, t, WHITE, 2);
@@ -544,7 +538,7 @@ static bool slot_preview(uint32_t *b, int w, int h)
     const char *area = gv_area_name(scr);
     if (area[0]) snprintf(t, sizeof t, "%s", area); else snprintf(t, sizeof t, "SCREEN %c%d", 'A' + scr % COLS, scr / COLS + 1);
     int bx0 = 8, bx1 = w - 8, mw = bx1 - bx0 - 8, mh = mw * (WIN * SH) / (WIN * SW);
-    box(b, w, h, bx0, y, bx1, y + 36 + mh + 8);
+    qol_box(b, w, h, bx0, y, bx1, y + 36 + mh + 8);
     hud_text_scaled(b, w, h, 16, y + 6, t, CYAN, (int)strlen(t) * 12 <= w - 32 ? 2 : 1);
     {   char cl[48], line[16]; int done = 0;
         snprintf(line, sizeof line, "%c%d", 'A' + scr % COLS, scr / COLS + 1);
@@ -571,7 +565,7 @@ static bool slot_preview(uint32_t *b, int w, int h)
     y += 36 + mh + 8 + 8;
 
     /* gold (the SAVE page: what a load gives) + power */
-    box(b, w, h, 8, y, w - 8, y + 92);
+    qol_box(b, w, h, 8, y, w - 8, y + 92);
     long saved = bcd_n(g + (0xC83F - 0xC839), 3), gold = saved;
     if (list == 1 && !(s_pv.rec[44] & 1)) gold = saved / 2;              /* the slot's KEEP MONEY ON DEATH off: halved */
     long gmax = bcd_n(g + (0xC842 - 0xC839), 3);
@@ -591,7 +585,7 @@ static bool slot_preview(uint32_t *b, int w, int h)
     float ms = (float)(w - 24) / ow; if (oh * ms > avail) ms = (float)avail / oh;
     if (ms <= 0 || avail <= 40) return true;
     float dw = ow * ms, dh = oh * ms;
-    box(b, w, h, 8, y, w - 8, y + 24 + (int)dh + 8);
+    qol_box(b, w, h, 8, y, w - 8, y + 24 + (int)dh + 8);
     hud_text_scaled(b, w, h, 16, y + 6, "WORLD", CYAN, 2);
     snprintf(t, sizeof t, "%d/%d", s_pv.nseen, NSCR); hud_text(b, w, h, w - 16 - 6 * (int)strlen(t), y + 10, t, GREY);
     float ox = 8 + ((w - 16) - dw) / 2, oy = (float)y + 24, cw = dw / COLS, ch = dh / ROWS;
@@ -618,7 +612,7 @@ void gv_panel_draw(uint32_t *b, int w, int h)
     if (!s_rom) s_rom = glue_rom_image(&s_rom_n);
     int hero = hero_screen();
     if (hero < 0 || !s_rom || s_rom_n < 0x20000) {        /* title / intro */
-        box(b, w, h, 8, 8, w - 8, h - 8);
+        qol_box(b, w, h, 8, 8, w - 8, h - 8);
         if (hud_logo(NULL, NULL)) hud_draw_logo(b, w, h, HUD_SPACE_PANEL, 24.f, (float)(h / 2 - 70), (float)(w - 48), 120.f, true);
         else hud_text_scaled(b, w, h, (w - 10 * 12) / 2, h / 2 - 7, "GOLVELLIUS", CYAN, 2);
         return;
@@ -626,7 +620,7 @@ void gv_panel_draw(uint32_t *b, int w, int h)
     char t[48];
     int y = 8;
     /* logo / title */
-    box(b, w, h, 8, y, w - 8, y + 70);
+    qol_box(b, w, h, 8, y, w - 8, y + 70);
     if (hud_logo(NULL, NULL)) hud_draw_logo(b, w, h, HUD_SPACE_PANEL, 16.f, (float)y + 6, (float)(w - 32), 58.f, true);
     else hud_text_scaled(b, w, h, (w - 10 * 12) / 2, y + 28, "GOLVELLIUS", CYAN, 2);
     y += 78;
@@ -636,7 +630,7 @@ void gv_panel_draw(uint32_t *b, int w, int h)
     const char *area = gv_area_name(hero);
     if (area[0]) snprintf(t, sizeof t, "%s", area); else snprintf(t, sizeof t, "SCREEN %c%d", 'A' + hero % COLS, hero / COLS + 1);
     int bx0 = 8, bx1 = w - 8, mw = bx1 - bx0 - 8, mh = mw * (WIN * SH) / (WIN * SW);
-    box(b, w, h, bx0, y, bx1, y + 36 + mh + 8);
+    qol_box(b, w, h, bx0, y, bx1, y + 36 + mh + 8);
     hud_text_scaled(b, w, h, 16, y + 6, t, CYAN, (int)strlen(t) * 12 <= w - 32 ? 2 : 1);
     {   char cl[48], line[64]; int done = 0;
         snprintf(line, sizeof line, "%c%d", 'A' + hero % COLS, hero / COLS + 1);
@@ -672,7 +666,7 @@ void gv_panel_draw(uint32_t *b, int w, int h)
     y += 36 + mh + 8 + 8;
 
     /* gold + power */
-    box(b, w, h, 8, y, w - 8, y + 92);
+    qol_box(b, w, h, 8, y, w - 8, y + 92);
     long gold = (bcd(sms_read8(0xC83F)) * 10000L + bcd(sms_read8(0xC840)) * 100L + bcd(sms_read8(0xC841))) * 10;
     long gmax = (bcd(sms_read8(0xC842)) * 10000L + bcd(sms_read8(0xC843)) * 100L + bcd(sms_read8(0xC844))) * 10;
     hud_text_scaled(b, w, h, 16, y + 8, "GOLD", GOLDC, 2);
@@ -692,7 +686,7 @@ void gv_panel_draw(uint32_t *b, int w, int h)
     float ms = (float)(w - 24) / ow; if (oh * ms > avail) ms = (float)avail / oh;
     if (ov && ms > 0 && avail > 40) {
         float dw = ow * ms, dh = oh * ms;
-        box(b, w, h, 8, y, w - 8, y + 24 + (int)dh + 8);
+        qol_box(b, w, h, 8, y, w - 8, y + 24 + (int)dh + 8);
         int seen = 0; for (int i = 0; i < NSCR; i++) seen += gv_map_seen(i);
         hud_text_scaled(b, w, h, 16, y + 6, "WORLD", CYAN, 2);
         snprintf(t, sizeof t, "%d/%d", seen, NSCR); hud_text(b, w, h, w - 16 - 6 * (int)strlen(t), y + 10, t, GREY);

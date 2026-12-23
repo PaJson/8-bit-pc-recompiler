@@ -68,17 +68,12 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <math.h>
 #include "hud.h"
 #include "sms_runtime.h"
 #include "z80_ops.h"
-#include "safe_file.h"
-#include "audio/sn76489.h"
 #include "audio/ym2413.h"
+#include "../Shared/qol.h"
 
-static const double k_ff_vals[] = { 0.5, 1, 2, 4 };
-static const char *const k_ff_names[] = { "X0.5 (SLOW)", "X1", "X2", "X4 (DEFAULT)" };
-static int s_ff_i = 3, s_bgm_i = 100, s_sfx_i = 100;
 static int s_fm_i;                                    /* SOUND CHIP: 0 PSG (original), 1 FM */
 #define N_MULT 101                                    /* multipliers x0 .. x100 (= index) */
 static int s_walk_i;                                  /* WALK SPEED: 0 1X (original), 1 2X, 2 4X */
@@ -96,101 +91,31 @@ static int s_panel_i;                                 /* SIDE PANEL: 0 off (defa
 extern int mw_map_reveal;                             /* MAP REVEAL (mw_map.c): 0 explored, 1 whole map */
 extern void mw_map_init(void), mw_map_frame(void), mw_map_test(uint64_t frame), mw_map_hud_closed(void), mw_map_reveal_changed(void);
 extern void mw_map_panel(uint32_t *b, int w, int h);
-static char s_mult_buf[N_MULT][16];
-static const char *k_mult[N_MULT];
-static char s_pct_buf[101][6];
-static const char *k_pct[101];
 
-static const char *s_ini = "mw_qol.ini";
 extern uint8_t *glue_rom_image(size_t *size);
 static bool s_plus;                                   /* the ROM is Miracle Warriors Plus */
 
-static void load_config(void)
-{
-    const char *e = getenv("MW_QOL_INI"); if (e) s_ini = e;
-    FILE *f = fopen(s_ini, "r"); if (!f) return;
-    char line[256];
-    while (fgets(line, sizeof line, f)) {
-        char key[64]; double v;
-        if (line[0] == ';' || line[0] == '#' || sscanf(line, " %63[a-z_0-9] = %lf", key, &v) != 2) continue;
-        if (!strcmp(key, "music_volume")) s_bgm_i = v < 0 ? 0 : v > 100 ? 100 : (int)(v + 0.5);
-        else if (!strcmp(key, "fm_sound")) s_fm_i = v != 0;
-        else if (!strcmp(key, "side_panel")) s_panel_i = v != 0;
-        else if (!strcmp(key, "map_reveal")) mw_map_reveal = v != 0;
-        else if (!strcmp(key, "unlimited_guilders")) s_freegld_i = v != 0;
-        else if (!strcmp(key, "unlimited_fangs"))    s_freefang_i = v != 0;
-        else if (!strcmp(key, "walk_speed")) s_walk_i = v >= 3 ? 2 : v >= 1.5 ? 1 : 0;
-        else if (!strcmp(key, "exp_multiplier"))      s_exp_i  = v < 0 ? 1 : v > 100 ? 100 : (int)(v + 0.5);
-        else if (!strcmp(key, "guilders_multiplier")) s_gld_i  = v < 0 ? 1 : v > 100 ? 100 : (int)(v + 0.5);
-        else if (!strcmp(key, "char_points_multiplier")) s_pts_i  = v < 0 ? 1 : v > 100 ? 100 : (int)(v + 0.5);
-        else if (!strcmp(key, "fangs_multiplier"))    s_fang_i = v < 0 ? 1 : v > 100 ? 100 : (int)(v + 0.5);
-        else if (!strcmp(key, "damage_dealt"))    s_dealt_i = v < 0 ? 1 : v > 10 ? 10 : (int)(v + 0.5);
-        else if (!strcmp(key, "damage_received")) s_recv_i  = v < 0 ? 1 : v > 10 ? 10 : (int)(v + 0.5);
-        else if (!strcmp(key, "encounter_percent")) s_enc_i = v < 0 ? 10 : v > 200 ? 20 : (int)(v / 10 + 0.5);
-        else if (!strcmp(key, "retreat_always")) s_retreat_i = v != 0;
-        else if (!strcmp(key, "sfx_volume")) s_sfx_i = v < 0 ? 0 : v > 100 ? 100 : (int)(v + 0.5);
-        else if (!strcmp(key, "fast_forward") && v > 0) {
-            s_ff_i = 0; for (int i = 1; i < 4; i++) if (fabs(k_ff_vals[i] - v) < fabs(k_ff_vals[s_ff_i] - v)) s_ff_i = i;
-        }
-    }
-    fclose(f);
-}
-static void save_config(void)
-{
-    if (getenv("SMS_NO_SAVE")) return;
-    FILE *f = safe_fopen_w(s_ini, "w"); if (!f) return;   /* "<ini>.tmp", swapped in when complete */
-    fprintf(f, "; Miracle Warriors options (also in game: F1 / gamepad L1).\n");
-    fprintf(f, "fm_sound       = %d     ; sound chip: 0 = PSG (original: Western consoles have no FM unit), 1 = FM (Japanese FM Sound Unit)\n", s_fm_i);
-    fprintf(f, "music_volume   = %-5d ; music volume in percent (0..100)\n", s_bgm_i);
-    fprintf(f, "sfx_volume     = %-5d ; sound effects volume in percent (0..100)\n", s_sfx_i);
-    if (s_plus) fprintf(f, "; Miracle Warriors Plus: the game options and multipliers are the ROM's own (Pause -> OPTIONS).\n");
-    if (!s_plus) {
-    fprintf(f, "walk_speed     = %-5d ; walking speed on the map / in towns: 1 (original), 2 or 4\n", 1 << s_walk_i);
-    fprintf(f, "unlimited_guilders  = %-5d ; 1 = paying takes no guilders (what you have stays)\n", s_freegld_i);
-    fprintf(f, "unlimited_fangs     = %-5d ; 1 = paying or exchanging takes no fangs (what you have stays)\n", s_freefang_i);
-    fprintf(f, "exp_multiplier      = %-5d ; EXP per hit (the level bar) x N (0..100, 1 = original)\n", s_exp_i);
-    fprintf(f, "guilders_multiplier = %-5d ; battle guilders reward x N (0..100, 1 = original)\n", s_gld_i);
-    fprintf(f, "fangs_multiplier    = %-5d ; battle fangs reward x N (0..100, 1 = original)\n", s_fang_i);
-    fprintf(f, "char_points_multiplier = %-2d ; character points gained in a battle x N (0..100, 1 = original; losses unchanged)\n", s_pts_i);
-    fprintf(f, "damage_dealt        = %-5d ; damage the party deals x N (0..10, 1 = original)\n", s_dealt_i);
-    fprintf(f, "damage_received     = %-5d ; damage the party receives x N (0..10, 1 = original, 0 = none)\n", s_recv_i);
-    fprintf(f, "encounter_percent   = %-5d ; random battle chance per step: 100 = original, 50 = half, 0 = none (0..200)\n", s_enc_i * 10);
-    fprintf(f, "retreat_always      = %-5d ; RETREAT in battles: 0 = original (a chance per monster), 1 = always works\n", s_retreat_i);
-    }
-    fprintf(f, "side_panel     = %d     ; widescreen window with a side panel: the map around the party + the world map (F2 / pad R1)\n", s_panel_i);
-    fprintf(f, "map_reveal     = %d     ; maps (MAP tab, side panel): 0 = the explored part, 1 = the whole map\n", mw_map_reveal);
-    fprintf(f, "fast_forward   = %-5g ; speed while TAB / pad R2 is held: 0.5, 1, 2 or 4 (pad L2 = x0.5)\n", k_ff_vals[s_ff_i]);
-    safe_fclose(f, s_ini);
-}
-
-static unsigned vol_gain(int pct) { double g = pct / 100.0; return (unsigned)(g * g * 256.0 + 0.5); }  /* loudness-like curve */
 static void sound_frame(void)
 {
     static const uint16_t slots[3] = { 0xDDCE, 0xDDEE, 0xDE0E };
-    bool sfx_psg[4] = { false }, sfx_fm[9] = { false };
+    unsigned psg = 0, fm = 0;                         /* bit n: an effect plays on channel n */
     for (int k = 0; k < 3; k++) {
         if (!(sms_read8(slots[k]) & 0x80)) continue;
         uint8_t c = sms_read8((uint16_t)(slots[k] + 1));
-        if (c & 0x80) sfx_psg[(c >> 5) & 3] = true;
-        else if ((c & 0xF0) == 0x10 && (c & 0x0F) < 9) sfx_fm[c & 0x0F] = true;
+        if (c & 0x80) psg |= 1u << ((c >> 5) & 3);
+        else if ((c & 0xF0) == 0x10 && (c & 0x0F) < 9) fm |= 1u << (c & 0x0F);
     }
-    unsigned gb = vol_gain(s_bgm_i), gs = vol_gain(s_sfx_i);
-    for (unsigned i = 0; i < 4; i++) psg_set_channel_gain(i, sfx_psg[i] ? gs : gb);
-    for (unsigned i = 0; i < 14; i++) fm_set_channel_gain(i, i < 9 && sfx_fm[i] ? gs : gb);
+    qol_psg_gains(psg);
+    qol_fm_gains(fm);
     {   /* test: MW_SND_LOG=1 prints every change of the effect channel set */
         static int on = -1; static unsigned last;
         if (on < 0) on = getenv("MW_SND_LOG") != NULL;
-        unsigned m = 0;
-        for (int i = 0; i < 4; i++) m |= (unsigned)sfx_psg[i] << i;
-        for (int i = 0; i < 9; i++) m |= (unsigned)sfx_fm[i] << (8 + i);
+        unsigned m = psg | fm << 8;
         if (on && m != last) { fprintf(stderr, "[snd] effects on psg %X fm %03X\n", m & 15, m >> 8); last = m; }
     }
 }
 static void on_volume_changed(void) { sound_frame(); }
-static void on_ff(void) { hud_set_turbo_speed(k_ff_vals[s_ff_i]); }
-static void on_close(void) { save_config(); mw_map_hud_closed(); }
 static void on_panel(void) { hud_set_panel_enabled(s_panel_i != 0); }
-static void on_panel_toggled(bool on) { s_panel_i = on; save_config(); }   /* F2 / pad R1 */
 static int open_page(void)
 {
     const char *t = getenv("MW_HUD_PAGE");                /* test: the tab the HUD opens on */
@@ -198,40 +123,57 @@ static int open_page(void)
 }
 
 static const char *const k_walk[] = { "1X (ORIGINAL)", "2X", "4X" };
+static const double k_walk_vals[] = { 1, 2, 4 };
 static const char *const k_onoff[] = { "OFF", "ON" };
 static const char *const k_reveal[] = { "EXPLORED PART", "WHOLE MAP" };
 static const char *const k_retreat[] = { "ORIGINAL", "ALWAYS WORKS" };
-/* the option pages follow Docs/notes/options-spec.md */
-static const HudOption k_travel_opts[] = {   /* TRAVEL */
-    { "WALK SPEED",   k_walk, 3, &s_walk_i, NULL, "Faster walking." },
-};
-static const HudOption k_helper_opts[] = {   /* HELPERS */
-    { "RETREAT",      k_retreat, 2, &s_retreat_i, NULL, "Whether retreating always works." },
-};
-static const HudOption k_cheat_opts[] = {    /* CHEATS */
-    { "UNLIMITED GUILDERS", k_onoff, 2, &s_freegld_i, NULL, "Paying takes no guilders; yours stay." },
-    { "UNLIMITED FANGS",    k_onoff, 2, &s_freefang_i, NULL, "Paying takes no fangs; yours stay." },
-};
-static const HudOption k_display_opts[] = {
-    { "SIDE PANEL",   k_onoff, 2, &s_panel_i, on_panel, "Map around the party and the world map. Also R1." },
-    { "FAST FORWARD", k_ff_names, 4, &s_ff_i, on_ff, "Speed while R2 (Tab) is held." },
-    { "MAP REVEAL",   k_reveal, 2, &mw_map_reveal, mw_map_reveal_changed, "The explored part or the whole map." },
-};
-static const HudOption k_mult_opts[] = {
-    { "EXP",      k_mult, N_MULT, &s_exp_i,  NULL, "Battle experience. X1 is the original game." },
-    { "GUILDERS", k_mult, N_MULT, &s_gld_i,  NULL, "Battle guilders. X1 is the original game." },
-    { "FANGS",    k_mult, N_MULT, &s_fang_i, NULL, "Fangs from battles. X1 is the original game." },
-    { "CHARACTER POINTS", k_mult, N_MULT, &s_pts_i, NULL, "Character points gained (losses unchanged)." },
-    { "DAMAGE DEALT",     k_mult, N_DMG, &s_dealt_i, NULL, "Damage your party does." },
-    { "DAMAGE RECEIVED",  k_mult, N_DMG, &s_recv_i, NULL, "Damage your party takes." },
-    { "ENCOUNTERS",   k_enc, N_ENC, &s_enc_i, NULL, "How often battles start." },
-};
 static const char *k_chip[] = { "PSG (ORIGINAL)", "FM" };
-static HudOption k_sound_opts[] = {
-    { "SOUND CHIP",    k_chip, 2,   &s_fm_i,  NULL, "PSG is the original, FM the Japanese sound unit." },               /* switched in mw_snd_update */
-    { "MUSIC",         k_pct, 101, &s_bgm_i, on_volume_changed, "Volume of the music." },
-    { "SOUND EFFECTS", k_pct, 101, &s_sfx_i, on_volume_changed, "Volume of the sound effects." },
+/* the options: the F1 pages (Docs/notes/options-spec.md) and mw_qol.ini (Common/sms/Shared/qol.h). Miracle
+   Warriors Plus has the game options on its own OPTIONS pages: the overlay keeps only what the ROM cannot do
+   (QO_PLUS: display, map, sound), and its game.toml has none of the option hooks. */
+static QolOpt k_opts[] = {
+    { "MULTIPLIERS", { "EXP", qol_mult, N_MULT, &s_exp_i, NULL, "Battle experience. X1 is the original game." },
+      "exp_multiplier", QOL_INT(0, 100, 1), "EXP per hit (the level bar) x N (0..100, 1 = original)", 0 },
+    { "MULTIPLIERS", { "GUILDERS", qol_mult, N_MULT, &s_gld_i, NULL, "Battle guilders. X1 is the original game." },
+      "guilders_multiplier", QOL_INT(0, 100, 1), "battle guilders reward x N (0..100, 1 = original)", 0 },
+    { "MULTIPLIERS", { "FANGS", qol_mult, N_MULT, &s_fang_i, NULL, "Fangs from battles. X1 is the original game." },
+      "fangs_multiplier", QOL_INT(0, 100, 1), "battle fangs reward x N (0..100, 1 = original)", 0 },
+    { "MULTIPLIERS", { "CHARACTER POINTS", qol_mult, N_MULT, &s_pts_i, NULL, "Character points gained (losses unchanged)." },
+      "char_points_multiplier", QOL_INT(0, 100, 1), "character points gained in a battle x N (0..100, 1 = original; losses unchanged)", 0 },
+    { "MULTIPLIERS", { "DAMAGE DEALT", qol_mult, N_DMG, &s_dealt_i, NULL, "Damage your party does." },
+      "damage_dealt", QOL_INT(0, 10, 1), "damage the party deals x N (0..10, 1 = original)", 0 },
+    { "MULTIPLIERS", { "DAMAGE RECEIVED", qol_mult, N_DMG, &s_recv_i, NULL, "Damage your party takes." },
+      "damage_received", QOL_INT(0, 10, 1), "damage the party receives x N (0..10, 1 = original, 0 = none)", 0 },
+    { "MULTIPLIERS", { "ENCOUNTERS", k_enc, N_ENC, &s_enc_i, NULL, "How often battles start." },
+      "encounter_percent", QOL_INT_MUL(0, 200, 10, 10), "random battle chance per step: 100 = original, 50 = half, 0 = none (0..200)", 0 },
+    { "TRAVEL", { "WALK SPEED", k_walk, 3, &s_walk_i, NULL, "Faster walking." },
+      "walk_speed", QOL_MID(k_walk_vals), "walking speed on the map / in towns: 1 (original), 2 or 4", 0 },
+    { "HELPERS", { "RETREAT", k_retreat, 2, &s_retreat_i, NULL, "Whether retreating always works." },
+      "retreat_always", QOL_BOOL, "RETREAT in battles: 0 = original (a chance per monster), 1 = always works", 0 },
+    { "CHEATS", { "UNLIMITED GUILDERS", k_onoff, 2, &s_freegld_i, NULL, "Paying takes no guilders; yours stay." },
+      "unlimited_guilders", QOL_BOOL, "1 = paying takes no guilders (what you have stays)", 0 },
+    { "CHEATS", { "UNLIMITED FANGS", k_onoff, 2, &s_freefang_i, NULL, "Paying takes no fangs; yours stay." },
+      "unlimited_fangs", QOL_BOOL, "1 = paying or exchanging takes no fangs (what you have stays)", 0 },
+    { "DISPLAY", { "SIDE PANEL", k_onoff, 2, &s_panel_i, on_panel, "Map around the party and the world map. Also R1." },
+      "side_panel", QOL_BOOL, "widescreen window with a side panel: the map around the party + the world map (F2 / pad R1)", QO_PLUS },
+    { "DISPLAY", { "FAST FORWARD", qol_ff_names, 4, &qol_ff_i, qol_on_ff, "Speed while R2 (Tab) is held." },
+      "fast_forward", QOL_FF, "speed while TAB / pad R2 is held: 0.5, 1, 2 or 4 (pad L2 = x0.5)", QO_PLUS },
+    { "DISPLAY", { "MAP REVEAL", k_reveal, 2, &mw_map_reveal, mw_map_reveal_changed, "The explored part or the whole map." },
+      "map_reveal", QOL_BOOL, "maps (MAP tab, side panel): 0 = the explored part, 1 = the whole map", QO_PLUS },
+    { "SOUND", { "SOUND CHIP", k_chip, 2, &s_fm_i, NULL, "PSG is the original, FM the Japanese sound unit." },   /* switched in mw_snd_update */
+      "fm_sound", QOL_BOOL, "sound chip: 0 = PSG (original: Western consoles have no FM unit), 1 = FM (Japanese FM Sound Unit)", QO_PLUS },
+    { "SOUND", { "MUSIC", qol_pct, 101, &qol_music_i, on_volume_changed, "Volume of the music." },
+      "music_volume", QOL_INT(0, 100, 0), "music volume in percent (0..100)", QO_PLUS },
+    { "SOUND", { "SOUND EFFECTS", qol_pct, 101, &qol_sfx_i, on_volume_changed, "Volume of the sound effects." },
+      "sfx_volume", QOL_INT(0, 100, 0), "sound effects volume in percent (0..100)", QO_PLUS },
 };
+static QolGame s_qol = {
+    .ini = "mw_qol.ini", .ini_env = "MW_QOL_INI", .first_page = "TRAVEL", .opts = k_opts, .nopts = QOL_COUNT(k_opts),
+    .title = "Miracle Warriors options (also in game: F1 / gamepad L1).",
+    .plus_note = "Miracle Warriors Plus: the game options and multipliers are the ROM's own (Pause -> OPTIONS).",
+};
+static void on_close(void) { qol_save(&s_qol); mw_map_hud_closed(); }
+static void on_panel_toggled(bool on) { s_panel_i = on; qol_save(&s_qol); }   /* F2 / pad R1 */
 
 /* [insn_hooks] $03A0 / $03A7 / $03B3: BC = the reward, right before the game's own add (observe: 0) */
 static void scale_bc(int mult, uint16_t stat, const char *what)
@@ -407,14 +349,6 @@ int mw_snd_update(void)
     return 0;
 }
 
-/* Miracle Warriors Plus (our ROM patch, Patches/sms/MiracleWarriors) has the game options on its own OPTIONS
- * pages: the overlay keeps only what the ROM cannot do (display, map, sound). Its game.toml has none of the
- * option hooks. */
-static const HudOption k_display_plus[] = {
-    { "SIDE PANEL",   k_onoff, 2, &s_panel_i, on_panel, "Map around the party and the world map. Also R1." },
-    { "FAST FORWARD", k_ff_names, 4, &s_ff_i, on_ff, "Speed while R2 (Tab) is held." },
-    { "MAP REVEAL",   k_reveal, 2, &mw_map_reveal, mw_map_reveal_changed, "The explored part or the whole map." },
-};
 static bool plus_rom(void)
 {
     size_t n = 0; const uint8_t *rom = glue_rom_image(&n);
@@ -423,30 +357,18 @@ static bool plus_rom(void)
 
 void mw_on_post_reset(void)
 {
-    s_plus = plus_rom();
-    load_config();
+    s_plus = s_qol.plus = plus_rom();
+    qol_load(&s_qol);
     fm_set_attached(s_fm_i);                          /* before the boot code looks for the unit */
-    hud_set_turbo_speed(k_ff_vals[s_ff_i]);
+    qol_on_ff();
     hud_set_title("MIRACLE WARRIORS - OPTIONS");
-    if (s_plus) hud_set_options_page("TRAVEL", NULL, 0);     /* (the ROM has the game options) */
-    else hud_set_options_page("TRAVEL", k_travel_opts, (int)(sizeof k_travel_opts / sizeof k_travel_opts[0]));
-    hud_set_on_close(on_close);
-    {   static bool pages;
-        if (!pages) { pages = true;
-            for (int i = 0; i <= 100; i++) { snprintf(s_pct_buf[i], sizeof s_pct_buf[i], "%d%%", i); k_pct[i] = s_pct_buf[i]; }
+    {   static bool names;
+        if (!names) { names = true;
             for (int i = 0; i < N_ENC; i++) {
                 snprintf(s_enc_buf[i], sizeof s_enc_buf[i], "%d%%%s", i * 10, i == 0 ? " (NONE)" : i == 10 ? " (ORIGINAL)" : "");
-                k_enc[i] = s_enc_buf[i]; }
-            for (int i = 0; i < N_MULT; i++) {
-                snprintf(s_mult_buf[i], sizeof s_mult_buf[i], i == 0 ? "X0 (NONE)" : i == 1 ? "X1 (ORIGINAL)" : "X%d", i);
-                k_mult[i] = s_mult_buf[i]; }
-            if (!s_plus) {
-                hud_add_option_page("MULTIPLIERS", k_mult_opts, (int)(sizeof k_mult_opts / sizeof k_mult_opts[0]));
-                hud_add_option_page("HELPERS", k_helper_opts, (int)(sizeof k_helper_opts / sizeof k_helper_opts[0]));
-                hud_add_option_page("CHEATS", k_cheat_opts, (int)(sizeof k_cheat_opts / sizeof k_cheat_opts[0]));
-                hud_add_option_page("DISPLAY", k_display_opts, (int)(sizeof k_display_opts / sizeof k_display_opts[0]));
-            } else hud_add_option_page("DISPLAY", k_display_plus, (int)(sizeof k_display_plus / sizeof k_display_plus[0]));
-            hud_add_option_page("SOUND", k_sound_opts, (int)(sizeof k_sound_opts / sizeof k_sound_opts[0])); } }
+                k_enc[i] = s_enc_buf[i]; } } }
+    qol_pages(&s_qol);                                /* (once) */
+    hud_set_on_close(on_close);
     mw_map_init();                                    /* MAP tab (once) */
     {   static const char *const order[] = { "MAP", "MULTIPLIERS", "TRAVEL", "HELPERS", "CHEATS", "DISPLAY", "SOUND" };
         static const char *const order_plus[] = { "MAP", "TRAVEL", "DISPLAY", "SOUND" };

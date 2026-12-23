@@ -180,3 +180,21 @@ PLUS. Kept in the cartridge RAM outside the save slots. The start screen also sh
 games get it; details in `golvellius-plus.md`), and Miracle Warriors Plus (OPTIONS stays on PAUSE there;
 `miracle-warriors.md`) and Golden Axe Warrior Plus (OPTIONS is a third entry of NEW GAME / LOAD DATA; its page
 has the four pages; `golden-axe-warrior.md`).
+
+## PC overlay options in the code
+
+Each game's options are one table (`QolOpt k_opts[]` in `Common/sms/<Game>/<game>_qol.c`, types and helpers in
+`Common/sms/Shared/qol.h`): a row = the F1 page, the `HudOption` (label, value names, the index variable, changed
+callback, help line), the ini key, how an ini value maps to the index (`QOL_INT`, `QOL_TRUNC`, `QOL_BOOL`,
+`QOL_NOT`, `QOL_FLOOR`, `QOL_MID`, `QOL_NEAR`, `QOL_FF`, `QOL_TEXT`) and the ini line's comment. `qol_load` /
+`qol_save` / `qol_pages` do the rest, so a new option is one row. Rules:
+
+- Keep the rows in the menu's order: the ini lists them in the table's order. A row with page `NULL` is only in
+  the ini (Phantasy Star's `item_names`, switched on the ITEMS page).
+- An option's default is its variable's initial value (the original game).
+- `QO_PLUS`: the row also exists with the game's Plus ROM. Without it the row is left off the pages there and,
+  unless the game sets `plus_keeps` (Phantasy Star), out of the ini and back at its default.
+- Shared: `qol_ff_i` / `qol_ff_names` / `qol_on_ff` (FAST FORWARD), `qol_music_i` / `qol_sfx_i` with
+  `qol_psg_gains` / `qol_fm_gains` (volume: the game's `sound_frame` only finds the channels its effects
+  use), `qol_mult` / `qol_pct` (value names), `qol_box` (panel box), `qol_save_file` (files beside the save).
+- Golvellius keeps its own value names (`1X (ORIGINAL)`, like its Plus OPTIONS page).

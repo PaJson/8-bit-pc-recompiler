@@ -73,6 +73,7 @@ Python scripts: `python -I`.
 | `Games/<platform>/<slug>/` | one folder per ROM (made by `Tools/mkgame.py`): game.toml, CMakeLists, build/check/play.ps1 |
 | `ROMs/<platform>/` (+ `Patches/`, `Patched/`) | the user's ROMs and patch downloads (git-ignored) |
 | `Common/<platform>/<Game>/` | our per-game hook code (PS, Golvellius, MW, GAW) |
+| `Common/<platform>/Shared/`, `hooks.cmake` | code all our games share (option table: F1 pages + ini, volume, panel box); `sms_add_hooks` |
 | `Patches/<platform>/<Game>/` | our own ROM patches (Golvellius Plus; built files in `dist/`) |
 | `Recomp/smsggrecomp/` | engine submodule (recompiler + runner); `External/wla-dx` assembler submodule |
 | `Launcher/` | the launcher (`launcher.c`, `release_build.c`) |
@@ -153,10 +154,10 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
   PaJson/smsggrecomp#6 (frame limiter: CPU 18.6 -> 11.7 % of a core; input read right before each frame), the
   generated C in 16 parts compiled at the same time (builds about 4x faster), recompiler precision (entries
   nothing reaches left out; `push cont ; call F` needs proof that F can drop its return; a slot-2 routine's own
-  bank known: PS Plus C -25 %, Golvellius -10 %, Sonic 2 -35 %) and docs updates. Next, in the user's order,
-  before Ultima IV (the small build options were dropped): shared helpers for the hook code (`box`, ini, map
-  files, `sound_frame`) with one option table per game; one shared build / check / play script; the test tools
-  from session scratchpads into `Tools/`; ROM patches: a shared options include with the next Plus patch,
-  optionally the PS Plus asm split per bank.
+  bank known: PS Plus C -25 %, Golvellius -10 %, Sonic 2 -35 %), one option table per game (`Common/sms/Shared/qol.h`:
+  F1 pages + ini; hook files collected by folder) and docs updates. Next, in the user's order, before Ultima IV
+  (the small build options were dropped): one shared build / check / play script; the test tools from session
+  scratchpads into `Tools/`; ROM patches: a shared options include with the next Plus patch, optionally the PS
+  Plus asm split per bank. Then a release (user's go given, 2026-12-23).
 - Later: in-ROM maps for MW. Then (user's plan) new profiles Ultima IV, Wonder Boy, Ys (ROMs are in `ROMs/sms/`;
   discuss each before building).

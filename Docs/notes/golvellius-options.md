@@ -2,7 +2,7 @@
 
 The PC build's options (`Common/sms/Golvellius/gv_qol.c`, hooks in `Games/sms/golvellius/game.toml`).
 Every default is the original game. Settings: `gv_qol.ini` in the game folder (or `$GV_QOL_INI`), written
-when the HUD closes. RAM / ROM facts used here are in `golvellius.md`.
+when the HUD closes (not with `SMS_NO_SAVE`), in the menu's order (one option table: `options-spec.md`). RAM / ROM facts used here are in `golvellius.md`.
 
 ## HUD
 

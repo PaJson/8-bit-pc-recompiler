@@ -2,8 +2,8 @@
 
 Every option is a C hook (`[insn_hooks]` found by `Tools/sms/ps_find_hooks.py`) or a RAM / in-memory ROM
 change in `Common/sms/PhantasyStar/`; the default is the original game. Settings: `ps_qol.ini` in the
-folder the game runs from (`Games/sms/<slug>/`, or `$PS_QOL_INI`), written when the HUD closes; keys and
-comments in `ps_qol.ini.sample`. RAM / ROM facts are in `phantasy-star.md`, maps in
+folder the game runs from (`Games/sms/<slug>/`, or `$PS_QOL_INI`), written when the HUD closes (not with
+`SMS_NO_SAVE`) in the menu's order (one option table: `options-spec.md`); keys and comments in `ps_qol.ini.sample`. RAM / ROM facts are in `phantasy-star.md`, maps in
 `phantasy-star-maps.md`.
 
 ## Menu

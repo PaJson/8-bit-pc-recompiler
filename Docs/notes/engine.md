@@ -32,6 +32,10 @@ Games/sms/<slug>/play.ps1 [-Scale 3] [-Speed 1.0]    # saves in Games/sms/<slug>
   (`cmake/SmsGame.cmake`), `FULL_PARTS` (`Launcher/release_build.h`). The recompiler deletes a stale
   `_full.c` and parts beyond the count. A config made by hand with `full_parts` 0 (the self-tests) gets one
   `_full.c`.
+- Our hook code: `sms_add_hooks(<target> <Family>)` (`Common/sms/hooks.cmake`, included by the game's CMakeLists)
+  compiles every `.c` of `Common/sms/<Family>/` and `Common/sms/Shared/` (option table, volume, panel box: see
+  `options-spec.md` "PC overlay options in the code"); the release kit builds `libhooks_<Family>.a` from the same
+  files, and `make_release.py` reads the family from that call. A new file in the folder needs no CMake change.
 - Build folders store absolute paths: `tools/repair_moved_build.ps1 -Build <dir>` (run by every
   `build.ps1` / `Launcher/build.ps1`) repairs a moved one in place; its first build then recompiles fully.
 - `Tools/sms/regen_all.sh <outdir> [slug...]` regenerates games into a scratch folder (passes ROMs as
@@ -220,7 +224,8 @@ subsystem) stderr / stdout go to `<exe name>.log`. SDL is linked statically into
   GPU path: drawn straight into the frame.
 - Pages: `hud_set_options` (the first option page, GAMEPLAY) or `hud_set_options_page(name, ...)` (the same page under a name of the game's choice: TRAVEL in our games), `hud_add_option_page`, `hud_add_page`, `hud_add_map_page(name, draw,
   key, back)`, `hud_set_page_back`, `hud_set_page_order` (by name), `hud_page_index`, `hud_set_open_page`;
-  up to 16 with CONTROLS, which the engine adds. Options have a help line; lists longer
+  up to 16 with CONTROLS, which the engine adds. An option page without options is not listed, but its name
+  still counts for the list's width (a Plus ROM's empty pages are not added). Options have a help line; lists longer
   than the box scroll (cyan triangles). `hud_set_shortcuts` (the "IN THE GAME" rows of CONTROLS), `hud_set_on_close`,
   `hud_set_overlay` (one callback, drawn on a copy of each presented frame).
 - Side panel: `hud_set_panel`, `hud_set_panel_enabled`, `hud_toggle_panel` (+ `hud_set_on_panel_toggle`),

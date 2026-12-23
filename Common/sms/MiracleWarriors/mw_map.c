@@ -48,12 +48,12 @@
 #include <stdlib.h>
 #include <string.h>
 #include "hud.h"
+#include "../Shared/qol.h"
 #include "safe_file.h"
 #include "sms_runtime.h"
 #include "video/sms_vdp.h"
 
 extern uint8_t *glue_rom_image(size_t *size);
-extern const char *glue_save_path(void);
 
 #define NAREA   19                                  /* 0 overworld, 1..9 towns, 10..18 cavern floors */
 #define OW_W    98
@@ -68,8 +68,6 @@ extern const char *glue_save_path(void);
 #define OVS     4                                   /* overview picture: pixels per cell */
 
 #define BG      0xFF0A1024u
-#define BOX     0xFF141E3Cu
-#define FRAME   0xFF3C6EA0u
 #define WHITE   0xFFFFFFFFu
 #define GREY    0xFF8C96AAu
 #define CYAN    0xFF60D0FFu
@@ -204,16 +202,7 @@ static bool any_seen(int a)
 }
 
 /* ---- the file: "MWM1", then per set: present byte + CELLS bits ---- */
-static void map_path(char *out, size_t n)
-{
-    const char *sp = glue_save_path();
-    out[0] = 0;
-    if (!sp || !sp[0]) return;
-    snprintf(out, n, "%s", sp);
-    size_t l = strlen(out);
-    if (l > 4 && !strcmp(out + l - 4, ".sav")) out[l - 4] = 0;
-    strncat(out, ".mwmap", n - strlen(out) - 1);
-}
+static void map_path(char *out, size_t n) { qol_save_file(out, n, ".mwmap"); }
 void mw_map_save(void)
 {
     if (!s_dirty || getenv("SMS_NO_SAVE")) return;
@@ -364,11 +353,6 @@ static void frame_rect(uint32_t *b, int bw, int bh, int space, float x, float y,
     hud_fill(b, bw, bh, (int)x, (int)y, (int)x + 1, (int)(y + h), c, false);
     hud_fill(b, bw, bh, (int)(x + w) - 1, (int)y, (int)(x + w), (int)(y + h), c, false);
 }
-static void box(uint32_t *b, int w, int h, int x0, int y0, int x1, int y1)
-{
-    hud_fill(b, w, h, x0, y0, x1, y1, FRAME, false);
-    hud_fill(b, w, h, x0 + 2, y0 + 2, x1 - 2, y1 - 2, BOX, false);
-}
 /* a map fitted into (x, y, w, h); returns the scale and the picture's top left */
 static float fit(int a, float x, float y, float w, float h, float *ox, float *oy)
 {
@@ -476,7 +460,7 @@ static int party_box(uint32_t *b, int w, int h, int y, const uint8_t *blk)
     for (int m = 0; m < 4; m++) if (rd8(blk, (uint16_t)(0xC501 + 0x40 * m))) n++;
     if (!n) return 0;
     int bh = 8 + 12 * n + 4;
-    box(b, w, h, 8, y, w - 8, y + bh);
+    qol_box(b, w, h, 8, y, w - 8, y + bh);
     int ly = y + 7;
     for (int m = 0; m < 4; m++) {
         uint16_t p = (uint16_t)(0xC500 + 0x40 * m);
@@ -570,7 +554,7 @@ typedef struct {
 static void slot_header(uint32_t *b, int w, int h, int y, int slot, const uint8_t *blk)
 {
     char t[24];
-    box(b, w, h, 8, y, w - 8, y + 56);
+    qol_box(b, w, h, 8, y, w - 8, y + 56);
     snprintf(t, sizeof t, "SLOT %d", slot);
     hud_text_scaled(b, w, h, 16, y + 9, t, CYAN, 2);
     int x = 16, ly = y + 37;
@@ -591,7 +575,7 @@ static void draw_view(uint32_t *b, int w, int h, int y, const View *v)
 {
     char t[48];
     int a = v->area, pos = v->pos;
-    box(b, w, h, 8, y, w - 8, y + 24 + VH + 8);
+    qol_box(b, w, h, 8, y, w - 8, y + 24 + VH + 8);
     area_name(a, t, sizeof t);
     hud_text_scaled(b, w, h, 16, y + 6, t, CYAN, 2);
     snprintf(t, sizeof t, "%d%%", v->pct);
@@ -621,7 +605,7 @@ static void draw_view(uint32_t *b, int w, int h, int y, const View *v)
     if (72 * OVS * sc > avail) sc = (float)avail / (72 * OVS);
     if (sc <= 0) return;
     float dw = 94 * OVS * sc, dh = 72 * OVS * sc, ox = 8 + ((w - 16) - dw) / 2, oy = (float)y + 24;
-    box(b, w, h, 8, y, w - 8, y + 24 + (int)dh + 8);
+    qol_box(b, w, h, 8, y, w - 8, y + 24 + (int)dh + 8);
     hud_text_scaled(b, w, h, 16, y + 6, "WORLD", CYAN, 2);
     snprintf(t, sizeof t, "%d%%", v->ow_pct);
     hud_text(b, w, h, w - 16 - 6 * (int)strlen(t), y + 10, t, GREY);
@@ -640,14 +624,14 @@ void mw_map_panel(uint32_t *b, int w, int h)
     int slot = s_rom ? slot_menu(&blk, &used) : 0;
     if (slot && !used) {                              /* empty slot */
         char t[16];
-        box(b, w, h, 8, 8, w - 8, h - 8);
+        qol_box(b, w, h, 8, 8, w - 8, h - 8);
         snprintf(t, sizeof t, "SLOT %d", slot);
         hud_text_scaled(b, w, h, (w - 6 * 12) / 2, h / 2 - 30, t, CYAN, 2);
         hud_text_scaled(b, w, h, (w - 5 * 12) / 2, h / 2 - 6, "EMPTY", GREY, 2);
         return;
     }
     if (!slot && (!s_rom || sms_read8(0xC440) == 0)) {   /* title / name entry */
-        box(b, w, h, 8, 8, w - 8, h - 8);
+        qol_box(b, w, h, 8, 8, w - 8, h - 8);
         if (hud_logo(NULL, NULL)) hud_draw_logo(b, w, h, HUD_SPACE_PANEL, 24.f, (float)(h / 2 - 70), (float)(w - 48), 120.f, true);
         else {                                        /* two lines, like Phantasy Star's panel */
             hud_text_scaled(b, w, h, (w - 7 * 12) / 2, h / 2 - 30, "MIRACLE", CYAN, 2);
@@ -658,7 +642,7 @@ void mw_map_panel(uint32_t *b, int w, int h)
     int y = 8;
     if (slot) slot_header(b, w, h, y, slot, blk);
     else {
-        box(b, w, h, 8, y, w - 8, y + 56);
+        qol_box(b, w, h, 8, y, w - 8, y + 56);
         if (hud_logo(NULL, NULL)) hud_draw_logo(b, w, h, HUD_SPACE_PANEL, 16.f, (float)y + 5, (float)(w - 32), 46.f, true);
         else hud_text_scaled(b, w, h, (w - 16 * 12) / 2, y + 21, "MIRACLE WARRIORS", CYAN, 2);
     }

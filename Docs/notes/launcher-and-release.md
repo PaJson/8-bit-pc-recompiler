@@ -114,8 +114,8 @@ the rules, decisions and pitfalls.
   (`ThirdParty/sms/Patches/...`; their README's disclaimer allows passing them on unchanged, free of
   charge) + `THIRD-PARTY.md`; empty `ROMs/sms/Patched/`.
 - `Games/sms/<slug>/game.toml` = the dev file with `rom` = file name only + `[release]`: `crc32` (from a
-  `crc32` key or the header comment), `exe` (CMakeLists `project()`), `hooks` (the `Common/sms/<Family>/` in
-  CMakeLists), `optimization` (build.ps1's `-Optimization`, else O2), `rom_name`, the patch recipe from the BPS footers of
+  `crc32` key or the header comment), `exe` (CMakeLists `project()`), `hooks` (the family of CMakeLists'
+  `sms_add_hooks`; its `libhooks_<Family>.a` holds `Common/sms/<Family>/` + `Common/sms/Shared/`), `optimization` (build.ps1's `-Optimization`, else O2), `rom_name`, the patch recipe from the BPS footers of
   the SHIPPED patch files; plus the family's data files (`ps_item_names.txt`).
 - `Engine/SmsRecomp.exe`; `Engine/Compiler/` = **complete MSYS2 packages** (user decision, no trimmed copy):
   `Tools/make_toolchain.py` copies the pacman dependency closure of `mingw-w64-ucrt-x86_64-gcc` + `-SDL2` (21

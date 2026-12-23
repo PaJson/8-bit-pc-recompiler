@@ -446,7 +446,7 @@ def release_game(plat, slug, gdir, toml_path, rel, patches):
     pm = re.search(r"^\s*project\(\s*(\w+)", cml, re.M)
     if not pm:
         sys.exit("%s/CMakeLists.txt: no project()" % gdir)
-    fams = sorted(set(re.findall(r"Common/%s/(\w+)/" % re.escape(plat), cml)))
+    fams = sorted(set(re.findall(r"^\s*sms_add_hooks\(\s*\w+\s+(\w+)\s*\)", cml, re.M)))   # Common/<plat>/hooks.cmake
     if len(fams) > 1:
         sys.exit("%s: hook code from several Common folders: %s" % (gdir, fams))
     opt = "O2"

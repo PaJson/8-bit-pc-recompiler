@@ -4,7 +4,8 @@
 # --build), linking the generated C with these libraries. Nothing here is derived from a ROM.
 #
 #   libsmsgg_runner.a          the engine's runner (sms_add_runner_library: same sources / flags as a game)
-#   libhooks_<Family>.a        our per-game code, one per Common/<platform>/<Family>/ folder
+#   libhooks_<Family>.a        our per-game code, one per Common/<platform>/<Family>/ folder, each with the shared
+#                              code of Common/<platform>/Shared/ (the same files as Common/sms/hooks.cmake)
 #   SmsInterp.exe              generic interpreter (sms_add_interp): title screens before a game is built
 #   app_icon.o                 the program icon (Images/Icon.ico) as a linkable resource object
 #   kit_flags.txt              the compile definitions every generated file must be compiled with
@@ -22,12 +23,13 @@ sms_add_runner_library(smsgg_runner)
 sms_add_interp(SmsInterp)
 
 file(GLOB _families LIST_DIRECTORIES true "${PROJECT_ROOT}/Common/sms/*")
+file(GLOB _shared "${PROJECT_ROOT}/Common/sms/Shared/*.c")
 foreach(_dir IN LISTS _families)
-    if(IS_DIRECTORY "${_dir}")
-        get_filename_component(_name "${_dir}" NAME)
+    get_filename_component(_name "${_dir}" NAME)
+    if(IS_DIRECTORY "${_dir}" AND NOT _name STREQUAL "Shared")
         file(GLOB _src "${_dir}/*.c")
         if(_src)
-            add_library(hooks_${_name} STATIC ${_src})
+            add_library(hooks_${_name} STATIC ${_src} ${_shared})
             sms_runner_settings(hooks_${_name})
         endif()
     endif()
