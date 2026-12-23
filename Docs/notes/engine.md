@@ -172,7 +172,7 @@ subsystem) stderr / stdout go to `<exe name>.log`. SDL is linked statically into
   GPU path: drawn straight into the frame.
 - Pages: `hud_set_options` (the first option page, GAMEPLAY) or `hud_set_options_page(name, ...)` (the same page under a name of the game's choice: TRAVEL in our games), `hud_add_option_page`, `hud_add_page`, `hud_add_map_page(name, draw,
   key, back)`, `hud_set_page_back`, `hud_set_page_order` (by name), `hud_page_index`, `hud_set_open_page`;
-  up to 12. The engine adds CONTROLS. Options have a help line; lists longer
+  up to 16 with CONTROLS, which the engine adds. Options have a help line; lists longer
   than the box scroll (cyan triangles). `hud_set_shortcuts` (the "IN THE GAME" rows of CONTROLS), `hud_set_on_close`,
   `hud_set_overlay` (one callback, drawn on a copy of each presented frame).
 - Side panel: `hud_set_panel`, `hud_set_panel_enabled`, `hud_toggle_panel` (+ `hud_set_on_panel_toggle`),

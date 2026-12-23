@@ -112,53 +112,36 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
 
 ## Current state (replace, don't append)
 
-- Latest release v0.7.0 (2026-12-23). What is on `main` since then: `CHANGELOG.md` "Unreleased" (start that
-  section with the first change after it). No release or tag until the user says so.
+- Latest release v0.7.0 (2026-12-23). What is on `main` since then: `CHANGELOG.md` "Unreleased". No release or
+  tag until the user says so.
 - Decided: common options pages for all four games, patched into the ROMs (`Docs/notes/options-spec.md`); the PC
   overlay is for maps / stats; no raised level / money maximums; vehicle quick-mount (X / Y) stays PC-only.
-  Original-game saves must always load in our patched ROMs.
-- Built: four Plus patches, all shipped in the release. Golvellius Plus and Phantasy Star Plus have all their
-  option pages and a Pause menu; PS Plus also TELEPORT, item sorting, AUTO BATTLE (PAUSE starts it) and FULL WORDS
-  (item / enemy names, wider windows), and a start screen OPTIONS entry with GAME = NORMAL (the released game,
-  default) / PLUS, `<NEXT>` in the item list with PLUS, LETTERS = SMALL with FONT = PRISTINE (text, menus and windows; STATS window spelled out with FULL WORDS). Miracle Warriors Plus: Pause menu with STATS and OPTIONS (title screen:
-  Pause = OPTIONS). Golden Axe Warrior Plus: all four option pages on the start screen and, with
-  PLUS, behind the pause box's OPTIONS, plus TELEPORT and MAP (rooms seen, kept with the save). PAUSE in OPTIONS
-  asks SET DEFAULTS? (GV, PS, MW). All are 512 KB or more: room for in-ROM maps.
-- With every option off a patched game should look and play as released (user, 2026-12-14).
-- Option pages (2026-12-19, in all four Plus ROMs and the F1 overlay): MULTIPLIERS, TRAVEL, HELPERS, CHEATS, FIXES, SOUND TEST (title
-  only), OTHER (SET DEFAULTS last); rules in `options-spec.md`. PS Plus keeps BATTLES on TRAVEL (5-row window). MW Plus has TELEPORT now
-  and Golvellius Plus has OVERWORLD MUSIC (the unlock / theme branches are not played yet).
-- Next, in this order:
-  1. PS Plus PSG / FM: DONE (2026-12-15, PR pending merge). SOUND = PSG / FM in the OTHER page of OPTIONS (start screen and in-game),
-     the Japanese sound driver imported into bank 44 by the launcher (also later, when such a ROM turns up: the game is built
-     again), `Tools/sms/ps_fm.py` and the window tool `Tools/sms/ps_plus_tool.py`; details in `phantasy-star-options.md` "Sound of
-     Phantasy Star Plus". Engine: `[sound] fm_unit`, `[game] crc_mask_bank`. FM level vs PSG is a guess: the user listens.
-  2. SOUND TEST page in the start screen OPTIONS: DONE for PS; MW, Golvellius and GAW too (2026-12-19; GV plays through the game's `$0E21`, no stub needed). Done (2026-12-19, branch `ps-plus/sound-test`; details in
-     `phantasy-star-options.md`). Tested by driving the start screen (RAM / audio), the user has not tried it.
-  3. PS "add item": ROM side DONE (2026-12-19, branch `ps-plus/add-item`): ADD ITEM row on the CHEATS page of the in-game
-     OPTIONS (all 64 items by category, none hidden, one per press, free slot check; `phantasy-star-options.md`); the F1 overlay
-     (every PS build) has it on the ITEMS page too (branch `ps-pc/overlay-add-item`).
-  4. PS Plus MAP: DONE (2026-12-20, PR #134 / #135): the Pause menu's MAP shows the dungeon floors explored and the planets
-     seen (per save slot, in a second 16 KB of battery RAM: 32 KB needed); details in `Patches/sms/PhantasyStar/RESEARCH.md`
-     "The map". Built while the user slept; the defaults picked then are in the memory note. Not tried by the user.
-     Towns (half size, the game's pixels) and a floor's ZOOM (16 px symbols): DONE 2026-12-21; the console makes those
-     pictures from the ROM (no SEGA art in the patch). Full view (button 2: planets and towns at the game's size,
-     gliding, the frame at rest), framed pages and a loading screen on every page / view change: DONE 2026-12-23
-     (PR #143; the half-size planet ZOOM it replaced was removed in #145). Also 2026-12-23: no lost music ticks while
-     MAP makes pictures and a 16 px full-view mark (#146); dungeons as groups: Left / Right = planet, its towns, its
-     dungeons, Up / Down = floors (or planets), shared floors split into one page per place (#147). Not tried by the
-     user yet. A PiP map in dungeons: researched (RESEARCH.md), mockups shown; the user decides.
-  - PS item stacking: the user is undecided; do not build it without a yes.
-  - MW AUTO BATTLE: only if enemy weaknesses make it possible to pick the right character.
-- Later: in-ROM maps for MW.
-- Built, not yet tried by the user in play: everything new in v0.7.0, the Golvellius Plus map page and
-  full-size screen. The user is play testing (findings -> fix, PR); PR #99-#107 are such fixes and features. The
-  test checklist is a page the user ticks (link in the memory note).
-- Not specifically tried by the user: MW unlimited money in a shop (nor in tests); MW Plus FREE SHOPS / FANGS,
-  RUN AWAY and a real cavern (nor in tests); PS Plus FULL WORDS when selling in a shop (nor in tests);
-  Golvellius Plus save-slot preview; saving from Game Over (also not re-tested since the in-game OPTIONS entry); a
-  patched game in the launcher's Build all queue; GAW CRYSTAL RETURN after a real boss fight (tested with a
-  spawned heart).
-- All game profiles (Sonic too) stay in the release.
-- After that (user's plan): new profiles Ultima IV, Wonder Boy, Ys (ROMs are in `ROMs/sms/`; discuss each before
-  building). Toolchain is MSYS2 UCRT64 (MINGW64 was retired upstream; mesa is gone from it).
+  Original-game saves must always load in our patched ROMs; with every option off a patched game looks and plays
+  as released (user, 2026-12-14). All game profiles (Sonic too) stay in the release.
+- Built (all in v0.7.0): four Plus patches (512 KB or more), each with GAME = NORMAL (default) / PLUS in the title
+  screen's OPTIONS, the pages MULTIPLIERS, TRAVEL, HELPERS, CHEATS, FIXES, SOUND TEST (title only) and OTHER (SET
+  DEFAULTS last), and a Pause menu; the F1 overlay groups its options the same way. PS Plus (BATTLES stays on
+  TRAVEL): TELEPORT, item sorting, AUTO BATTLE, FULL WORDS, LETTERS / FONT, ADD ITEM, SOUND = PSG / FM (the
+  Japanese driver imported into bank 44 by the launcher; FM level vs PSG is a guess, the user listens) and MAP
+  (floors, planets, towns, full view, dungeons grouped by planet; `Patches/sms/PhantasyStar/RESEARCH.md` "The
+  map"). GAW Plus: TELEPORT and MAP. MW Plus: STATS and TELEPORT. GV Plus: OVERWORLD MUSIC (the unlock / theme
+  branches are not played yet).
+- Next: the user's play test (findings -> fix, PR); the checklist is a page the user ticks (link in the memory
+  note). Open decisions: a PiP map in PS dungeons (researched, mockups shown), PS item stacking (do not build it
+  without a yes), MW AUTO BATTLE (only if enemy weaknesses make it possible to pick the right character).
+- Not tried by the user yet: everything new in v0.7.0 (PS Plus MAP, SOUND TEST and ADD ITEM were tested by
+  driving the game), the Golvellius Plus map page and full-size screen; MW unlimited money in a shop (nor in
+  tests); MW Plus FREE SHOPS / FANGS, RUN AWAY and a real cavern (nor in tests); PS Plus FULL WORDS when selling
+  in a shop (nor in tests); Golvellius Plus save-slot preview; saving from Game Over; a patched game in the
+  launcher's Build all queue (worked in the 2026-12-23 Dist build); GAW CRYSTAL RETURN after a real boss fight
+  (tested with a spawned heart).
+- 2026-12-23 review: fixed in #150 (Golvellius' bank-5 asset table: -O2, C -61 %), #151 (MW ENCOUNTERS label),
+  PaJson/smsggrecomp#6 (frame limiter: CPU 18.6 -> 11.7 % of a core; input read right before each frame; the
+  submodule bump follows its merge) and a docs update. Not started, discuss first: split each game's generated C into
+  several files (PS build 69 s -> 12 s on 8 cores); recompiler precision (`trace_push_call` never checks the
+  callee; drop functions nothing references, e.g. 1.47 MB in PS Plus; Sonic 1's `func_BCA5` is only found
+  through such a path today); shared helpers for the hook code (`box`, ini, map files, `sound_frame`) with one
+  option table per game; one shared build / check / play script; the test tools from session scratchpads into
+  `Tools/`; a shared options include with the next Plus patch.
+- Later: in-ROM maps for MW. Then (user's plan) new profiles Ultima IV, Wonder Boy, Ys (ROMs are in `ROMs/sms/`;
+  discuss each before building).
