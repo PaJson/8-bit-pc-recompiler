@@ -2,8 +2,8 @@
 
     python -I Tools/sms/ps_build_patch.py [<Phantasy Star Rev A ROM>] [--no-rom]
 
-Source: Patches/sms/PhantasyStar/phantasy_star_plus.asm (our code only). The ROM (No-Intro "Phantasy
-Star (USA, Europe) (Rev A)", CRC32 00BEF1D7; found in ROMs/ by CRC when not given) is padded to 1 MB
+Source: Patches/sms/PhantasyStar/phantasy_star_plus.asm and the parts it includes from src/ (our code only). The
+ROM (No-Intro "Phantasy Star (USA, Europe) (Rev A)", CRC32 00BEF1D7; found in ROMs/ by CRC when not given) is padded to 1 MB
 with $FF and used as the WLA-DX background image. Game code that moves to the new banks is copied from
 the ROM into build/moved.inc with its absolute addresses turned into labels (MOVED below), so no game
 code is in the repository. Then:
@@ -743,6 +743,8 @@ def main(argv):
                                                                  + ps_map_inc.planet_inc(src, TOWNS)
                                                                  + ps_map_inc.view_inc(src, view_towns(src), DUNGEONS, SCRIPTED, SPECIAL))
     shutil.copyfile(os.path.join(SRC_DIR, ASM), os.path.join(OUT_DIR, ASM))
+    shutil.rmtree(os.path.join(OUT_DIR, 'src'), ignore_errors=True)       # the parts the main file includes
+    shutil.copytree(os.path.join(SRC_DIR, 'src'), os.path.join(OUT_DIR, 'src'))
     run([wla, '-o', 'psplus.o', ASM], cwd=OUT_DIR)
     open(os.path.join(OUT_DIR, 'link.txt'), 'w').write('[objects]\npsplus.o\n')
     log = run([link, '-v', '-S', 'link.txt', 'psplus.sms'], cwd=OUT_DIR)
