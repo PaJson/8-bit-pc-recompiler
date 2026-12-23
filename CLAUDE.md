@@ -141,11 +141,13 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
   4. PS Plus MAP: DONE (2026-12-20, PR #134 / #135): the Pause menu's MAP shows the dungeon floors explored and the planets
      seen (per save slot, in a second 16 KB of battery RAM: 32 KB needed); details in `Patches/sms/PhantasyStar/RESEARCH.md`
      "The map". Built while the user slept; the defaults picked then are in the memory note. Not tried by the user.
-     Towns (half size, the game's pixels) and ZOOM (planets at half size, Scion, floors at 16 px): DONE 2026-12-21; the
-     console makes those pictures from the ROM (no SEGA art in the patch). Full view (button 2: planets and towns at
-     the game's size, gliding, the frame at rest), framed pages and a loading screen on every page / view change: DONE
-     2026-12-23 (PR #143); the half-size planet ZOOM code is unused, kept until the user decides. A PiP map in dungeons: researched
-     (RESEARCH.md), mockups shown; the user decides.
+     Towns (half size, the game's pixels) and a floor's ZOOM (16 px symbols): DONE 2026-12-21; the console makes those
+     pictures from the ROM (no SEGA art in the patch). Full view (button 2: planets and towns at the game's size,
+     gliding, the frame at rest), framed pages and a loading screen on every page / view change: DONE 2026-12-23
+     (PR #143; the half-size planet ZOOM it replaced was removed in #145). Also 2026-12-23: no lost music ticks while
+     MAP makes pictures and a 16 px full-view mark (#146); dungeons as groups: Left / Right = planet, its towns, its
+     dungeons, Up / Down = floors (or planets), shared floors split into one page per place (#147). Not tried by the
+     user yet. A PiP map in dungeons: researched (RESEARCH.md), mockups shown; the user decides.
   - PS item stacking: the user is undecided; do not build it without a yes.
   - MW AUTO BATTLE: only if enemy weaknesses make it possible to pick the right character.
 - Later: in-ROM maps for MW.
