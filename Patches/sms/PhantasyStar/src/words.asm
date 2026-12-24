@@ -548,6 +548,10 @@ Far_CurC:                            ; the stub at $414F pushed AF (A = the char
     pop ix
     jp Moved_NameCursor + $414F - $40C5
 NameDispatch:                        ; A = FAR_* from FAR_MSG_OPEN up, and the routines moved here (from NameCall)
+.IFDEF HAS_FONT
+    cp FAR_LOWER_TAIL
+    jp z, LoadLowerTail
+.ENDIF
     cp FAR_MAP_FIRST
     jp nc, NameCall34
     cp FAR_ITEMNAME
@@ -688,6 +692,8 @@ MsgRows:                             ; -> B rows, C bytes, DE = the box
     ret
 
 Far_MsgOpen:
+    ld a, FAR_MINI_HIDE
+    call Stub_Far
     ld a, 3                          ; LOWERCASE: a message starts a sentence
     ld (CapState), a
     push hl                          ; the message

@@ -52,6 +52,7 @@ and `PAGE` row for the rows it had before; what each game does today is in its o
 | BATTLES | NONE, HALF, NORMAL, DOUBLE |
 | RUN AWAY | NORMAL, ALWAYS |
 | TELEPORT | OFF, VISITED, ALL |
+| MINI MAP | OFF, NORTH (north is up), AHEAD (the way you look is up) |
 | AUTO BATTLE | NO, YES (Phantasy Star); OFF, EVEN, BEST (Miracle Warriors: who attacks, `miracle-warriors.md` "AUTO BATTLE") |
 
 - **X0.5**: carry the half from one time to the next, so two rewards of 1 give 1. Where a single 0 would
@@ -76,6 +77,7 @@ and `PAGE` row for the rows it had before; what each game does today is in its o
 | 2 Travel | WALK SPEED | x | x | x | x |
 | | CAVE DOWN SPEED | | x | | |
 | | TELEPORT | x | x (plan) | x (SEEN / ALL) | x |
+| | MINI MAP (in the dungeon view) | | | | x |
 | 3 Helpers | AUTO BATTLE (starts on PAUSE in a battle) | | | x (EVEN / BEST) | x |
 | | RUN AWAY | | | x | x |
 | | DIAGONAL WALKING | | | | x |
@@ -125,7 +127,7 @@ STATS / MAP / OPTIONS close back to the menu. Per game:
 
 | Game | Entries | Notes |
 | --- | --- | --- |
-| Phantasy Star | STATS, (MAP), OPTIONS | built: STATS, OPTIONS; no in-ROM map yet |
+| Phantasy Star | MAP, STATS, OPTIONS | built |
 | Golvellius | STATS, SAVE, MAP, OPTIONS | built (overworld; caves only freeze, as before). STATS = the inventory screen |
 | Miracle Warriors | STATS, (MAP), OPTIONS | built: STATS, OPTIONS (map, town, cavern; title screen: PAUSE = OPTIONS); no in-ROM map yet |
 | Golden Axe Warrior | MAP, OPTIONS | built: MAP, TELEPORT (with VISITED / ALL, on the overworld), OPTIONS (all pages). no STATS |

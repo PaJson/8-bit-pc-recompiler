@@ -477,6 +477,28 @@ NameMsgEnd:
     jp Stub_Far
 .ENDS
 
+; --- MINI MAP: the end of every picture of the dungeon view, and the two routines that draw somebody into the view ----
+; LABEL_5FFE (a battle's setup) and LABEL_617D (a person; A = who) start alike: bank 3 into slot 2 and two loops that
+; clear $C800-$C8FF and $C440-$C4BF, 31 bytes. SceneStart does the same in its place (and takes the map away): the
+; rest of the 31 bytes, twice, is room for stubs (stubs.asm "MINI MAP").
+.BANK 1 SLOT 1
+.ORGA $6B36                          ; LABEL_6AED's end: call $6C46 (the passages and doors into the picture) ; ret
+.SECTION "hook_mini_view" OVERWRITE
+    call Stub_ViewEnd
+.ENDS
+.ORGA $5FFE
+.SECTION "hook_mini_battle" OVERWRITE
+    call SceneStart
+    jp $601D
+.ENDS
+.ORGA $617F                          ; (after its or a ; ret z)
+.SECTION "hook_mini_person" OVERWRITE
+    ld e, a
+    call SceneStart
+    ld a, e
+    jp $619E
+.ENDS
+
 ; --- TELEPORT: the jump, and the two places where a visit is noted -----------------------------
 .BANK 0 SLOT 0
 .ORGA $1C79                          ; the end of Fly: jp LABEL_787B (HL = the last church's record)

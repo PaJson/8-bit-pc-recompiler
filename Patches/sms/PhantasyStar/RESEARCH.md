@@ -102,7 +102,7 @@ field:
 
 | Byte | Bits |
 | --- | --- |
-| `$C4EA` | 0 GAME, 1 SET DEFAULTS' row (never set), 2 MAP REVEAL, 3-5 free, 6-7 BATTLES (0 normal, 1 double, 2 none, 3 half) |
+| `$C4EA` | 0 GAME, 1 SET DEFAULTS' row (never set), 2 MAP REVEAL, 3-4 MINI MAP (0 off, 1 north, 2 ahead), 5 free, 6-7 BATTLES (0 normal, 1 double, 2 none, 3 half) |
 | `$C4EB` | 0-2 DAMAGE OUT, 3-5 DAMAGE IN, 6 FREE SHOPS, 7 free |
 | `$C4EC` | 0-1 WALK SPEED (X1, X2, X4), 2 RUN AWAY, 3 BUG FIXES, 4 INFINITE LIFE, 5 INFINITE MAGIC, 6 DIAGONAL WALKING, 7 HOVERCRAFT ON LAND |
 | `$C4ED` | 0-3 EXPERIENCE, 4-7 MONEY |
@@ -497,15 +497,50 @@ floor at a time to `MapLay`, RAM `$DC00`), the planets' pictures and `PlanetTile
   SAME (isolated one-checkpoint blips); the 55 MAP cases equal `main`'s but the ZOOM ones and the town pages' help
   line.
 
-### A PiP map in dungeons (research, not built)
+### MINI MAP: a small map in the dungeon view (bank 36, `src/mini_map.asm`)
 
-- No sprite tile is free while walking: the odd view frames fill `$100-$1BF` on every step, `$1C0-$1F7` are the
-  name table (rows 24-27 hold the window frames' tiles at `$1F0`), `$1F8-$1FF` the sprite table (only `$1FA-$1FB`
-  unused). Between steps `$100-$1BF` are not on screen until the next step, battle or picture.
-- So a PiP can be shown at rest only: glyph tiles to `$1A0-` (at Map_Mark, the view at rest), the corner of the name
-  table written after the game's copy of `$D000` (the frame interrupt's end: `Stub_FrameEnd`, bank 1 has 3 bytes
-  left, a stub must move first). Each step's animation rewrites the name table and so hides it; battles and windows
-  draw over it. The colors: the sprite palette (MapPalette), which the dungeon view does not use.
+TRAVEL page: OFF (default), NORTH (north is up, as on the MAP screen), AHEAD (the way the party looks is up); `$C4EA` bits 3-4.
+The 7 x 7 cells around the party in the window frame's tiles, columns 22-30 and rows 1-9 of the view, in MAP's symbols and
+colors, with MAP's idea of what has been seen (REVEAL = ALL counts too). None on a dark floor, in the ending's dungeon
+(floors `$3B`, `$3C`) and with a cartridge of 8 KB.
+
+- **Into every picture:** the game puts a picture of the view together at `$D000` (LABEL_6B62 unpacks it, LABEL_6C46 adds
+  passages and doors) and a frame interrupt copies all of it (modes `$0C`, `$10`). LABEL_6AED ends with `call $6C46`:
+  `Stub_ViewEnd` there lays the box in afterwards (`Mini_View`). At rest (pictures 0 and 6) it is made new; in a step's
+  pictures it is the one made before. A step takes 38 instead of 37 frames, a turn 49-50 instead of 48. LABEL_6B3A, which
+  builds the view again after a battle or a talk, has no hook on purpose: the map comes back after the last message.
+- **Place:** a door's picture, also while it opens, is columns 10-21, rows 4-21 (`$D114`, 12 x 18): 7 cells are the most
+  that fit beside it.
+- **Tiles:** each of the 38 pictures (table `$705F`, 6 bytes: bank and address of the tiles, of the name table) unpacks
+  192 tiles, to `$000-$0BF` (even numbers) or `$100-$1BF` (odd): no room there. The 20 tiles `$0EC-$0FF` behind the font
+  are free in a dungeon, and MAP's symbols BLACK to YOU_W are just 20. With LETTERS = SMALL the small letters live there:
+  `Mini_Hide` loads them again (`FAR_LOWER_TAIL`).
+- **Colors:** windows and letters use the background palette (1 black, 2 white on every screen). Of the sprite palette
+  1-7 are the text's (LABEL_6DF7: black, white, blue, light blue, red, orange, yellow) and 8-15 an enemy's, a person's
+  or a chest's, which set theirs each time (`$C258-`): free while the map is shown. So the symbols keep MAP's colors:
+  1, 2, 5, 6, 7 are the text's (`mini_inc` checks that they are MAP's too), 8-13 our own (`MiniColors`).
+- **Away and back:** windows and enemies never share the view with it. `Mini_Hide` puts back into `$D000` what the box
+  covers (kept when it was laid) and lets the next frame interrupt show it (mode `$10`: the colors and `$D000`): when the
+  player menu or the Pause menu opens (FAR_MENU_ENTER), a message (FAR_MSG_OPEN), and before a battle is set up or a
+  person appears (`SceneStart`). Back: `MiniIdle` in the dungeon's button test (every frame without an arrow held), when
+  `MiniOn` is 0 or the view at `$D000` has not the box's corner (`$11F1`, which no picture has there), or the next view at
+  rest while an arrow is held.
+- **Faded out** (`$C232`, the text's white, is not `$3F`: a dungeon entered, the end of a scene): only the colors' targets
+  (`$C258-`) are set, so the map fades in with the view.
+- **Pits:** the fall scrolls the screen (`$C304`) and blanks the frame's tiles (`$7E00-`), so the map goes when the party
+  steps on the pit's cell and comes back at the bottom.
+- **RAM:** MsgBuf (`$DA18-$DB5B`, free while no message is open) holds the box and what it covers (162 bytes each);
+  `MiniOn` is `$DFF1` (TitleBuf's first byte, the start screen's only). `Mini_Seen` (bank 34) sets `MapSeen`, `MapF` and
+  `MapHere` as MAP does, so MAP's own `CellTile` tells a chest, an event and a pit apart (a cell of value 8).
+- **Room in bank 1:** LABEL_5FFE (a battle's setup) and LABEL_617D (a person) begin alike: bank 3 and two clearing loops, 31
+  bytes. `SceneStart` has that done in bank 36; the stubs live in what is left (`$6004`, `$6187`; 8 and 3 bytes free). A
+  place where the game clears or copies inline is worth more than squeezing our own stubs.
+- **Dispatch:** the ids from `FAR_MINI_FIRST` (95) go on from bank 35 to bank 36 (`Call36`).
+- **A dump can show half a map:** the game's copy of `$D000` takes longer than one vertical blank (it stays ahead of the
+  beam), so the VRAM at the end of a frame may have the new rows above and the old ones below.
+- **Tests:** `Tools/sms/ps_map/mini.py` compares the box cell for cell with a reference made from the floor in RAM and the
+  original ROM's tables: random places on all floors, random play (menus, battles, small letters), scans of steps,
+  doors, chests, talks, scenes, pits, stairs.
 
 ## Font swap (capitals and lowercase built)
 

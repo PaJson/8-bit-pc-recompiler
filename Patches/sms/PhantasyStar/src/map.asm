@@ -263,11 +263,24 @@
 .DEFINE MK_LY 5
 .DEFINE MK_N  6
 
+; the map tile of a cell's value 0-15, from tile T on (value 8: CellTile looks further; also MINI MAP's, in bank 36)
+.MACRO CELL_TYPES ARGS T
+    .DB T + MT_FLOOR, T + MT_WALL, T + MT_UP, T + MT_DOWN, T + MT_DOOR, T + MT_LOCKED, T + MT_MAGIC, T + MT_SECRET
+    .DB T + MT_PIT, T + MT_WALL, T + MT_XUP, T + MT_XDOWN, T + MT_XDOOR, T + MT_XDOOR, T + MT_XDOOR, T + MT_SECRET
+.ENDM
+
 .BANK 34 SLOT 2
 .SECTION "map_code" FREE
 MapDispatch:                         ; A = FAR_MAP_FIRST and up (Dispatch34)
     cp FAR_MT_ROW
     jp z, MtRow
+    cp FAR_MINI_SEEN
+    jp z, Mini_Seen
+    cp FAR_MINI_CELL
+    jr nz, +
+    ld a, e
+    jp CellTile
++
     cp FAR_FV_SCREENS
     jp z, $723D                      ; LABEL_723D (it maps its own bank; it returns into Stub_Far)
     cp FAR_PLANET_FIRST
@@ -289,8 +302,7 @@ MapDispatch:                         ; A = FAR_MAP_FIRST and up (Dispatch34)
 MapHeader:   .DB $50, $53, $50, $4C, $55, $53, $4D, $32   ; "PSPLUSM2" at the second page's start
 MapDX:       .DB 0, 1, 0, $FF        ; a step north, east, south, west (Dungeon_direction)
 MapDY:       .DB $FF, 0, 1, 0
-CellTiles:   .DB MT_FLOOR, MT_WALL, MT_UP, MT_DOWN, MT_DOOR, MT_LOCKED, MT_MAGIC, MT_SECRET
-             .DB MT_PIT, MT_WALL, MT_XUP, MT_XDOWN, MT_XDOOR, MT_XDOOR, MT_XDOOR, MT_SECRET
+CellTiles:   CELL_TYPES 0
 
 ; carry = the records can be used: the second page is not the first one seen again (a chip of 8 KB); a new
 ; one is set up first. Changes everything but IX, IY.
@@ -856,6 +868,8 @@ MarkRow3:
 
 ; --- the Pause menu (GAME = PLUS: PAUSE on a map or in a dungeon), or the player menu ---------------
 Far_MenuEnter:
+    ld a, FAR_MINI_HIDE
+    call Stub_Far
     ld a, (PauseReq)
     or a
     jr nz, @pause
@@ -2202,6 +2216,23 @@ CellTile:                            ; A = cell of the floor shown -> A = its ma
     jr nz, @end
     ld a, MT_FLOOR
     jr @end
+
+; MINI MAP (bank 36): MapSeen, and MapF and MapHere for CellTile, for the floor the party is on. Carry = done; no
+; carry = a cartridge with 8 KB, no records
+Mini_Seen:
+    call MapReady
+    ret nc
+    ld a, ($C30D)
+    ld (MapF), a
+    call FloorBase
+    ld de, MapSeen
+    ld bc, 32
+    call SramCopy1
+    call RevealSeen
+    ld a, 1
+    ld (MapHere), a
+    scf
+    ret
 
 ; the screen: the name in the top frame, the map (16 x 16 tiles) with the key beside it, the help line
 MapDraw:

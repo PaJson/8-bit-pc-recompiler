@@ -36,6 +36,7 @@ the same in all our games (`Docs/notes/options-spec.md`):
 | 2 TRAVEL | WALK SPEED | X1, X2, X4 | faster walking on the planets and in towns (vehicles X2 at most) |
 | 2 | BATTLES | NORMAL, DOUBLE, NONE, HALF | how often random battles start (planets and dungeons) |
 | 2 | TELEPORT | OFF, VISITED, ALL | a FLY entry in the player menu that takes you to a town, cave or dungeon (below) |
+| 2 | MINI MAP | OFF, NORTH, AHEAD | a small map in the corner of the dungeon view (below) |
 | 3 HELPERS | AUTO BATTLE | NO, YES | PAUSE in a battle: the party attacks by itself (below) |
 | 3 | RUN AWAY | NORMAL, ALWAYS | ALWAYS: RUN always gets away, except from the five bosses the game never lets you flee |
 | 3 | DIAGONAL WALKING | NO, YES | two directions held walk a staircase of whole cells (original: up / down first) |
@@ -149,6 +150,15 @@ opens on the floor or the town the party is in, else on the planet, else on the 
 - **32 KB of cartridge RAM** are needed (emulators and flash carts have them). The original cartridge has 8 KB,
   which shows up twice: then nothing is written there and MAP says THE MAP NEEDS 32 KB OF CARTRIDGE RAM.
 
+## MINI MAP
+
+With NORTH or AHEAD (TRAVEL page) the dungeon view has a small map in its upper right corner, in a window's frame:
+the 7 x 7 cells around the party in MAP's symbols and colors, as far as the floor has been seen (all of it with MAP
+REVEAL = ALL). NORTH: north is up, and the mark points the way the party looks. AHEAD: the way it looks is up, so the
+map turns with the party. It stays while the party walks and goes away while a menu, a message, a person or an enemy is
+on the screen. As with MAP there is none on a dark floor until it is lit, and none with 8 KB of cartridge RAM. A step
+takes one frame more (38 instead of 37).
+
 ## The item list's pages
 
 With more than 8 items the game's list has a NEXT row, and Left / Right turn the page too. With GAME = PLUS
@@ -212,8 +222,10 @@ This folder holds only our own source: `phantasy_star_plus.asm` (the memory map,
 the parts it includes from `src/`, one source in this order: `hooks` (the hooks in the game's code), `stubs` (the
 fixed banks), `menus` (bank 32's windows, the damage arithmetic, OPTIONS), `teleport`, `add_item`, `pause`, `words`
 (FULL WORDS), `items` (ITEM SORT), `title` (the start screen), `text_sound` (LOWERCASE, the banked SOUND part),
-`map`, `map_views`, `map_full`, `map_planets` (MAP). New code goes into the part it belongs to; a new part is cut
-only between sections (a heading inside a `.SECTION` is no place to cut), and a pure move is checked by building
+`map`, `map_views`, `map_full`, `map_planets` (MAP), `mini_map` (MINI MAP). New code goes into the part it belongs to and
+always into a `.SECTION` (code outside one lands where the assembler's counter happens to be: `Far_MenuCount` stood
+there by luck until another part grew); a new part is cut only between sections (a heading inside a `.SECTION` is no place to
+cut), and a pure move is checked by building
 before and after: `psplus.sms`, the `.bps` / `.ips` and the patched ROM must be byte for byte the same. No ROM data
 is stored here: the patch is always built from your own ROM. Research: [RESEARCH.md](RESEARCH.md).
 
@@ -256,6 +268,7 @@ FIXES, DIAGONAL WALKING, HOVERCRAFT ON LAND, AUTO UNLOCK DOORS); they stay at th
 | 14 | MAP: the planets (Palma, Motavia, Dezoris), the parts seen | built |
 | 15 | MAP: the towns at half size, ZOOM (the floors; planets and Scion until stage 16 replaced it); the pictures made by the console | built |
 | 16 | MAP: ZOOM on a planet or a town = the full view (the game's own size, smooth scrolling) | built (draft) |
+| 17 | MINI MAP in the dungeon view | built |
 
 ## FM sound (optional)
 

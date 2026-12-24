@@ -36,6 +36,7 @@ The tools take an exe dir as an argument or `T_EXEDIR=<exe dir>`; without one th
 | `timing.py <workdir> [exe dir] [cases]` | how many frames MAP takes to open a page (first time and again), Palma's ZOOM, Camineet |
 | `irqall.sh <outdir> [exe dir]` | frame interrupts on four MAP routes (`SMS_IRQ_TRACE`, `irqgap.py`): a gap over 1.5 frames is a music tick late |
 | `ls_all.sh <outdir>` | lockstep (`Tools/lockstep.sh`, recompiled vs interpreter) of the five routes in `routes/`: a town, Scion, a dungeon floor with ZOOM, a planet, the full view moving |
+| `mini.py <outdir> <IDX:POS[:DIR]> <keys> [frames] [options]` | MINI MAP: drives the game to a place in a dungeon, dumps frames (many runs at a time) and compares the box in the corner with a reference made from the floor in RAM and the original ROM; `--scan=F0:F1:STEP` prints the changes over time, `--random=SEED` / `--walk=SEED` with `--quiet` checks random play / walking, `--places=N` random places on all floors |
 | `psplus.py save <exe dir>` | keeps the current build as an exe dir; also the shared code (paths, RAM names, PNG reader) |
 
 What the build of 2026-12-24 gives (compare with these): `cases.py` twice from one save ALL SAME; `chk_page.py`
@@ -44,6 +45,10 @@ OK on all 51 page cases, `chk_view.py` OK on the 4 ZOOM cases; `frames_all.sh` 1
 about 1.52 frames about 50 frames after PAUSE (frame ~5015, the interrupt taken at `$0055`-`$0059`), before MAP
 opens, none in MAP's own work; `ls_all.sh` final SAME on all five (one to three single checkpoints differ at frame
 4440, interrupt timing while the scenario starts).
+
+`mini.py`, the same day: `--places=400` 0 wrong (395 maps compared, 5 places where an event starts at once); random play
+and random walking in seven dungeons, 0 wrong. In a scan `kept` is right for the frames of a step or a turn (the map changes when the
+party is there) and `copy` for a frame that ends while the game copies a picture to the screen.
 
 Typical runs for a MAP change: `cases.py` with the old and the new build + `cmpcases.py` (the cases the change
 should not touch stay SAME), `chk_page.py` / `fvdirs.sh` on what changed, `frames_all.sh`, `exitrun.sh`,

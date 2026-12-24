@@ -7,6 +7,7 @@ Called by ps_build_patch.py; writes assembler for bank 34 (MAP_BANK) and 35 (PLA
   MapNameTab   a word per floor -> its names: count, then (count > 1) 128 bytes of a name index a cell (a
                nibble, high = even cell), then each name as length + tiles
   MapTiles     our 22 map tiles (4 bits a pixel, the sprite palette) and MapPalette (16 colors)
+  MiniTiles    (bank 36) the first 20 of them for the dungeon view's sprite palette, and MiniColors (MINI MAP)
   FvMarkTiles  our 16 x 16 mark of the full view (4 tiles)
   VStreams     (bank 35) where the planets' and the towns' packed tiles' four bit-plane streams start
 The names: every floor is split into 4-connected walkable parts; each dungeon entrance of the TELEPORT
@@ -45,6 +46,12 @@ TITLE_MAX = 28                      # the name sits in the top frame of the 32-t
 # symbols differ by shape and brightness, not by color alone.
 PALETTE = [0x00, 0x15, 0x39, 0x3F, 0x0B, 0x06, 0x3C, 0x0F, 0x2A, 0x03, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00]
 PIX = {'k': 0, '.': 1, '#': 2, 'W': 3, 'o': 4, 'b': 5, 'm': 6, 'y': 7, 'g': 8, 'R': 9, 'r': 10, '1': 1, '2': 2}
+# MINI MAP: the same symbols in the dungeon view, where the sprite palette's colors 1-7 are the text's (VIEW_TEXT) and
+# 8-15 an enemy's, a person's or a chest's: free while the map is shown (the game's 14 and 15 stay)
+MINI_BANK = 36
+MINI_PIX = {'k': 1, 'W': 2, 'R': 5, 'o': 6, 'y': 7, '.': 8, '#': 9, 'b': 10, 'm': 11, 'g': 12, 'r': 13}
+MINI_N_TILES = 20                   # TILE_ORDER up to YOU_W
+VIEW_TEXT = 0x6DF7                  # LABEL_6DF7: the colors 1-7 ($C251-$C257)
 E = 'kkkkkkkk'                      # every cell keeps a black right column and bottom row: a grid
 TILES = {                           # name: 7 rows of 7 pixels (the right column and bottom row are added)
     'BLACK':  ['kkkkkkk'] * 7,
@@ -73,7 +80,7 @@ TILE_ORDER = ['BLACK', 'FLOOR', 'WALL', 'SECRET', 'UP', 'DOWN', 'DOOR', 'LOCKED'
               'CHEST', 'OPENED', 'EVENT', 'PIT', 'YOU_N', 'YOU_E', 'YOU_S', 'YOU_W', 'MARK', 'SPARE']
 
 
-def _tiles():
+def _tiles(pix=PIX):
     t = dict(TILES)
     t['DOWN'] = t['UP'][::-1]
     gray = lambda rows: [r.replace('.', 'g') for r in rows]
@@ -87,11 +94,26 @@ def _tiles():
         assert len(rows) == 8 and all(len(r) == 8 for r in rows), name
         data = []
         for r in rows:
-            px = [PIX[c] for c in r]
+            px = [pix.get(c, 0) for c in r]
             for plane in range(4):
                 data.append(sum(((px[x] >> plane) & 1) << (7 - x) for x in range(8)))
         out.append((name, data))
     return out
+
+
+def mini_inc(src):
+    """MINI MAP's tiles and colors (MINI_PIX); the text's colors it uses must be MAP's"""
+    for c, i in MINI_PIX.items():
+        if i < 8 and src[VIEW_TEXT + i - 1] != PALETTE[PIX[c]]:
+            raise SystemExit('mini map: color %d of the dungeon view is $%02X, not MAP\'s $%02X' % (i, src[VIEW_TEXT + i - 1], PALETTE[PIX[c]]))
+    used = {c for n in TILE_ORDER[:MINI_N_TILES] for r in (TILES[n] or []) for c in r}
+    if used - set(MINI_PIX): raise SystemExit('mini map: no color for %s' % sorted(used - set(MINI_PIX)))
+    out = ['.BANK %d SLOT 2' % MINI_BANK, '.SECTION "mini_data" FREE', 'MiniColors:                         ; colors 8-13']
+    out.append('    .DB ' + ','.join('$%02X' % PALETTE[PIX[c]] for c in sorted((c for c in MINI_PIX if MINI_PIX[c] >= 8), key=MINI_PIX.get)))
+    out.append('MiniTiles:')
+    for name, data in _tiles(MINI_PIX)[:MINI_N_TILES]:
+        out.append('    .DB ' + ','.join('$%02X' % v for v in data) + '   ; %s' % name)
+    return '\n'.join(out + ['.ENDS']) + '\n'
 
 
 # The ZOOM of a floor: the same symbols at 16 x 16 (15 x 15 drawn, a black right column and bottom row: the grid),

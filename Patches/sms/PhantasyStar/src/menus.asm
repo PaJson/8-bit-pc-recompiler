@@ -776,6 +776,7 @@ OptionTable:                         ; page 1 MULTIPLIERS: GAME (on the start sc
     OPTION TxtWalk,    OptByte2, 0, $03, 3, ValWalk
     OPTION TxtBattles, OptByte0, 6, $03, 4, ValBattles
     OPTION TxtTeleport, OptByte5, 0, $03, 3, ValTeleport, 8
+    OPTION TxtMini,    OptByte0, 3, $03, 3, ValMini
                                      ; page 3 HELPERS
     OPTION TxtAuto,    OptByte1, 7, $01, 2, ValNoYes
     OPTION TxtRun,     OptByte2, 2, $01, 2, ValRun
@@ -804,7 +805,7 @@ OptionTable:                         ; page 1 MULTIPLIERS: GAME (on the start sc
     OPTION TxtSound,   SndByte, 0, $01, 2, ValSound      ; only with the FM driver in the ROM (OptHidden)
     OPTION TxtDefaults, OptByte0, 1, $01, 1, ValBlank    ; button 2: "SET DEFAULTS?" (no value of its own)
 
-PageStart:  .DB 1, 5, 8, 13, 18, 19, 23, N_OPT   ; the first option of each page, and the end of the last (the
+PageStart:  .DB 1, 5, 9, 14, 19, 20, 24, N_OPT   ; the first option of each page, and the end of the last (the
                                          ; start screen's first page starts with GAME, option 0)
 PageTitle:  .DW TxtMult, TxtTravel, TxtHelp, TxtCheats, TxtFixesPage, TxtSoundTest, TxtOther
 TxtSoundTest: .DB 12
@@ -862,6 +863,8 @@ TxtSong:    .ASC "SONG              "
 TxtEffect:  .ASC "EFFECT            "
 TxtStop:    .ASC "STOP              "
 TxtTeleport: .ASC "TELEPORT          "
+TxtMini:    .ASC "MINI MAP          "
+ValMini:    .ASC "   OFF", " NORTH", " AHEAD"
 TxtGame:    .ASC "GAME              "
 TxtDefaults: .ASC "SET DEFAULTS      "
 ValGame:    .ASC "NORMAL", "  PLUS"

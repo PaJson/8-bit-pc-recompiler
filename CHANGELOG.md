@@ -6,6 +6,11 @@ Release for the tag `v<version>` (`.github/workflows/release.yml`); a release br
 
 ## Unreleased
 
+- Phantasy Star Plus: MINI MAP (on the TRAVEL page, off by default), a small map in the upper right corner of the dungeon
+  view, also while you walk: the 7 x 7 squares around the party with MAP's symbols, as far as you have seen the floor. NORTH
+  keeps north up; AHEAD turns the map, so the way you look is always up. It goes away while a menu, a message, a person or
+  an enemy is on the screen. Like MAP it needs 32 KB of cartridge RAM (emulators and flash carts have it).
+- The readme files of the Plus patches (Phantasy Star, Golvellius, Golden Axe Warrior) list the option pages as they are now.
 - Miracle Warriors and Miracle Warriors Plus: AUTO BATTLE (on the HELPERS page, off by default). PAUSE (START on a
   controller, Enter on the keyboard) in a battle makes the party fight by itself; button 1 or 2 takes over again. EVEN lets the lowest
   level attack that can win the fight safely, so everybody levels up; BEST lets the strongest attack. Nobody attacks who could die

@@ -144,7 +144,6 @@ BoxPlace:                            ; -> DE = the box's VRAM, C = its bytes per
     ld de, ITEM_VRAM + 2
     ld c, 12
     ret
-.ENDS
 
 Far_MenuCount:
     ld a, (OptByte0)
@@ -158,11 +157,14 @@ Far_MenuCount:
     inc a
 +   ld (OptionTotal), a
     ret
+.ENDS
 
 ; visits: the town around the party (each frame on a map: $C308 = the tile set, 4 and up = a town map;
 ; the party's screen from the camera) and the dungeon it enters ($C30D floor, $C30C cell)
 .SECTION "far_seen" FREE
 Far_SeenMap:
+    xor a
+    ld (MiniOn), a                   ; (MINI MAP is in dungeons only)
     call BattleOver
     ld a, (PauseReq)                 ; PAUSE: once the step has ended, as if a button were held, so the
     or a                             ; game opens its menu the usual way
@@ -237,6 +239,7 @@ Far_SeenMap:
 
 Far_SeenDungeon:
     xor a
+    ld (MiniOn), a
     ld (PauseReq), a
     ld (MapLast), a                  ; MAP: the party has just arrived
     ld a, ($C30D)

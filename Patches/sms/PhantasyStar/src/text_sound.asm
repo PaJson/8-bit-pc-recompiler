@@ -594,11 +594,18 @@ WriteCell:
 .ENDS
 
 .SECTION "far_lowercase" FREE
+LoadLowerTail:                       ; the last 20 of the tiles below ($EC-$FF: MINI MAP had its symbols there); keeps BC
+    push bc
+    ld hl, LowerFont + 44 * 32
+    ld de, $5800 + 44 * 32
+    ld b, 20
+    jr +
 LoadLowerFont:                       ; the 64 tiles $C0-$FF; keeps BC
     push bc
     ld hl, LowerFont
     ld de, $5800
     ld b, 64
++
 -   push bc
     di
     rst SetVramWrite

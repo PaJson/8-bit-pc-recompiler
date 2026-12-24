@@ -64,7 +64,7 @@ Besides the ones above (each script's first lines say how to run it):
 | `Tools/sms/left_out.py ran\|lost\|kept` | a recompiler change that leaves functions out: none of them ran (coverage), the rest unchanged |
 | `Tools/sms/plus_rebuild.sh ps\|gv\|mw\|gaw` | a Plus patch rebuilt, then its PC build (PS Plus: its `[insn_hooks]` too) |
 | `Tools/sms/mw_auto_test.sh`, `mw_battles.py` | Miracle Warriors' AUTO BATTLE: the ROM's decisions against the C version (random battles, a stand-alone Z80 run), and battles played in the PC build, Plus and Plus interpreted |
-| `Tools/sms/ps_map/` | the Phantasy Star Plus MAP tests (55 cases, page / view / frame checks, exits, timing, interrupts, lockstep routes): its `README.md` |
+| `Tools/sms/ps_map/` | the Phantasy Star Plus MAP tests (55 cases, page / view / frame checks, exits, timing, interrupts, lockstep routes) and MINI MAP's (`mini.py`): its `README.md` |
 
 Shell tools find a game's ROM and exe with `Tools/game_paths.sh` (from `game.toml` and the CMakeLists, as
 `Tools/game.ps1` does).
@@ -83,6 +83,8 @@ Shell tools find a game's ROM and exe with `Tools/game_paths.sh` (from `game.tom
   A run can also end "final DIFF" on the one byte `$C879` (random-number accumulator, `$0DAF`: adds `R`), after
   the drift made one call more or less; VRAM / CRAM stay equal (seen in Golvellius Plus, inputs rand1 / 2).
 - **Sonic 1**: RAM drifts (`$C007` off by one), likely a timing input in an idle loop; not analyzed.
+- A "final DIFF" can be such a single blip on the last checkpoint (`ps_suite.sh` lockstep of ps-plus: `dng12` at frame 15000,
+  in older builds too): run 60 frames more; SAME again = timing.
 - Miracle Warriors / Sonic: differing checkpoints of ONE stack byte (the IRQ-pushed PC) = timing. Miracle Warriors
   Plus calls deeper: skip `DFA0-DFFF`. A long run of differences is still looked into: dump both runs' RAM
   (`MW_RAM_DUMP`) and list the bytes; dead stack bytes alone are harmless.

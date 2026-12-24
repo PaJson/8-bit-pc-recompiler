@@ -565,6 +565,34 @@ Call35:                              ; from MapDispatch (bank 34): on to bank 35
     ld a, c
     jp PlanetDispatch
 .ENDS
+; MINI MAP: in the room of LABEL_5FFE's and LABEL_617D's loops (hooks.asm "MINI MAP")
+.ORGA $6004                          ; (25 bytes, to $601C)
+.SECTION "stub_mini_view" OVERWRITE
+Stub_ViewEnd:                        ; for call $6C46 at the end of a picture of the dungeon view: C = its number
+    push bc
+    call $6C46
+    pop bc
+    ld a, (OptByte0)
+    and MINI_MASK
+    ret z
+    ld b, c
+    ld a, FAR_MINI_VIEW
+    jp Stub_Far
+.ENDS
+.ORGA $6187                          ; (23 bytes, to $619D)
+.SECTION "stub_mini_scene" OVERWRITE
+SceneStart:                          ; a battle is set up, a person appears; keeps E
+    ld a, FAR_MINI_SCENE
+    call Stub_Far
+    ld hl, $FFFF                     ; (the game has bank 3 there from here on)
+    ld (hl), $03
+    ret
+Call36:                              ; from PlanetDispatch (bank 35): on to bank 36 (C = the FAR_* id); Stub_Far puts the bank back
+    ld a, :MiniDispatch
+    ld ($FFFF), a
+    ld a, c
+    jp MiniDispatch
+.ENDS
 .SECTION "stub_sram_copy1" FREE
 SramCopy1:                           ; BC bytes from HL to DE with the second page in slot 2
     ld a, $0C
