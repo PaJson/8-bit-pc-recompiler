@@ -151,8 +151,8 @@ SLOT 2 $8000 $4000
 ; 56 test scenarios). Cleared by New Game (LABEL_5E8 clears $C300-$C6FF). 0 = original everywhere.
 ; DAMAGE OUT / IN store 0-7 = X1, X2, X4, X6, X8, X10, X0, X0.5; EXPERIENCE and MONEY 0-10 = X1, X2,
 ; X4, X6, X8, X10, X25, X50, X100, X0, X0.5.
-.DEFINE OptByte0 $C4EA   ; bit 0 GAME (NORMAL / PLUS), bit 1 SET DEFAULTS' row (never set), 2 MAP REVEAL, 3-5 free,
-                         ; 6-7 BATTLES (NORMAL / DOUBLE / NONE / HALF)
+.DEFINE OptByte0 $C4EA   ; bit 0 GAME (NORMAL / PLUS), bit 1 SET DEFAULTS' row (never set), 2 MAP REVEAL, 3-4 MINI MAP
+                         ; (OFF / NORTH / AHEAD), 5 free, 6-7 BATTLES (NORMAL / DOUBLE / NONE / HALF)
 .DEFINE OptByte1 $C4EB   ; bits 0-2 DAMAGE OUT, 3-5 DAMAGE IN, 6 FREE SHOPS, 7 AUTO BATTLE
 .DEFINE OptByte2 $C4EC   ; bits 0-1 WALK SPEED (X1 / X2 / X4), 2 RUN AWAY, 3 BUG FIXES,
                          ; 4 INFINITE LIFE, 5 INFINITE MAGIC, 6 DIAGONAL WALKING, 7 HOVERCRAFT
@@ -173,6 +173,8 @@ SLOT 2 $8000 $4000
 .DEFINE SndCmd   $C4FB   ; the last command seen in $C004
 .DEFINE FM_BANK  44      ; the Japanese sound driver: copied into this bank from another ROM (Tools/ps_fm.py), $FF without
 .DEFINE REVEAL_BIT $04   ; OptByte0: MAP REVEAL = ALL (MAP shows every floor, planet and town whole)
+.DEFINE MINI_MASK $18    ; OptByte0: MINI MAP (src/mini_map.asm); 0 = OFF ...
+.DEFINE MINI_NORTH $08   ; ... NORTH (else AHEAD)
 .DEFINE PLUS_BIT $01     ; OptByte0: GAME = PLUS (our menu entries, the Pause menu, every level the EXP
                          ; reaches). Clear = NORMAL: the game as released, every option off
 ; The start screen's settings (its OPTIONS entry) are kept in the cartridge RAM outside the save slots: the
@@ -243,6 +245,8 @@ SLOT 2 $8000 $4000
 .DEFINE OptRowSave $DFED ; the cursor's row while "SET DEFAULTS?" is asked
 .DEFINE TitleCtx $DFF0   ; 1 while the start screen's OPTIONS window is open (its first page has GAME)
 .DEFINE TitleBuf $DFF1   ; the start screen's settings as read from the cartridge RAM (7 bytes, $DFF1-$DFF7)
+.DEFINE MiniOn   $DFF1   ; MINI MAP (in a dungeon, where TitleBuf is not in use): 1 = it is in the view, its tiles and
+                         ; colors are loaded, MsgBuf holds it
 .DEFINE StatsBuf $D8A4   ; the STATS boxes: what rows 0-17 showed (1152 bytes, $D8A4-$DD23; the buffers of
 .DEFINE StatRow  $DD30   ; windows that are not open with them), one row being built ($DD30-$DD6F)
 .DEFINE CursorCell $DD70 ; and the menu's cursor tile (2 bytes)
@@ -351,6 +355,15 @@ SLOT 2 $8000 $4000
 .DEFINE FAR_VIEW_RELOAD  85          ; ... a floor's ZOOM has used tiles $000-: the dungeon view again (LABEL_6AE5)
 .DEFINE FAR_VIEW_BUILD   86          ; ... the area's picture at half size from the ROM (ViewBuild)
 .DEFINE FAR_MT_ROW       87          ; (bank 34: MapDispatch tests it first) a row of the map's metatiles (MtRow)
+                                     ; (88-94: the full view, src/map.asm)
+.DEFINE FAR_MINI_FIRST   95          ; from here up: bank 36 (through Call36; but the last three)
+.DEFINE FAR_MINI_SCENE   95          ; MINI MAP: a battle is set up, a person appears: away, and the game's clearing (keeps E)
+.DEFINE FAR_MINI_VIEW    96          ; ... a picture of the dungeon view is ready (B = its number)
+.DEFINE FAR_MINI_HIDE    97          ; ... a window opens: away (keeps BC, DE, HL)
+.DEFINE FAR_MINI_SHOW    98          ; ... the idle loop: back
+.DEFINE FAR_MINI_SEEN    99          ; ... (bank 34) MapSeen = what MAP shows of the party's floor (carry = done)
+.DEFINE FAR_MINI_CELL    100         ; ... (bank 34) CellTile: E = the cell
+.DEFINE FAR_LOWER_TAIL   101         ; LETTERS = SMALL: the tiles $0EC-$0FF again (bank 33)
 .DEFINE FadeOut2         $7B05
 .DEFINE ClearNames       $035A       ; LABEL_35A: the name table all 0
 .DEFINE FrameTilesVram   $7E00       ; the frames' and cursor's tiles ($1F0-)
@@ -383,7 +396,8 @@ SLOT 2 $8000 $4000
 .DEFINE MenuShownW       $DFEE       ; the bytes per row of the player menu on screen
 .DEFINE OptPauseSave     $DFEF       ; PauseMenu as it was when the OPTIONS window opened
 .DEFINE DEF_TOP          $7800 + 2 * 64 + (32 - OPT_W) / 2 * 2  ; the window's first inner row
-.DEFINE MsgBuf           $DA18       ; what the message box covers: 6 x 54 = 324 bytes ($DA18-$DB5B)
+.DEFINE MsgBuf           $DA18       ; what the message box covers: 6 x 54 = 324 bytes ($DA18-$DB5B); MINI MAP's while no
+                                     ; window is open
 .DEFINE FOE_VRAM         $7800 + 8 * 2
 .DEFINE FOE_BYTES        32          ; columns 8-23
 .DEFINE FOE_END          24          ; the box's right edge (the enemies' HP starts there)
@@ -472,20 +486,25 @@ MAP "?" = $E9
 .INCLUDE "moved.inc"
 
 .DEFINE OPT_GAME  0                       ; GAME: only on the start screen's first page
-.DEFINE OPT_ADDITEM 17                    ; ADD ITEM: the CHEATS page's last row, in game only
-.DEFINE OPT_SONG  19                      ; SOUND TEST (start screen only): button 2 plays the song / effect, or stops
-.DEFINE OPT_EFFECT 20
-.DEFINE OPT_STOP  21
-.DEFINE OPT_SOUND2 22                     ; SOUND again (the same setting), hidden without FM
+.DEFINE OPT_ADDITEM 18                    ; ADD ITEM: the CHEATS page's last row, in game only
+.DEFINE OPT_SONG  20                      ; SOUND TEST (start screen only): button 2 plays the song / effect, or stops
+.DEFINE OPT_EFFECT 21
+.DEFINE OPT_STOP  22
+.DEFINE OPT_SOUND2 23                     ; SOUND again (the same setting), hidden without FM
 .IFDEF HAS_FONT
-.DEFINE OPT_FONT  23                      ; FONT's number in OptionTable (OTHER page)
-.DEFINE OPT_LETTERS 24                    ; LETTERS: the row is there only with FONT = PRISTINE
-.DEFINE N_OPT     28                      ; options (the table PageStart says which page has which)
+.DEFINE OPT_FONT  24                      ; FONT's number in OptionTable (OTHER page)
+.DEFINE OPT_LETTERS 25                    ; LETTERS: the row is there only with FONT = PRISTINE
+.DEFINE N_OPT     29                      ; options (the table PageStart says which page has which)
 .ELSE
-.DEFINE N_OPT     26
+.DEFINE N_OPT     27
 .ENDIF
 .DEFINE OPT_SOUND N_OPT - 2               ; SOUND: the row before SET DEFAULTS, hidden without FM
 .DEFINE OPT_DEFAULTS N_OPT - 1            ; SET DEFAULTS: the last row of the OTHER page
+
+.DEFINE MINI_TILE0  $EC                   ; MINI MAP's symbols: tiles $0EC-$0FF, behind the game's font
+.DEFINE MiniView    $D06C                 ; ... its box in the view's picture: $D000 + row 1 * 64 + column 22 * 2 (a door's
+                                          ; picture, also while it opens, ends at column 21) ...
+.DEFINE MINI_CORNER FRAME_ATTR_TOP << 8 | FRAME_TL   ; ... and the box's first cell, which no picture has there
 
 ; ---- the parts (src/), in this order: they are one source ----
 .INCLUDE "src/hooks.asm"
@@ -502,3 +521,4 @@ MAP "?" = $E9
 .INCLUDE "src/map_views.asm"
 .INCLUDE "src/map_full.asm"
 .INCLUDE "src/map_planets.asm"
+.INCLUDE "src/mini_map.asm"

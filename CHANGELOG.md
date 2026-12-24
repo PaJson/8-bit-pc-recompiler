@@ -4,6 +4,24 @@ One section per release, newest first. The section `## v<version>` becomes the t
 Release for the tag `v<version>` (`.github/workflows/release.yml`); a release branch is checked for it
 (`.github/workflows/check.yml`).
 
+## v0.8.0
+
+Two new helpers in the Plus games, both off until you switch them on: a small map in Phantasy Star's dungeons, and
+battles that fight by themselves in Miracle Warriors. Your saves and settings from earlier versions keep working.
+
+- Phantasy Star Plus: MINI MAP (on the TRAVEL page, off by default), a small map in the upper right corner of the dungeon
+  view, also while you walk: the 7 x 7 squares around the party with MAP's symbols, as far as you have seen the floor. NORTH
+  keeps north up; AHEAD turns the map, so the way you look is always up. It goes away while a menu, a message, a person or
+  an enemy is on the screen. Like MAP it needs 32 KB of cartridge RAM (emulators and flash carts have it).
+- Miracle Warriors and Miracle Warriors Plus: AUTO BATTLE (on the HELPERS page, off by default). PAUSE (START on a
+  controller, Enter on the keyboard) in a battle makes the party fight by itself; button 1 or 2 takes over again. EVEN
+  lets the lowest level attack that can win the fight safely, so everybody levels up; BEST lets the strongest attack.
+  Nobody attacks who could die from the enemy's next hit. White monks, travellers and merchants are talked to instead of
+  killed, which would cost character points. Before another enemy that costs points, or when the next hit could kill
+  somebody, it stops with a message, and PAUSE again goes on.
+- The readme files of the Phantasy Star, Golvellius and Golden Axe Warrior patches describe today's option pages (they still had
+  the pages from before v0.7.0).
+
 ## v0.7.1
 
 Faster to build, smaller and lighter while you play; no new features. Every game plays as before.

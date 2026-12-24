@@ -52,6 +52,8 @@ and `PAGE` row for the rows it had before; what each game does today is in its o
 | BATTLES | NONE, HALF, NORMAL, DOUBLE |
 | RUN AWAY | NORMAL, ALWAYS |
 | TELEPORT | OFF, VISITED, ALL |
+| MINI MAP | OFF, NORTH (north is up), AHEAD (the way you look is up) |
+| AUTO BATTLE | NO, YES (Phantasy Star); OFF, EVEN, BEST (Miracle Warriors: who attacks, `miracle-warriors.md` "AUTO BATTLE") |
 
 - **X0.5**: carry the half from one time to the next, so two rewards of 1 give 1. Where a single 0 would
   look broken (a hit that does no damage), round up instead. Check each use for side effects.
@@ -75,7 +77,8 @@ and `PAGE` row for the rows it had before; what each game does today is in its o
 | 2 Travel | WALK SPEED | x | x | x | x |
 | | CAVE DOWN SPEED | | x | | |
 | | TELEPORT | x | x (plan) | x (SEEN / ALL) | x |
-| 3 Helpers | AUTO BATTLE | | | (plan) | x |
+| | MINI MAP (in the dungeon view) | | | | x |
+| 3 Helpers | AUTO BATTLE (starts on PAUSE in a battle) | | | x (EVEN / BEST) | x |
 | | RUN AWAY | | | x | x |
 | | DIAGONAL WALKING | | | | x |
 | | HOVERCRAFT ON LAND | | | | x |
@@ -124,7 +127,7 @@ STATS / MAP / OPTIONS close back to the menu. Per game:
 
 | Game | Entries | Notes |
 | --- | --- | --- |
-| Phantasy Star | STATS, (MAP), OPTIONS | built: STATS, OPTIONS; no in-ROM map yet |
+| Phantasy Star | MAP, STATS, OPTIONS | built |
 | Golvellius | STATS, SAVE, MAP, OPTIONS | built (overworld; caves only freeze, as before). STATS = the inventory screen |
 | Miracle Warriors | STATS, (MAP), OPTIONS | built: STATS, OPTIONS (map, town, cavern; title screen: PAUSE = OPTIONS); no in-ROM map yet |
 | Golden Axe Warrior | MAP, OPTIONS | built: MAP, TELEPORT (with VISITED / ALL, on the overworld), OPTIONS (all pages). no STATS |
@@ -151,8 +154,7 @@ Built in PS Plus (`Patches/sms/PhantasyStar/RESEARCH.md`).
 - PS: how many rows its window can take.
 - Golvellius: walk speed X4 (too fast to the user's taste, kept for conformity; scrolling and EASY CAVE
   ENTRY need tests).
-- MW: is there a magic meter; what happens to money on death; do enemy strengths and weaknesses depend on
-  the character or on the weapon (decides how AUTO BATTLE picks).
+- MW: is there a magic meter; what happens to money on death.
 - PS: is there any money loss on death to switch off.
 - GAW: walk speed X2 / X4 is new.
 - MW and GAW ROMs: free space, save memory, where the menu opens.

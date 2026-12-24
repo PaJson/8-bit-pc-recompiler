@@ -105,7 +105,8 @@ Tools\\Phantasy Star Plus ROM maker do this for you; without the driver the row 
 
 Needs battery-backed cartridge RAM (every emulator has it; on hardware a flash cart or board with 1 MB
 ROM, the Sega mapper and battery RAM). The MAP keeps what you explored in a second 16 KB of it (32 KB in
-all, as emulators and flash carts have): with the original cartridge's 8 KB, MAP says so and the rest works.
+all, as emulators and flash carts have): with the original cartridge's 8 KB, MAP says so, MINI MAP shows nothing
+and the rest works.
 
 WHAT IS NEW
 -----------
@@ -120,19 +121,20 @@ With GAME = PLUS:
 The player menu has an OPTIONS entry. ITEMS: the box USE / EQUIP / DROP also has SORT: the list by TYPE (key
 items first), by NAME, or OFF (the order you got them in).
 PAUSE on a map or in a dungeon opens a menu: MAP, STATS (a box for each character: level, HP, MP, EXP and
-the EXP left to the next level) and OPTIONS. PAUSE again goes straight back to the game.
-MAP shows the planet or the dungeon floor you are on, as far as you have seen it: on a planet the parts you
-have walked through, on a floor what the view showed and the cells around you, with the stairs, doors,
-chests, events, pits and fake walls; a blinking mark shows where you are. Left / right shows the other
-planets and floors (planets only when MAP is opened on a planet or in a town). Each save slot keeps its own
-map (a save from the original game starts with an empty one). Elsewhere PAUSE pauses
+the EXP left to the next level) and OPTIONS. PAUSE again goes straight back to the game. Elsewhere PAUSE pauses
 as before (in battles: see AUTO BATTLE).
+MAP shows the place you are in, as far as you have seen it: a planet (the parts you have walked through), a
+town, or a dungeon floor with its stairs, doors, chests, events, pits and fake walls; a blinking mark shows
+where you are. Left / right: the next place you know. Up / down: a dungeon's other floors, or the next planet.
+Button 2: ZOOM (a planet or a town at the game's own size, a floor twice as large; the arrows move it). Button 1:
+back. Planets and towns have pages only when MAP is opened outside a dungeon. Each save slot keeps its own map
+(a save from the original game starts with an empty one).
 A character gets every level earned in a battle, not only one.
 
-OPTIONS has five pages; the last row is <PAGE>: left / right there turns the page. Button 2 or right = next
-value, left = the value before, button 1 closes. Each save slot keeps its own settings. The last page's SET
-DEFAULTS (or PAUSE anywhere in the window) asks SET DEFAULTS?: YES puts every option back to the original
-game's (GAME stays as it is).
+OPTIONS has six pages (the title screen's has a seventh, SOUND TEST); the last row is <PAGE>: left / right there
+turns the page. Button 2 or right = next value, left = the value before, button 1 closes. Each save slot keeps
+its own settings. SET DEFAULTS on the last page (or PAUSE anywhere in the window) asks first: YES puts every
+option back to the original game's (GAME stays as it is).
   MULTIPLIERS
     GAME                  title screen only: NORMAL, PLUS
     EXPERIENCE, MONEY     rewards of random battles: X0, X0.5, X1 .. X10, X25, X50, X100
@@ -140,27 +142,34 @@ game's (GAME stays as it is).
   TRAVEL
     WALK SPEED            X1, X2, X4 (vehicles X2 at most)
     BATTLES               how often random battles start: NORMAL, DOUBLE, NONE, HALF
-    RUN AWAY              ALWAYS: RUN always gets away, except from the five bosses
     TELEPORT              VISITED / ALL: a FLY entry in the player menu lists towns, caves and dungeons by
                           planet (up / down, left / right = page, button 2 goes there). No spell or item
                           needed. ALL also lists places the story has not opened yet.
+    MINI MAP              a small map in the corner of the dungeon view, with MAP's symbols: NORTH (north is
+                          up) or AHEAD (the way you look is up). It goes away while a menu, a message or an
+                          enemy is on the screen.
   HELPERS
-    INFINITE LIFE, INFINITE MAGIC
-    FREE SHOPS            shops, healers and other fees take no meseta
-  EXTRAS
     AUTO BATTLE           PAUSE in a battle: the party attacks by itself; button 1 or 2 takes over again
                           (PAUSE then does not pause the game during battles)
+    RUN AWAY              ALWAYS: RUN always gets away, except from the five bosses
     DIAGONAL WALKING      two directions held walk a staircase of cells
     HOVERCRAFT ON LAND    the hovercraft also drives on land
     AUTO UNLOCK DOORS     a button facing a locked door opens it with the DUNGNKEY or MIRCLKEY you carry
+  CHEATS
+    INFINITE LIFE, INFINITE MAGIC
+    FREE SHOPS            shops, healers and other fees take no meseta
+    MAP REVEAL            ALL: MAP and MINI MAP show everything; SEEN: what you explored
+    ADD ITEM              in game only: button 2 opens a list of all items, button 2 there adds one
+  FIXES
     BUG FIXES             two soft locks of the original game (the Air Castle, the ship)
-  TEXT
-    FONT                  PRISTINE or POLARIS: the game's text in another font (capitals and digits).
-                          
+  SOUND TEST              title screen only: SONG and EFFECT (left / right pick the number, button 2 plays), STOP
+  OTHER
+    FONT                  PRISTINE or POLARIS: the game's text in another font (capitals and digits)
     LETTERS               with FONT = PRISTINE only. SMALL: capitals and small letters in the messages, menus,
                           windows and lists
     FULL WORDS            names spelled out (LACONIAN SHIELD, GREAT SCORPION, ATTACK, MAGIC ...), with wider
                           windows and up to 25 letters a line in the message box
+    SOUND                 PSG or FM; only with the Japanese sound driver in the ROM (above)
     SET DEFAULTS          button 2: every option back to the original game's
 
 CREDITS
@@ -741,6 +750,7 @@ def main(argv):
     open(os.path.join(OUT_DIR, 'moved.inc'), 'w').write(moved_inc(src) + menu_inc(src) + font_inc(src) + teleport_inc(src) + item_inc(src) + words_inc(src) + stats_inc(src) + names_inc(src)
                                                                  + ps_map_inc.map_inc(src, DUNGEONS, SCRIPTED, SPECIAL)
                                                                  + ps_map_inc.planet_inc(src, TOWNS)
+                                                                 + ps_map_inc.mini_inc(src)
                                                                  + ps_map_inc.view_inc(src, view_towns(src), DUNGEONS, SCRIPTED, SPECIAL))
     shutil.copyfile(os.path.join(SRC_DIR, ASM), os.path.join(OUT_DIR, ASM))
     shutil.rmtree(os.path.join(OUT_DIR, 'src'), ignore_errors=True)       # the parts the main file includes

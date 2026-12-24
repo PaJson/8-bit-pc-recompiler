@@ -11,9 +11,24 @@ Far_DungeonButton:                   ; Z = no button: the dungeon goes on
     call PlayerMenu                  ; (the Pause menu)
     xor a
     ret
-+   ld a, (Ctrl_1_pressed)
++   ld a, (OptByte0)
+    and MINI_MASK
+    call nz, MiniIdle
+    ld a, (Ctrl_1_pressed)
     and $30
     ret
+
+MiniIdle:                            ; MINI MAP: put it into the view when it is not there (a window was open, an enemy)
+    ld a, (MiniOn)
+    or a
+    jr z, +
+    ld hl, (MiniView)
+    ld de, MINI_CORNER
+    or a
+    sbc hl, de
+    ret z
++   ld a, FAR_MINI_SHOW
+    jp Stub_Far
 
 ; STATS: a box for each character who has joined, over rows 0-17; button 1 or 2 or PAUSE ends it
 StatsScreen:

@@ -15,6 +15,8 @@
 .BANK 35 SLOT 2
 .SECTION "planet_code" FREE
 PlanetDispatch:                      ; A = FAR_PLANET_FIRST and up (Call35)
+    cp FAR_MINI_FIRST
+    jp nc, Call36
     cp FAR_FV_TICK
     jp z, FvTick
     cp FAR_FV_TILES
