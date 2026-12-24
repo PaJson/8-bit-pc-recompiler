@@ -4,7 +4,9 @@ One section per release, newest first. The section `## v<version>` becomes the t
 Release for the tag `v<version>` (`.github/workflows/release.yml`); a release branch is checked for it
 (`.github/workflows/check.yml`).
 
-## Unreleased
+## v0.7.1
+
+Faster to build, smaller and lighter while you play; no new features. Every game plays as before.
 
 - Building a game is about four times faster on a PC with several processor cores: the recompiled program is now
   split into 16 files that are compiled at the same time. On our test PC (8 cores) the launcher builds Phantasy
@@ -22,14 +24,18 @@ Release for the tag `v<version>` (`.github/workflows/release.yml`); a release br
 - The option files (`ps_qol.ini`, `gv_qol.ini`, `mw_qol.ini`, `gaw_qol.ini`) now list the options in the order of the
   F1 menu; your settings are kept. A value that is not a number is ignored (it used to count as 0 in Phantasy Star
   and Golvellius). Behind it: the four games share one piece of code for their options.
-- For building from the source: the build, check and play scripts in each game folder now call one shared script,
-  `Tools/game.ps1`. `check.ps1` now works in Windows PowerShell 5.1 (it stopped at the game's first message) and also
-  shows stack errors and crashes; `build.ps1` stops when the recompiler reports an error (in PowerShell 7 it went on
-  and built the previous code); the scripts no longer leave the terminal in the game folder, nor with SMS_NO_SAVE set
-  (a `play.ps1` after a `check.ps1` in the same terminal did not save). The test tools we used are now in `Tools/`
-  (smoke runs, every game old vs new, the F1 options old vs new, the Phantasy Star Plus MAP tests: the list is in
-  `Docs/notes/testing.md` "Test tools"). The Phantasy Star Plus source is split into 14 parts by feature
-  (`Patches/sms/PhantasyStar/src/`); the patch it builds is byte for byte the same.
+
+### For building from the source
+
+- The build, check and play scripts in each game folder now call one shared script, `Tools/game.ps1`. `check.ps1`
+  now works in Windows PowerShell 5.1 (it stopped at the game's first message) and also shows stack errors and
+  crashes; `build.ps1` stops when the recompiler reports an error (in PowerShell 7 it went on and built the previous
+  code); the scripts no longer leave the terminal in the game folder, nor with SMS_NO_SAVE set (a `play.ps1` after a
+  `check.ps1` in the same terminal did not save).
+- The test tools we used are now in `Tools/`: smoke runs, every game old vs new, the F1 options old vs new, the
+  Phantasy Star Plus MAP tests (the list is in `Docs/notes/testing.md` "Test tools").
+- The Phantasy Star Plus source is split into 14 parts by feature (`Patches/sms/PhantasyStar/src/`); the patch it
+  builds is byte for byte the same.
 
 ## v0.7.0
 

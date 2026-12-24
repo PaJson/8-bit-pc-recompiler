@@ -130,13 +130,14 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
 
 ## Current state (replace, don't append)
 
-- Latest release v0.7.0 (2026-12-23). What is on `main` since then: `CHANGELOG.md` "Unreleased". No release or
-  tag until the user says so.
+- Latest release v0.7.1 (2026-12-24; no new features: faster builds, smaller programs, less CPU while playing,
+  one option table per game, the shared game script and the test tools). What is on `main` since then:
+  `CHANGELOG.md` "Unreleased" (none yet). No release or tag until the user says so.
 - Decided: common options pages for all four games, patched into the ROMs (`Docs/notes/options-spec.md`); the PC
   overlay is for maps / stats; no raised level / money maximums; vehicle quick-mount (X / Y) stays PC-only.
   Original-game saves must always load in our patched ROMs; with every option off a patched game looks and plays
   as released (user, 2026-12-14). All game profiles (Sonic too) stay in the release.
-- Built (all in v0.7.0): four Plus patches (512 KB or more), each with GAME = NORMAL (default) / PLUS in the title
+- Built (in v0.7.0): four Plus patches (512 KB or more), each with GAME = NORMAL (default) / PLUS in the title
   screen's OPTIONS, the pages MULTIPLIERS, TRAVEL, HELPERS, CHEATS, FIXES, SOUND TEST (title only) and OTHER (SET
   DEFAULTS last), and a Pause menu; the F1 overlay groups its options the same way. PS Plus (BATTLES stays on
   TRAVEL): TELEPORT, item sorting, AUTO BATTLE, FULL WORDS, LETTERS / FONT, ADD ITEM, SOUND = PSG / FM (the
@@ -151,16 +152,9 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
   driving the game), the Golvellius Plus map page and full-size screen; MW unlimited money in a shop (nor in
   tests); MW Plus FREE SHOPS / FANGS, RUN AWAY and a real cavern (nor in tests); PS Plus FULL WORDS when selling
   in a shop (nor in tests); Golvellius Plus save-slot preview; saving from Game Over; a patched game in the
-  launcher's Build all queue (worked in the 2026-12-23 Dist build); GAW CRYSTAL RETURN after a real boss fight
-  (tested with a spawned heart).
-- 2026-12-23 review: fixed in #150 (Golvellius' bank-5 asset table: -O2, C -61 %), #151 (MW ENCOUNTERS label),
-  PaJson/smsggrecomp#6 (frame limiter: CPU 18.6 -> 11.7 % of a core; input read right before each frame), the
-  generated C in 16 parts compiled at the same time (builds about 4x faster), recompiler precision (entries
-  nothing reaches left out; `push cont ; call F` needs proof that F can drop its return; a slot-2 routine's own
-  bank known: PS Plus C -25 %, Golvellius -10 %, Sonic 2 -35 %), one option table per game (`Common/sms/Shared/qol.h`:
-  F1 pages + ini; hook files collected by folder) and docs updates. Next, in the user's order, before Ultima IV
-  (the small build options were dropped): one shared build / check / play script; the test tools from session
-  scratchpads into `Tools/`; ROM patches: a shared options include with the next Plus patch, optionally the PS
-  Plus asm split per bank. Then a release (user's go given, 2026-12-23).
+  launcher's Build all queue (worked in the Dist builds); GAW CRYSTAL RETURN after a real boss fight (tested with a
+  spawned heart).
+- The 2026-12-23 review is done (v0.7.1: #150-#161, PaJson/smsggrecomp#6-#10). Kept for later: a shared options
+  include with the next Plus patch (plan in `options-spec.md` "The OPTIONS code in the four Plus patches").
 - Later: in-ROM maps for MW. Then (user's plan) new profiles Ultima IV, Wonder Boy, Ys (ROMs are in `ROMs/sms/`;
   discuss each before building).
