@@ -40,7 +40,7 @@ README = """GOLVELLIUS PLUS
 ===============
 
 A patch for "Golvellius - Valley of Doom" (Sega Master System): save slots, a title menu and an
-OPTIONS page. Every option starts at the original game's behaviour, and passwords still work.
+OPTIONS page. Every option starts at the original game's behavior, and passwords still work.
 
 Base ROM:   Golvellius - Valley of Doom (USA, Europe, Brazil) (En).sms
             256 KB, CRC32 %(crc_src)08X (No-Intro). Use the original, unpatched ROM.
@@ -77,35 +77,41 @@ The Pause menu: PAUSE (START on a controller) on the overworld opens it.
   OPTIONS  the OPTIONS pages, while you play
 Button 1 = choose, button 2 = back; PAUSE goes straight back to the game from anywhere in it. In caves and
 dungeons PAUSE pauses as before.
-OPTIONS: pages (SOUND TEST only on the title screen's); * marks the original game's value. The last row is < PAGE >: left / right there turns
-the page. Every save slot keeps its own settings. Title screen -> OPTIONS sets what a new game starts
-with; OPTIONS opened from the Pause screen changes the game you are playing (save it to keep them).
-SET DEFAULTS (last row of EXTRAS, or PAUSE on any page) asks first: YES puts every option back to the original
+OPTIONS: pages (SOUND TEST only on the title screen's); * marks the original game's value. The last row is < PAGE >:
+left / right there turns the page. Every save slot keeps its own settings. Title screen -> OPTIONS sets what a new
+game starts with; OPTIONS opened from the Pause screen changes the game you are playing (save it to keep them).
+SET DEFAULTS (on the page OTHER, or PAUSE on any page) asks first: YES puts every option back to the original
 game's (GAME stays).
   MULTIPLIERS
     MONEY                 gold dropped by enemies: X0, X0.5, X1 .. X10, X25, X50, X100 (GOLD MAX still counts)
     DAMAGE OUT            your sword's damage: X0, X0.5, X1 .. X10
     DAMAGE IN             the damage you take: the same steps (healing is not changed)
+    DINA'S PAYOUT         what Dina pays: 150 (original) or 2600 gold
   TRAVEL
     WALK SPEED            walking on the overworld: X1, X2, X4
+    CAVE DOWN SPEED       walking down in top-down caves X2
   HELPERS
+    SWORD REACH           the sword's hit area 4 or 8 pixels larger
+    EASY CAVE ENTRY       walk into a cave when HALF of you is over the entrance, or already a QUARTER
+                          (at a corner); original: only when you are exactly lined up with it
+  CHEATS
     INFINITE LIFE         nothing that touches you takes power
     NO KNOCKBACK          a hit in a dungeon does not throw you back or lock the controls
     FREE SHOPS            shops, Randar and Enny take no gold
     KEEP MONEY ON DEATH   continuing no longer halves your gold
-  EXTRAS
+  FIXES
     TEXT FIXES            PASSWARD, three "GOLD" that should be "FIND", DESGINED in the credits
     MAP FIXES             screen C5 gets its own room, H4 the right cave picture (SMS Power fix)
     SWORD HIT FIX         every new swing can hurt (original: often only knocks back)
-    SWORD REACH           the sword's hit area 4 or 8 pixels larger
-    EASY CAVE ENTRY       walk into a cave when HALF of you is over the entrance, or already a QUARTER
-                          (at a corner); original: only when you are exactly lined up with it
-    CAVE DOWN SPEED       walking down in top-down caves X2
-    DINA'S PAYOUT         what Dina pays: 150 (original) or 2600 gold
+  SOUND TEST              title screen only: SONG and EFFECT (left / right pick the number, button 1 plays), STOP
+  OTHER
+    OVERWORLD MUSIC       AUTO (the game's own pick) or THEME 1-5: the overworld songs your sword and shield have
+                          unlocked
+    SET DEFAULTS          asks first
 
-THE MAP (the Pause menu's MAP): every screen you have seen, in its area's colour
+THE MAP (the Pause menu's MAP): every screen you have seen, in its area's color
 (a mark in the upper left corner once you have been inside its cave: white = a cave, black =
-Winkle's, white with a black centre = a dungeon), your screen blinks. Button 1 on a square: a picture of
+Winkle's, white with a black center = a dungeon), your screen blinks. Button 1 on a square: a picture of
 that screen (half size, drawn from your ROM) and what is there (the cave's person, item and price,
 BOUGHT, the advice text; only for caves you have entered).
 Button 1 once more: that screen at full size (button 1 or 2 = back).

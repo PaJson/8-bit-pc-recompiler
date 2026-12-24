@@ -36,7 +36,6 @@ with any IPS / BPS patcher (for example Flips). Saves of the original game load.
 
 The title menu has a third entry, OPTIONS. Button 2 or left / right = change, button 1 = back; on - PAGE -
 left / right turn the page; PAUSE (START on a controller) asks SET DEFAULTS.
-  The title's OPTIONS also has a SOUND TEST page: SONG and EFFECT (left / right pick the number, button 2 plays it) and STOP.
   GAME = NORMAL (the default): the game as released.
   GAME = PLUS: PAUSE pauses as before and the box also shows MAP and OPTIONS. A direction moves the sword
   between them, button 2 chooses; PAUSE or button 1 goes back to the game.
@@ -47,9 +46,12 @@ goes back, PAUSE returns to the game. The rooms are kept with each saved game; a
 Pages:
   MULTIPLIERS  MONEY (horns), DAMAGE OUT, DAMAGE IN
   TRAVEL       WALK SPEED (X1, X2, X4), TELEPORT (OFF, VISITED, ALL)
-  HELPERS      INFINITE LIFE, INFINITE MAGIC, NO KNOCKBACK, FREE SHOPS, KEEP MONEY ON DEATH
-  EXTRAS       SWORD WIDTH (4 or 8 pixels more on each side), CRYSTAL RETURN (back to the labyrinth's start),
-               SET DEFAULTS
+  HELPERS      AUTO TORCH (the torch you carry lights a dark room by itself), SWORD WIDTH (4 or 8 pixels more on
+               each side), CRYSTAL RETURN (back to the labyrinth's start)
+  CHEATS       INFINITE LIFE, INFINITE MAGIC, NO KNOCKBACK, FREE SHOPS, KEEP MONEY ON DEATH, RUST FREE (the
+               armor never rusts)
+  SOUND TEST   the title screen's only: SONG and EFFECT (left / right pick the number, button 2 plays it), STOP
+  OTHER        SET DEFAULTS
 TELEPORT (VISITED or ALL): on the overworld the pause box has a TELEPORT entry between MAP and OPTIONS. It
 lists the towns and, on a second page, the labyrinths (left / right turns). Button 2 goes there, button 1
 goes back, PAUSE returns to the game. You arrive in the town, or right below the labyrinth's entrance.
