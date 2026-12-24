@@ -231,7 +231,12 @@ def main():
     os.makedirs(rel)
     with open(os.path.join(rel, "release_info.txt"), "w", newline="\r\n") as f:
         commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
-        dirty = subprocess.run(["git", "status", "--porcelain"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+        status = subprocess.run(["git", "status", "--porcelain"], cwd=ROOT, capture_output=True, text=True).stdout.splitlines()
+        try:                                             # this script's own output (the workflows' out/) is no change
+            own = os.path.relpath(out_parent, ROOT).replace(os.sep, "/").rstrip("/") + "/"
+        except ValueError:                               # (another drive)
+            own = "../"
+        dirty = [ln for ln in status if not ln[3:].strip('"').startswith(own)]
         f.write("%s\nversion %s\nsource %s (commit %s%s)\n" % (info["name"], info["version"], info.get("repository", ""),
                                                               commit or "?", ", with local changes" if dirty else ""))
 
