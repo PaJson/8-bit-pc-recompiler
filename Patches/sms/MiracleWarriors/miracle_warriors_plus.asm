@@ -3,7 +3,8 @@
 ; 512 KB and used as the background image: only what is written here changes.
 ;
 ; What it adds: PAUSE opens our menu (STATS, OPTIONS) on the overworld, in towns and in caverns,
-; and OPTIONS on the title screen. ROM facts: Docs/notes/miracle-warriors.md and RESEARCH.md.
+; and OPTIONS on the title screen; in a battle it starts AUTO BATTLE. ROM facts:
+; Docs/notes/miracle-warriors.md and RESEARCH.md.
 ;
 ; GAME (NORMAL / PLUS) is the first row of the title's OPTIONS. NORMAL is the game as released: every setting
 ; off and no Pause menu. A new game takes the title's settings; a save keeps its own (one with none takes the
@@ -29,6 +30,7 @@
 .UNBACKGROUND $07EA9 $07FEF      ; bank 1: the original $FF padding before the header
 .UNBACKGROUND $0003B $00065      ; bank 0: the unused bytes before the NMI handler
 .UNBACKGROUND $0002D $00037     ; bank 0: the unused bytes before the IRQ vector
+.UNBACKGROUND $02451 $0248A     ; bank 0: decimal add / subtract routines nothing calls
 
 ; The original header values (checksum range aside), size code $1 = 512 KB.
 .SMSHEADER
@@ -64,6 +66,8 @@ MAP "?" = $3F
 .DEFINE BackdropBlack $208A     ; VDP register 7 = 2, as the game has it in play
 .DEFINE SfxMove     $2A06        ; the menu cursor sound (also ours for choosing: $2A0C is a battle effect)
 .DEFINE Rand        $243A
+.DEFINE Mul16       $248B        ; DE:HL = DE * BC
+.DEFINE Div16       $249F        ; HL = HL / DE, the rest in DE
 .DEFINE PadNew      $C485        ; bits: 0 up, 1 down, 2 left, 3 right, 4 button 1, 5 button 2
 
 ; ---- window tiles (the game's menu box) ----
@@ -78,24 +82,25 @@ MAP "?" = $3F
 .DEFINE T_CURSOR    $3B
 
 ; ---- our settings: in the block the game saves ($C400-$C8FF), one byte each, 0 = original ----
-.DEFINE Options     $C4F0
-.DEFINE OPT_EXP     0
-.DEFINE OPT_GUILD   1
-.DEFINE OPT_FANGS   2
-.DEFINE OPT_OUT     3
-.DEFINE OPT_IN      4
-.DEFINE OPT_POINTS  5
-.DEFINE OPT_WALK    6
-.DEFINE OPT_BATTLES 7
-.DEFINE OPT_RUN     8
-.DEFINE OPT_LIFE    9
-.DEFINE OPT_SHOPS   10
-.DEFINE OPT_FREEF   11
-.DEFINE OPT_TELE    12           ; TELEPORT: 0 OFF, 1 SEEN (visited places), 2 ALL
-.DEFINE OPT_GAME    13           ; 0 NORMAL, 1 PLUS (SET DEFAULTS keeps this and what follows)
-.DEFINE OPT_VIS0    14           ; TELEPORT: the places visited (bit 0 the castle, 1-9 the towns) ...
-.DEFINE OPT_VIS1    15           ; ... bit 0 of this byte (= place 8) .. bit 2 (the cavern, place 10)
-.DEFINE OPT_BYTES   16
+.DEFINE Options     $C4EF
+.DEFINE OPT_AUTO    0            ; AUTO BATTLE: 0 OFF, 1 EVEN, 2 BEST (added in front: the others keep their bytes)
+.DEFINE OPT_EXP     1
+.DEFINE OPT_GUILD   2
+.DEFINE OPT_FANGS   3
+.DEFINE OPT_OUT     4
+.DEFINE OPT_IN      5
+.DEFINE OPT_POINTS  6
+.DEFINE OPT_WALK    7
+.DEFINE OPT_BATTLES 8
+.DEFINE OPT_RUN     9
+.DEFINE OPT_LIFE    10
+.DEFINE OPT_SHOPS   11
+.DEFINE OPT_FREEF   12
+.DEFINE OPT_TELE    13           ; TELEPORT: 0 OFF, 1 SEEN (visited places), 2 ALL
+.DEFINE OPT_GAME    14           ; 0 NORMAL, 1 PLUS (SET DEFAULTS keeps this and what follows)
+.DEFINE OPT_VIS0    15           ; TELEPORT: the places visited (bit 0 the castle, 1-9 the towns) ...
+.DEFINE OPT_VIS1    16           ; ... bit 0 of this byte (= place 8) .. bit 2 (the cavern, place 10)
+.DEFINE OPT_BYTES   17
 .DEFINE OPT_DEFAULTS $FF         ; the SET DEFAULTS row (no byte, no value)
 .DEFINE OPT_EFFECT  $FE          ; SOUND TEST rows (title only): no setting byte, the numbers are in SndSong / SndEff
 .DEFINE OPT_SONG    $FD
@@ -115,9 +120,9 @@ MAP "?" = $3F
 .DEFINE NtPos       $DE4C        ; 2: next name table address
 .DEFINE Halves      $DE4E        ; X0.5: bit 0 EXP, 1 guilders, 2 fangs, 3 character points
 .DEFINE TitleOk     $DE4F        ; 1 = TitleOpts was read from the battery RAM
-.DEFINE TitleOpts   $DE50        ; 16: what a new game starts with
-.DEFINE TitleSum    $DE60        ; its check byte (must follow TitleOpts)
-.DEFINE Count       $DE61
+.DEFINE TitleOpts   $DE50        ; 17: what a new game starts with
+.DEFINE TitleSum    $DE61        ; its check byte (must follow TitleOpts)
+.DEFINE Count       $DE62
 .DEFINE SpriteSave  $DE63        ; 64: the sprites' Y bytes ($C900) as they were when the menu opened ($DE63-$DEA2)
 .DEFINE MenuN       $DEA3        ; Pause menu: 2 entries, 3 with TELEPORT on the overworld
 .DEFINE MenuH       $DEA4        ; its box height
@@ -127,9 +132,23 @@ MAP "?" = $3F
 .DEFINE TeleMap     $DEA8        ; 11: the places shown, by place number
 .DEFINE SndSong     $DEC0        ; SOUND TEST: the song's number, 0-7 (shown 01-08)
 .DEFINE SndEff      $DEC1        ; and the effect's, 0-30 (shown 01-31)
+.DEFINE AutoOn      $DEC2        ; AUTO BATTLE: 1 = the party fights by itself
+.DEFINE AutoSeen    $DEC3        ; the warnings the player went on after (SEEN_*)
+.DEFINE AutoWarn    $DEC4        ; the last warning (SEEN_*), bit 7: its text is on the screen
+.DEFINE AutoPad     $DEC5        ; buttons 1 and 2 at the last frame
+.DEFINE AutoText    $DEC6        ; 1 = the next text of a spell is ours ($DB00)
+.DEFINE AutoHit     $DEC7        ; 8: per character the enemy's hardest hit
+.DEFINE AutoAble    $DECF        ; 4: 0 cannot attack, 1 could die of that hit, 2 can
+.DEFINE AutoWeak    $DED3        ; 1 = that hit could kill somebody
+.DEFINE AutoM       $DED4        ; the character looked at,
+.DEFINE AutoWho     $DED5        ; the one chosen so far ($FF = nobody),
+.DEFINE AutoLevel   $DED6        ; his level
+.DEFINE AutoKey     $DED7        ; 2: his EXP bar / strength
+.DEFINE AutoMin     $DED9
 .DEFINE TitleTiles  $01B4        ; our letters on the title screen: VRAM $3680 (12 tiles, free there) ...
 .DEFINE TagTiles    $01F0        ; ... and 8 over name table rows 24-27 (not shown; the title has no more)
-.DEFINE SramTitle   $9A00        ; battery RAM $1A00 (the game's saves end at $19FF)
+.DEFINE SramTitle   $9A00        ; battery RAM $1A00 (the game's saves end at $19FF): the settings from OPT_EXP on, the
+                                 ; check byte, OPT_AUTO (added last: a block from before it, with 0 there, is good)
 
 ; =============================================================================================
 ; hook sites
@@ -153,10 +172,6 @@ PauseNmi:                        ; the Pause button: only noted
     ld (PauseStamp),a
     pop af
     retn
-Hook_Tick:                       ; from $0135 (HL is loaded anew by $3FA3)
-    ld hl,FrameCnt
-    inc (hl)
-    jp $3FA3
 SramCopy:                        ; LDIR with the battery RAM in slot 2 (interrupts off: the caller's job);
     ld a,$08                     ; the caller is in bank 16, which is back when this returns
     ld ($FFFC),a
@@ -164,6 +179,25 @@ SramCopy:                        ; LDIR with the battery RAM in slot 2 (interrup
     ld a,$80
     ld ($FFFC),a
     ret
+.ENDS
+
+.ORGA $2451                      ; 58 bytes nothing uses
+.SECTION "auto_stubs" FORCE
+Hook_Tick:                       ; from $0135, in the frame interrupt (which puts the slot-2 bank back)
+    ld a,16
+    ld ($FFFF),a
+    call TickH
+    jp $3FA3
+Hook_BattleMenu:                 ; from $0B3A: C = AUTO BATTLE answered
+    call Enter16
+    call BattleMenuH
+    call Leave16
+    ret c
+    jp $40F8
+Hook_SpellText:                  ; from $0D45: DE = the text's number
+    call Enter16
+    call SpellTextH
+    jp Leave16
 .ENDS
 
 .ORGA $0066                      ; NMI: was retn (and the reset code from $0068)
@@ -211,6 +245,18 @@ SramCopy:                        ; LDIR with the battery RAM in slot 2 (interrup
 .ORGA $03B3                      ; was call z,$4AA1
 .SECTION "hook_points" OVERWRITE
     call z,Hook_Points
+.ENDS
+.ORGA $0B3A                      ; the battle menu: was call $40F8
+.SECTION "hook_battle_menu" OVERWRITE
+    call Hook_BattleMenu
+.ENDS
+.ORGA $0B59                      ; no entry of the battle menu: was jp $0B14 (the menu again); now by way of the checks
+.SECTION "hook_battle_member" OVERWRITE ; for the second menu's characters, which AUTO BATTLE answers at once
+    jp $0B85
+.ENDS
+.ORGA $0D45                      ; a spell in a battle: was ld de,$0003 ("WHAT GOOD WILL A SPELL DO NOW?")
+.SECTION "hook_spell_text" OVERWRITE
+    call Hook_SpellText
 .ENDS
 .ORGA $0C96                      ; RETREAT: was ld a,($C145) (the monster's block value)
 .SECTION "hook_retreat" OVERWRITE
@@ -842,6 +888,470 @@ ExchangeH:
     ld ($C434),bc
     ret
 
+; ---- AUTO BATTLE ----------------------------------------------------------------------------
+; One character attacks in a round, and the enemy hits back at him (or at everybody). His damage is the weapon and
+; the level bonus less the enemy's defense: the same sum for all four, so no enemy has a weakness for a character,
+; but for two things: GUY does eight times as much to the Skeleton, and one attack in four of MEDI has the
+; weapon twice. The experience of a hit goes to the attacker, less the higher his level. So:
+;   EVEN  the lowest level among those who win the fight alone (his least damage, the enemy's hardest hit in every
+;         round) and still learn from this enemy; the same level: the shorter EXP bar. Nobody: as BEST
+;   BEST  the hardest hitter among those who survive the enemy's next hit
+; White monks, travellers and merchants (killing them costs character points, TALK does not) are talked to; with
+; the points below zero the party leaves instead (the monk would hit everybody; leaving always works with them).
+; It stops, with a text, before it attacks another enemy that costs points, and when the next hit could kill
+; somebody; the next PAUSE then goes on.
+; PAUSE in a battle starts it (every battle starts by hand), button 1 or 2 takes over. Off (NORMAL too): nothing here
+; does anything. The PC build of the original game has the same in C (Common/sms/MiracleWarriors/mw_auto.c);
+; Tools/sms/mw_auto_test.sh compares the two.
+.DEFINE AUTO_EVEN   1
+.DEFINE AUTO_BEST   2
+.DEFINE SEEN_POINTS 1            ; AutoSeen / AutoWarn: it costs character points ...
+.DEFINE SEEN_DANGER 2            ; ... the next hit could kill somebody
+.DEFINE MON_SKELETON $36
+.DEFINE MON_TREO    $58          ; (his battle has a menu of its own)
+
+TickH:                           ; every frame interrupt, bank 16 in slot 2 (the interrupt puts the bank back)
+    ld hl,FrameCnt
+    inc (hl)
+    in a,($DC)                   ; the game does not read the pad while its texts and waits run
+    cpl
+    and $30
+    ld c,a
+    ld hl,AutoPad
+    ld a,(hl)
+    cpl
+    and c                        ; button 1 / 2 pressed since the last frame
+    ld (hl),c
+    ld hl,AutoOn
+    bit 0,(hl)
+    jr z,@off
+    or a
+    ret z
+    ld (hl),0                    ; the player takes over: the menu is back in the next round
+    ret
+@off:
+    ld a,(Options+OPT_AUTO)
+    or a
+    ret z
+    ld a,(PauseReq)
+    or a
+    ret z
+    ld a,($CD80)                 ; in a battle ...
+    or a
+    ret z
+    ld a,($C179)                 ; ... with one of its menus open (the number of entries)
+    or a
+    ret z
+    ld a,($C15D)
+    cp MON_TREO
+    ret z
+    ld a,$10                     ; as button 1: every menu of a battle goes back to the battle menu, and there
+    ld (PadNew),a                ; BattleMenuH sees the PAUSE
+    ret
+
+; The battle menu is about to open. -> C = answered: ($C468) = the choice as the menu leaves it ($8C-$8F, a
+; character, goes past the second menu: $0B59)
+BattleMenuH:
+    ld a,(Options+OPT_AUTO)
+    or a
+    ret z
+    push ix
+    push iy
+    ld a,(AutoOn)
+    or a
+    jr nz,@decide
+    ld hl,AutoWarn
+    ld a,(PauseReq)
+    or a
+    jr nz,@start
+    ld a,(AutoSeen)              ; by hand: a danger accepted before does not count any more,
+    and SEEN_POINTS
+    ld (AutoSeen),a
+    bit 7,(hl)                   ; and a warning counts only while the menu after it is open
+    res 7,(hl)
+    jr nz,@menu
+    ld (hl),0
+@menu:
+    or a                         ; carry clear: the menu
+    jr @end
+@start:
+    xor a
+    ld (PauseReq),a
+    ld a,(hl)
+    and SEEN_POINTS|SEEN_DANGER
+    ld (hl),0
+    ld hl,AutoSeen
+    or (hl)
+    ld (hl),a
+    ld a,1
+    ld (AutoOn),a
+@decide:
+    call AutoDecide
+    or a
+    jr nz,@answer
+    ld (AutoOn),a                ; stopped: B = why, HL = the text
+    ld a,b
+    or $80
+    ld (AutoWarn),a
+    ld a,1
+    ld (AutoText),a
+    ld de,$DB00                  ; the game's place for a text it puts together (its number is 0)
+    ld bc,TXT_AUTO_MAX
+    ldir
+    ld a,$8B                     ; SPELL: "WHAT GOOD WILL A SPELL DO NOW?" and the menu again, with our text
+@answer:
+    ld ($C468),a
+    scf
+@end:
+    pop iy
+    pop ix
+    ret
+
+SpellTextH:                      ; -> DE = the text of a spell in a battle (was ld de,$0003), or ours
+    ld de,$0003
+    ld a,(AutoText)
+    or a
+    ret z
+    ld e,0
+    xor a
+    ld (AutoText),a
+    ret
+
+; -> A = the choice ($88 RETREAT, $89 TALK, $8C-$8F a character's attack), or 0 and B = why not, HL = the text
+AutoDecide:
+    ld a,($C140)
+    and $C0                      ; bit 7: killing it costs character points, bit 6: it can be talked to
+    cp $C0
+    jr nz,@enemy
+    ld hl,($C436)
+    ld de,32000                  ; = 0 points
+    or a
+    sbc hl,de
+    ld a,$89
+    ret nc
+    dec a
+    ret
+@enemy:
+    call AutoHits
+    ld a,($C140)
+    rlca
+    jr nc,+
+    ld a,(AutoSeen)
+    and SEEN_POINTS
+    ld b,SEEN_POINTS
+    ld hl,TxtPoints
+    jr z,@stop
++:  ld a,(AutoSeen)
+    and SEEN_DANGER
+    jr nz,@who
+    ld a,($C141)                 ; it has an attack on everybody (bit 7) or puts to sleep and hits (bit 6):
+    and $C0                      ; nobody may be too weak for a hit, else only the one who attacks counts
+    jr z,@who
+    ld a,(AutoWeak)
+    or a
+    jr nz,@danger
+@who:
+    ld a,(Options+OPT_AUTO)
+    cp AUTO_EVEN
+    jr nz,@best
+    call AutoEven
+    cp $FF
+    jr nz,@attack
+@best:
+    ld a,2
+    call AutoBest
+    cp $FF
+    jr nz,@attack
+    ld a,(AutoSeen)
+    and SEEN_DANGER
+    jr z,@danger
+    ld a,1
+    call AutoBest
+    cp $FF
+    jr z,@danger                 ; (nobody can attack: the game does not ask then)
+@attack:
+    add a,$8C
+    ret
+@danger:
+    ld b,SEEN_DANGER
+    ld hl,TxtDanger
+@stop:
+    xor a
+    ret
+
+; AutoHit = the enemy's hardest hit on each character (as $152B works it out, with the largest roll), AutoAble = 0
+; he cannot attack, 1 he can but that hit could kill him, 2 he can; AutoWeak = 1: it could kill somebody
+AutoHits:
+    xor a
+    ld (AutoWeak),a
+@next:
+    ld (AutoM),a
+    call MemberAt
+    ld c,0
+    ld a,(ix+0)                  ; dead, or not in the party
+    or a
+    jr z,@store
+    ld a,(ix+$0A)
+    or (ix+$0B)
+    jr z,@store
+    ld de,($C146)
+    ld a,(ix+$04)                ; the level's, the shield's and the armor's percentages
+    call Less
+    ld a,(ix+$16)
+    call Less
+    ld a,(ix+$1C)
+    call Less
+    ld bc,256+15
+    call Mul16
+    ld l,h                       ; / 256
+    ld h,0
+    call DamageInH
+    ex de,hl
+    call HitAt
+    ld (hl),e
+    inc hl
+    ld (hl),d
+    ld l,(ix+$0A)
+    ld h,(ix+$0B)
+    or a
+    sbc hl,de
+    ld c,2
+    jr z,+
+    jr nc,++
++:  dec c
+    ld a,c
+    ld (AutoWeak),a
+++: ld a,(ix+0)
+    and $C0                      ; asleep
+    jr z,@store
+    ld c,0
+@store:
+    ld a,(AutoM)
+    call AbleAt
+    ld (hl),c
+    ld a,(AutoM)
+    inc a
+    cp 4
+    jr c,@next
+    ret
+
+; -> A = the lowest level that wins alone and learns something, $FF = nobody
+AutoEven:
+    ld a,$FF
+    ld (AutoWho),a
+    xor a
+@next:
+    ld (AutoM),a
+    call MemberAt
+    ld a,(AutoM)
+    call AbleAt
+    ld a,(hl)
+    or a
+    jp z,@skip
+    ld a,(ix+1)
+    cp 15                        ; the top level
+    jr nc,@skip
+    ld l,a                       ; the experience of a hit: the game's table, 16 bytes a level, by the enemy's class
+    ld h,0
+    add hl,hl
+    add hl,hl
+    add hl,hl
+    add hl,hl
+    ld de,$4769
+    add hl,de
+    ld a,($C14C)
+    ld e,a
+    ld d,0
+    add hl,de
+    ld a,(hl)
+    or a
+    jr z,@skip
+    call DamageOf
+    ld a,h
+    or l
+    jr z,@skip
+    push hl                      ; rounds = its HP / the damage, rounded up
+    ld de,($C142)
+    add hl,de
+    dec hl
+    pop de
+    call Div16
+    push hl
+    call HitAt
+    ld c,(hl)
+    inc hl
+    ld b,(hl)
+    pop de
+    call Mul16                   ; DE:HL = what he takes until then
+    ld a,d
+    or e
+    jr nz,@skip
+    ex de,hl
+    ld l,(ix+$0A)
+    ld h,(ix+$0B)
+    or a
+    sbc hl,de
+    jr c,@skip
+    jr z,@skip
+    ld a,(AutoWho)
+    cp $FF
+    jr z,@take
+    ld hl,AutoLevel
+    ld a,(ix+1)
+    cp (hl)
+    jr c,@take
+    jr nz,@skip
+    ld l,(ix+6)
+    ld h,(ix+7)
+    ld de,(AutoKey)
+    or a
+    sbc hl,de
+    jr nc,@skip
+@take:
+    ld a,(ix+1)
+    ld (AutoLevel),a
+    ld l,(ix+6)
+    ld h,(ix+7)
+    ld (AutoKey),hl
+    ld a,(AutoM)
+    ld (AutoWho),a
+@skip:
+    ld a,(AutoM)
+    inc a
+    cp 4
+    jp c,@next
+    ld a,(AutoWho)
+    ret
+
+; A = the least AutoAble that will do -> A = the hardest hitter, $FF = nobody
+AutoBest:
+    ld (AutoMin),a
+    ld a,$FF
+    ld (AutoWho),a
+    xor a
+@next:
+    ld (AutoM),a
+    call MemberAt
+    ld a,(AutoM)
+    call AbleAt
+    ld a,(AutoMin)
+    ld c,a
+    ld a,(hl)
+    cp c
+    jr c,@skip
+    call PowerOf                 ; four times his sum, for MEDI and the weapon once more: her average
+    add hl,hl
+    add hl,hl
+    ld a,(AutoM)
+    cp 2
+    jr nz,+
+    ld e,(ix+$10)
+    ld d,(ix+$11)
+    add hl,de
++:  ld a,(AutoWho)
+    cp $FF
+    jr z,@take
+    push hl
+    ld de,(AutoKey)
+    or a
+    sbc hl,de
+    pop hl
+    jr c,@skip
+    jr z,@skip
+@take:
+    ld (AutoKey),hl
+    ld a,(AutoM)
+    ld (AutoWho),a
+@skip:
+    ld a,(AutoM)
+    inc a
+    cp 4
+    jr c,@next
+    ld a,(AutoWho)
+    ret
+
+; IX = character (AutoM) -> HL = what the damage formula $1432 starts from: weapon + level bonus
+PowerOf:
+    ld l,(ix+$10)
+    ld h,(ix+$11)
+    ld e,(ix+$02)
+    ld d,(ix+$03)
+    add hl,de
+    ld a,(AutoM)
+    dec a
+    ret nz
+    ld a,($C15D)                 ; GUY against the Skeleton ($1186)
+    cp MON_SKELETON
+    ret nz
+    add hl,hl
+    add hl,hl
+    add hl,hl
+    add hl,de
+    ret
+; -> HL = the least his hit takes off the enemy
+DamageOf:
+    call PowerOf
+    ex de,hl
+    ld a,($C144)                 ; its defense
+    call Less
+    ex de,hl
+    jp DamageOutH
+
+; DE = DE * (100 - A) / 100, rounded down as the game does
+Less:
+    ld l,a
+    ld a,100
+    sub l
+    ld c,a
+    ld b,0
+    call Mul16
+    ld de,100
+    call Div16
+    ex de,hl
+    ret
+MemberAt:                        ; A = 0-3 -> IX = his block, $C500 + $40 * A
+    rrca
+    rrca
+    ld l,a
+    ld h,$C5
+    push hl
+    pop ix
+    ret
+HitAt:                           ; -> HL = his place in AutoHit
+    ld a,(AutoM)
+    add a,a
+    add a,<AutoHit
+    ld l,a
+    ld h,>AutoHit
+    ret
+AbleAt:                          ; A = 0-3 -> HL = his place in AutoAble
+    add a,<AutoAble
+    ld l,a
+    ld h,>AutoAble
+    ret
+
+; four lines of 15 in the game's message box ($62 = the next line, $63 = the end, $38 "!", $36 ".")
+.DEFINE TXT_AUTO_MAX 60
+TxtPoints:
+    .asc "KILLING IT WILL"
+    .db $62
+    .asc "COST THEE FAME"
+    .db $38, $62
+    .asc "PAUSE AGAIN TO"
+    .db $62
+    .asc "FIGHT IT"
+    .db $36, $63
+TxtDanger:
+    .asc "THE NEXT BLOW"
+    .db $62
+    .asc "COULD KILL"
+    .db $38, $62
+    .asc "PAUSE AGAIN TO"
+    .db $62
+    .asc "FIGHT ON"
+    .db $36, $63
+    .dsb 12, $63                 ; (the copy takes TXT_AUTO_MAX bytes)
+
 ; ---- settings of a new game -----------------------------------------------------------------
 TitleSumOf:                      ; -> A = check byte of TitleOpts
     push hl
@@ -862,8 +1372,12 @@ TitleLoad:                       ; once after power-on
     inc a
     ld (TitleOk),a
     ld hl,SramTitle
-    ld de,TitleOpts
-    ld bc,OPT_BYTES+1
+    ld de,TitleOpts+OPT_EXP
+    ld bc,OPT_BYTES              ; (one less, and the check byte)
+    call SramCopy
+    ld hl,SramTitle+OPT_BYTES
+    ld de,TitleOpts+OPT_AUTO
+    ld bc,1
     call SramCopy
     call TitleSumOf
     ld hl,TitleSum
@@ -1071,6 +1585,11 @@ Box:
 
 ; ---- the Pause menu -------------------------------------------------------------------------
 PauseCheck:                      ; every frame of the walking loops
+    xor a                        ; no battle: the next one starts by hand
+    ld (AutoOn),a
+    ld (AutoSeen),a
+    ld (AutoWarn),a
+    ld (AutoText),a
     call MarkVisited
     ld a,(PauseReq)
     or a
@@ -1743,8 +2262,10 @@ Page2:
     .db OPT_TELE
     .dw StrTeleport, ValTele
 Page3:
-    .db 1
+    .db 2
     .dw StrHelpers
+    .db OPT_AUTO
+    .dw StrAuto, ValAuto
     .db OPT_RUN
     .dw StrRun, ValRun
 Page4:
@@ -1787,6 +2308,9 @@ ValBattles:
 ValRun:
     .db 2
     .asc "NORMALALWAYS"
+ValAuto:
+    .db 3
+    .asc "OFF   EVEN  BEST  "
 ValOnOff:
     .db 2
     .asc "OFF   ON    "
@@ -2332,9 +2856,13 @@ TitleLoopH:                      ; -> C = OPTIONS was shown
     call TitleSumOf
     ld (TitleSum),a
     di
-    ld hl,TitleOpts
+    ld hl,TitleOpts+OPT_EXP
     ld de,SramTitle
-    ld bc,OPT_BYTES+1
+    ld bc,OPT_BYTES
+    call SramCopy
+    ld hl,TitleOpts+OPT_AUTO
+    ld de,SramTitle+OPT_BYTES
+    ld bc,1
     call SramCopy
     ei
     xor a
@@ -2509,6 +3037,7 @@ StrPoints:      TEXT "CHARACTER POINTS"
 StrWalk:        TEXT "WALK SPEED"
 StrBattles:     TEXT "BATTLES"
 StrRun:         TEXT "RUN AWAY"
+StrAuto:        TEXT "AUTO BATTLE"
 StrLife:        TEXT "INFINITE LIFE"
 StrShops:       TEXT "FREE SHOPS"
 StrFreeFangs:   TEXT "FREE FANGS"

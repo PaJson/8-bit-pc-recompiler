@@ -22,8 +22,9 @@ to 512 KB and put the code in new banks.
 - The font's tiles in play and on the title. Text is not ASCII (`A` = `$01`, digits `$46-$4F`).
 - Free bytes in the saved block `$C400-$C8FF` for the settings (3-4 bytes; `$C4FA-$C4FC` are not addressed
   by any instruction of the game).
-- Whether there is a magic meter (INFINITE MAGIC), what death does to money (KEEP MONEY ON DEATH), and
-  whether enemy strengths depend on the character or the weapon (AUTO BATTLE).
+- Whether there is a magic meter (INFINITE MAGIC) and what death does to money (KEEP MONEY ON DEATH).
+- (Answered 2026-12-24: no enemy is weak against a character or a weapon, but for GUY and the Skeleton; AUTO BATTLE is
+  built, see the note.)
 
 ## The rows and their places
 

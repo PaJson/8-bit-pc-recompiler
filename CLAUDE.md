@@ -131,8 +131,8 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
 ## Current state (replace, don't append)
 
 - Latest release v0.7.1 (2026-12-24; no new features: faster builds, smaller programs, less CPU while playing,
-  one option table per game, the shared game script and the test tools). What is on `main` since then:
-  `CHANGELOG.md` "Unreleased" (none yet). No release or tag until the user says so.
+  one option table per game, the shared game script and the test tools). What came since then:
+  `CHANGELOG.md` "Unreleased" (Miracle Warriors' AUTO BATTLE). No release or tag until the user says so.
 - Decided: common options pages for all four games, patched into the ROMs (`Docs/notes/options-spec.md`); the PC
   overlay is for maps / stats; no raised level / money maximums; vehicle quick-mount (X / Y) stays PC-only.
   Original-game saves must always load in our patched ROMs; with every option off a patched game looks and plays
@@ -146,9 +146,10 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
   map"). GAW Plus: TELEPORT and MAP. MW Plus: STATS and TELEPORT. GV Plus: OVERWORLD MUSIC (the unlock / theme
   branches are not played yet).
 - Next: the user's play test (findings -> fix, PR); the checklist is a page the user ticks (link in the memory
-  note). Open decisions: a PiP map in PS dungeons (researched, mockups shown), PS item stacking (do not build it
-  without a yes), MW AUTO BATTLE (only if enemy weaknesses make it possible to pick the right character).
-- Not tried by the user yet: everything new in v0.7.0 (PS Plus MAP, SOUND TEST and ADD ITEM were tested by
+  note). Decided 2026-12-24: PS item stacking is dropped (SORT is enough); MW AUTO BATTLE is built (EVEN / BEST,
+  `miracle-warriors.md` "AUTO BATTLE"). Being built: MINI MAP in PS Plus dungeons, with an option to switch it off
+  (design: `Patches/sms/PhantasyStar/RESEARCH.md` "MINI MAP"). After that: the talk about Ultima IV, before anything is built.
+- Not tried by the user yet: MW AUTO BATTLE; everything new in v0.7.0 (PS Plus MAP, SOUND TEST and ADD ITEM were tested by
   driving the game), the Golvellius Plus map page and full-size screen; MW unlimited money in a shop (nor in
   tests); MW Plus FREE SHOPS / FANGS, RUN AWAY and a real cavern (nor in tests); PS Plus FULL WORDS when selling
   in a shop (nor in tests); Golvellius Plus save-slot preview; saving from Game Over; a patched game in the

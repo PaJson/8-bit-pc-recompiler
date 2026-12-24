@@ -4,6 +4,15 @@ One section per release, newest first. The section `## v<version>` becomes the t
 Release for the tag `v<version>` (`.github/workflows/release.yml`); a release branch is checked for it
 (`.github/workflows/check.yml`).
 
+## Unreleased
+
+- Miracle Warriors and Miracle Warriors Plus: AUTO BATTLE (on the HELPERS page, off by default). PAUSE (START on a
+  controller, Enter on the keyboard) in a battle makes the party fight by itself; button 1 or 2 takes over again. EVEN lets the lowest
+  level attack that can win the fight safely, so everybody levels up; BEST lets the strongest attack. Nobody attacks who could die
+  from the enemy's next hit. White monks, travellers and merchants are talked to instead of killed, which would cost
+  character points. Before another enemy that costs points, or when the next hit could kill somebody, it stops with a
+  message, and PAUSE again goes on.
+
 ## v0.7.1
 
 Faster to build, smaller and lighter while you play; no new features. Every game plays as before.

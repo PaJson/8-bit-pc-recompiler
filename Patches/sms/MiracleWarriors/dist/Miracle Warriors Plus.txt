@@ -6,7 +6,7 @@ party STATS page and an OPTIONS page. Every option starts at the original game's
 
 Base ROM:   Miracle Warriors - Seal of The Dark Lord (USA, Europe, Brazil) (En).sms
             256 KB, CRC32 0E333B6E (No-Intro). Use the original, unpatched ROM.
-Result:     512 KB, CRC32 A3F32E13, header checksum $F4EC (valid for the real BIOS).
+Result:     512 KB, CRC32 7DBB7ACF, header checksum $135C (valid for the real BIOS).
 
 Apply "Miracle Warriors Plus.bps" (it refuses a wrong base ROM) or "Miracle Warriors Plus.ips" with
 any IPS / BPS patcher (for example Flips). Only one patch, nothing else to apply first.
@@ -22,32 +22,54 @@ GAME = NORMAL / PLUS, the first row of the title screen's OPTIONS:
   any, for example one from the original game, takes the title screen's).
 
 PLUS: PAUSE (START on a controller) while walking on the map, in a town or in a cavern opens the menu:
-  STATS    one box per character: level, HP, EXP and what is missing to the next level
-  OPTIONS  the OPTIONS pages
+  STATS     one box per character: level, HP, EXP and what is missing to the next level
+  OPTIONS   the OPTIONS pages
+  TELEPORT  on the overworld, when it is on: a list of places to go to
 Button 2 = choose, button 1 = back; PAUSE goes straight back to the game from anywhere in it.
 
 PAUSE on the title screen opens OPTIONS for the games you start from then on (NEW GAME). In a game
 the options are your game's own: they are saved and loaded with it.
 
-SET DEFAULTS (last row of HELPERS, or PAUSE on any page) asks first: YES puts every option back to the original
+SET DEFAULTS (on the page OTHER, or PAUSE on any page) asks first: YES puts every option back to the original
 game's (on the title screen: those of a new game; GAME stays).
 
-OPTIONS: three pages. The first value of a row is the original game's. The last row is < PAGE >:
-left / right there turns the page.
+OPTIONS: the first value of a row is the original game's. The last row is < PAGE >: left / right there
+turns the page.
   MULTIPLIERS
     EXPERIENCE            X1, X2 .. X10, X25, X50, X100, X0, X0.5
     GUILDERS, FANGS       the reward of a won battle, the same steps
     DAMAGE OUT            your party's damage: X1, X2 .. X10, X0, X0.5
     DAMAGE IN             the damage your party takes, the same steps
     CHARACTER POINTS      points gained (losses are not changed)
+    BATTLES               NORMAL, DOUBLE, NONE, HALF: how often random battles start
   TRAVEL
     WALK SPEED            X1, X2, X4
-    BATTLES               NORMAL, DOUBLE, NONE, HALF: how often random battles start
-    RUN AWAY              NORMAL, ALWAYS: retreating always works
+    TELEPORT              OFF, SEEN, ALL: the castle, the towns and the cavern (SEEN: where you have been)
   HELPERS
+    AUTO BATTLE           OFF, EVEN, BEST (below)
+    RUN AWAY              NORMAL, ALWAYS: retreating always works
+  CHEATS
     INFINITE LIFE         enemies take no HP from your party
     FREE SHOPS            buying takes no guilders
     FREE FANGS            paying or exchanging takes no fangs
   SOUND TEST (the title screen's OPTIONS only)
     SONG, EFFECT          left / right pick the number (8 songs, 31 sound effects), button 2 plays it
     STOP                  button 2 silences everything
+  OTHER
+    SET DEFAULTS          button 2 asks
+
+AUTO BATTLE
+-----------
+With EVEN or BEST, PAUSE in a battle makes the party fight by itself, without the menus. Every battle starts
+by hand. Button 1 or 2 takes over again: the menu is back in the next round, and PAUSE starts it once more.
+
+One character attacks in a round. That one gets the experience and the enemy's answer:
+  EVEN    the lowest level that can win the fight safely attacks, so everybody levels up (if nobody can:
+          as BEST)
+  BEST    the strongest attacks. No enemy is weak against one of the four, so the strongest is the best
+          against all of them; only GUY does eight times his damage to the Skeleton.
+Nobody attacks who could die from the enemy's next hit.
+
+White monks, travellers and merchants are talked to instead: killing them costs character points. With your
+points below zero the party leaves. Before any other enemy that costs points, and when the next hit could
+kill somebody, it stops with a message; PAUSE again goes on.

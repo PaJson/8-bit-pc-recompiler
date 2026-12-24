@@ -4,7 +4,7 @@
  *
  *  GAMEPLAY page: WALK SPEED 1X (original) / 2X / 4X; ENCOUNTERS 0..200 % (random battles per step);
  *               RETREAT ORIGINAL / ALWAYS WORKS; FAST FORWARD = speed while TAB / pad R2 is held
- *               (engine hud_set_turbo_speed; LT = x0.5).
+ *               (engine hud_set_turbo_speed; LT = x0.5). AUTO BATTLE: mw_auto.c.
  *  MULTIPLIERS: EXP (the level bar, per hit) / GUILDERS / FANGS / CHARACTER POINTS x0..x100 (x1 = original);
  *               DAMAGE DEALT / DAMAGE RECEIVED x0..x10.
  *
@@ -84,6 +84,8 @@ static int s_dealt_i = 1, s_recv_i = 1;
 static int s_enc_i = 10;
 static int s_retreat_i;                               /* RETREAT: 0 original, 1 always works */
 static int s_freegld_i, s_freefang_i;                 /* UNLIMITED GUILDERS / FANGS: 0 original, 1 on */
+extern int mw_auto_i;                                 /* AUTO BATTLE (mw_auto.c): 0 OFF, 1 EVEN, 2 BEST */
+extern void mw_auto_frame(void), mw_auto_reset(void);
 static uint64_t s_frame;                              /* the emulated frame (mw_on_frame_post) */
 static char s_enc_buf[N_ENC][20];
 static const char *k_enc[N_ENC];
@@ -127,6 +129,7 @@ static const double k_walk_vals[] = { 1, 2, 4 };
 static const char *const k_onoff[] = { "OFF", "ON" };
 static const char *const k_reveal[] = { "EXPLORED PART", "WHOLE MAP" };
 static const char *const k_retreat[] = { "ORIGINAL", "ALWAYS WORKS" };
+static const char *const k_auto[] = { "OFF", "EVEN", "BEST" };
 static const char *k_chip[] = { "PSG (ORIGINAL)", "FM" };
 /* the options: the F1 pages (Docs/notes/options-spec.md) and mw_qol.ini (Common/sms/Shared/qol.h). Miracle
    Warriors Plus has the game options on its own OPTIONS pages: the overlay keeps only what the ROM cannot do
@@ -148,6 +151,8 @@ static QolOpt k_opts[] = {
       "encounter_percent", QOL_INT_MUL(0, 200, 10, 10), "random battle chance per step: 100 = original, 50 = half, 0 = none (0..200)", 0 },
     { "TRAVEL", { "WALK SPEED", k_walk, 3, &s_walk_i, NULL, "Faster walking." },
       "walk_speed", QOL_MID(k_walk_vals), "walking speed on the map / in towns: 1 (original), 2 or 4", 0 },
+    { "HELPERS", { "AUTO BATTLE", k_auto, 3, &mw_auto_i, NULL, "PAUSE in a battle starts it. EVEN: low levels fight first. BEST: the strongest." },
+      "auto_battle", QOL_INT(0, 2, 0), "PAUSE in a battle = the party fights by itself: 0 = off, 1 = EVEN (the lowest level that can win), 2 = BEST (the strongest)", 0 },
     { "HELPERS", { "RETREAT", k_retreat, 2, &s_retreat_i, NULL, "Whether retreating always works." },
       "retreat_always", QOL_BOOL, "RETREAT in battles: 0 = original (a chance per monster), 1 = always works", 0 },
     { "CHEATS", { "UNLIMITED GUILDERS", k_onoff, 2, &s_freegld_i, NULL, "Paying takes no guilders; yours stay." },
@@ -292,10 +297,12 @@ int mw_enc_other(void) { return enc_cp(0x20); }            /* caverns (towns hav
 
 /* [insn_hooks] $145A (`ld c,l ; ld b,h ; jp $4878`): HL = the damage the party deals ($1432: every attack
  * and spell on the enemy) right before it is taken off the enemy's HP. Observe: HL scaled. */
+static unsigned scaled(unsigned v, int mult) { v *= (unsigned)mult; return v > 0xFFFF ? 0xFFFF : v; }
+unsigned mw_scale_dealt(unsigned v) { return scaled(v, s_dealt_i); }   /* (also for AUTO BATTLE's estimates) */
+unsigned mw_scale_recv(unsigned v)  { return scaled(v, s_recv_i); }
 static void scale_dmg(int mult, const char *what)
 {
-    unsigned hl = (unsigned)g_z80.h << 8 | g_z80.l, v = hl * (unsigned)mult;
-    if (v > 0xFFFF) v = 0xFFFF;
+    unsigned hl = (unsigned)g_z80.h << 8 | g_z80.l, v = scaled(hl, mult);
     if (getenv("MW_LOG")) fprintf(stderr, "[mw] %llu %s %u x%d -> %u\n", (unsigned long long)s_frame, what, hl, mult, v);
     g_z80.h = (uint8_t)(v >> 8); g_z80.l = (uint8_t)v;
 }
@@ -359,6 +366,7 @@ void mw_on_post_reset(void)
 {
     s_plus = s_qol.plus = plus_rom();
     qol_load(&s_qol);
+    mw_auto_reset();
     fm_set_attached(s_fm_i);                          /* before the boot code looks for the unit */
     qol_on_ff();
     hud_set_title("MIRACLE WARRIORS - OPTIONS");
@@ -381,6 +389,7 @@ void mw_on_post_reset(void)
 void mw_on_frame_post(uint64_t frame)
 {
     s_frame = frame;
+    if (!s_plus) mw_auto_frame();                     /* (the Plus ROM has AUTO BATTLE itself) */
     mw_map_frame();
     mw_map_test(frame);
     {   /* test: MW_HUD_OPEN=<frame> opens the HUD (window tests: SMS_WINDOW_SHOT + _EXIT; MW_HUD_PAGE = the tab,
