@@ -9,8 +9,8 @@ in C: maps, side panel, speed and reward options, FM / PSG sound, an in-game opt
 (F1 / pad L1) and a game launcher.
 
 Games: Phantasy Star (Rev A and 6 other official versions, plus the PSRP 2.6.1 retranslations),
-Golvellius (+ our own *Golvellius Plus* ROM patch), Miracle Warriors, Golden Axe Warrior, and Sonic 1 / 2 / Chaos
-(those only to test the engine).
+Golvellius (+ our own *Golvellius Plus* ROM patch), Miracle Warriors, Golden Axe Warrior, Ultima IV, and Sonic 1 / 2 /
+Chaos (those only to test the engine).
 
 **No ROMs are included.** Every build reads its own ROM at run time (CRC32-checked); you supply it.
 

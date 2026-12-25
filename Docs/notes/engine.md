@@ -73,7 +73,12 @@ Games/sms/<slug>/play.ps1 [-Scale 3] [-Speed 1.0]    # saves in Games/sms/<slug>
   0 / 1 too: those targets are registered as fixed (`main_sms.c`; Golden Axe Warrior's room scripts). At most
   256 tables and 128 `[insn_hooks]` (`GC_MAX_JT` / `GC_MAX_IH`): more is a load error (it was a silent cut at
   64).
-- `[functions]` `extra` (entries), `banked = [addr, bank, ...]` (entries in a slot-2 bank), `blacklist`.
+- `[functions]` `extra` (entries), `banked = [addr, bank, ...]` (entries in a slot-2 bank), `blacklist`,
+  `inline_text = [addr, ...]` (see "Text behind a CALL").
+- `[mapper] slot2_bank = N`: the bank that code in slots 0 / 1 expects in slot 2 where it does not map one itself (Ultima
+  IV: 2). Calls into slot 2 of an unknown bank are then taken to go there and registered; the generated call still
+  checks the live bank, so a wrong guess only makes an unused function. `SMSREC_DEFER_LOG=1` lists the calls whose
+  bank is unknown.
 - `[insn_hooks]` `addr`, `func`, `resume`, optional `bank`: at that instruction the generated code calls
   `int func(void)`. **0** = run the original instructions; **non-zero** = continue at `resume` (original
   instructions skipped); **2** = return from the current C function at once. **Result 2 does not pop the
@@ -118,6 +123,20 @@ Games/sms/<slug>/play.ps1 [-Scale 3] [-Speed 1.0]    # saves in Games/sms/<slug>
   through the forward stack-shape dataflow `ret_dataflow` (only on a complete trace; claims only when all
   paths agree; a RET with a non-constant target only when no path goes through a "callee dropped its
   return" edge and the pushed register is set in the push's own block).
+- **Routines that change their caller's stack** (`StackFx`, `ff_stack_fx`: a symbolic walk over all paths of the
+  routine). FX_KEEPS: it stores its own return address and jumps there later (a task pauses: Ultima IV `$0B19`); the
+  address behind each CALL becomes a function, and code behind a CALL that never comes back is not traced there.
+  FX_TAKES: it returns with its CALLER's return address taken off the stack (`$0AA5`; the same shape as a callee that
+  removes one argument): the call expects SP 2 higher. FX_LEAVES: it returns with words left on the stack (`$07CE`, the
+  old bank): SP lower. No other game of ours has any (their generated C did not change by a byte).
+- **Text behind a CALL**: `call PRINT ; db "text",0 ; next`: `inline_text` names PRINT (a `jp PRINT` stub is found by
+  itself); the trace and the C go on behind the 0.
+- `push rr ; ... ; jp T` with a value from this routine that is no constant, T proven to return (`ff_returns`): T's RET
+  goes to the pushed address (`trace_pushed_ret_jump`: Ultima IV's shops, `push hl ; ... ; jp $54CE`). `SMSREC_PUSHJP_LOG=1`
+  lists every candidate.
+- A function that begins with `ld sp,nn` (a main loop other routines jump to) calls `sms_sp_reset`: see "Runner".
+- A new runtime function that the generated C calls: declare it in `runner/include/sms_runtime.h` and use it in the
+  release's smoke test ROM (`Tools/make_release.py` `smoke_rom`); developer builds do not show a header the release lacks.
 - A path-dependent push before `jp (hl)` (Golvellius `$3D50`): the push records SP in `_ccsp_<jp>` and the
   jump is a computed call only when SP matches (`G_AMB_*`); other path-dependent forms print a WARNING.
 - Backward push / pop scans treat `inc sp ; inc sp` as a pop, give up at `dec sp`, `ld sp,..`, `ex
@@ -142,11 +161,12 @@ Games/sms/<slug>/play.ps1 [-Scale 3] [-Speed 1.0]    # saves in Games/sms/<slug>
 
 ### Call contract and its limit
 
-The codegen decides "returned normally / dropped its return / unwound" from SP alone. A callee-clean
-routine (pop return ; pop argument ; push return ; ret) would be mishandled. `python -I
+The codegen decides "returned normally / dropped its return / unwound" from SP alone. Routines
+that move words of their caller are found by themselves (StackFx, above). `python -I
 Tools/sms/stack_shapes.py Games/sms/<slug>/generated/*_full_*.c` lists every pop / `ex (sp)` / `inc sp` of a
-word a function did not push itself; no callee-clean routine in any of our games. **Run it on every new
-game.** A robust variant would compare the word below SP after the call with the return address.
+word a function did not push itself. **Run it on every new game**, and look for code no function covers: compare the
+addresses in the generated C with the code banks; a stretch that decodes as code and is referred to somewhere is a
+missing table (Ultima IV's shops: 6 KB that no test had reached, so no miss was ever logged).
 
 ### Dispatch misses and manifests
 
@@ -184,6 +204,18 @@ A game exe started **without a ROM** plays `<exe name>.sms` / `.gg` beside it (`
 becomes the working directory (saves, maps, `.ini` files), a window opens, and without a console (GUI
 subsystem) stderr / stdout go to `<exe name>.log`. SDL is linked statically into game exes on Windows
 (`cmake/SmsGame.cmake` `SMSGG_STATIC_SDL`), so such a folder needs no DLL.
+
+### Interrupts and the stack
+
+- The recompiled code and `--interp` take an interrupt at the same instruction boundary as the console: at the end of
+  the instruction during which /INT was raised. `sms_tick` samples before each instruction; a write to VDP register
+  0 / 1 that enables an interrupt already waiting syncs at once; a repeating block op (LDIR ...) samples before its first
+  iteration and after each one; when a handler returns with the next interrupt waiting, that one is taken first.
+- `glue_extra_cpu_time(cyc)` (`glue.h`, for game hooks): the program's next `cyc` cycles pass without the VDP and the sound chips moving on.
+  For work that takes a game several frames (Ultima IV's WALK SPEED, called from `on_frame_post`); interrupts and music keep their time.
+- `sms_sp_reset` (called at the entry of functions that begin with `ld sp,nn`): the C frames of a Z80 stack the game threw
+  away are unwound once they exceed 256 KB (`SMS_CSTACK_LIMIT=<bytes>`, 0 = always, for tests). `SMS_STATS=1`: `cstack_max`,
+  `restarts`.
 
 ### Saves
 

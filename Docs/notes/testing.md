@@ -7,12 +7,11 @@ scenarios and test env vars are in each game's notes; engine features in `engine
 
 - **Lockstep = the correctness metric.** `sh Tools/lockstep.sh <slug> <outdir> <frames> <press> [poke]`
   runs the recompiled build and `--interp` on the same input and compares RAM / VRAM / CRAM hashes every N
-  frames. "final SAME" = correct. An isolated 1-4-checkpoint difference that reconverges = interrupt timing;
-  a long run of differences or a final mismatch = a real bug.
+  frames, every byte, the stack too. **Expected: "differ 0".** Both sides take interrupts at the same instruction
+  (since 2026-12-25), so there is no "timing noise" to explain a difference away: look into every one.
 - **`SMS_FIXED_R=1`** (default in `lockstep.sh`): `LD A,R` returns a hash of its own execution count in both
-  builds (`sms_test_r()`; also hooked in the vendored superzazu `z80.c`). Needed because R counts every
-  instruction incl. the VBlank busy-wait, so recompiled (IRQs at sync points) and `--interp` (cycle exact)
-  get different random numbers and battles diverge without a miscompile.
+  builds (`sms_test_r()`; also hooked in the vendored superzazu `z80.c`). Two undocumented flag bits of `BIT n,(HL)` are
+  taken from H in both (`sms_test_bit_hl`; the real source, MEMPTR, is not tracked by the recompiled code).
 - **Two builds, same behavior**: `sh Tools/compare_builds.sh <old exe> <new exe> <rom> <outdir> <frames>
   <press file>` runs both on the same input (`SMS_FIXED_R=1`, no save) and compares RAM / VRAM / CRAM hashes
   every 60 frames: "differ 0" = the change did not change what the game does. Copy the old exe away before
@@ -64,37 +63,28 @@ Besides the ones above (each script's first lines say how to run it):
 | `Tools/sms/left_out.py ran\|lost\|kept` | a recompiler change that leaves functions out: none of them ran (coverage), the rest unchanged |
 | `Tools/sms/plus_rebuild.sh ps\|gv\|mw\|gaw` | a Plus patch rebuilt, then its PC build (PS Plus: its `[insn_hooks]` too) |
 | `Tools/sms/mw_auto_test.sh`, `mw_battles.py` | Miracle Warriors' AUTO BATTLE: the ROM's decisions against the C version (random battles, a stand-alone Z80 run), and battles played in the PC build, Plus and Plus interpreted |
+| `Tools/sms/u4_suite.sh`, `u4_scenario.py` | Ultima IV: 65 scenarios (everybody in every town, shops, dungeons, battles, spells, items, shrines, the ending ...), recompiled vs `--interp` or old build vs new; about 40 s |
 | `Tools/sms/ps_map/` | the Phantasy Star Plus MAP tests (55 cases, page / view / frame checks, exits, timing, interrupts, lockstep routes) and MINI MAP's (`mini.py`): its `README.md` |
 
 Shell tools find a game's ROM and exe with `Tools/game_paths.sh` (from `game.toml` and the CMakeLists, as
 `Tools/game.ps1` does).
 
-## Known timing drifts (not bugs)
+## When the two sides differ
 
-- **Golvellius**: from frame ~127 the recompiled build takes the VBlank IRQ at another point (inside the IRQ
-  handler's unrolled `outi` VRAM copy at the frame boundary), so its frame counters `$C007` / `$C83A` run one
-  tick ahead; after 30000 frames ~10 RAM bytes differ (counters, stack, one animation byte), game state
-  equal. The IRQ model checks the deadline before an instruction's cycles are added; fixing it needs a core
-  contract change.
-  The sound driver ticks once per interrupt, so it is one tick ahead too: with `$DFC0-$DFFF` skipped, RAM still
-  differs at nearly every checkpoint, in `$C007`, `$C83A` and the channel data in `$C6xx` (recompiled frame N's
-  sound RAM = interpreter frame N+1's). A song the game starts later lines up again; an idle track keeps a few
-  stale bytes. The original ROM and Golvellius Plus do the same.
-  A run can also end "final DIFF" on the one byte `$C879` (random-number accumulator, `$0DAF`: adds `R`), after
-  the drift made one call more or less; VRAM / CRAM stay equal (seen in Golvellius Plus, inputs rand1 / 2).
-- **Sonic 1**: RAM drifts (`$C007` off by one), likely a timing input in an idle loop; not analyzed.
-- A "final DIFF" can be such a single blip on the last checkpoint (`ps_suite.sh` lockstep of ps-plus: `dng12` at frame 15000,
-  in older builds too): run 60 frames more; SAME again = timing.
-- Miracle Warriors / Sonic: differing checkpoints of ONE stack byte (the IRQ-pushed PC) = timing. Miracle Warriors
-  Plus calls deeper: skip `DFA0-DFFF`. A long run of differences is still looked into: dump both runs' RAM
-  (`MW_RAM_DUMP`) and list the bytes; dead stack bytes alone are harmless.
-- Golden Axe Warrior: lockstep with `SMS_STATE_SKIP` `DF00-DFFF` (the stack page). `gaw_suite.sh` scenario
-  `s_1F8` drifts at frame ~7635: a sound-driver counter and the object-loop counter differ at one frame
-  boundary, then the frame counter `$C02F` stays 2 apart (a lag frame in one build); with frame-timed input the
-  runs part later (`golden-axe-warrior.md`).
+Until 2026-12-25 this section listed "known timing drifts" (Golvellius from frame 127, Sonic 1, single stack bytes, Golden
+Axe Warrior's `s_1F8`). They were four inaccuracies of ours, now fixed (`engine.md` "Interrupts and the stack"):
+`--interp` ran one instruction too many before every interrupt; a VDP register write that enables a waiting
+interrupt was noticed up to a scanline late; a block copy let its first byte pass before a due interrupt; and one
+instruction of the main program ran between two waiting interrupts. **Lesson: a small, stable difference is a bug
+report, not noise.** How they were found:
+
+- Dump both sides at the first differing checkpoint (`--dump-frame N --dump-out x.png`, once with `--interp`) and compare
+  the `.ram` files byte by byte: a counter that is one off = one side lost a frame; one byte that heals at once = a
+  write that is half done at the frame boundary.
+- `--cyc-watch 0x<addr> <csv>` (build with `-DSMS_CYC_WATCH`, below; write the address with `0x`, else it is read as octal)
+  records the clock at every pass of an address, on both sides: at the interrupt handler's entry the two lists must be
+  equal. The first row that is not shows which interrupt came late, and by how much.
 - PS AGES En: lockstep only with `PS_SOUND_CHIP=fm` (see `phantasy-star.md`).
-- VDP-log compares (`SMS_VDPLOG`) recomp vs `--interp`: ignore frame numbers, pushed-AF flag bytes and the
-  interrupted-PC word.
 
 ## Coverage
 
@@ -135,6 +125,8 @@ cmake -S . -B build_diag -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=
   same frame are sent one after another, also while the menu has the emulation paused). Window shots of a
   menu page: `"<f>:F1,<f>:Down,<f>:Return"` + `SMS_WINDOW_SHOT_GFRAME=<f>` + `SMS_WINDOW_SHOT_SKIP` larger
   than 3 x the number of keys.
+- `SMS_CSTACK_LIMIT=<bytes>`: when the C stack of a game that throws its Z80 stack away is unwound (default 256 KB; 0 = at
+  every chance: run a game's suite once with it). `SMS_STATS=1` prints `cstack_max` and `restarts`.
 - State: `SMS_STATE_LOG=<file>` + `SMS_STATE_EVERY=N` + `SMS_STATE_SKIP=lo-hi` (RAM / VRAM / CRAM hash per N
   frames; works with `--interp`), `SMS_COVERAGE=<file>`.
 - Pictures: `SMS_HUD_SHOT=1` (HUD into `--dump-frame` PNGs), `SMS_WINDOW_SHOT=<ppm>` +
@@ -148,7 +140,8 @@ cmake -S . -B build_diag -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=
   `SMS_RING_DUMP_FRAME`.
 - Options: `QOL_INI_DUMP=<file>` (our games: the options as each load left them, written in the ini's format,
   also with `SMS_NO_SAVE`), `<GAME>_QOL_INI=<file>` (another ini; GAME = PS, GV, MW, GAW).
-- Recompiler: `SMSREC_GAP_LOG=1` (fall-through gaps), `SMSREC_TRUNC_LOG=1` (truncated traces),
+- Recompiler: `SMSREC_DEFER_LOG=1` (calls into a slot whose bank is unknown), `SMSREC_PUSHJP_LOG=1` (jumps with an own word on the
+  stack), `SMSREC_GAP_LOG=1` (fall-through gaps), `SMSREC_TRUNC_LOG=1` (truncated traces),
   `SMSREC_DF_LOG=1` (every stack-dataflow claim), `SMSREC_DF_DUMP=<hex start>` (per-instruction states),
   `SMSREC_DROP_LOG=1` (each function left out because nothing reachable refers to it, with its C size),
   `SMSREC_WHO=<hex addr>:<bank>` (bank -1 = fixed: which traced function registered that entry, at which

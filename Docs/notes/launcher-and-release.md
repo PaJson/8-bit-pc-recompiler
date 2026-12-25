@@ -124,12 +124,19 @@ the rules, decisions and pitfalls.
   sysroot) + `SOURCES.txt` (versions, where the sources are); self test builds an SDL2 probe with PATH =
   Windows only. The release stops if the runtime's license files are missing.
 - `Engine/sms/`: `build.txt` (recompiler, cflags = `-DNDEBUG` + the runner's definitions, libs), `include/`
-  (core + runner headers, flat), `lib/` (`libsmsgg_runner.a`, `libhooks_<Family>.a`, `app_icon.o` from
-  `Tools/release_kit/` -> `Release/_kit_build`), `SmsInterp.exe` (generic interpreter for title screens).
+  (the engine's `runner/include/*.h` + `runner/*.h`, flat; its `sms_runtime.h` and `z80_ops.h` include the core's by
+  their place in the engine's tree, so those are in `Engine/external/z80-recomp-core/include/`), `lib/`
+  (`libsmsgg_runner.a`, `libhooks_<Family>.a`, `app_icon.o` from `Tools/release_kit/` -> `Release/_kit_build`),
+  `SmsInterp.exe` (generic interpreter for title screens). Up to v0.8.0 the core's headers alone were in it: same
+  results, but the plain timing code (~10 % slower), and a runtime function declared only in the engine's own header
+  (`sms_tick_last`) broke every build a player would start, while all developer builds were fine.
 - `Engine/LICENSES/`: smsggrecomp + core (PolyForm NC + PERMISSIONS, core `LICENSES/`), emu2413, superzazu,
   stb_image, tomlc99.
-- Ends with `smoke_test()`: a 32 KB test ROM of our own (`smoke_rom()`) built by `Launcher.exe --build` with
-  PATH = Windows only, run 120 frames + SmsInterp 120 frames, removed again.
+- Ends with `smoke_test()`: a 64 KB test ROM of our own (`smoke_rom()`) built by `Launcher.exe --build` with
+  PATH = Windows only, run 120 frames + SmsInterp 120 frames (0 misses), removed again. Its loop uses every kind of
+  runtime call the generated C can hold: a new one in `code_generator.c` also goes into this ROM.
+- After an engine change build a real game in the release folder too (`Launcher.exe --build <game dir> <rom>`, PATH =
+  Windows only) and compare it with the developer build (`Tools/compare_builds.sh`: "differ 0").
 - Unzipped ~553 MB, zip ~164 MB. Version = semver in `app_info.toml` (name, version, repository; read by
   make_release.py, the workflows and the Launcher CMake).
 

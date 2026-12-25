@@ -53,7 +53,7 @@ and `PAGE` row for the rows it had before; what each game does today is in its o
 | RUN AWAY | NORMAL, ALWAYS |
 | TELEPORT | OFF, VISITED, ALL |
 | MINI MAP | OFF, NORTH (north is up), AHEAD (the way you look is up) |
-| AUTO BATTLE | NO, YES (Phantasy Star); OFF, EVEN, BEST (Miracle Warriors: who attacks, `miracle-warriors.md` "AUTO BATTLE") |
+| AUTO BATTLE | NO, YES (Phantasy Star); OFF, EVEN, BEST (Miracle Warriors: who attacks, `miracle-warriors.md` "AUTO BATTLE"); OFF, FIGHT ALL, SPARE HARMLESS (Ultima IV PC) |
 
 - **X0.5**: carry the half from one time to the next, so two rewards of 1 give 1. Where a single 0 would
   look broken (a hit that does no damage), round up instead. Check each use for side effects.
@@ -106,6 +106,8 @@ and `PAGE` row for the rows it had before; what each game does today is in its o
 | | SET DEFAULTS (always last) | x | x | x | x |
 
 - The PC overlay (F1) groups its rows by the same rules: MULTIPLIERS, TRAVEL, HELPERS, CHEATS, FIXES (empty pages are left out), then DISPLAY and SOUND, which are PC-only. Its row names are its own (EXP, UNLIMITED MESETA ...).
+- Ultima IV has a PC build only so far (no column above). It has EXPERIENCE, GOLD, DAMAGE DEALT, DAMAGE RECEIVED, BATTLES; WALK SPEED; AUTO
+  BATTLE; INFINITE LIFE, INFINITE MAGIC, FREE SHOPS, on the pages of the same names (`ultima-iv.md`).
 - A row that does not fit a page's definition cleanly stays where the user put it: TELEPORT (adds a function, but it is
   travel; set to ALL it is a cheat), CRYSTAL RETURN (travel or helper: helper), RUN AWAY (helper).
 - At most 7 rows a page (Phantasy Star's window holds 5). MW's MULTIPLIERS has 7.
