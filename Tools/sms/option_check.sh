@@ -35,7 +35,7 @@ pages="$PAGES"
   ps-*) pages="0 2 3 4 5 6 7 8 9";;          # Phantasy Star opens its pages by number
   ultima-iv) pages="MAP NOTEBOOK SPELLS MOONGATES VIRTUES MULTIPLIERS TRAVEL HELPERS CHEATS DISPLAY SOUND";;
   wonder-boy-3) pages="PASSWORDS MULTIPLIERS HELPERS CHEATS DISPLAY SOUND";;
-  ys) pages="MULTIPLIERS CHEATS FIXES DISPLAY SOUND";;
+  ys) pages="MAP MULTIPLIERS CHEATS FIXES DISPLAY SOUND";;
 esac
 case "$ini" in
   none) src=""; tag=none;;

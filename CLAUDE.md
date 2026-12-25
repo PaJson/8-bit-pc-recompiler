@@ -26,7 +26,7 @@ This file holds what applies to any task; details are in `Docs/notes/`. Those fi
 | `golden-axe-warrior.md` | GAW ROM / RAM facts (dispatch helpers, rooms, labyrinths), options, maps, slot preview, tests |
 | `ultima-iv.md` | Ultima IV ROM / RAM facts (tasks, texts in the code, maps, people, spells, moongates, virtues, saves), options, menu pages, tests |
 | `wonder-boy-3.md` | Wonder Boy III ROM / RAM facts (rooms, exits, passwords, sound), options, PASSWORD MEMORY, tests, plans |
-| `ys.md` | Ys ROM / RAM facts (states, items, saves, maps and exits, the market's bug), options, tests, plans |
+| `ys.md` | Ys ROM / RAM facts (states, items, saves, maps and exits, the market's bug), MAP page, side panel, options, tests, plans |
 | `engine.md` | Recompiler (game.toml keys, insn hooks, idioms, misses), runner (CLI, saves, Pause, HUD, art, video, sound), Sonic, upstream changes |
 | `options-spec.md` | The agreed common options menu for all four games (pages, values, rules); before any option work |
 | `testing.md` | Lockstep, soaks, what to do when the two sides differ, coverage, diagnostic build, debug env vars, gotchas |
@@ -146,8 +146,8 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
   The user has not played it yet.
 - **Wonder Boy III**, PC build (2026-12-25): the game (35 scenarios exact, all rooms), FM sound, the common options, PASSWORD MEMORY, the
   other title screen. No MAP page or side panel yet. The user has not played it yet.
-- **Ys**, PC build (2026-12-26): the game (59 scenarios exact), the common options, HEAL ANYWHERE, BUG FIXES (a crash of the original in the
-  village market; off = original, ask the user whether it should be on). No FM sound (not in this ROM), no MAP page or side panel yet. Not played yet.
+- **Ys**, PC build (2026-12-26): the game (59 scenarios exact), MAP, side panel with slot preview, the common options, HEAL ANYWHERE, BUG FIXES (a
+  crash of the original in the village market; off = original, ask the user whether it should be on). No FM sound (not in this ROM). Not played yet.
 - Decided: common options pages for all four games, patched into the ROMs (`Docs/notes/options-spec.md`); the PC
   overlay is for maps / stats; no raised level / money maximums; vehicle quick-mount (X / Y) stays PC-only.
   Original-game saves must always load in our patched ROMs; with every option off a patched game looks and plays

@@ -2,11 +2,12 @@
  * ys_qol.c - Ys - The Vanished Omens: options (menu: F1 / gamepad L1; ys_qol.ini in the game folder or $YS_QOL_INI).
  * Every option defaults to the original game.
  *
+ *  MAP page    : ys_map.c.
  *  MULTIPLIERS page: EXPERIENCE, GOLD (what enemies give), DAMAGE DEALT / RECEIVED x0 ..
  *  CHEATS page : INFINITE LIFE, INFINITE ITEMS (heal potion, wing and mirror are not used up), HEAL ANYWHERE (standing still
  *                brings life back in caves and towers, too), FREE SHOPS.
  *  FIXES page  : BUG FIXES (the village market's crash, see ys_left_house).
- *  DISPLAY page: FAST FORWARD (speed while TAB / pad R2 is held).
+ *  DISPLAY page: SIDE PANEL (ys_map.c), FAST FORWARD (speed while TAB / pad R2 is held), MAP REVEAL (what you have seen or the whole map).
  *  SOUND page  : MUSIC / SOUND EFFECTS volume (host mixing only). No SOUND CHIP: the driver can play on the FM unit ($DE60), but this
  *                version of the game has no FM songs (their table would be at $8CFE, where other data stands: it crashes).
  *
@@ -34,9 +35,12 @@
 #include "glue.h"
 #include "../Shared/qol.h"
 
+extern int ys_map_reveal;                             /* MAP REVEAL (ys_map.c): 0 what was seen, 1 the whole map */
+extern void ys_map_init(void), ys_map_frame(uint64_t frame), ys_map_hud_closed(void), ys_map_panel(uint32_t *b, int w, int h);
 static int s_exp_i = 1, s_gold_i = 1, s_dealt_i = 1, s_recv_i = 1;                   /* multipliers x0 .. (= index) */
 static int s_life_i, s_item_i, s_heal_i, s_free_i;    /* the cheats, 0 = off */
 static int s_fix_i;                                   /* BUG FIXES */
+static int s_panel_i;                                 /* SIDE PANEL: 0 off, 1 on */
 static uint64_t s_frame;
 static bool ylog(void) { static int on = -1; if (on < 0) on = getenv("YS_LOG") != NULL; return on; }
 
@@ -55,10 +59,12 @@ static void on_volume_changed(void) { sound_frame(); }
 static int open_page(void)
 {
     const char *t = getenv("YS_HUD_PAGE");                /* test: the page the menu opens on */
-    return hud_page_index(t ? t : "MULTIPLIERS");
+    return hud_page_index(t ? t : "MAP");
 }
 
 static const char *const k_onoff[] = { "OFF (ORIGINAL)", "ON" };
+static const char *const k_reveal[] = { "WHAT YOU SAW", "WHOLE MAP" };
+static void on_panel(void) { hud_set_panel_enabled(s_panel_i != 0); }
 /* the options: the F1 pages (Docs/notes/options-spec.md) and ys_qol.ini (Common/sms/Shared/qol.h) */
 static QolOpt k_opts[] = {
     { "MULTIPLIERS", { "EXPERIENCE", qol_mult, 101, &s_exp_i, NULL, "Experience you get." },
@@ -79,8 +85,12 @@ static QolOpt k_opts[] = {
       "free_shops", QOL_BOOL, "1 = no gold is needed and none is paid (shops, healer)", 0 },
     { "FIXES", { "BUG FIXES", k_onoff, 2, &s_fix_i, NULL, "The village market cannot crash the game any more." },
       "bug_fixes", QOL_BOOL, "1 = choosing a thing you already own in the village market does not crash the game any more", 0 },
+    { "DISPLAY", { "SIDE PANEL", k_onoff, 2, &s_panel_i, on_panel, "Your values, what you wear and the map. Also R1." },
+      "side_panel", QOL_BOOL, "widescreen window with a side panel: your values, what you wear, the map (F2 / pad R1)", QO_PLUS },
     { "DISPLAY", { "FAST FORWARD", qol_ff_names, 4, &qol_ff_i, qol_on_ff, "Speed while R2 (Tab) is held." },
       "fast_forward", QOL_FF, "speed while TAB / pad R2 is held: 0.5, 1, 2 or 4 (pad L2 = x0.5)", QO_PLUS },
+    { "DISPLAY", { "MAP REVEAL", k_reveal, 2, &ys_map_reveal, NULL, "What you have seen, or the whole map." },
+      "map_reveal", QOL_BOOL, "MAP page and side panel: 0 = what you have seen, 1 = the whole map", QO_PLUS },
     { "SOUND", { "MUSIC", qol_pct, 101, &qol_music_i, on_volume_changed, "Volume of the music." },
       "music_volume", QOL_INT(0, 100, 0), "music volume in percent (0..100)", QO_PLUS },
     { "SOUND", { "SOUND EFFECTS", qol_pct, 101, &qol_sfx_i, on_volume_changed, "Volume of the sound effects." },
@@ -90,7 +100,8 @@ static QolGame s_qol = {
     .ini = "ys_qol.ini", .ini_env = "YS_QOL_INI", .first_page = "MULTIPLIERS", .opts = k_opts, .nopts = QOL_COUNT(k_opts),
     .title = "Ys options (also in game: F1 / gamepad L1).",
 };
-static void on_close(void) { qol_save(&s_qol); }
+static void on_close(void) { qol_save(&s_qol); ys_map_hud_closed(); }
+static void on_panel_toggled(bool on) { s_panel_i = on; qol_save(&s_qol); }   /* F2 / pad R1 */
 
 static unsigned scale(unsigned v, int mult, unsigned most, const char *what)
 {
@@ -154,7 +165,11 @@ void ys_on_post_reset(void)
     hud_set_title("YS - OPTIONS");
     qol_pages(&s_qol);                                /* (once) */
     hud_set_on_close(on_close);
-    {   static const char *const order[] = { "MULTIPLIERS", "TRAVEL", "HELPERS", "CHEATS", "FIXES", "DISPLAY", "SOUND" };
+    ys_map_init();                                    /* MAP page (once) */
+    hud_set_panel(ys_map_panel);
+    hud_set_panel_enabled(s_panel_i != 0);
+    hud_set_on_panel_toggle(on_panel_toggled);
+    {   static const char *const order[] = { "MAP", "MULTIPLIERS", "TRAVEL", "HELPERS", "CHEATS", "FIXES", "DISPLAY", "SOUND" };
         hud_set_page_order(order, (int)(sizeof order / sizeof order[0])); }
     hud_set_open_page(open_page);
 }
@@ -162,6 +177,7 @@ void ys_on_frame_post(uint64_t frame)
 {
     s_frame = frame;
     sound_frame();
+    ys_map_frame(frame);
     {   /* test: YS_HUD_OPEN=<frame> opens the menu (window tests: SMS_WINDOW_SHOT + _EXIT; YS_HUD_PAGE = the page) */
         static long ho = -2;
         if (ho == -2) { const char *e = getenv("YS_HUD_OPEN"); ho = e ? atol(e) : -1; }

@@ -1,7 +1,7 @@
 # Ys - The Vanished Omens
 
-ROM facts, the PC build's options, tests and plans. Code: `Common/sms/Ys/ys_qol.c` (options + hooks; its header repeats the ROM facts it
-uses). Game folder `Games/sms/ys`.
+ROM facts, the PC build's options, map, tests and plans. Code: `Common/sms/Ys/` (`ys_qol.c` options + hooks, `ys_map.c` MAP page, side panel and
+slot preview; the headers repeat the ROM facts they use). Game folder `Games/sms/ys`.
 
 ## ROM and recompiling
 
@@ -57,7 +57,9 @@ uses). Game folder `Games/sms/ys`.
   RAM; 8 bytes a block = 4 words for the name table), bank + address of the **map** (`$0BEF`, 1 plane, to `$C600`), then `$C193`, `$C194` and
   flags (bit 7 dark, bit 6 goes round). 0 = Minea, 1 the fields, 2 the mountain with Zepik, 3 the path above it, 4-8 the shrine, 9-11 the mine, 12-20 the
   Tower of Darm, 21 its top (the last fight), 22-40 its outer wall (one map for all floors). The game changes single blocks after loading (`$2058`: open doors, chests).
-- `$0BEF`: n (1-127) + a byte = the byte n times; `$80` + n = n bytes as they are; 0 = end. Tiles: `$1E3F` (packed the same way, 4 planes, some also mirrored).
+- **Tiles and colors** (`$1DB2`): `$1E15` + 3 n (maps 0-11), `$1E39` (the tower), `$1E3C` (map 21): bank + address of 16 colors, then the background tiles from tile 0
+  (`$0695` = `$0BEF` with 4 planes, straight into the video memory). The second 16 colors: bank 7 `$B9C3`. `$1E3F` loads the enemies' tiles.
+- `$0BEF`: n (1-127) + a byte = the byte n times; `$80` + n = n bytes as they are; 0 = end.
 - **Places**: a block with bit 6 in the collision map sets state `$0E`. `$4B63` works out row x 64 + column and looks it up (also one to the left or right)
   in the map's list; `$4ABF` + 4 n = its address and that of the table of routines behind it. The list has no end mark.
 - A place's routine loads another map (`$4C2B`: A = map, HL / DE = scroll, BC = hero y / x), opens a house, a chest or begins a fight.
@@ -69,15 +71,28 @@ the shop, `$374C` RET takes them for an address: `$6F50` (harmless) or `$7040`, 
 the title screen, four times = the console hangs; what was not saved is gone (seen in the interpreter, i.e. the ROM as it is).
 Option BUG FIXES (page FIXES) takes the words away. Without it `ys_left_house` runs the harmless case as the Z80 does and turns the others into the title screen.
 
+## MAP page, side panel, slot preview
+
+- 23 views: the maps 0-21 and the outer wall (all its floors are one map). Names = the game's own list of saves (`$42ED`: MINEA, FIELDS, ZEPIK, HILLS, PALACE,
+  MINE, TOWER); houses and ways out are named once their door was seen (`k_spot`: map, row x 64 + column).
+- **Seen**: in play (`$C01F` = 6) every block that is at least half on the screen (248 x 160 pixels from the scroll), in the dark mine only 40 pixels around the hero.
+  The page remembers the block itself (`$C600`), not only a bit: doors and chests look as they did when he saw them last. Not in a fight (`$11`): `$C600`
+  holds something else then.
+- Kept per save slot in `<save>.ysmap`; hooks: `$0EDE` new game, `$422F` saved, `$418F` loaded (slot = `$C180`).
+- The pictures are drawn from the ROM. Check after a change: `YS_MAP_DUMP=<file>` writes the page's picture (first line = its size, then ARGB); it was compared pixel
+  by pixel with the maps drawn from the video memory of the running game.
+- **Slot preview** in the side panel: LOAD DATA, SAVE DATA and Game Over use the menu `$44A3` with the cursor places `$42CB` (`$C533`), `$C530` = the slot.
+- Test env: `YS_MAP_LOG`, `YS_MAP_KEYS` (keys for the page: L R U D A X Y), `YS_MAP_DUMP`.
+
 ## Options
 
-Pages MULTIPLIERS, CHEATS, FIXES, DISPLAY, SOUND; `ys_qol.ini`.
+Pages MAP, MULTIPLIERS, CHEATS, FIXES, DISPLAY, SOUND; `ys_qol.ini`.
 
 - **MULTIPLIERS**: EXPERIENCE (enemies `$4837`, bosses `$6ABD`, favors `$2FE7`), GOLD (enemies `$4849`), DAMAGE DEALT (`$47EA`, bosses `$4A41`), DAMAGE RECEIVED
   (`$4922`, bosses `$49D5`).
 - **CHEATS**: INFINITE LIFE (also the tower's music `$BA2C` and the holes of the last fight `$7C07`), INFINITE ITEMS (potion, wing `$0ED8`, mirror `$0E46`), HEAL
   ANYWHERE (standing still helps on maps with `$C193` = 0, too), FREE SHOPS (`$3EA4`).
-- **FIXES**: BUG FIXES (above). DISPLAY: FAST FORWARD. SOUND: MUSIC, SOUND EFFECTS (effects are on the tracks `$DF2F` and `$DF4F` only).
+- **FIXES**: BUG FIXES (above). DISPLAY: SIDE PANEL (F2 / pad R1), FAST FORWARD, MAP REVEAL. SOUND: MUSIC, SOUND EFFECTS (effects are on the tracks `$DF2F` and `$DF4F` only).
 
 ## Tests
 
@@ -90,5 +105,5 @@ Pages MULTIPLIERS, CHEATS, FIXES, DISPLAY, SOUND; `ys_qol.ini`.
 
 ## Plans
 
-- MAP page (maps, places and block tables are known, see above), side panel with the values, save-slot preview.
+- Doors on the map: palace and tower are many separate rooms; the page could number the doors the hero has used (the same number = both ends).
 - FM sound from the user's own Japanese ROM, as Phantasy Star Plus does it.
