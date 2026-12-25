@@ -125,7 +125,7 @@ def main():
                 while p < e:
                     n, odd, q = score(d, base + p, base + e)
                     prev_end = p == o or d[base + p - 1] in (0xC9, 0xE9) or d[base + p - 2] == 0x18 or d[base + p - 3] == 0xC3
-                    if n >= 5 and odd <= n // 12 and prev_end and (best is None or n > best[1]):
+                    if n >= 5 and odd <= n // 12 and (prev_end or (n >= 30 and not odd)) and (best is None or n > best[1]):
                         best = (p, n, q - base)
                     p += 1
                 if best or a.all:

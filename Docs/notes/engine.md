@@ -77,10 +77,13 @@ Games/sms/<slug>/play.ps1 [-Scale 3] [-Speed 1.0]    # saves in Games/sms/<slug>
   `inline_text = [addr, ...]` (see "Text behind a CALL").
 - **Tables the recompiler finds itself** (since 2026-12-25): name the helper that jumps, not every table.
   `inline_table = [0x0020]` = the table stands behind the CALL / RST (`rst $20 ; dw a0, a1, ...`, Wonder Boy III);
-  `hl_table = [0x0008]` = HL is the table (`ld hl,TBL ; rst $08`, Ys; a table counted from 1 is seen or listed from its entry 1);
+  `hl_table = [0x0008]` = HL is the table (`ld hl,TBL ; rst $08`, also `ld hl,TBL ; jp $0008`, Ys; a table counted from 1 is seen or listed
+  from its entry 1). List there, too, a routine that takes a table and hands it on (Ys' menus);
   `ix_table = [0x26]` = an object keeps the address of its table of states at (ix+d) (`ld hl,TBL ; ld (ix+d),l ; ld (ix+d+1),h`).
   Each table ends at the index's mask, its first target, known code or the next table; one listed in `[jump_tables]` keeps the count
   given there (data behind it can look like entries). `SMSREC_TABLE_LOG=1` lists all with the reason for their end: read it once.
+  "HL is no constant" there = a table that comes from elsewhere (over the stack, out of a list): find it and list it. Tables that stand back to back need
+  their counts: read too far in the first pass, one registers data as code. A routine reached through a table starts with the bank its place had mapped in slot 2.
 - `[game] region = "export"` (default: none): a console sold outside Japan returns the levels a game puts on the controller pins with
   port `$3F` (`glue_set_export`). Set it for every new game that has `out ($3F),a`; the older games keep the old answer (none, like a Japanese
   console) because their FM unit tests rely on it.

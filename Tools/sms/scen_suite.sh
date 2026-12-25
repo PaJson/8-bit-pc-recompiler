@@ -1,8 +1,8 @@
 #!/bin/sh
-# Tools/sms/scen_suite.sh <u4|wb3> <outdir> [scenario...]: a game's lockstep scenarios (recompiled vs --interp), 7 at a time.
+# Tools/sms/scen_suite.sh <u4|wb3|ys> <outdir> [scenario...]: a game's lockstep scenarios (recompiled vs --interp), 7 at a time.
 # The scenarios are made by Tools/sms/<game>_scenario.py from the user's ROM (default: all of its `list`; its first lines say
 # what they cover). Every byte of RAM / VRAM / CRAM is compared, the stack too: expect "misses 0, stack 0, differ 0, final SAME"
-# everywhere. (u4_suite.sh, wb3_suite.sh = this with the first argument.)
+# everywhere. (u4_suite.sh, wb3_suite.sh, ys_suite.sh = this with the first argument.)
 #   sh Tools/sms/scen_suite.sh <game> compare <outdir> <old exe> [ini] [slug] [scenario...]
 # The same scenarios with two builds (an exe kept before a change, the current one), state for state
 # (Tools/compare_builds.sh), with the options of ini (a file or a name in Tools/sms/test_ini/; "-" = none): for a
@@ -14,6 +14,7 @@ game="$1"; [ $# -ge 1 ] && shift
 case "$game" in
   u4) g=ultima-iv; pre=U4;;
   wb3) g=wonder-boy-3; pre=WB3;;
+  ys) g=ys; pre=YS;;
   *) sed -n '2,12p' "$0"; exit 2;;
 esac
 base=$g; mode=lockstep; ini=-
