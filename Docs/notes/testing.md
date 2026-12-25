@@ -63,9 +63,10 @@ Besides the ones above (each script's first lines say how to run it):
 | `Tools/sms/left_out.py ran\|lost\|kept` | a recompiler change that leaves functions out: none of them ran (coverage), the rest unchanged |
 | `Tools/sms/plus_rebuild.sh ps\|gv\|mw\|gaw` | a Plus patch rebuilt, then its PC build (PS Plus: its `[insn_hooks]` too) |
 | `Tools/sms/mw_auto_test.sh`, `mw_battles.py` | Miracle Warriors' AUTO BATTLE: the ROM's decisions against the C version (random battles, a stand-alone Z80 run), and battles played in the PC build, Plus and Plus interpreted |
-| `Tools/sms/scen_suite.sh <game>` | the scenario runner behind `u4_suite.sh`, `wb3_suite.sh` (a new game: one line in it + `<game>_scenario.py`) |
+| `Tools/sms/scen_suite.sh <game>` | the scenario runner behind `u4_suite.sh`, `wb3_suite.sh`, `ys_suite.sh` (a new game: one line in it + `<game>_scenario.py`) |
 | `Tools/sms/code_holes.py <slug>` | a new game: code the recompiler did not find (`engine.md` "Call contract") |
 | `Tools/sms/wb3_suite.sh`, `wb3_scenario.py` | Wonder Boy III: 35 scenarios (every room in all forms, every door, the dragons, status, title, Game Over), about 17 s |
+| `Tools/sms/ys_suite.sh`, `ys_scenario.py` | Ys: 59 scenarios (every place of all maps, houses, fights won and lost, menus, saves, ending), about 40 s |
 | `Tools/sms/u4_suite.sh`, `u4_scenario.py` | Ultima IV: 70 scenarios (the people of every town, shops, dungeons, battles, all spells, items, shrines, the ending ...), recompiled vs `--interp` or old build vs new; about 55 s |
 | `Tools/sms/ps_map/` | the Phantasy Star Plus MAP tests (55 cases, page / view / frame checks, exits, timing, interrupts, lockstep routes) and MINI MAP's (`mini.py`): its `README.md` |
 
@@ -95,6 +96,10 @@ report, not noise.** How they were found:
   [--list]`. Coverage files list "bank offset-in-bank", not the slot address.
 - Random soaks reach only ~35 % of PS Rev A's functions; the scripted scenarios (`ps_scenario.py`,
   `ps_suite.sh`) reach ~75 %. Never-run code is mostly location-specific item / spell branches.
+- **A scenario that gets stuck is still "exact"** (Ys, 2026-12-26: the hero was dead, or a menu was open, for most of a run, and every line said
+  "differ 0"). For new scenarios look at a sheet of pictures over the whole run and at the coverage list: code that should have run and
+  did not shows where the script stands still. Usual reasons: a text waits for a button, a map is still loading (a poked state is
+  overwritten when the load ends), the hero has no life left.
 
 ## Diagnostic build
 
@@ -142,7 +147,7 @@ cmake -S . -B build_diag -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=
   line of >= N sprites), `SMS_IRQ_TRACE` / `SMS_IRQ_LO` / `SMS_IRQ_HI`, `SMS_IC_TRACE`, `SMS_MISSBANK`,
   `SMS_RING_DUMP_FRAME`.
 - Options: `QOL_INI_DUMP=<file>` (our games: the options as each load left them, written in the ini's format,
-  also with `SMS_NO_SAVE`), `<GAME>_QOL_INI=<file>` (another ini; GAME = PS, GV, MW, GAW, U4, WB3).
+  also with `SMS_NO_SAVE`), `<GAME>_QOL_INI=<file>` (another ini; GAME = PS, GV, MW, GAW, U4, WB3, YS).
 - Recompiler: `SMSREC_DEFER_LOG=1` (calls into a slot whose bank is unknown), `SMSREC_PUSHJP_LOG=1` (jumps with an own word on the
   stack), `SMSREC_GAP_LOG=1` (fall-through gaps), `SMSREC_TRUNC_LOG=1` (truncated traces),
   `SMSREC_DF_LOG=1` (every stack-dataflow claim), `SMSREC_DF_DUMP=<hex start>` (per-instruction states),

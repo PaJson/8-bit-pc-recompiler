@@ -35,6 +35,13 @@ Release for the tag `v<version>` (`.github/workflows/release.yml`); a release br
   - SOUND CHIP: FM plays the second version of the music that the game only used on Japanese consoles. MUSIC and SOUND EFFECTS have their
     own volume.
   - TITLE SCREEN (page DISPLAY): the game has two names in it. MONSTER WORLD II shows the one Japanese players saw.
+- New game: **Ys - The Vanished Omens** (the American / European version). The F1 menu has:
+  - MULTIPLIERS: experience, gold, damage you do and damage you take.
+  - CHEATS: infinite life, infinite items (potion, wing, mirror), HEAL ANYWHERE (standing still brings your life back in caves and towers, too) and
+    free shops.
+  - FIXES, BUG FIXES: the original has a bad bug in the village market. If you pick the mirror a few times although you own it and then leave, the
+    game falls back to the title screen and everything since your last save is lost. With this option on it cannot happen.
+  - MUSIC and SOUND EFFECTS have their own volume. (This version of the game has no FM music.)
 - All games: interrupts now come at exactly the same moment as on the console. Golvellius' frame counters were one step
   off before; you will not notice it, but our tests can now compare every byte.
 

@@ -21,6 +21,7 @@ case $g in
   ps-*) pre=PS; file=ps_qol.ini;;
   ultima-iv*) pre=U4; file=u4_qol.ini;;
   wonder-boy-3*) pre=WB3; file=wb3_qol.ini;;
+  ys*) pre=YS; file=ys_qol.ini;;
   *) echo "$g: no F1 options"; exit 2;;
 esac
 pages="$PAGES"
@@ -34,6 +35,7 @@ pages="$PAGES"
   ps-*) pages="0 2 3 4 5 6 7 8 9";;          # Phantasy Star opens its pages by number
   ultima-iv) pages="MAP NOTEBOOK SPELLS MOONGATES VIRTUES MULTIPLIERS TRAVEL HELPERS CHEATS DISPLAY SOUND";;
   wonder-boy-3) pages="PASSWORDS MULTIPLIERS HELPERS CHEATS DISPLAY SOUND";;
+  ys) pages="MULTIPLIERS CHEATS FIXES DISPLAY SOUND";;
 esac
 case "$ini" in
   none) src=""; tag=none;;
