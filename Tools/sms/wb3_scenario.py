@@ -1,0 +1,282 @@
+#!/usr/bin/env python3
+"""Wonder Boy III test scenarios: press + poke files that put the hero into every room and through every door.
+
+  python -I Tools/sms/wb3_scenario.py "<ROM>" list                    the scenario names
+  python -I Tools/sms/wb3_scenario.py "<ROM>" <name> <out-prefix>     writes <out-prefix>.press.txt / .poke.txt, prints the frames
+
+Used by Tools/sms/wb3_suite.sh (lockstep, compare). A scenario starts a new game, writes the state a player would have later
+(form, equipment, hearts, gold) and sends the hero to a room: the room's list of exits ($CF5E) is replaced by one in free RAM that
+covers the whole room and leads to an entry record of ours, so the game itself changes the room at the next frame. The
+rooms, exits and positions are read from the ROM (format: Docs/notes/wonder-boy-3.md "Rooms").
+The point is code coverage with the same input for two builds, not a sensible game: odd states are fine.
+
+Scenarios: rooms_<0-13> (all 166 rooms, walking, jumping, hitting, special weapons, in all forms), doors_<0-9> (every door: shops,
+hospital, church, locked doors, chests), dragons_<0-5> (the six dragon fights, won), status (PAUSE: equipment changed, in all forms),
+title (CONTINUE, a password typed, a wrong one, NEW GAME), demo (the game plays by itself), over (Game Over with and without
+medicine, playing on), prologue (the first castle up to the dragon)."""
+import random
+import sys
+
+PLAY = 1500                                                     # the new game runs
+BUF, REC = 0xDC00, 0xDC10                                       # free RAM: our list of exits, our entry record
+EDGE = (0, 22, 23, 24, 25)
+
+
+class Rom:
+    def __init__(self, path):
+        self.d = open(path, "rb").read()
+
+    def b(self, a, bank=4):
+        return self.d[bank * 0x4000 + (a & 0x3FFF)]
+
+    def w(self, a, bank=4):
+        return self.b(a, bank) | self.b(a + 1, bank) << 8
+
+    def exits(self, room):
+        """[(x, y, width, height, type, word)] of a room; the hero is at one when x <= his x <= x + width, y - height <= his y <= y"""
+        p, out = self.w(room), []
+        while self.b(p) != 0xFF and len(out) < 64:
+            out.append((self.b(p) * 8, self.b(p + 1), self.b(p + 2) * 8, self.b(p + 3), self.b(p + 4), self.w(p + 5)))
+            p += 7
+        return out
+
+    def rooms(self):
+        """{room record: [a position to enter it at]} of all rooms one can reach"""
+        ok = lambda r: 0x8000 <= r < 0x8C90 and (r - 0x8000) % 18 == 0
+        seen, todo = {}, [(0x8000, 32, 128), (0x80B4, 0x5D0, 0xB0)]
+        while todo:
+            room, x, y = todo.pop()
+            new = room not in seen
+            seen.setdefault(room, [])
+            if (x, y) not in seen[room]:
+                seen[room].append((x, y))
+            if not new:
+                continue
+            for ex in self.exits(room):
+                e = ex[5]
+                if 0x8000 <= e < 0xC000 and ok(self.w(e + 4)):
+                    nx, ny = self.b(e), self.b(e + 1)
+                    todo.append((self.w(e + 4), ex[0] if nx == 0xFF else nx * 8, min(ex[1], 0xB0) if ny == 0xFF else ny))
+        return dict(sorted(seen.items()))
+
+
+class Run:
+    def __init__(self, seed):
+        self.press, self.poke, self.f = [], [], 0
+        self.r = random.Random(seed)
+
+    def key(self, k, hold=5, gap=24):
+        self.press += [(self.f, k), (self.f + hold, "")]
+        self.f += gap
+
+    def put(self, a, *vals):
+        self.poke += [(self.f, a + i, v & 255) for i, v in enumerate(vals)]
+
+    def word(self, a, v):
+        self.put(a, v & 255, v >> 8)
+
+    def new_game(self):
+        for f, k in ((250, "B"), (400, "D"), (450, "B")):
+            self.f = f
+            self.key(k)
+        self.f = PLAY
+
+    def hero(self, form, gear=0):
+        """the state of a player on the way: form 0-5, some or all equipment, 6 hearts"""
+        self.put(0xC24F, form)
+        self.put(0xC260, 0x83)                                  # standing, no shot in the air (the game never changes the form in a move)
+        self.put(0xC2C0, 0)
+        self.put(0xC300, 0)
+        self.put(0xCF88, 0)                                     # (the prologue is over; after Game Over the game goes on)
+        self.put(0xCF8A, 1)
+        for k in range(3):                                      # swords, shields, armors: one worn; owned: all, two or half
+            worn = (gear + k) % 10
+            self.put(0xCF20 + 10 * k, *[0x81 if i == worn else (1, i == 1, self.r.random() < 0.5)[gear % 3] for i in range(10)])
+        self.put(0xCF3E, 30, 30, 30, 5, 30)                     # special weapons, one of them chosen
+        self.put(0xCF69, 0x30 + gear % 5)
+        self.put(0xCF48, 99, 0x83, 3)                           # charm stones, key and stone, medicine
+        self.word(0xCF52, 78 * 16)
+        self.put(0xCF54, 78)
+        self.put(0xCF55, 0, 0, 0, 0, 5, 0)                      # 50000 gold
+
+    def go(self, room, x, y):
+        """into a room: the exit list that covers everything (type 0 = at once), our entry record"""
+        self.put(REC, (x // 8) & 255, y, 0x80, 0x80, room & 255, room >> 8)
+        self.put(BUF, 0, 0xFF, 0xFF, 0xFF, 0, REC & 255, REC >> 8, 0xFF)
+        self.word(0xCF5E, BUF)
+        self.f += 170                                           # (fades out and in)
+
+    def alone(self):
+        """no enemies for a moment: all objects but the hero and his shots are taken away"""
+        for i in range(17):
+            self.put(0xC340 + 64 * i, 0)
+
+    def play(self, frames):
+        """walk, jump, hit, special weapon (down + 2), climb"""
+        end = self.f + frames
+        while self.f < end:
+            k = self.r.choice(("R", "R", "L", "RB", "LB", "RA", "LA", "A", "B", "DB", "U", "D", "RAB", "UB"))
+            self.key(k, self.r.randint(4, 30), self.r.randint(12, 34))
+
+    def write(self, prefix):
+        self.press.sort(key=lambda e: e[0])
+        with open(prefix + ".press.txt", "w", newline="\n") as f:
+            f.write("0:\n" + "".join("%d:%s\n" % e for e in self.press))
+        with open(prefix + ".poke.txt", "w", newline="\n") as f:
+            f.write("".join("%d:%04X=%02X\n" % e for e in sorted(self.poke, key=lambda e: e[0])))
+        return self.f + 60
+
+
+def rooms(rom, n):
+    """twelve rooms, the hero's form changes from room to room"""
+    s = Run(100 + n)
+    s.new_game()
+    for i, (room, at) in enumerate(list(rom.rooms().items())[12 * n:12 * n + 12]):
+        x, y = at[(n + i) % len(at)]
+        s.hero((n + i) % 6, n + i)
+        s.go(room, x, y)
+        s.play(330)
+    return s
+
+
+def doors(rom, n):
+    """every exit that is no edge: stand there and press up; then buttons (shops, church, chests); 21 a scenario"""
+    s = Run(300 + n)
+    s.new_game()
+    every = [(room, ex) for room in rom.rooms() for ex in rom.exits(room) if ex[4] & 31 not in EDGE + (6, 7)]
+    for i, (room, ex) in enumerate(every[21 * n:21 * n + 21]):
+        x, y = ex[0] + min(ex[2] // 2, 8), ex[1]
+        s.hero((n + i) % 6, n + i)
+        s.go(room, x, max(y - 16, 16))                          # (his y is 16 above the ground, inside the exit)
+        s.alone()
+        s.key("U", 50, 150)                                     # (held for ten steps of the game: the door opens)
+        end = s.f + 400
+        while s.f < end:
+            s.key(s.r.choice("BBBBUDLRA"), 5, s.r.randint(14, 30))
+    return s
+
+
+def title(rom, n):
+    s = Run(500)
+    s.f = 250
+    s.key("B", gap=150)                                         # CONTINUE / NEW GAME
+    s.key("B", gap=200)                                         # CONTINUE: the password
+    s.key("L", gap=40)                                          # END: a wrong one
+    s.key("B", gap=80)
+    s.key("R", gap=40)
+    for want in "WE5T0NE":                                      # all others stay 0
+        steps = "0123456789ABCDEFGHJKLMNPRTUVWXYZ".index(want)
+        for _ in range(steps):
+            s.key("U", 4, 14)
+        s.key("R", 4, 20)
+    s.key("L", gap=30)
+    for _ in range(12):
+        s.key("L", 4, 16)
+    s.key("B", gap=400)
+    s.play(1500)
+    return s
+
+
+def demo(rom, n):
+    s = Run(510)
+    s.f = 9000                                                  # nobody touches anything
+    return s
+
+
+def dragons(rom, n):
+    """to the door of dragon n, a fight, his last hit points taken away, what comes after it"""
+    s = Run(540 + n)
+    s.new_game()
+    room, ex = [(room, ex) for room in rom.rooms() for ex in rom.exits(room) if ex[4] & 31 == 15][n]
+    s.hero(n, n)
+    s.put(0xCF5B, 0)                                            # (no dragon beaten yet)
+    s.go(room, ex[0] + 8, ex[1] - 16)
+    for _ in range(3):
+        s.alone()
+        s.f += 8
+    s.key("U", 60, 420)
+    for k in range(5):
+        s.word(0xCF52, 78 * 16)
+        s.put(0xCF69, 0x30 + k)
+        s.play(420)
+    for k in range(6):
+        s.word(0xCF52, 78 * 16)
+        s.word(0xD16A, 0x10)                                    # the dragon's hit points
+        s.play(400)
+    s.play(1500)
+    return s
+
+
+def status(rom, n):
+    s = Run(560)
+    s.new_game()
+    for form in range(6):
+        s.hero(form, 3 * form)
+        s.go(0x80B4, 300, 176)
+        s.key("P", 5, 120)
+        for _ in range(22):
+            s.key(s.r.choice("UDUDLRBBA"), 5, 22)
+        s.key("P", 5, 160)
+        s.play(300)
+        for item in range(0x30, 0x35):                          # every special weapon
+            s.put(0xCF69, item)
+            s.key("DB", 8, 60)
+    return s
+
+
+def over(rom, n):
+    """a deadly hit with medicine, then without: Game Over; the game goes on in the town"""
+    s = Run(520)
+    s.new_game()
+    for form, medicine in ((1, 1), (1, 0), (4, 0)):
+        s.hero(form, 3)
+        s.go(0x80D8, 300, 100)
+        s.put(0xCF4A, medicine)
+        s.word(0xCF52, 16)
+        s.play(300)
+        s.word(0xCF52, 1)
+        s.word(0xC262, 0x0400)                                  # a hit: state 0, the damage
+        s.put(0xC260, 0)
+        s.f += 500
+        for _ in range(16):
+            s.key("B", 5, 70)
+        s.play(600)
+    return s
+
+
+def prologue(rom, n):
+    """the first castle to the right, up to the dragon"""
+    s = Run(530)
+    s.new_game()
+    for i in range(5):
+        s.go(0x8000 + 18 * i, 40, 128)
+        s.play(700)
+    return s
+
+
+SCEN = {}
+for i in range(14):
+    SCEN["rooms_%d" % i] = (rooms, i)
+for i in range(10):
+    SCEN["doors_%d" % i] = (doors, i)
+for i in range(6):
+    SCEN["dragons_%d" % i] = (dragons, i)
+SCEN["status"] = (status, 0)
+SCEN["title"] = (title, 0)
+SCEN["demo"] = (demo, 0)
+SCEN["over"] = (over, 0)
+SCEN["prologue"] = (prologue, 0)
+
+
+def main():
+    if len(sys.argv) < 3:
+        sys.exit(__doc__)
+    if sys.argv[2] == "list":
+        print("\n".join(SCEN))
+        return
+    fn, n = SCEN[sys.argv[2]]
+    print(fn(Rom(sys.argv[1]), n).write(sys.argv[3]))
+
+
+if __name__ == "__main__":
+    main()

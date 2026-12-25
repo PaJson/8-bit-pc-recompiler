@@ -63,6 +63,9 @@ Besides the ones above (each script's first lines say how to run it):
 | `Tools/sms/left_out.py ran\|lost\|kept` | a recompiler change that leaves functions out: none of them ran (coverage), the rest unchanged |
 | `Tools/sms/plus_rebuild.sh ps\|gv\|mw\|gaw` | a Plus patch rebuilt, then its PC build (PS Plus: its `[insn_hooks]` too) |
 | `Tools/sms/mw_auto_test.sh`, `mw_battles.py` | Miracle Warriors' AUTO BATTLE: the ROM's decisions against the C version (random battles, a stand-alone Z80 run), and battles played in the PC build, Plus and Plus interpreted |
+| `Tools/sms/scen_suite.sh <game>` | the scenario runner behind `u4_suite.sh`, `wb3_suite.sh` (a new game: one line in it + `<game>_scenario.py`) |
+| `Tools/sms/code_holes.py <slug>` | a new game: code the recompiler did not find (`engine.md` "Call contract") |
+| `Tools/sms/wb3_suite.sh`, `wb3_scenario.py` | Wonder Boy III: 35 scenarios (every room in all forms, every door, the dragons, status, title, Game Over), about 17 s |
 | `Tools/sms/u4_suite.sh`, `u4_scenario.py` | Ultima IV: 70 scenarios (the people of every town, shops, dungeons, battles, all spells, items, shrines, the ending ...), recompiled vs `--interp` or old build vs new; about 55 s |
 | `Tools/sms/ps_map/` | the Phantasy Star Plus MAP tests (55 cases, page / view / frame checks, exits, timing, interrupts, lockstep routes) and MINI MAP's (`mini.py`): its `README.md` |
 
@@ -139,7 +142,7 @@ cmake -S . -B build_diag -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=
   line of >= N sprites), `SMS_IRQ_TRACE` / `SMS_IRQ_LO` / `SMS_IRQ_HI`, `SMS_IC_TRACE`, `SMS_MISSBANK`,
   `SMS_RING_DUMP_FRAME`.
 - Options: `QOL_INI_DUMP=<file>` (our games: the options as each load left them, written in the ini's format,
-  also with `SMS_NO_SAVE`), `<GAME>_QOL_INI=<file>` (another ini; GAME = PS, GV, MW, GAW).
+  also with `SMS_NO_SAVE`), `<GAME>_QOL_INI=<file>` (another ini; GAME = PS, GV, MW, GAW, U4, WB3).
 - Recompiler: `SMSREC_DEFER_LOG=1` (calls into a slot whose bank is unknown), `SMSREC_PUSHJP_LOG=1` (jumps with an own word on the
   stack), `SMSREC_GAP_LOG=1` (fall-through gaps), `SMSREC_TRUNC_LOG=1` (truncated traces),
   `SMSREC_DF_LOG=1` (every stack-dataflow claim), `SMSREC_DF_DUMP=<hex start>` (per-instruction states),
