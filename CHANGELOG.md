@@ -13,6 +13,11 @@ Release for the tag `v<version>` (`.github/workflows/release.yml`); a release br
   - SIDE PANEL (F2 / R1, off at first): the party with experience and what the next level needs, supplies, the map around you and
     Britannia. While you choose a save slot it shows what is in it.
   - NOTEBOOK: everybody you have met and everything they have told you, by place and by topic.
+  - SPELLS: all 26 spells with what they do, where they work, their magic points, the recipe and how many you can mix with the reagents
+    you carry. Two recipes are a secret of the game's printed book; the page shows them once somebody has told you.
+  - MOONGATES: where a gate opens and where it leads for every phase of the two moons, and which one is open now.
+  - VIRTUES, a page you switch on first (DISPLAY, VIRTUES PAGE), because the game keeps it secret: your progress in the eight
+    virtues and what raises each.
   - MULTIPLIERS (experience, gold, damage, how often battles come), WALK SPEED X2 / X4 and CHEATS (infinite life, infinite magic,
     free shops), as in the other games. Everything is off until you switch it on.
   - AUTO BATTLE (page HELPERS): PAUSE in a battle lets your party fight by itself, button 1 or 2 takes over. FIGHT ALL attacks
@@ -21,7 +26,7 @@ Release for the tag `v<version>` (`.github/workflows/release.yml`); a release br
   - SOUND CHIP: FM plays the second version of the music that is hidden in this game for a sound unit that was only
     sold in Japan. MUSIC and SOUND EFFECTS have their own volume.
   - SOUND TEST opens the game's own hidden sound test (from the title screen).
-  - The map and the notebook are kept with each save slot.
+  - The map, the notebook and the recipes you have learned are kept with each save slot.
 - All games: interrupts now come at exactly the same moment as on the console. Golvellius' frame counters were one step
   off before; you will not notice it, but our tests can now compare every byte.
 

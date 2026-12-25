@@ -1,8 +1,9 @@
 # Ultima IV - Quest of the Avatar
 
-ROM facts, the PC build's options, the map and notebook pages, tests and plans. Code: `Common/sms/UltimaIV/`
-(`u4_qol.c` options + hooks, `u4_map.c` MAP page, side panel and what is kept per save slot, `u4_notes.c` NOTEBOOK page, `u4_auto.c`
-AUTO BATTLE; the headers repeat the ROM facts they use). Game folder `Games/sms/ultima-iv`.
+ROM facts, the PC build's options and menu pages, tests and plans. Code: `Common/sms/UltimaIV/`
+(`u4_qol.c` options + hooks, `u4_map.c` MAP page, side panel and what is kept per save slot, `u4_notes.c` NOTEBOOK page, `u4_book.c`
+SPELLS, MOONGATES and VIRTUES pages, `u4_auto.c` AUTO BATTLE; the headers repeat the ROM facts they use). Game folder
+`Games/sms/ultima-iv`.
 
 ## ROM and recompiling
 
@@ -41,9 +42,12 @@ AUTO BATTLE; the headers repeat the ROM facts they use). Game folder `Games/sms/
 | `$C8FD` | moves (4 bytes); `$C906` food fraction, `$C907` food, `$C909` gold (words) |
 | `$C90B`-`$C912` | the virtues Honesty, Compassion, Valor, Justice, Sacrifice, Honor, Spirituality, Humility: 1-99, 0 = that eighth is reached |
 | `$C913` | torches, gems, keys, sextants; `$C917` armour (8), `$C91F` weapons (16), `$C92F` reagents (8), `$C937` mixtures (26) |
-| `$C959` | transport (`$1F` on foot); `$C95B` torch time; `$C95D` / `$C95F` the two moons; `$C961` ship hull |
-| `$C98D` / `$C98E` | the open moongate |
-| `$C651` + 8 n | world: 4 monsters (tile, x, y, tile); places: 32 people (+7 = the person's number) |
+| `$C959` | transport (`$1F` on foot, `$18` the balloon); `$C95B` torch time; `$C961` ship hull |
+| `$C95E` / `$C960` | counters of the left / right moon; bits 7-5 = the phase, also in `$C95D` / `$C95F` |
+| `$C98C` | the moongate's picture (`$43` = open), `$C98D` / `$C98E` its square |
+| `$C976` / `$C977` | the spell that lasts (`$4A` Jinx, `$4E` Negate, `$50` Protect, `$51` Quickness), its rounds (10 at first) |
+| `$C500`-`$C544` | what people have told, one flag each ("Topics" below); `$C580`-`$C59F` the answers of the talk going on |
+| `$C651` + 8 n | world: 4 monsters (tile, x, y, tile), from `$C6E9` 13 chests; places: 32 people (+7 = the person's number) |
 | `$C002` | 1 = FM unit found; `$C0B8` the song playing; `$DD58` bit 7 = the driver plays FM |
 
 ## One place each (for hooks)
@@ -94,21 +98,46 @@ Bank 3, game state `$14`; `$C99F` = 3 outside, 5 a dungeon room; `$C97D` the til
 | A person's question answered humbly (once in 16 moves) / with pride | +10 / -5 Humility | `$70DF` / `$70C6` |
 | The skull used / destroyed at the Abyss | -5 / +10 all eight | `$67E8` / `$6804` |
 
+At 99 a virtue's shrine gives the eighth (three cycles, the right mantra: 99 -> 0, bank 3 `$AF97`). After that a gain changes nothing and
+a loss takes the eighth away ("Thou hast lost an Eighth!", 99 again).
+
+## Spells and moongates
+
+- **Casting** `$5BF1`-`$5D25`. The list shows what the place offers (26 bytes each, pointers `$5D72` by `$C99F`: world and places `$5D80`,
+  dungeons `$5D9A`, battles `$5DB4`) and what is mixed. Magic points `$5DE1`, routines `$5DFB`, names `$7BB8`. Some offered spells
+  fail: Dispell outdoors, Up and Down in the Abyss, Blink and Gate on a ship or in the balloon. Each class has its own most magic
+  points (a mage 2 x INT, a fighter and a shepherd none).
+- **Damage** (`$63F0`-`$6409`): Magic Msl rnd(64) or 16, Fireball rnd(128) or 24, Iceball rnd(224) or 32 ("or" = bits), Kill 232. Heal 75-99.
+  Light +200 steps of torch. Tremmor: enemies below 192 HP, half of them die, a quarter keep 23 HP. Undead: half of them get 23 HP, and
+  below 24 an enemy flees (bank 3 `$A687`).
+- **Mixing** (bank 2 `$87BD`): the player picks the reagents and the number; each mixture takes one of each, a wrong one is lost, 99 is the most.
+  Recipes: bank 2 `$88F3`, 26 bytes, bit 7 sulfur ash, ginseng, garlic, spider silk, blood moss, black pearl, nightshade, bit 0 mandrake.
+  The printed book keeps those of Gate and Resurrect secret: Mentorian (Cove) and Nigel (the Lycaeum) tell them.
+- **Moongates**: the left moon's phase says where a gate is (`$7CA3`, 8 x (x, y)), the right one's (three times as fast) where it leads (bank 2
+  `$AD28`); both full (phase 4) = the Shrine of Spirituality. A phase has 32 steps, a step takes about 26 frames; the gate opens in the steps
+  0-5, works in 6-25, closes in 26-31 (`$1536`). The moons' pictures: bank `$13` `$AFAF`, a growing moon is lit on its left side.
+
 ## ROM data
 
 - **World** (256 x 256, the computer original's, every town, dungeon and shrine at the same square), **places** (32 x
   32), **dungeon floors** (8 x 16 x 16, seen from above), **tiles** (12 x 12 pixels, the original's numbers): formats
   in the header of `u4_map.c`.
 - **People**: 16 places x 16: format in the header of `u4_notes.c`. Lord British and Hawkwind have their own code.
-- Spell recipes: bank 2 `$88F3`, 26 bytes, bit 7 sulfur ash, ginseng, garlic, spider silk, blood moss, black pearl,
-  nightshade, bit 0 mandrake. Moongates: `$7CA3`, 8 x (x, y), one per phase of the first moon.
+- **Topics**: behind the first 4 bytes of a person's record stand pairs (flag, what it opens) up to `$FF` (`$3578`). Flag `$81`-`$86` = name,
+  look, job, health, first, second topic told in this talk, `$89` / `$8A` = the question answered with yes / no (`$6EE2`); below `$80` = a flag
+  of `$C500` that another person has set. It opens `$85` / `$86`, the first / second topic, or sets a flag of `$C500`. So a topic is
+  only offered after the right answers, here or elsewhere: Nigel names Resurrect's recipe once Shazom (Moonglow) has told of the spell
+  (`$C516`).
+- **Joining** (`$6F96`): the companion of class c is person 1 of town c + 4; the virtue c must be 40 or more (or its eighth reached) and the hero's
+  level above the number of the party.
 - **Save** (cartridge RAM 8 KB, 3 slots): `$C500` (256 bytes), `$C651` (876) and `$C1C0` (64) go to `$9000` / `$9500` / `$9A00`;
   `$8040` / `$8080` / `$80C0` = the lines of the load menu, `$8100` the last slot, `$8010` the text "UltimaIV Quest of the
   Avatar Version D" (without it everything is cleared). Also used: `$8200`-`$82FF`, `$8800`-`$8FFF`.
 
 ## Options and pages
 
-Pages MAP, NOTEBOOK, MULTIPLIERS, TRAVEL, HELPERS, CHEATS, DISPLAY, SOUND, SOUND TEST; `u4_qol.ini`.
+Pages MAP, NOTEBOOK, SPELLS, MOONGATES, VIRTUES (only with its option), MULTIPLIERS, TRAVEL, HELPERS, CHEATS, DISPLAY, SOUND, SOUND TEST;
+`u4_qol.ini`.
 
 - **MAP** (`u4_map.c`): Britannia, every place and dungeon floor with the game's own tiles. Explored = what the game's
   11 x 11 view has shown (`$D900`, tile `$7E` = out of sight). Names and letters (T C D S, not colors) of the known places are
@@ -117,6 +146,13 @@ Pages MAP, NOTEBOOK, MULTIPLIERS, TRAVEL, HELPERS, CHEATS, DISPLAY, SOUND, SOUND
 - **NOTEBOOK** (`u4_notes.c`): the people met, by place, and everything they have said, read from the player's ROM; a name
   only after it was asked for.
 - Both are kept per save slot in `<save>.u4map` and follow saving, loading and a new party.
+- **SPELLS** (`u4_book.c`): all 26 with the number mixed, `+` = more can be mixed now; inside, what the chosen one does, where it works, magic points,
+  recipe and the party's reagents. The recipes of Gate and Resurrect are shown once their teller has told them (NOTEBOOK's flags) or
+  the party has mixed the spell (bit 12 of the teller's flags, so it is kept with the save slot, too).
+- **MOONGATES**: the eight phases in the game's own pictures, where a gate opens and where it leads, both marked NOW; the numbers are those the
+  spell Gate asks for; coordinates with a sextant only, like on the MAP.
+- **VIRTUES**: the eight numbers as bars, READY (99) and DONE (0, the eighth is reached), and what raises each. The original keeps them secret, so
+  the page is listed only with VIRTUES PAGE on (DISPLAY, off by default; `hud_show_page`).
 - **SIDE PANEL** (DISPLAY, F2 / pad R1; `u4_map_panel`): title (or `Images/sms/Ultima IV ... (logo)`), the party with level, HP (`!` below a
   quarter), experience and what the next level needs (100, 200, 400 .. 6400; "LEVEL UP!" = Lord British can raise it), torches / gems /
   keys, the map around the party (20 x 14 squares, a dungeon's whole floor), Britannia. In battles and shrines it keeps the last map.
@@ -144,21 +180,24 @@ Pages MAP, NOTEBOOK, MULTIPLIERS, TRAVEL, HELPERS, CHEATS, DISPLAY, SOUND, SOUND
 
 ## Tests
 
-- `sh Tools/sms/u4_suite.sh <outdir>`: 65 scenarios from `u4_scenario.py` (everybody in every town with all topics, the
-  shops, Lord British and the seer, dungeons and their finds, battles, spells, items, riding, saving and loading, a full
-  meditation at every shrine, the ending, the sound test, menus, title), about 50 s, "differ 0" everywhere, no byte skipped.
+- `sh Tools/sms/u4_suite.sh <outdir>`: 70 scenarios from `u4_scenario.py` (the people of every town, the
+  shops, Lord British and the seer, dungeons and their finds, battles, every spell in every place that offers it, mixing, moongates, the
+  companions joining, items, riding, saving and loading, a full meditation at every shrine, the ending, the sound test, menus, title),
+  about 55 s, "differ 0" everywhere, no byte skipped.
   With `U4_QOL_INI=<path>/Tools/sms/test_ini/u4_fm.ini` exported it runs with FM sound (equally exact).
-- 88 % of the functions run (`Tools/coverage.py ultima-iv <outdir>/*/ls/coverage.txt --list` = the rest). **Look at what a
+- 90 % of the functions run (`Tools/coverage.py ultima-iv <outdir>/*/ls/coverage.txt --list` = the rest). **Look at what a
   scenario does** (pictures, `U4_NOTES_LOG=1`: who was heard) and not only at "differ 0": a first version never got into Lord British's
-  castle (its gate is on the south side only) and never typed a mantra, and still every line said "differ 0".
+  castle (its gate is on the south side only) and never typed a mantra, another walked down the spell list too fast, so seven of the 26
+  spells were never cast, and still every line said "differ 0". The towns hear 1532 of the people's 2243 texts (some topics need a "no" or
+  another person first).
   They start on the title and write the party a saved game would load (`Run.party`). `u4_suite.sh compare <outdir> <old exe>
   [ini]`: the same scenarios with two builds; `Tools/sms/option_check.sh` knows the pages (test inis `u4_a`, `u4_b`).
 - AUTO BATTLE: `sh Tools/sms/u4_auto_test.sh <outdir>`: 128 fights without a key (random enemies, weapons, party sizes): none
   may be lost or stuck, and every missile hits the enemy `u4_auto.c` says (its `flight()` follows `$2BFE` / `$A190` exactly).
-- Test env: `U4_AUTO=1` (every battle starts by itself), `U4_AUTO_LOG`, `U4_LOG`, `U4_MAP_LOG`, `U4_NOTES_LOG`, `U4_HUD_OPEN` / `_PAGE`, `U4_MAP_KEYS`, `U4_NOTES_KEYS`, `U4_MAP_WALK` (explored squares
-  along a route), `U4_SET=<frame>:fm=1`, `U4_QOL_INI`.
+- Test env: `U4_AUTO=1` (every battle starts by itself), `U4_AUTO_LOG`, `U4_LOG`, `U4_MAP_LOG`, `U4_NOTES_LOG`, `U4_HUD_OPEN` / `_PAGE`,
+  `U4_MAP_KEYS`, `U4_NOTES_KEYS`, `U4_BOOK_KEYS` (SPELLS), `U4_MAP_WALK` (explored squares along a route), `U4_SET=<frame>:fm=1`,
+  `U4_QOL_INI`.
 
 ## Plans
 
-- The moongates and spell recipes, a view of the virtues (hidden unless switched on): show the user
-  a picture first; an Ultima IV Plus patch later (the ROM is nearly full: it needs 1 MB).
+- An Ultima IV Plus patch later (the ROM is nearly full: it needs 1 MB).
