@@ -1,0 +1,164 @@
+# Ultima IV - Quest of the Avatar
+
+ROM facts, the PC build's options, the map and notebook pages, tests and plans. Code: `Common/sms/UltimaIV/`
+(`u4_qol.c` options + hooks, `u4_map.c` MAP page, side panel and what is kept per save slot, `u4_notes.c` NOTEBOOK page, `u4_auto.c`
+AUTO BATTLE; the headers repeat the ROM facts they use). Game folder `Games/sms/ultima-iv`.
+
+## ROM and recompiling
+
+- No-Intro "Ultima IV - Quest of the Avatar (Europe, Brazil) (En)", CRC32 `B52D60C8`, 512 KB. Code is in banks 0 and 1
+  (fixed), 2 (world, places, commands, shops), 3 (title, battles, shrines, the end) and 31 (sound driver); all other
+  banks are data. Slot 1 is mapped to other banks only to fetch graphics or the world map, never for code.
+- 1679 functions, 0 dispatch misses, 100 % static. `game.toml`'s lists come from `Tools/sms/u4_tables.py "<ROM>"`
+  (`--list`: where each table is used): `rst $18` / `jp $0018` tables, key tables for `$334A` ((key bits, address) ...
+  `$FF`), task starts (`ld de,X ; call $0B33`), game states (`$0D55`: bank, address), the shops (`$9741`), what
+  "Search" finds (`$8C07` / `$8C76`: place, x, y, address), the music commands (`$8350`, bank 31).
+- `[mapper] slot2_bank = 2`: the fixed banks call into slot 2 and rely on bank 2 being there.
+- Three things no other game of ours does; the recompiler learned them for this one (`engine.md` "Routines that
+  change their caller's stack", "Text behind a CALL"):
+  - `call $5510 ; db "text",0`: 101 texts stand in the code (also through the stub `$7F74`).
+  - **Tasks**: 10 records of 48 bytes at `$C300` (IX), run once a frame by `$0AE5` / `$0B01`: +0 id, +1 delay, +2 / +3
+    the address to go on at, +4 bank. `call $0B19` pauses until the next frame (the address behind the CALL is kept; `$0B16`:
+    A frames). A routine that pauses in the middle first calls `$0AA5` / `$0AB5` / `$0AC5` / `$0AD5`, which move its own
+    return address into the task (+`$24` / `$26` / `$28` / `$2A`), and ends with `jp $0AAE` / `$0ABE` / `$0ACE` / `$0ADE`.
+  - `call $07CE` maps bank A and leaves the old bank on the stack; `jp $07DE` maps it again and returns.
+- The main loop `$0CD2` starts with `ld sp,$DFF0`, and seven places jump to it from deep inside (every change of place):
+  each leaves ~400 bytes of C stack behind; the runner drops them beyond 256 KB (`sms_sp_reset`).
+- **Check for code nobody reaches**: the shops and "Search" finds (6 KB) were missing although no run had reported a
+  miss, because no test had been there. Comparing the translated addresses with the code banks showed them. Do this for
+  every new game before testing by playing.
+
+## RAM
+
+| Address | What |
+| --- | --- |
+| `$C600` | game state; bit 7 = its tasks run. 1-8 title screens, 9 sound test, `$11` world, `$12` place, `$13` dungeon |
+| `$C99F` | 0 world, 1 place, 2 dungeon |
+| `$C9A0` | place: 0 world, 1 / 2 Lord British's castle (ground floor / upper floor, by the ladders), 3 Lycaeum, 4 Empath Abbey, 5 Serpent's Hold, 6 Moonglow, 7 Britain, 8 Jhelom, 9 Yew, 10 Minoc, 11 Trinsic, 12 Skara Brae, 13 Magincia, 14 Paws, 15 Buccaneer's Den, 16 Vesper, 17 Cove, `$12`-`$19` dungeons Deceit, Despise, Destard, Wrong, Covetous, Shame, Hythloth, the Abyss |
+| `$C953` / `$C954` | the party's square; `$C970` dungeon floor (0-7); `$C985` / `$C986` its square in the loaded window; `$C96D` / `$C96E` the world square kept while in a place |
+| `$C751` + 29 n | hero n: HP, max HP, EXP (words), STR, DEX, INT, MP, level, weapon, armour, name (13), sex, class, status (`G` `P` `S` `D`) |
+| `$C957` | party size; `$C97F` the hero whose turn it is |
+| `$C8FD` | moves (4 bytes); `$C906` food fraction, `$C907` food, `$C909` gold (words) |
+| `$C90B`-`$C912` | the virtues Honesty, Compassion, Valor, Justice, Sacrifice, Honor, Spirituality, Humility: 1-99, 0 = that eighth is reached |
+| `$C913` | torches, gems, keys, sextants; `$C917` armour (8), `$C91F` weapons (16), `$C92F` reagents (8), `$C937` mixtures (26) |
+| `$C959` | transport (`$1F` on foot); `$C95B` torch time; `$C95D` / `$C95F` the two moons; `$C961` ship hull |
+| `$C98D` / `$C98E` | the open moongate |
+| `$C651` + 8 n | world: 4 monsters (tile, x, y, tile); places: 32 people (+7 = the person's number) |
+| `$C002` | 1 = FM unit found; `$C0B8` the song playing; `$DD58` bit 7 = the driver plays FM |
+
+## One place each (for hooks)
+
+- `$0CD5`: the main loop, once per game frame with nothing on the stack: game routines can be called from there.
+- EXP is added by `$4205` (kills: `$3A08`), HP by `$4221`, gold by `$4412`; paid by `$4423`, prices checked by `$4439`.
+- Virtues go up by `$4255`, down by `$426F` (C = virtue, A = amount).
+- New monsters on the world map: bank 2 `$BB17`, 1 in 16 a turn, stronger after 10,000 and 20,000 moves (`$BBD7`); in
+  dungeons `$6CB9`.
+- Walking has no delay value: the world loop (bank 2 `$ACB1`-`$ACDA`) reads the held pad each time round, and a square
+  takes 10 frames because the redraw (`$129D`) needs that long. Faster walking = more CPU time per frame.
+
+## Battles
+
+Bank 3, game state `$14`; `$C99F` = 3 outside, 5 a dungeon room; `$C97D` the tile of the enemies' leader.
+
+- The field is 11 x 11: `$D800` the ground, `$D900` what is seen (creatures, `$7E` = out of sight), offset `(y * 11 + x) * 2`. Heroes on it:
+  `$C8B9` + 5 n (x, y, tile, 0 = gone, .., the enemy aimed at last). Enemies: `$C839` + 8 n (16: x, y, .., +4 HP, +5 tile, 0 = none).
+- Round `$9D37`, hero `$C97F`; his prompt reads the pad at `$9D8E` (table `$A2F5`: 4 directions, button 1 = pass, button 2 = the menu
+  `$A073`, picked at `$A09E`); his turn ends at `$9DA0`, the enemies' turn is `$A493`, the battle ends at `$9DBF`.
+- Attack `$A0D8`: `$7E06` lets the player choose an enemy (ix+`$20` / `$21` his square, ix+8 his number). Range by weapon (`$A292`): 0 = the 8
+  squares around (`$A2A2`), the halberd only the ring two squares away (`$A2B3`); the others fly that many steps of 4 pixels
+  (direction `$2BFE`), over heroes, until an enemy (`$38BD`) or something high is in the way. A dagger thrown is lost, oil is used up.
+  A blow hits always with DEX 40, else by chance; damage 0 to (weapon `$AC34` + STR).
+- Squares one can walk on: 39 tiles at `$3EC8` (missiles also pass the 8 at `$3989`); slow 5, 6, 7 (`$3EEF`); harmful 3 swamp, `$44`-`$47`
+  fields, `$4C` lava.
+- **Virtues**: harmless (`$430A`) = tiles below `$80` (people) and `$8A $90 $94 $98 $B4 $CC`. Evil enemies: victory +0 / 1 Valor
+  (`$9F64`), a hero who leaves unhurt -2 Valor and Sacrifice (`$A41A`), nobody left on the field -2 Valor. Harmless ones: killing them
+  changes nothing, one that flees +1 Compassion and Justice (`$AB9A`), the party off the field +2 each (`$9F21`). A hero killed
+  +1 Sacrifice (`$A86B`).
+
+## Virtues, every change
+
+`$C90B` + n = Honesty, Compassion, Valor, Justice, Sacrifice, Honor, Spirituality, Humility (1-99; 0 = that eighth is reached). Besides battles
+(above):
+
+| What | Change | Where |
+| --- | --- | --- |
+| A chest taken in a town or castle | -1 Honesty, Justice, Honor | `$5B48` |
+| Reagents: the full price or more | +2 Honesty, Justice, Honor | bank 2 `$A354` |
+| Reagents: too little | - (missing gold / 3, at most 4) Honesty, Justice, Honor | bank 2 `$A334` |
+| Gold for a beggar (once in 16 moves) | +2 Compassion | `$7093` |
+| Attack chosen against somebody harmless, people or beasts (a guard, Lord British: all guards turn hostile) | -5 Compassion, Justice, Honor | bank 2 `$85EE` |
+| Blood for a healer (100 HP) / refused | +5 / -5 Sacrifice | bank 2 `$A434` / `$A455` |
+| A quest item or a stone found by Search | +5 Honor | bank 2 `$8BE3`, `$921F` |
+| The seer asked (once in 100 moves) | +3 Spirituality | bank 2 `$AAE1` |
+| Meditation: right / wrong mantra | +3 per cycle / -3 Spirituality | bank 3 `$AFB9` / `$AF86` |
+| A person's question answered humbly (once in 16 moves) / with pride | +10 / -5 Humility | `$70DF` / `$70C6` |
+| The skull used / destroyed at the Abyss | -5 / +10 all eight | `$67E8` / `$6804` |
+
+## ROM data
+
+- **World** (256 x 256, the computer original's, every town, dungeon and shrine at the same square), **places** (32 x
+  32), **dungeon floors** (8 x 16 x 16, seen from above), **tiles** (12 x 12 pixels, the original's numbers): formats
+  in the header of `u4_map.c`.
+- **People**: 16 places x 16: format in the header of `u4_notes.c`. Lord British and Hawkwind have their own code.
+- Spell recipes: bank 2 `$88F3`, 26 bytes, bit 7 sulfur ash, ginseng, garlic, spider silk, blood moss, black pearl,
+  nightshade, bit 0 mandrake. Moongates: `$7CA3`, 8 x (x, y), one per phase of the first moon.
+- **Save** (cartridge RAM 8 KB, 3 slots): `$C500` (256 bytes), `$C651` (876) and `$C1C0` (64) go to `$9000` / `$9500` / `$9A00`;
+  `$8040` / `$8080` / `$80C0` = the lines of the load menu, `$8100` the last slot, `$8010` the text "UltimaIV Quest of the
+  Avatar Version D" (without it everything is cleared). Also used: `$8200`-`$82FF`, `$8800`-`$8FFF`.
+
+## Options and pages
+
+Pages MAP, NOTEBOOK, MULTIPLIERS, TRAVEL, HELPERS, CHEATS, DISPLAY, SOUND, SOUND TEST; `u4_qol.ini`.
+
+- **MAP** (`u4_map.c`): Britannia, every place and dungeon floor with the game's own tiles. Explored = what the game's
+  11 x 11 view has shown (`$D900`, tile `$7E` = out of sight). Names and letters (T C D S, not colors) of the known places are
+  drawn into the pictures: the window lays those over the menu's text. The coordinates of the cursor in the
+  game's notation (LAT I'H") appear once the party has a sextant.
+- **NOTEBOOK** (`u4_notes.c`): the people met, by place, and everything they have said, read from the player's ROM; a name
+  only after it was asked for.
+- Both are kept per save slot in `<save>.u4map` and follow saving, loading and a new party.
+- **SIDE PANEL** (DISPLAY, F2 / pad R1; `u4_map_panel`): title (or `Images/sms/Ultima IV ... (logo)`), the party with level, HP (`!` below a
+  quarter), experience and what the next level needs (100, 200, 400 .. 6400; "LEVEL UP!" = Lord British can raise it), torches / gems /
+  keys, the map around the party (20 x 14 squares, a dungeon's whole floor), Britannia. In battles and shrines it keeps the last map.
+  While a save slot is chosen ("Journey Onward", Camp - Save) it shows that slot: party, gold, food, moves, the place and the
+  map explored with it (from the cartridge RAM and `<save>.u4map`), or EMPTY.
+- **MULTIPLIERS**: EXPERIENCE (kills, `$3A08`), GOLD (chests, `$59F1`), DAMAGE DEALT (`$39B5`: blows, missiles, spells), DAMAGE RECEIVED
+  (battles, bank 3 `$A845`). BATTLES: one turn in 16 fills every free one of the world's four monster places (`$BB17`), so a smaller
+  chance alone changes little; HALF uses two places, two turns out of three, DOUBLE rolls twice: 0.9 / 1.7 / 3.2 battles in 100
+  moves (24 walks of 60,000 frames).
+- **WALK SPEED** X1 / X2 / X4: a step takes 6 frames, nearly all of it for drawing the field. While a direction is held the program gets
+  1 / 3 more frames of processor time per frame (`glue_extra_cpu_time`), the text window does not wait before it scrolls
+  (`$54E0`), and at X4 every second pause of the walking loop is skipped (`$ACBA`, `$AF88`, `$6A12`). Measured: X2 = 2.0 to 2.3 times, X4 =
+  3.9 to 4.6 times the steps. **Never skip the general wait `$041C`**: the interrupt sends the picture's data only while the program is in it, and
+  `$04A1` waits for that (a dungeon hung).
+- **CHEATS**: INFINITE LIFE (`$467F`, every loss of HP), INFINITE MAGIC (`$6311`), FREE SHOPS (`$4439` / `$4423`; the weapon and armour shops
+  take the gold themselves: bank 2 `$9941`, `$9C47`).
+- **AUTO BATTLE** (HELPERS; `u4_auto.c`): OFF / FIGHT ALL / SPARE HARMLESS. PAUSE in a battle starts it (`$0066`; with the option on the
+  game does not pause there), button 1 or 2 or PAUSE takes over. The hooks only answer the game's own questions (pad, menu,
+  aim); the rules are in the header of `u4_auto.c`: the weakest enemy in reach, else a step towards the nearest one, around harmful
+  squares, never off the field; SPARE HARMLESS walks away from creatures that are not evil. It stops with a text when the hero
+  whose turn it is has less than a quarter of his HP, and when nobody can reach anybody.
+- **SOUND CHIP**: the ROM has an FM version of all music although the game was only sold where no FM unit existed.
+  Switched while playing (`chip_switch`). **SOUND TEST**: opens the game's hidden sound test (state 9; also reached by
+  naming the hero SOUND) from the title screens.
+
+## Tests
+
+- `sh Tools/sms/u4_suite.sh <outdir>`: 65 scenarios from `u4_scenario.py` (everybody in every town with all topics, the
+  shops, Lord British and the seer, dungeons and their finds, battles, spells, items, riding, saving and loading, a full
+  meditation at every shrine, the ending, the sound test, menus, title), about 50 s, "differ 0" everywhere, no byte skipped.
+  With `U4_QOL_INI=<path>/Tools/sms/test_ini/u4_fm.ini` exported it runs with FM sound (equally exact).
+- 88 % of the functions run (`Tools/coverage.py ultima-iv <outdir>/*/ls/coverage.txt --list` = the rest). **Look at what a
+  scenario does** (pictures, `U4_NOTES_LOG=1`: who was heard) and not only at "differ 0": a first version never got into Lord British's
+  castle (its gate is on the south side only) and never typed a mantra, and still every line said "differ 0".
+  They start on the title and write the party a saved game would load (`Run.party`). `u4_suite.sh compare <outdir> <old exe>
+  [ini]`: the same scenarios with two builds; `Tools/sms/option_check.sh` knows the pages (test inis `u4_a`, `u4_b`).
+- AUTO BATTLE: `sh Tools/sms/u4_auto_test.sh <outdir>`: 128 fights without a key (random enemies, weapons, party sizes): none
+  may be lost or stuck, and every missile hits the enemy `u4_auto.c` says (its `flight()` follows `$2BFE` / `$A190` exactly).
+- Test env: `U4_AUTO=1` (every battle starts by itself), `U4_AUTO_LOG`, `U4_LOG`, `U4_MAP_LOG`, `U4_NOTES_LOG`, `U4_HUD_OPEN` / `_PAGE`, `U4_MAP_KEYS`, `U4_NOTES_KEYS`, `U4_MAP_WALK` (explored squares
+  along a route), `U4_SET=<frame>:fm=1`, `U4_QOL_INI`.
+
+## Plans
+
+- The moongates and spell recipes, a view of the virtues (hidden unless switched on): show the user
+  a picture first; an Ultima IV Plus patch later (the ROM is nearly full: it needs 1 MB).

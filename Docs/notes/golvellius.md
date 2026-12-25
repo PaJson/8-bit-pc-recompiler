@@ -57,13 +57,10 @@ Code: `Common/sms/Golvellius/` (`gv_qol.c` options + hooks, `gv_map.c`, `gv_pane
   (`$215F`: `ld hl,$23E4 ; push hl ; call $1E2D ; ... jp z,...`, the four direction bodies end in plain
   RETs `$2233 / $22CD / $235A / $23E3` that "return" into `$23E4`: `ret_dataflow`); `ld hl,$1B74 ; push
   hl ; ... ret c` (constant RET target registered by discovery).
-- The main loop re-enters with `ld sp,$DFF0 ; jp $2749`, so C recursion grows with every state change (no
-  overflow seen; watch long sessions).
-- Recompiled vs `--interp` (`SMS_FIXED_R`) after 30000 frames: ~10 RAM bytes differ (frame counters
-  `$C007 / $C83A`, stack, one animation byte) = interrupt-phase drift.
-  `Tools/lockstep.sh` therefore ends in DIFF: once the counters are one apart every later hash differs
-  (from frame 180 on). Compare `--dump-frame` RAM / VRAM of both builds instead: only those bytes, the
-  stack and the sprite table (`$3F00`) should differ.
+- The main loop `$0429` begins with `ld sp,$DFF0`. The state routines return into it, so no C frames stay behind (at
+  most 1.9 KB in 120,000 frames of rand1-3); only `$215C` (Game Over) and `$7AC0` jump to it from inside a routine,
+  and the runner unwinds what those leave (`sms_sp_reset`, `engine.md`).
+- Recompiled vs `--interp`: every byte equal (rand1-3, `testing.md` "When the two sides differ").
 
 ## RAM and ROM facts
 

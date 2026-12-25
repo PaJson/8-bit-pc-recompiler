@@ -25,7 +25,8 @@ It builds, with MSYS2's gcc: the recompiler (Recomp/smsggrecomp/recompiler/build
       Engine/SmsRecomp.exe          the recompiler
       Engine/Compiler/              gcc (ucrt64/ + SOURCES.txt: package versions, where the sources are)
       Engine/sms/                   build.txt (how release_build.c builds a game), include/ (the headers the
-                                    generated C includes), lib/ (libsmsgg_runner.a, libhooks_<Family>.a,
+                                    generated C includes; the engine's ones include the core's in
+                                    Engine/external/), lib/ (libsmsgg_runner.a, libhooks_<Family>.a,
                                     app_icon.o), SmsInterp.exe (title screens before a game is built)
       Engine/LICENSES/              the engine's licenses (PolyForm Noncommercial + permissions, MIT parts)
 
@@ -277,14 +278,7 @@ def main():
     for f in ("libsmsgg_runner.a", "app_icon.o") + tuple(x for x in os.listdir(kit) if re.fullmatch(r"libhooks_\w+\.a", x)):
         cp(os.path.join(kit, f), os.path.join(k, "lib", f))
     cp(os.path.join(kit, "SmsInterp.exe"), os.path.join(k, "SmsInterp.exe"))
-    hdr = {}
-    for d in (os.path.join(eng, "external", "z80-recomp-core", "include"), os.path.join(eng, "runner")):
-        for f in os.listdir(d):
-            if f.endswith(".h"):
-                if f in hdr:
-                    sys.exit("header name used twice: %s (%s, %s)" % (f, hdr[f], d))
-                hdr[f] = d
-                cp(os.path.join(d, f), os.path.join(k, "include", f))
+    copy_headers(eng, e, k)
     with open(os.path.join(k, "build.txt"), "w", newline="\r\n") as f:
         f.write("# How Launcher.exe --build (Launcher/release_build.c) builds a game of this platform.\n"
                 "# Made by Tools/make_release.py from the release kit (Tools/release_kit: the runner's compile definitions).\n"
@@ -373,18 +367,70 @@ def main():
     print("release: %s (%.0f MB)" % (rel, size / 1e6))
 
 
+def copy_headers(eng, e, k):
+    """The headers of a game's generated C, the same ones in the same order as in the developer build: runner/include
+    (sms_runtime.h = the engine's native timing code around the core's header) and runner go into Engine/sms/include;
+    runner/include finds the core's headers at ../../external/z80-recomp-core/include, so they go there, seen from it."""
+    hdr = {}
+    for d, to in ((os.path.join(eng, "runner", "include"), os.path.join(k, "include")),
+                  (os.path.join(eng, "runner"), os.path.join(k, "include")),
+                  (os.path.join(eng, "external", "z80-recomp-core", "include"), os.path.join(e, "external", "z80-recomp-core", "include"))):
+        os.makedirs(to, exist_ok=True)
+        for f in os.listdir(d):
+            if f.endswith(".h"):
+                if (to, f) in hdr:
+                    sys.exit("header name used twice: %s (%s, %s)" % (f, hdr[to, f], d))
+                hdr[to, f] = d
+                shutil.copy2(os.path.join(d, f), os.path.join(to, f))
+
+
+SMOKE_TOML = '''[game]
+output_prefix = "smoketest"
+display_name = "smoke test"
+platform = "sms"
+rom = "smoketest.sms"
+
+[mapper]
+kind = "sega"
+
+[functions]
+extra = [0x0100, 0x0187]
+banked = [0x8000, 2]
+
+[release]
+crc32 = "%08X"
+exe = "SmokeTest.exe"
+hooks = ""
+optimization = "O1"
+'''
+
+
 def smoke_rom():
-    """A 32 KB test ROM of our own (no game in it): di / im 1 / ld sp / ei, then an endless loop; IRQ +
-    NMI handlers return; a valid TMR SEGA header (Master System, export, 32 KB) with its checksum."""
-    rom = bytearray(0x8000)
-    rom[0x0000:0x000B] = bytes([0xF3, 0xED, 0x56, 0x31, 0xF0, 0xDF, 0xFB, 0xC3, 0x00, 0x01, 0x00])
-    rom[0x0038:0x003B] = bytes([0xFB, 0xED, 0x4D])          # ei ; reti
-    rom[0x0066:0x0068] = bytes([0xED, 0x45])                # retn
-    rom[0x0100:0x0102] = bytes([0x18, 0xFE])                # jr $
+    """A 64 KB test ROM of our own (no game in it). Its loop uses every kind of runtime call the recompiler's C can
+    hold (code_generator.c: a main loop at `ld sp`, HALT, block instructions, ports, R, a computed jump, a call into a
+    bank), so that a header or function the release lacks stops the release and not a player's first build. IRQ + NMI
+    handlers return; a valid TMR SEGA header (Master System, export, 64 KB) with its checksum."""
+    rom = bytearray(0x10000)
+
+    def put(at, code):
+        b = bytes.fromhex(code)
+        rom[at:at + len(b)] = b
+    put(0x0000, "F3 ED56 C30001")                       # di ; im 1 ; jp $0100
+    put(0x0038, "F5 DBBF F1 FB ED4D")                   # push af ; in a,($BF) ; pop af ; ei ; reti
+    put(0x0066, "ED45")                                 # retn
+    put(0x0100, "31F0DF 3EE0 D3BF 3E81 D3BF FB 76"      # ld sp,$DFF0 ; VDP register 1 = $E0 (frame interrupt) ; ei ; halt
+                "210000 1100C0 011000 EDB0"             # ldir: 16 bytes to $C000
+                "2100C0 011000 EDB1"                    # cpir
+                "2100C0 01BE08 EDB3"                    # otir: 8 bytes to the VDP
+                "ED5F 87 8F 27 2F ED44 CB27 A9 B0"      # ld a,r ; add / adc / daa / cpl / neg / sla / xor / or
+                "DD2100C0 DD7E01 DDCB0246 08 08 D9 D9"  # ld ix,$C000 ; ld a,(ix+1) ; bit 0,(ix+2) ; ex af,af' ; exx
+                "CD8001 CD0080 C30001")                 # call $0180 ; call $8000 (bank 2) ; jp $0100
+    put(0x0180, "218701 E9")                            # ld hl,$0187 ; jp (hl)
+    put(0x0187, "C9")                                   # ret
+    put(0x8000, "0604 10FE C9")                         # ld b,4 ; djnz $ ; ret
     rom[0x7FF0:0x7FF8] = b"TMR SEGA"
-    s = sum(rom[0:0x7FF0]) & 0xFFFF
-    rom[0x7FFA:0x7FFC] = s.to_bytes(2, "little")
-    rom[0x7FFF] = 0x4C
+    rom[0x7FFA:0x7FFC] = ((sum(rom[0:0x7FF0]) + sum(rom[0x8000:])) & 0xFFFF).to_bytes(2, "little")
+    rom[0x7FFF] = 0x4E
     return bytes(rom)
 
 
@@ -401,8 +447,7 @@ def smoke_test(rel):
     with open(rom, "wb") as f:
         f.write(data)
     with open(os.path.join(gdir, "game.toml"), "w", newline="\r\n") as f:
-        f.write('[game]\noutput_prefix = "smoketest"\ndisplay_name = "smoke test"\nplatform = "sms"\nrom = "smoketest.sms"\n\n'
-                '[release]\ncrc32 = "%08X"\nexe = "SmokeTest.exe"\nhooks = ""\noptimization = "O1"\n' % crc_bytes(data))
+        f.write(SMOKE_TOML % crc_bytes(data))
     sysroot = os.environ.get("SystemRoot", r"C:\Windows")
     clean = {k: v for k, v in os.environ.items() if k.upper() not in ("PATH", "C_INCLUDE_PATH", "LIBRARY_PATH", "CPATH", "MSYSTEM")}
     clean["PATH"] = os.pathsep.join([os.path.join(sysroot, "System32"), sysroot])
@@ -419,7 +464,7 @@ def smoke_test(rel):
     for cmd in ([exe, rom, "--frames", "120"], [os.path.join(rel, "Engine", "sms", "SmsInterp.exe"), rom, "--frames", "120"]):
         r = subprocess.run(cmd, env=clean, capture_output=True, text=True, timeout=120)
         out = r.stdout + r.stderr
-        if r.returncode or "stopped after 120 frames" not in out:
+        if r.returncode or "stopped after 120 frames; dispatch misses: 0" not in out or "[stack]" in out:
             sys.exit("smoke test: %s did not run:\n%s" % (os.path.basename(cmd[0]), out[-3000:]))
     rm_tree(gdir)
     print("smoke test: a game built and ran with only the release on PATH (OK)")

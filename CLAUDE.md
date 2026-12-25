@@ -3,8 +3,8 @@
 Native PC builds of 8-bit Sega games (Master System; Game Gear later) by static recompilation of the
 Z80 ROM to C (engine `Recomp/smsggrecomp`, fork of mstan/smsggrecomp), plus optional QoL features in
 C/SDL2. Main games: Phantasy Star (base = Rev A; 16 more builds incl. PSRP 2.6.1), Golvellius (+ our
-ROM patch Golvellius Plus), Miracle Warriors, Golden Axe Warrior; Sonic 1/2/Chaos only as engine
-regression tests.
+ROM patch Golvellius Plus), Miracle Warriors, Golden Axe Warrior, Ultima IV (PC build in progress); Sonic 1/2/Chaos
+only as engine regression tests.
 The engine has its own `Recomp/smsggrecomp/CLAUDE.md` + `PRINCIPLES.md`: read them before touching
 the recompiler or runner.
 
@@ -24,9 +24,10 @@ This file holds what applies to any task; details are in `Docs/notes/`. Those fi
 | `golvellius-plus.md` | Our Golvellius ROM patch (build, bank rules, hooks, saves, options, map), PC build, slot preview |
 | `miracle-warriors.md` | MW ROM / RAM facts, options and hooks, map, side panel, slot preview, Plus plan |
 | `golden-axe-warrior.md` | GAW ROM / RAM facts (dispatch helpers, rooms, labyrinths), options, maps, slot preview, tests |
+| `ultima-iv.md` | Ultima IV ROM / RAM facts (tasks, texts in the code, maps, people, saves), options, MAP and NOTEBOOK pages, tests |
 | `engine.md` | Recompiler (game.toml keys, insn hooks, idioms, misses), runner (CLI, saves, Pause, HUD, art, video, sound), Sonic, upstream changes |
 | `options-spec.md` | The agreed common options menu for all four games (pages, values, rules); before any option work |
-| `testing.md` | Lockstep, soaks, known drifts, coverage, diagnostic build, debug env vars, gotchas |
+| `testing.md` | Lockstep, soaks, what to do when the two sides differ, coverage, diagnostic build, debug env vars, gotchas |
 | `launcher-and-release.md` | Launcher, patched ROMs, art / titles, release zip, Sandbox test, workflows, release flow |
 | `history.md` | Names, layout decisions, repos, licenses, public repo + `main` ruleset, new PC / moving the project |
 | `references.md` | Links (tools, disassemblies, audio references) |
@@ -72,7 +73,7 @@ Python scripts: `python -I`.
 | --- | --- |
 | `Games/<platform>/<slug>/` | one folder per ROM (made by `Tools/mkgame.py`): game.toml, CMakeLists, build/check/play.ps1 (wrappers of `Tools/game.ps1`) |
 | `ROMs/<platform>/` (+ `Patches/`, `Patched/`) | the user's ROMs and patch downloads (git-ignored) |
-| `Common/<platform>/<Game>/` | our per-game hook code (PS, Golvellius, MW, GAW) |
+| `Common/<platform>/<Game>/` | our per-game hook code (PS, Golvellius, MW, GAW, Ultima IV) |
 | `Common/<platform>/Shared/`, `hooks.cmake` | code all our games share (option table: F1 pages + ini, volume, panel box); `sms_add_hooks` |
 | `Patches/<platform>/<Game>/` | our own ROM patches (the four Plus patches; PS Plus's source in parts: `src/`; built files in `dist/`) |
 | `Recomp/smsggrecomp/` | engine submodule (recompiler + runner); `External/wla-dx` assembler submodule |
@@ -95,6 +96,7 @@ Games/sms/<slug>/play.ps1         # or Launcher.cmd
 sh Tools/lockstep.sh <slug> <outdir> <frames> Tools/test_input/rand1.txt   # recomp vs --interp
 sh Tools/sms/ps_suite.sh lockstep|qol <outdir> [slug] [ini]                # 56 PS scenarios
 sh Tools/sms/gaw_suite.sh <outdir> [frames]                                # 20 GAW scenarios
+sh Tools/sms/u4_suite.sh <outdir> [scenario...]                            # 65 Ultima IV scenarios
 sh Tools/verify_game.sh <slug>
 python -I Tools/make_release.py [--zip]                                     # release zip (no ROMs needed)
 Tools/sandbox_test.ps1 [-Zip <zip>]                                        # test a release zip in Windows Sandbox
@@ -102,8 +104,8 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
 
 ## Testing essentials (details: `testing.md`)
 
-- Lockstep (recomp vs `--interp`, `SMS_FIXED_R=1`) with "final SAME" is the correctness metric;
-  isolated one-checkpoint blips = interrupt timing. AGES En: lockstep with `PS_SOUND_CHIP=fm`.
+- Lockstep (recomp vs `--interp`, `SMS_FIXED_R=1`) is the correctness metric: "differ 0", every byte, the stack too (both
+  sides are exact since 2026-12-25; no difference is "timing"). AGES En: lockstep with `PS_SOUND_CHIP=fm`.
 - `SMS_NO_SAVE=1` for reproducible runs; for scripted tests run the exe directly (`check.ps1` filters the output).
 - More test tools (smoke runs, all games old vs new, F1 options old vs new, the PS Plus MAP tests): `testing.md`
   "Test tools".
@@ -117,6 +119,8 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
 - One ninja per build dir at a time.
 - `dispatch_manifest.txt` seeds the recompiler: delete stale/junk seeds when static analysis is fixed.
 - `[jump_tables] bank`: -1 for fixed-slot targets, the slot-2 bank otherwise.
+- A new game with 0 misses is not proof that all code is translated: code no test reached logs nothing. Compare the
+  translated addresses with the code banks (Ultima IV's shops were missing that way; `engine.md` "Call contract").
 - Many `fall-through gaps` in the recompile log (`SMSREC_GAP_LOG=1` lists them) = data decoded as code, e.g. a
   table entry that points at data: check every target's bytes (Golvellius' bank-5 asset table was 14 x data).
 - C text with a `%` is never a printf format (`snprintf(b, n, label)`; MW's ENCOUNTERS showed "100(ORIGINAL)"):
@@ -132,7 +136,10 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
 
 - Latest release v0.8.0 (2026-12-24: Miracle Warriors' AUTO BATTLE, Phantasy Star Plus' MINI MAP; v0.7.1 before it: faster
   builds, one option table per game, the shared game script and the test tools). What is on `main` since then:
-  `CHANGELOG.md` "Unreleased" (none yet). No release or tag until the user says so.
+  `CHANGELOG.md` "Unreleased". No release or tag until the user says so.
+- In progress: **Ultima IV**, PC build first, a Plus patch later (user, 2026-12-25). Built: the game (65 scenarios exact), FM sound,
+  MAP, NOTEBOOK, SOUND TEST, AUTO BATTLE (FIGHT ALL / SPARE HARMLESS), the common options, the side panel (the user has not seen the
+  last three yet). Next, with a picture for the user first: moongates / recipes, the virtues (hidden unless switched on).
 - Decided: common options pages for all four games, patched into the ROMs (`Docs/notes/options-spec.md`); the PC
   overlay is for maps / stats; no raised level / money maximums; vehicle quick-mount (X / Y) stays PC-only.
   Original-game saves must always load in our patched ROMs; with every option off a patched game looks and plays
@@ -147,8 +154,7 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
   branches are not played yet).
 - Built in v0.8.0: MW AUTO BATTLE (OFF / EVEN / BEST, `miracle-warriors.md` "AUTO BATTLE") and MINI MAP in PS Plus dungeons
   (OFF / NORTH / AHEAD, `Patches/sms/PhantasyStar/RESEARCH.md` "MINI MAP"). PS item stacking is dropped (SORT is enough).
-- Next: the user's play test (findings -> fix, PR); the checklist is a page the user ticks (link in the memory
-  note). Then the talk about Ultima IV, before anything is built.
+- The user's play test goes on (findings -> fix, PR); the checklist is a page the user ticks (link in the memory note).
 - Not tried by the user yet: MW AUTO BATTLE; PS Plus MINI MAP; everything new in v0.7.0 (PS Plus MAP, SOUND TEST and ADD ITEM were tested by
   driving the game), the Golvellius Plus map page and full-size screen; MW unlimited money in a shop (nor in
   tests); MW Plus FREE SHOPS / FANGS, RUN AWAY and a real cavern (nor in tests); PS Plus FULL WORDS when selling
@@ -157,5 +163,5 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
   spawned heart).
 - The 2026-12-23 review is done (v0.7.1: #150-#161, PaJson/smsggrecomp#6-#10). Kept for later: a shared options
   include with the next Plus patch (plan in `options-spec.md` "The OPTIONS code in the four Plus patches").
-- Later: in-ROM maps for MW. Then (user's plan) new profiles Ultima IV, Wonder Boy, Ys (ROMs are in `ROMs/sms/`;
-  discuss each before building).
+- Later: in-ROM maps for MW. Then (user's plan) new profiles Wonder Boy, Ys (ROMs are in `ROMs/sms/`; discuss each
+  before building).

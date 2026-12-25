@@ -2,16 +2,16 @@
 # Lockstep test: run the recompiled build and the pure interpreter (--interp) of one game on the same
 # scripted input, hash RAM/VRAM/CRAM every N frames in both (runner env SMS_STATE_LOG) and compare.
 #
-#   sh Tools/lockstep.sh <slug> <outdir> <frames> <press-file|-> [poke-file|-] [every=60] [skip=CA00-CAFF]
+#   sh Tools/lockstep.sh <slug> <outdir> <frames> <press-file|-> [poke-file|-] [every=60] [skip=none, e.g. CA00-CAFF]
 #
 # Prints one summary line: dispatch misses, [stack] warnings, how many checkpoints differ, the longest
-# run of consecutive differing checkpoints and whether the final checkpoint matches. Isolated single
-# differences that reconverge are interrupt-timing noise (a mid-frame update seen at a slightly
-# different moment); a long run / final mismatch is a real divergence -> bisect with --dump-frame.
+# run of consecutive differing checkpoints and whether the final checkpoint matches. Both sides take interrupts at
+# the same instruction (since 2026-12-25), so every byte, the stack too, is compared and "differ 0" is expected; any
+# difference is looked into -> bisect with --dump-frame.
 # Also writes <outdir>/coverage.txt (recompiled functions executed, see Tools/coverage.py).
 P="$(cd "$(dirname "$0")/.." && pwd)"
 export SMS_FIXED_R="${SMS_FIXED_R:-1}"   # LD A,R from an execution counter (see runner/glue.c sms_test_r)
-g="$1"; out="$2"; n="$3"; pf="$4"; kf="${5:--}"; every="${6:-60}"; skip="${7:-CA00-CAFF}"
+g="$1"; out="$2"; n="$3"; pf="$4"; kf="${5:--}"; every="${6:-60}"; skip="${7:-FFFF-FFFF}"
 G=$(ls -d "$P/Games"/*/"$g" 2>/dev/null | head -1); [ -n "$G" ] || { echo "no game folder Games/*/$g"; exit 2; }
 rel=$(grep "^rom" "$G/game.toml" | sed 's/^[^"]*"\(.*\)".*/\1/')
 rom="$(cd "$G/$(dirname "$rel")" && pwd)/$(basename "$rel")"

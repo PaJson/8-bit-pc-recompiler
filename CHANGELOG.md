@@ -4,6 +4,27 @@ One section per release, newest first. The section `## v<version>` becomes the t
 Release for the tag `v<version>` (`.github/workflows/release.yml`); a release branch is checked for it
 (`.github/workflows/check.yml`).
 
+## Unreleased
+
+- New game: **Ultima IV - Quest of the Avatar** (the European / Brazilian version). The F1 menu has:
+  - MAP: Britannia, every town and castle and every dungeon floor, drawn with the game's own pictures. It shows what your
+    party has seen; A zooms, X / Y show the other maps. Places you know carry their names, and once you own a sextant you
+    can read the coordinates of any spot.
+  - SIDE PANEL (F2 / R1, off at first): the party with experience and what the next level needs, supplies, the map around you and
+    Britannia. While you choose a save slot it shows what is in it.
+  - NOTEBOOK: everybody you have met and everything they have told you, by place and by topic.
+  - MULTIPLIERS (experience, gold, damage, how often battles come), WALK SPEED X2 / X4 and CHEATS (infinite life, infinite magic,
+    free shops), as in the other games. Everything is off until you switch it on.
+  - AUTO BATTLE (page HELPERS): PAUSE in a battle lets your party fight by itself, button 1 or 2 takes over. FIGHT ALL attacks
+    everything; SPARE HARMLESS fights evil creatures but walks away from the others, as a future Avatar should. It stops when
+    somebody is badly hurt.
+  - SOUND CHIP: FM plays the second version of the music that is hidden in this game for a sound unit that was only
+    sold in Japan. MUSIC and SOUND EFFECTS have their own volume.
+  - SOUND TEST opens the game's own hidden sound test (from the title screen).
+  - The map and the notebook are kept with each save slot.
+- All games: interrupts now come at exactly the same moment as on the console. Golvellius' frame counters were one step
+  off before; you will not notice it, but our tests can now compare every byte.
+
 ## v0.8.0
 
 Two new helpers in the Plus games, both off until you switch them on: a small map in Phantasy Star's dungeons, and

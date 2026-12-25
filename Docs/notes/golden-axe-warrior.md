@@ -164,12 +164,9 @@ Settings: `gaw_qol.ini` in the game folder or `$GAW_QOL_INI`. Every default = th
 
 ## Tests
 
-- Lockstep: rand1-3 30000 frames final SAME (with `SMS_STATE_SKIP DF00-DFFF`: the stack page holds the
-  interrupt-pushed PC). `sh Tools/sms/gaw_suite.sh <dir> [frames]` = 20 scenarios (each labyrinth start room +
-  10 overworld rooms, entered through the continue path, then random input): 19 final SAME; `s_1F8`
-  (labyrinth 3) drifts by interrupt timing at frame ~7635 (a sound-driver counter and the object-loop
-  counter `$C047` differ at one frame boundary, then the frame counter `$C02F` stays 2 apart, game state
-  equal), like Golvellius (`testing.md`).
+- Lockstep: rand1-3 and `sh Tools/sms/gaw_suite.sh <dir> [frames]` = 20 scenarios (each labyrinth start room +
+  10 overworld rooms, entered through the continue path, then random input): "differ 0" everywhere, every byte
+  compared.
 - Scripted start: `300:B 500:B 700:B 900:B` = NEW GAME, name "A" = `1100:D 1120:D 1140:D 1160:L 1180:D 1220:B`,
   intro = button 2 at 1800 / 1950 / 2100; playing from ~2250 in room `$95` (the start graveyard). Jump to a
   room: pokes `C0C0` / `C0C1` = the room, `C037` = the labyrinth, `C01D=06`. Save man: pokes `C0A7=00`,
@@ -284,8 +281,7 @@ drops those rows.
   values, DAMAGE OUT all (sword hit on a pinned enemy) and IN X0 / X10, INFINITE LIFE / MAGIC, NO KNOCKBACK, FREE
   SHOPS (the inn with 0 horns), KEEP MONEY ON DEATH, SWORD WIDTH (21 / 29 / 37 px), CRYSTAL RETURN, WALK SPEED
   distances and the 8 px grid. Lockstep on the `gaw_suite.sh` routes (a copy with this slug), everything on and
-  everything off: no misses / stack warnings; a few routes end with sound-driver and counter drift (interrupt
-  timing, as `s_1F8`). Not tried by playing: entrances and doors at X2 / X4, a real shop purchase other than the
+  everything off: no misses / stack warnings. Not tried by playing: entrances and doors at X2 / X4, a real shop purchase other than the
   inn, a real boss's crystal.
 - TELEPORT test: after New Game poke `C0FF=01` and `C0FC=80` (ALL; `40` = VISITED), Pause, right, button 2;
   a page turn leaves the cursor on - PAGE -.

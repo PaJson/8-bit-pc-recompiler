@@ -19,6 +19,7 @@ case $g in
   golvellius*) pre=GV; file=gv_qol.ini;;
   miracle-warriors*) pre=MW; file=mw_qol.ini;;
   ps-*) pre=PS; file=ps_qol.ini;;
+  ultima-iv*) pre=U4; file=u4_qol.ini;;
   *) echo "$g: no F1 options"; exit 2;;
 esac
 pages="$PAGES"
@@ -30,6 +31,7 @@ pages="$PAGES"
   golvellius) pages="MAP MULTIPLIERS TRAVEL HELPERS CHEATS FIXES DISPLAY SOUND";;
   golvellius-plus) pages="MAP TRAVEL DISPLAY SOUND";;
   ps-*) pages="0 2 3 4 5 6 7 8 9";;          # Phantasy Star opens its pages by number
+  ultima-iv) pages="MAP NOTEBOOK MULTIPLIERS TRAVEL HELPERS CHEATS DISPLAY SOUND";;
 esac
 case "$ini" in
   none) src=""; tag=none;;
