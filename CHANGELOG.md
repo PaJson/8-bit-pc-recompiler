@@ -27,6 +27,14 @@ Release for the tag `v<version>` (`.github/workflows/release.yml`); a release br
     sold in Japan. MUSIC and SOUND EFFECTS have their own volume.
   - SOUND TEST opens the game's own hidden sound test (from the title screen).
   - The map, the notebook and the recipes you have learned are kept with each save slot.
+- New game: **Wonder Boy III - The Dragon's Trap** (the American / European version). The F1 menu has:
+  - PASSWORD MEMORY (page HELPERS): the passwords the church gives you are kept, the last ten. A page shows the password of this very moment, and
+    CONTINUE on the title screen has your last one filled in already; X / Y show the older ones. The original has no other way to save.
+  - MULTIPLIERS: gold, damage you do and damage you take.
+  - CHEATS: infinite life, infinite weapons (and medicine), free shops, and KEEP WEAPONS (Game Over takes your special weapons away).
+  - SOUND CHIP: FM plays the second version of the music that the game only used on Japanese consoles. MUSIC and SOUND EFFECTS have their
+    own volume.
+  - TITLE SCREEN (page DISPLAY): the game has two names in it. MONSTER WORLD II shows the one Japanese players saw.
 - All games: interrupts now come at exactly the same moment as on the console. Golvellius' frame counters were one step
   off before; you will not notice it, but our tests can now compare every byte.
 

@@ -75,6 +75,15 @@ Games/sms/<slug>/play.ps1 [-Scale 3] [-Speed 1.0]    # saves in Games/sms/<slug>
   64).
 - `[functions]` `extra` (entries), `banked = [addr, bank, ...]` (entries in a slot-2 bank), `blacklist`,
   `inline_text = [addr, ...]` (see "Text behind a CALL").
+- **Tables the recompiler finds itself** (since 2026-12-25): name the helper that jumps, not every table.
+  `inline_table = [0x0020]` = the table stands behind the CALL / RST (`rst $20 ; dw a0, a1, ...`, Wonder Boy III);
+  `hl_table = [0x0008]` = HL is the table (`ld hl,TBL ; rst $08`, Ys; a table counted from 1 is seen or listed from its entry 1);
+  `ix_table = [0x26]` = an object keeps the address of its table of states at (ix+d) (`ld hl,TBL ; ld (ix+d),l ; ld (ix+d+1),h`).
+  Each table ends at the index's mask, its first target, known code or the next table; one listed in `[jump_tables]` keeps the count
+  given there (data behind it can look like entries). `SMSREC_TABLE_LOG=1` lists all with the reason for their end: read it once.
+- `[game] region = "export"` (default: none): a console sold outside Japan returns the levels a game puts on the controller pins with
+  port `$3F` (`glue_set_export`). Set it for every new game that has `out ($3F),a`; the older games keep the old answer (none, like a Japanese
+  console) because their FM unit tests rely on it.
 - `[mapper] slot2_bank = N`: the bank that code in slots 0 / 1 expects in slot 2 where it does not map one itself (Ultima
   IV: 2). Calls into slot 2 of an unknown bank are then taken to go there and registered; the generated call still
   checks the live bank, so a wrong guess only makes an unused function. `SMSREC_DEFER_LOG=1` lists the calls whose
@@ -164,9 +173,10 @@ Games/sms/<slug>/play.ps1 [-Scale 3] [-Speed 1.0]    # saves in Games/sms/<slug>
 The codegen decides "returned normally / dropped its return / unwound" from SP alone. Routines
 that move words of their caller are found by themselves (StackFx, above). `python -I
 Tools/sms/stack_shapes.py Games/sms/<slug>/generated/*_full_*.c` lists every pop / `ex (sp)` / `inc sp` of a
-word a function did not push itself. **Run it on every new game**, and look for code no function covers: compare the
-addresses in the generated C with the code banks; a stretch that decodes as code and is referred to somewhere is a
-missing table (Ultima IV's shops: 6 KB that no test had reached, so no miss was ever logged).
+word a function did not push itself. **Run it on every new game**, and look for code no function covers:
+`python -I Tools/sms/code_holes.py <slug>` lists the parts of the code banks that became no function and look like code (from
+`SMSREC_MAP=<file>`, the recompiler's map of what it translated); one that is referred to somewhere is a missing table
+(Ultima IV's shops: 6 KB that no test had reached, so no miss was ever logged).
 
 ### Dispatch misses and manifests
 
