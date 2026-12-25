@@ -24,7 +24,7 @@ This file holds what applies to any task; details are in `Docs/notes/`. Those fi
 | `golvellius-plus.md` | Our Golvellius ROM patch (build, bank rules, hooks, saves, options, map), PC build, slot preview |
 | `miracle-warriors.md` | MW ROM / RAM facts, options and hooks, map, side panel, slot preview, Plus plan |
 | `golden-axe-warrior.md` | GAW ROM / RAM facts (dispatch helpers, rooms, labyrinths), options, maps, slot preview, tests |
-| `ultima-iv.md` | Ultima IV ROM / RAM facts (tasks, texts in the code, maps, people, saves), options, MAP and NOTEBOOK pages, tests |
+| `ultima-iv.md` | Ultima IV ROM / RAM facts (tasks, texts in the code, maps, people, spells, moongates, virtues, saves), options, menu pages, tests |
 | `engine.md` | Recompiler (game.toml keys, insn hooks, idioms, misses), runner (CLI, saves, Pause, HUD, art, video, sound), Sonic, upstream changes |
 | `options-spec.md` | The agreed common options menu for all four games (pages, values, rules); before any option work |
 | `testing.md` | Lockstep, soaks, what to do when the two sides differ, coverage, diagnostic build, debug env vars, gotchas |
@@ -96,7 +96,7 @@ Games/sms/<slug>/play.ps1         # or Launcher.cmd
 sh Tools/lockstep.sh <slug> <outdir> <frames> Tools/test_input/rand1.txt   # recomp vs --interp
 sh Tools/sms/ps_suite.sh lockstep|qol <outdir> [slug] [ini]                # 56 PS scenarios
 sh Tools/sms/gaw_suite.sh <outdir> [frames]                                # 20 GAW scenarios
-sh Tools/sms/u4_suite.sh <outdir> [scenario...]                            # 65 Ultima IV scenarios
+sh Tools/sms/u4_suite.sh <outdir> [scenario...]                            # 70 Ultima IV scenarios
 sh Tools/verify_game.sh <slug>
 python -I Tools/make_release.py [--zip]                                     # release zip (no ROMs needed)
 Tools/sandbox_test.ps1 [-Zip <zip>]                                        # test a release zip in Windows Sandbox
@@ -126,7 +126,7 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
 - C text with a `%` is never a printf format (`snprintf(b, n, label)`; MW's ENCOUNTERS showed "100(ORIGINAL)"):
   use `"%s"` or `%%`. Check new C with `gcc -fsyntax-only -Wall -Wextra -Wno-unused-parameter
   -Wno-misleading-indentation` (+ the game's `-D` / `-I` flags); over hook code, runner and launcher it reports
-  only `hud.c:275` (a missing initializer, harmless).
+  only `s_pages` in `hud.c` (a missing initializer, harmless).
 - A change that must not change behavior (cleanup, refactor, host code): prove it with
   `Tools/compare_builds.sh` (old exe vs new, state for state), not only with "0 misses".
 - A VS Code tab holding a file's old text can be saved back over Claude's change (autosave; `CHANGELOG.md`
@@ -137,9 +137,9 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
 - Latest release v0.8.0 (2026-12-24: Miracle Warriors' AUTO BATTLE, Phantasy Star Plus' MINI MAP; v0.7.1 before it: faster
   builds, one option table per game, the shared game script and the test tools). What is on `main` since then:
   `CHANGELOG.md` "Unreleased". No release or tag until the user says so.
-- In progress: **Ultima IV**, PC build first, a Plus patch later (user, 2026-12-25). Built: the game (65 scenarios exact), FM sound,
-  MAP, NOTEBOOK, SOUND TEST, AUTO BATTLE (FIGHT ALL / SPARE HARMLESS), the common options, the side panel (the user has not seen the
-  last three yet). Next, with a picture for the user first: moongates / recipes, the virtues (hidden unless switched on).
+- **Ultima IV**, PC build (user, 2026-12-25; a Plus patch later): the game (70 scenarios exact), FM sound, MAP, NOTEBOOK, SPELLS,
+  MOONGATES, VIRTUES (hidden unless switched on), SOUND TEST, AUTO BATTLE (FIGHT ALL / SPARE HARMLESS), the common options, the side panel.
+  The user has not played it yet.
 - Decided: common options pages for all four games, patched into the ROMs (`Docs/notes/options-spec.md`); the PC
   overlay is for maps / stats; no raised level / money maximums; vehicle quick-mount (X / Y) stays PC-only.
   Original-game saves must always load in our patched ROMs; with every option off a patched game looks and plays

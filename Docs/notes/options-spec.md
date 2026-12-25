@@ -107,7 +107,8 @@ and `PAGE` row for the rows it had before; what each game does today is in its o
 
 - The PC overlay (F1) groups its rows by the same rules: MULTIPLIERS, TRAVEL, HELPERS, CHEATS, FIXES (empty pages are left out), then DISPLAY and SOUND, which are PC-only. Its row names are its own (EXP, UNLIMITED MESETA ...).
 - Ultima IV has a PC build only so far (no column above). It has EXPERIENCE, GOLD, DAMAGE DEALT, DAMAGE RECEIVED, BATTLES; WALK SPEED; AUTO
-  BATTLE; INFINITE LIFE, INFINITE MAGIC, FREE SHOPS, on the pages of the same names (`ultima-iv.md`).
+  BATTLE; INFINITE LIFE, INFINITE MAGIC, FREE SHOPS, on the pages of the same names (`ultima-iv.md`). What the original keeps secret (the
+  party's virtues) is a page of its own that is not listed until an option on DISPLAY is on.
 - A row that does not fit a page's definition cleanly stays where the user put it: TELEPORT (adds a function, but it is
   travel; set to ALL it is a cheat), CRYSTAL RETURN (travel or helper: helper), RUN AWAY (helper).
 - At most 7 rows a page (Phantasy Star's window holds 5). MW's MULTIPLIERS has 7.

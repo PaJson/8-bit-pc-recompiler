@@ -63,7 +63,7 @@ Besides the ones above (each script's first lines say how to run it):
 | `Tools/sms/left_out.py ran\|lost\|kept` | a recompiler change that leaves functions out: none of them ran (coverage), the rest unchanged |
 | `Tools/sms/plus_rebuild.sh ps\|gv\|mw\|gaw` | a Plus patch rebuilt, then its PC build (PS Plus: its `[insn_hooks]` too) |
 | `Tools/sms/mw_auto_test.sh`, `mw_battles.py` | Miracle Warriors' AUTO BATTLE: the ROM's decisions against the C version (random battles, a stand-alone Z80 run), and battles played in the PC build, Plus and Plus interpreted |
-| `Tools/sms/u4_suite.sh`, `u4_scenario.py` | Ultima IV: 65 scenarios (everybody in every town, shops, dungeons, battles, spells, items, shrines, the ending ...), recompiled vs `--interp` or old build vs new; about 40 s |
+| `Tools/sms/u4_suite.sh`, `u4_scenario.py` | Ultima IV: 70 scenarios (the people of every town, shops, dungeons, battles, all spells, items, shrines, the ending ...), recompiled vs `--interp` or old build vs new; about 55 s |
 | `Tools/sms/ps_map/` | the Phantasy Star Plus MAP tests (55 cases, page / view / frame checks, exits, timing, interrupts, lockstep routes) and MINI MAP's (`mini.py`): its `README.md` |
 
 Shell tools find a game's ROM and exe with `Tools/game_paths.sh` (from `game.toml` and the CMakeLists, as

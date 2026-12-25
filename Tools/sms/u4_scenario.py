@@ -9,13 +9,14 @@ writes the party block a saved game would fill ($C500 ... and $C651 ..., as the 
 state $10. People, maps and shop counters are read from the ROM, so a scenario walks up to everybody in a town.
 The point is code coverage with the same input for two builds, not a sensible game: odd states are fine.
 
-Scenarios: town_<0-15> (every person, every topic, the shops; 0 = the ground floor of Lord British's castle), castle_<0-2>
+Scenarios: town_<0-15> (the people with their topics, the shops; 0 = the ground floor of Lord British's castle), castle_<0-2>
 (his floor and he himself, the seer, the ladders), dungeon_<0-7> (each floor, stairs, rooms, spells), finds (balls, fountains,
 stones), ride (horse, ship, balloon), saves (three slots, saved and loaded), sound (the hidden sound test),
 battle_<0-7> (monsters around the party), world_<0-3> (random walking, ship, horse, balloon, camp), spells_<0-2> (in the
 world / a dungeon / a battle), use_<0-3> (every item: world, town, dungeon, the Abyss' altars), chests_<0-1> (traps, attacks on
-townspeople), shrine_<0-7>, search_<0-1> (the hidden items), menus (status, ready, order, save),
-title (names, the gypsy), end (the chamber of the Codex with all its questions, the ending)."""
+townspeople), shrine_<0-7>, search_<0-1> (the hidden items), menus (status, ready, order, save), recipes_<0-2> (the two secret
+recipes told, a spell mixed), gates (through every moongate), join (the seven companions), title (names, the gypsy), end (the
+chamber of the Codex with all its questions, the ending)."""
 import random
 import sys
 
@@ -183,6 +184,16 @@ def beside(world, x, y):
     return x, (y + 1) & 255, "U"
 
 
+def next_to(m, x, y):
+    """a square of a place next to (x, y) one can stand on and the key towards (x, y); None = there is none"""
+    keys = None
+    for (dx, dy), key in KEY.items():
+        px, py = x + dx, y + dy
+        if 0 <= px < 32 and 0 <= py < 32 and m[py][px] in (4, 5, 6, 0x16, 0x17, 0x3E, 0x3F, 0x44, 0x4A):
+            keys = (px, py, key)
+    return keys
+
+
 def people(s, ppl, m, ankh=False):
     """walk up to everybody of a place: every topic, or the shop. The party goes back to its square again and again: a talk
     that did not start must not let the keys walk it out of the place. ankh: person 13 wants a mantra typed (Skara Brae)"""
@@ -198,10 +209,7 @@ def people(s, ppl, m, ankh=False):
                     if keys is None and 0 <= px < 32 and 0 <= py < 32 and 0x60 <= m[cy][cx] < 0x7F:
                         ox, oy, keys = ox + back * dx, oy + back * dy, (px, py, key)
         if keys is None and p[7]:
-            for (dx, dy), key in KEY.items():
-                px, py = ox + dx, oy + dy
-                if 0 <= px < 32 and 0 <= py < 32 and m[py][px] in (4, 5, 6, 0x16, 0x17, 0x3E, 0x3F, 0x44, 0x4A):
-                    keys = (px, py, key)
+            keys = next_to(m, ox, oy)
         if keys is None:
             continue
         px, py, key = keys
@@ -386,39 +394,59 @@ def menu(s, row, sub=None):
 
 
 def spells(rom, n):
-    """every line of the spell list (the game shows the ones that work here), then a player, a direction or a number"""
+    """every spell the game offers in the world (0), a dungeon (1), a battle (2), twice, with a hero asleep, one poisoned, one dead.
+    Only this one is mixed, so it is the list's first line (walking down the list lost presses: seven spells were never cast)"""
     s = Run(500 + n)
     w = rom.world()
     x, y = 0x52, 0x6C
     if n == 1:
         x, y, k = beside(w, *DUNGEON_XY[1])
     s.party(8, x, y)
+    for i in range(8):                                          # all mages: the other classes have too few magic points
+        s.put(PARTY + 29 * i + 27, 0)
     if n == 1:
         s.key(k, gap=200)
-    for sp in range(18):
-        heal(s, 400)
-        s.put(0xC937, *([20] * 26))
-        if n == 1:
-            s.put(0xC95B, 0xFF)
+    offered = [i for i in range(26) if rom.b(1, (0x5D80, 0x5D9A, 0x5DB4)[n] + i)]
+    for j, sp in enumerate(offered * 2):
+        if n == 1:                                              # some floor, the corner next to the ladder
+            s.put(0xC95B, 0xFF if sp != 11 else 0)              # (Light: no torch)
             s.put(0xC970, 2 + sp % 4)
             s.put(0xC953, 1, 1)
-        elif sp % 3 == 0:                                       # the world again, away from wherever the last spell led
+            s.f += 80                                           # (whatever hurt the party on its last square is over)
+        else:                                                   # the world again, away from wherever the last spell led
             s.put(0xC600, 0x10)
             s.put(0xC953, x, y)
             s.put(0xC9A0, 0)
             s.f += 170
-        if n == 2:                                              # in a battle: Cast Spell is the second command
-            if sp % 3 == 0:
-                s.put(0xC651, 0xC0, x + 1, y, 0xC0, x + 1, y)
-                s.keys("A-A-", 40)
-                s.f += 60
-            s.keys("A-BDB-", 16)
+        heal(s, 400)
+        for hero, status in ((1, "S"), (2, "P"), (3, "D")):
+            s.put(PARTY + 29 * hero + 28, ord(status))
+        s.word(PARTY + 29 * 3, 0)
+        if n == 2:
+            t = (0xC0, 0xD0, 0xBC, 0xE4)[j % 4]
+            s.put(0xC651, t, x + 1, y, t, x + 1, y)
+            s.keys("A-A-", 40)
+            s.f += 60
+        s.put(0xC976, 0, 0)                                     # no spell lasts from before (Negate would stop this one)
+        if sp in (3, 14):                                       # Dispell: a field beside the party; Open: a chest under it
+            if n == 2:
+                for sq in range(66, 121):
+                    s.put(0xD800 + 2 * sq, 0x3C if sp == 14 else 0x44 + j % 4, 0)
+            elif n == 1:
+                s.put(0xD000 + 256 * (2 + sp % 4) + 17, 0x40 if sp == 14 else 0, 0xA0 + j % 4)
+                s.put(0xC990, 0x40 if sp == 14 else 0)
+            elif sp == 14:
+                s.put(0xC6E9, 0x3C, x, y, 0x3C, x, y)           # (chests of the world: 13 places behind the monsters)
+        s.put(0xC937, *[20 if i == sp else 0 for i in range(26)])
+        if n == 2:                                              # Cast Spell is the second command
+            s.keys("A-BDB--", 16)
         else:
             menu(s, 2, 0)
-            s.keys("D" * (sp % 3) + "B-", 16)                   # the player
-        s.keys("D" * sp + "B-", 14)
-        s.keys(s.r.choice(["B", "DB", "UB", "RB", "LB"]) + "-B-", 20)
-        s.random(120, "BUDLRB", (16, 26))
+            s.keys("B--", 20)                                   # the first hero casts
+        s.keys("B----", 20)
+        s.keys({0: "DB", 2: "DDB", 17: "DDDB", 6: "D" * (1 + j % 8) + "B", 4: "D" * (j % 4) + "B-RB"}.get(sp, "RB" if j % 2 else "B"), 24)
+        s.f += 90
+        s.random(100, "BUDLRB", (16, 26))
         s.keys("AAA", 20)
     return s
 
@@ -664,6 +692,81 @@ def saves(rom, n):
     return s
 
 
+def recipes(rom, n):
+    """the two secret recipes, which the menu's page SPELLS shows only then (u4_book.c): 0: Mentorian (Cove) tells that of Gate,
+    1: Nigel (the Lycaeum) that of Resurrect, once the party has heard of the spell ($C516); 2: Gate mixed, then a wrong mixture"""
+    s = Run(1300 + n)
+    if n == 2:
+        s.party(8, 0x52, 0x6C)
+    else:
+        x, y, k = beside(rom.world(), *PLACE_XY[(15, 1)[n]])
+        s.party(8, x, y)
+    s.f = WARP
+    s.put(0xC93D, 0)                                            # none of Gate, none of Resurrect
+    s.put(0xC948, 0)
+    s.put(0xC516, 1)
+    s.f = READY
+    if n == 2:
+        for keys in ("D" * 6 + "-B---B-DDDDD-B-DD-B-D-B---U-B", "B---B-" + "D" * 8 + "-B---U-B"):
+            menu(s, 2, 1)
+            s.f += 40
+            s.keys(keys, 24)                                    # the spell, its reagents, the end of the list, how many
+            s.f += 300
+        return s
+    s.key(k, gap=140)
+    slot, x, y = ((27, 3, 8), (6, 29, 29))[n]
+    stand(s, x - 1, y)
+    s.put(0xC651 + 8 * slot + 1, x, y)
+    s.put(0xC651 + 8 * slot + 4, x, y)
+    s.f += 12
+    s.keys("BBRB---B--", 24)                                    # Talk, East; his name
+    s.keys("DDDB---B--", 24)                                    # JOB
+    s.keys("DDDDB---B----B----DB----B----", 24)                 # the first topic, his question: "no"
+    s.keys("DB-----B--", 24)                                    # the second topic: the recipe
+    s.f += 200
+    return s
+
+
+def join(rom, n):
+    """alone through seven towns (class c lives in town c + 4, person 1): the companion says no (virtue, then level too low), then joins"""
+    s = Run(1400)
+    world = rom.world()
+    s.party(1, 0x52, 0x6C)
+    for c in range(1, 8):
+        ppl, m = rom.town(c + 4)
+        i = next(i for i, p in enumerate(ppl) if p[7] == 1)
+        ox, oy = ppl[i][1:3]
+        px, py, key = next_to(m, ox, oy)
+        x, y, k = beside(world, *PLACE_XY[c + 4])
+        s.warp_world(x, y)
+        s.key(k, gap=200)
+        for virtue, level in ((20, 8), (60, 1), (60, 8)):
+            s.put(0xC90B + c, virtue)
+            s.put(PARTY + 10, level)
+            stand(s, px, py)
+            s.put(0xC651 + 8 * i + 1, ox, oy)
+            s.put(0xC651 + 8 * i + 4, ox, oy)
+            s.f += 12
+            s.keys("BB" + key + "B---B--", 24)                  # Talk; the name
+            s.keys("DDDDDB----B--AAA--", 24)                    # JOIN
+    return s
+
+
+def gates(rom, n):
+    """through every moongate, open, to another phase's place; both moons full: the Shrine of Spirituality; one that only opens"""
+    s = Run(1350)
+    world = rom.world()
+    s.party(8, 0x52, 0x6C)
+    for a, b, step in [(a, (3 * a + 1) & 7, 10) for a in range(8)] + [(4, 4, 10), (0, 3, 1)]:
+        x, y, k = beside(world, rom.b(0, 0x7CA3 + 2 * a), rom.b(0, 0x7CA4 + 2 * a))
+        s.warp_world(x, y)
+        s.put(0xC95E, a << 5 | step)                            # the counters of the two moons: phase and step
+        s.put(0xC960, b << 5 | 2)
+        s.f += 50
+        s.key(k, gap=310)
+    return s
+
+
 def sound(rom, n):
     """the hidden sound test: every number, songs and effects"""
     s = Run(1150)
@@ -696,6 +799,10 @@ for i in range(4):
 for i in range(2):
     SCEN["search_%d" % i] = (search, i)
     SCEN["chests_%d" % i] = (chests, i)
+for i in range(3):
+    SCEN["recipes_%d" % i] = (recipes, i)
+SCEN["gates"] = (gates, 0)
+SCEN["join"] = (join, 0)
 SCEN["finds"] = (finds, 0)
 SCEN["ride"] = (ride, 0)
 SCEN["saves"] = (saves, 0)

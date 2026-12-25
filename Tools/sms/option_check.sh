@@ -31,7 +31,7 @@ pages="$PAGES"
   golvellius) pages="MAP MULTIPLIERS TRAVEL HELPERS CHEATS FIXES DISPLAY SOUND";;
   golvellius-plus) pages="MAP TRAVEL DISPLAY SOUND";;
   ps-*) pages="0 2 3 4 5 6 7 8 9";;          # Phantasy Star opens its pages by number
-  ultima-iv) pages="MAP NOTEBOOK MULTIPLIERS TRAVEL HELPERS CHEATS DISPLAY SOUND";;
+  ultima-iv) pages="MAP NOTEBOOK SPELLS MOONGATES VIRTUES MULTIPLIERS TRAVEL HELPERS CHEATS DISPLAY SOUND";;
 esac
 case "$ini" in
   none) src=""; tag=none;;

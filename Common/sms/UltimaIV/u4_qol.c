@@ -2,14 +2,15 @@
  * u4_qol.c - Ultima IV options (menu: F1 / gamepad L1; u4_qol.ini in the game folder or $U4_QOL_INI). Every option
  * defaults to the original game.
  *
- *  MAP / NOTEBOOK pages: u4_map.c, u4_notes.c.
+ *  MAP / NOTEBOOK pages: u4_map.c, u4_notes.c. SPELLS / MOONGATES / VIRTUES pages: u4_book.c.
  *  MULTIPLIERS page: EXPERIENCE (for kills), GOLD (from chests), DAMAGE DEALT / RECEIVED x0 .., BATTLES (how often monsters
  *                appear in the world and in dungeons: none, half, normal, double).
  *  TRAVEL page : WALK SPEED x1 / x2 / x4: a step takes 10 frames because the game needs that long to draw the field; more
  *                processor time per frame while a direction is held (glue_extra_cpu_time) makes it shorter.
  *  CHEATS page : INFINITE LIFE, INFINITE MAGIC (spells cost no points), FREE SHOPS (nothing is paid; gold is not needed).
  *  HELPERS page: AUTO BATTLE (u4_auto.c): PAUSE in a battle lets the party fight by itself.
- *  DISPLAY page: SIDE PANEL (u4_map.c), FAST FORWARD (speed while TAB / pad R2 is held), MAP REVEAL (the explored part or the whole map).
+ *  DISPLAY page: SIDE PANEL (u4_map.c), FAST FORWARD (speed while TAB / pad R2 is held), MAP REVEAL (the explored part or the whole map),
+ *                VIRTUES PAGE (lists the page VIRTUES; the original keeps the party's progress secret).
  *  SOUND page  : MUSIC / SOUND EFFECTS volume (host mixing only), SOUND CHIP PSG (original: Western consoles have no
  *                FM unit, and the game was only sold in Europe and Brazil) / FM (the ROM holds a second version of
  *                all its music for the FM unit).
@@ -41,6 +42,7 @@
 extern int u4_map_reveal;                             /* MAP REVEAL (u4_map.c): 0 explored, 1 whole map */
 extern void u4_map_init(void), u4_map_frame(uint64_t frame), u4_map_hud_closed(void), u4_map_panel(uint32_t *b, int w, int h);
 extern void u4_notes_init(void), u4_notes_hud_closed(void);
+extern void u4_book_init(void), u4_book_frame(void);
 extern int u4_auto_i;                                 /* AUTO BATTLE (u4_auto.c): 0 OFF, 1 FIGHT ALL, 2 SPARE HARMLESS */
 extern void u4_auto_reset(void), u4_auto_frame(void), u4_auto_overlay(uint32_t *fb, int w, int h);
 static int s_fm_i;                                    /* SOUND CHIP: 0 PSG (original), 1 FM */
@@ -49,6 +51,7 @@ static int s_exp_i = 1, s_gold_i = 1, s_dealt_i = 1, s_recv_i = 1;              
 static int s_bat_i = 2, s_walk_i;                     /* BATTLES (k_battles), WALK SPEED: 0 x1, 1 x2, 2 x4 */
 static int s_life_i, s_magic_i, s_free_i;             /* the cheats, 0 = off */
 static int s_panel_i;                                 /* SIDE PANEL: 0 off, 1 on */
+static int s_virtues_i;                               /* VIRTUES PAGE: 0 not listed, 1 listed */
 static bool s_want_test;                              /* SOUND TEST chosen, done at the next main loop */
 static bool ulog(void) { static int on = -1; if (on < 0) on = getenv("U4_LOG") != NULL; return on; }
 
@@ -83,6 +86,7 @@ static const double v_walk[] = { 1, 2, 4 };
 static const char *const k_onoff[] = { "OFF (ORIGINAL)", "ON" };
 static const char *const k_auto[] = { "OFF (ORIGINAL)", "FIGHT ALL", "SPARE HARMLESS" };
 static void on_panel(void) { hud_set_panel_enabled(s_panel_i != 0); }
+static void on_virtues(void) { hud_show_page("VIRTUES", s_virtues_i != 0); }
 /* the options: the F1 pages (Docs/notes/options-spec.md) and u4_qol.ini (Common/sms/Shared/qol.h) */
 static QolOpt k_opts[] = {
     { "MULTIPLIERS", { "EXPERIENCE", qol_mult, 101, &s_exp_i, NULL, "Experience for a killed enemy." },
@@ -111,6 +115,8 @@ static QolOpt k_opts[] = {
       "fast_forward", QOL_FF, "speed while TAB / pad R2 is held: 0.5, 1, 2 or 4 (pad L2 = x0.5)", QO_PLUS },
     { "DISPLAY", { "MAP REVEAL", k_reveal, 2, &u4_map_reveal, NULL, "The explored part or the whole map." },
       "map_reveal", QOL_BOOL, "MAP page: 0 = the explored part, 1 = the whole map", QO_PLUS },
+    { "DISPLAY", { "VIRTUES PAGE", k_onoff, 2, &s_virtues_i, on_virtues, "A page with your progress in the eight virtues. The game keeps it secret." },
+      "virtues_page", QOL_BOOL, "1 = the menu has a page with the party's progress in the eight virtues (the game keeps it secret)", QO_PLUS },
     { "SOUND", { "MUSIC", qol_pct, 101, &qol_music_i, on_volume_changed, "Volume of the music." },
       "music_volume", QOL_INT(0, 100, 0), "music volume in percent (0..100)", QO_PLUS },
     { "SOUND", { "SOUND EFFECTS", qol_pct, 101, &qol_sfx_i, on_volume_changed, "Volume of the sound effects." },
@@ -261,11 +267,13 @@ void u4_on_post_reset(void)
     hud_set_title("ULTIMA IV - OPTIONS");
     qol_pages(&s_qol);                                /* (once) */
     hud_set_on_close(on_close);
-    u4_map_init();                                    /* MAP and NOTEBOOK pages (once) */
+    u4_map_init();                                    /* MAP, NOTEBOOK, SPELLS, MOONGATES, VIRTUES pages (once) */
     u4_notes_init();
+    u4_book_init();
+    on_virtues();
     {   static bool once;
         if (!once) { once = true; hud_add_page("SOUND TEST", test_draw, test_key); } }
-    {   static const char *const order[] = { "MAP", "NOTEBOOK", "MULTIPLIERS", "TRAVEL", "HELPERS", "CHEATS", "DISPLAY", "SOUND", "SOUND TEST" };
+    {   static const char *const order[] = { "MAP", "NOTEBOOK", "SPELLS", "MOONGATES", "VIRTUES", "MULTIPLIERS", "TRAVEL", "HELPERS", "CHEATS", "DISPLAY", "SOUND", "SOUND TEST" };
         hud_set_page_order(order, (int)(sizeof order / sizeof order[0])); }
     hud_set_overlay(u4_auto_overlay);
     hud_set_panel(u4_map_panel);
@@ -277,6 +285,7 @@ void u4_on_frame_post(uint64_t frame)
 {
     s_frame = frame;
     u4_map_frame(frame);
+    u4_book_frame();
     u4_auto_frame();
     walk_frame();
     {   /* test: U4_HUD_OPEN=<frame> opens the menu (window tests: SMS_WINDOW_SHOT + _EXIT; U4_HUD_PAGE = the page) */

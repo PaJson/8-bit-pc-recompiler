@@ -28,7 +28,8 @@ extern uint8_t *glue_rom_image(size_t *size);
 static const char *const k_town[NTOWN] = { "LORD BRITISH'S CASTLE", "THE LYCAEUM", "EMPATH ABBEY", "SERPENT'S HOLD", "MOONGLOW", "BRITAIN",
     "JHELOM", "YEW", "MINOC", "TRINSIC", "SKARA BRAE", "MAGINCIA", "PAWS", "BUCCANEER'S DEN", "VESPER", "COVE" };
 
-uint16_t u4_heard[NTOWN][16];                       /* bit n = text n was heard; kept per save slot by u4_map.c */
+uint16_t u4_heard[NTOWN][16];                       /* bit n = text n was heard (bit 12: u4_book.c); kept per save slot by u4_map.c */
+#define TEXTS 0x0FFE
 static const uint8_t *s_rom; static size_t s_rom_n;
 
 static uint8_t rb(int bank, int a) { size_t o = (size_t)bank * 0x4000 + (a & 0x3FFF); return o < s_rom_n ? s_rom[o] : 0; }
@@ -68,7 +69,7 @@ static int s_town = -1, s_sel;
 static int met(int town, int *list)
 {
     int n = 0;
-    for (int i = 0; i < 16; i++) if (u4_heard[town][i]) { if (list) list[n] = i; n++; }
+    for (int i = 0; i < 16; i++) if (u4_heard[town][i] & TEXTS) { if (list) list[n] = i; n++; }
     return n;
 }
 static void notes_key(int key)
@@ -83,7 +84,7 @@ static void notes_key(int key)
     }
 }
 /* text in lines of `cols` characters at word ends, down to y1; returns the y below it */
-static int para(uint32_t *fb, int w, int h, int x, int y, int y1, int cols, const char *t, uint32_t c)
+int u4_para(uint32_t *fb, int w, int h, int x, int y, int y1, int cols, const char *t, uint32_t c)
 {
     while (*t && y + 8 <= y1) {
         int n = (int)strlen(t);
@@ -135,18 +136,18 @@ static void notes_draw(uint32_t *fb, int w, int h, int x0, int y0, int x1, int y
     int who = list[s_sel]; uint16_t m = u4_heard[s_town][who]; int x = split + 6;
     y = y0 + 14;
     if (m >> 1 & 1) { text(s_town, who, 1, a, sizeof a); hud_text(fb, w, h, x, y, a, WHITE); y += 10; }
-    if (m >> 2 & 1) { text(s_town, who, 2, a, sizeof a); y = para(fb, w, h, x, y, y1, cols, a, GREY) + 4; }
+    if (m >> 2 & 1) { text(s_town, who, 2, a, sizeof a); y = u4_para(fb, w, h, x, y, y1, cols, a, GREY) + 4; }
     for (int k = 3; k <= 9; k++) {                    /* (the page has room for everybody's texts, the preview beside the list not) */
         if (!(m >> k & 1) || y + 17 > y1) continue;
         if (k == 5 || k == 6) { text(s_town, who, k + 5, t, 40); upper(t); }        /* the topic's word */
         else snprintf(t, sizeof t, "%s", k == 3 ? "JOB" : k == 4 ? "HEALTH" : k == 7 ? "ASKED YOU" : k == 8 ? "YOU SAID YES" : "YOU SAID NO");
         hud_text(fb, w, h, x, y, t, CYAN); y += 9;
         text(s_town, who, k, a, sizeof a);
-        y = para(fb, w, h, x + 6, y, y1, cols - 1, a, WHITE) + 3;
+        y = u4_para(fb, w, h, x + 6, y, y1, cols - 1, a, WHITE) + 3;
     }
     t[0] = 0;                                         /* what everybody can be asked */
     if (!(m >> 1 & 1)) strcat(t, " NAME"); if (!(m >> 3 & 1)) strcat(t, " JOB"); if (!(m >> 4 & 1)) strcat(t, " HEALTH");
-    if (t[0] && y + 10 <= y1) { snprintf(a, sizeof a, "NOT ASKED YET:%s", t); para(fb, w, h, x, y + 2, y1, cols, a, GREY); }
+    if (t[0] && y + 10 <= y1) { snprintf(a, sizeof a, "NOT ASKED YET:%s", t); u4_para(fb, w, h, x, y + 2, y1, cols, a, GREY); }
 }
 void u4_notes_hud_closed(void) { s_town = -1; }
 void u4_notes_init(void)
