@@ -15,13 +15,16 @@ on_frame_post = "ys_on_frame_post"   # ys_qol.c: music / sound effects volume
 
 # ys_qol.c: $4837 / $6ABD / $2FE7 = experience (an enemy, a boss, a favor), $4849 = an enemy's gold, $47EA / $4A41 = your hit (an
 # enemy, a boss), $4922 / $49D5 = a hit on you, $BA2C = the tower's music takes your life, $7C07 = you fall in the last fight,
-# $0ED8 = potion or wing is used up, $0E46 = the mirror, $60EA = does life come back here, $3EA4 = the price, $374C = the RET out of a house (the game's own bug, see [functions])
+# $0ED8 = potion or wing is used up, $0E46 = the mirror, $60EA = does life come back here, $3EA4 = the price, $374C = the RET out of a
+# house (the game's own bug, see [functions]). ys_map.c: $0EDE = a new game, $422F = the game is saved, $418F = a save is loaded
 [insn_hooks]
-addr   = [0x4837, 0x6ABD, 0x2FE7, 0x4849, 0x47EA, 0x4A41, 0x4922, 0x49D5, 0xBA2C, 0x7C07, 0x0ED8, 0x0E46, 0x60EA, 0x3EA4, 0x374C]
+addr   = [0x4837, 0x6ABD, 0x2FE7, 0x4849, 0x47EA, 0x4A41, 0x4922, 0x49D5, 0xBA2C, 0x7C07, 0x0ED8, 0x0E46, 0x60EA, 0x3EA4, 0x374C,
+          0x0EDE, 0x422F, 0x418F]
 func   = ["ys_exp", "ys_exp", "ys_exp", "ys_gold", "ys_dealt", "ys_dealt_boss", "ys_received", "ys_received", "ys_life", "ys_life",
-          "ys_item", "ys_item", "ys_heal", "ys_price", "ys_left_house"]
-resume = [0x4837, 0x6ABD, 0x2FE7, 0x4849, 0x47EA, 0x4A41, 0x4922, 0x49D5, 0xBA2F, 0x7C0B, 0x0EDD, 0x0E50, 0x60EA, 0x3EA4, 0x374C]
-bank   = [-1, -1, -1, -1, -1, -1, -1, -1, 7, -1, -1, -1, -1, -1, -1]
+          "ys_item", "ys_item", "ys_heal", "ys_price", "ys_left_house", "ys_new_game", "ys_saved", "ys_loaded"]
+resume = [0x4837, 0x6ABD, 0x2FE7, 0x4849, 0x47EA, 0x4A41, 0x4922, 0x49D5, 0xBA2F, 0x7C0B, 0x0EDD, 0x0E50, 0x60EA, 0x3EA4, 0x374C,
+          0x0EDE, 0x422F, 0x418F]
+bank   = [-1, -1, -1, -1, -1, -1, -1, -1, 7, -1, -1, -1, -1, -1, -1, -1, -1, -1]
 
 [mapper]
 kind = "sega"   # frame regs $FFFC-$FFFF; reset banks 0/1/2; first 1KB fixed

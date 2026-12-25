@@ -36,6 +36,10 @@ Release for the tag `v<version>` (`.github/workflows/release.yml`); a release br
     own volume.
   - TITLE SCREEN (page DISPLAY): the game has two names in it. MONSTER WORLD II shows the one Japanese players saw.
 - New game: **Ys - The Vanished Omens** (the American / European version). The F1 menu has:
+  - MAP: every place from Minea to the top of the tower, drawn with the game's own pictures. It shows what you have seen; A zooms, X / Y show the
+    other maps. Shops and houses you have found carry their names. Each save slot keeps its own map.
+  - SIDE PANEL (F2 / R1, off at first): your values, what you wear, the map around you and the whole map. While you choose a save slot it shows what is
+    in it.
   - MULTIPLIERS: experience, gold, damage you do and damage you take.
   - CHEATS: infinite life, infinite items (potion, wing, mirror), HEAL ANYWHERE (standing still brings your life back in caves and towers, too) and
     free shops.
