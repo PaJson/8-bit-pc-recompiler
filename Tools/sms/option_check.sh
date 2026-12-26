@@ -22,6 +22,7 @@ case $g in
   ultima-iv*) pre=U4; file=u4_qol.ini;;
   wonder-boy-3*) pre=WB3; file=wb3_qol.ini;;
   ys*) pre=YS; file=ys_qol.ini;;
+  wonder-boy-monster-land*) pre=ML; file=ml_qol.ini;;
   *) echo "$g: no F1 options"; exit 2;;
 esac
 pages="$PAGES"
@@ -36,6 +37,7 @@ pages="$PAGES"
   ultima-iv) pages="MAP NOTEBOOK SPELLS MOONGATES VIRTUES MULTIPLIERS TRAVEL HELPERS CHEATS DISPLAY SOUND";;
   wonder-boy-3) pages="MAP PASSWORDS MULTIPLIERS HELPERS CHEATS DISPLAY SOUND";;
   ys) pages="MAP MULTIPLIERS CHEATS FIXES DISPLAY SOUND";;
+  wonder-boy-monster-land) pages="CONTINUE MULTIPLIERS HELPERS CHEATS DISPLAY SOUND";;
 esac
 case "$ini" in
   none) src=""; tag=none;;

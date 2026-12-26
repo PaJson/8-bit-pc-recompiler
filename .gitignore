@@ -11,11 +11,7 @@ Games/*/*/saves/
 # Logs, test output, personal settings
 *.log
 dispatch_manifest.txt
-ps_qol.ini
-gv_qol.ini
-mw_qol.ini
-gaw_qol.ini
-u4_qol.ini
+*_qol.ini
 display.ini
 *.ppm
 *.png
