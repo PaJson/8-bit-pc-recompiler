@@ -45,6 +45,8 @@ static const char *const k_sword[8]  = { "GRADIUS", "KNIGHT SWORD", "TRIDENT", "
 static const char *const k_armor[8]  = { "NO", "LEATHER", "STEEL", "KNIGHT", "FLAME", "LEGEND", "?", "?" };
 static const char *const k_shield[8] = { "NO", "WOOD", "STEEL", "KNIGHT", "FLAME", "LEGEND", "?", "?" };
 static const char *const k_boots[8]  = { "NO", "LEATHER", "DESERT", "CERAMIC", "LEGEND", "?", "?", "?" };
+/* the game's names: 0 sword, 1 armor, 2 shield, 3 boots (mw5_map.c: panel, chests) */
+const char *mw5_gear(int what, int i) { return (what == 0 ? k_sword : what == 1 ? k_armor : what == 2 ? k_shield : k_boots)[i & 7]; }
 static const char *inn(int room)
 {
     switch (room) { case 0x0B: return "ALSEDO"; case 0x0D: return "PURAPRIL"; case 0x09: return "LILYPAD"; case 0x10: return "BEGONIA"; case 0x13: return "CHILDAM"; }

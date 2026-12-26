@@ -156,7 +156,7 @@ void ys_map_frame(uint64_t frame)
     if ((st != 6 && st != 0x11) || v < 0) return;
     int sx = sms_read16(0xC182), sy = sms_read16(0xC184), wx = sx + sms_read8(0xC211) - 8, wy = sy + sms_read8(0xC210), cols = cols_of(v);
     s_at = s_last = v; s_px = s_lx = (wx / SQ) & (cols - 1); s_py = s_ly = wy / SQ;
-    if (st != 6) return;                              /* (in a fight $C600 holds something else) */
+    if (st != 6 || !qol_screen_on()) return;          /* (in a fight $C600 holds something else) */
     bool dark = sms_read8(0xC198) != 0; unsigned n = 0;
     for (int y = sy / SQ; y <= (sy + 159) / SQ; y++)
         for (int x = sx / SQ; x <= (sx + 247) / SQ; x++) {

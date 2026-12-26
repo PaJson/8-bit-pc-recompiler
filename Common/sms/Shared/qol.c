@@ -10,6 +10,7 @@
 #include "safe_file.h"
 #include "audio/sn76489.h"
 #include "audio/ym2413.h"
+#include "video/sms_vdp.h"
 
 extern const char *glue_save_path(void);
 
@@ -191,6 +192,12 @@ void qol_fm_gains(unsigned sfx)
 }
 
 /* ---- drawing, files ---- */
+bool qol_screen_on(void)
+{
+    if (!(g_vdp.reg[1] & 0x40)) return false;
+    for (int i = 0; i < 32; i++) if (g_vdp.cram[i]) return true;
+    return false;
+}
 void qol_box(uint32_t *b, int w, int h, int x0, int y0, int x1, int y1)
 {
     hud_fill(b, w, h, x0, y0, x1, y1, QOL_FRAME, false);

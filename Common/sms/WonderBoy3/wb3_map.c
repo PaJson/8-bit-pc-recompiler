@@ -37,6 +37,7 @@ extern uint8_t *glue_rom_image(size_t *size);
 #define FOG   0xFF161A24u                            /* not seen, or no room there: the page does not tell which */
 #define NROOM 178
 #define ROWS  11
+#define KEY   6                                      /* bytes of a room's record that tell it from all others */
 #define MAXX  32                                     /* exits a room */
 
 int wb3_map_reveal;                                 /* option MAP REVEAL: 0 what was seen, 1 the whole map */
@@ -57,7 +58,7 @@ static const struct { uint16_t from, to; int8_t up; } k_join[] = {
 static const uint8_t *s_rom; static size_t s_rom_n;
 typedef struct { uint8_t type, y, h; int16_t x, w; uint16_t word; int16_t to; int16_t tx; uint8_t ty; } Exit;      /* to = room, -1 = none; tx < 0: keeps x */
 typedef struct {
-    uint8_t key[8], scr[6], nscr, set, nexit;       /* key = what the game copies to $CF5E */
+    uint8_t key[KEY], scr[6], nscr, set, nexit;     /* key = what the game copies to $CF5E; it changes the last two bytes later */
     int8_t  area; int16_t bx, by;                    /* its place in the area, in blocks; area -1 = a chamber */
     int8_t  harea; int16_t hx, hy;                   /* a chamber: where its door is */
     Exit    ex[MAXX];
@@ -65,7 +66,7 @@ typedef struct {
 static Room s_room[NROOM];
 static struct { int w, h; } s_dim[NAREA];           /* in blocks */
 #define NSET 64
-static struct { uint16_t tiles; uint8_t pal; uint32_t *px; uint32_t avg[256]; } s_set[NSET]; static int s_nset;    /* 256 blocks of 16 x 16 */
+static struct { uint16_t tiles; uint8_t pal, prog; uint32_t *px; uint32_t avg[256]; } s_set[NSET]; static int s_nset;    /* 256 blocks of 16 x 16 */
 static uint8_t s_scr[256][ROWS * 16]; static bool s_scr_ok[256];
 
 typedef struct { uint8_t col[NROOM][12]; uint32_t used[NROOM]; } Seen;               /* columns seen, exits used */
@@ -96,7 +97,7 @@ static uint32_t rgb(uint8_t v) { return BLACK | (uint32_t)((v & 3) * 85) << 16 |
 static const uint32_t *blocks(int set)
 {
     if (s_set[set].px) return s_set[set].px;
-    uint32_t *px = malloc(256 * SQ * SQ * 4), pal[16]; if (!px) return NULL;
+    uint32_t *px = malloc(256 * SQ * SQ * 4), pal[32]; if (!px) return NULL;
     static uint16_t map[512]; memset(map, 0, sizeof map);
     for (int k = 0; k < 2; k++) {                     /* $08FB: the tiles all rooms share ($2A55), then the room's own */
         int bank = k ? 4 : 0, p = k ? s_set[set].tiles : 0x2A55, dst = 0, src = 0;
@@ -107,7 +108,9 @@ static const uint32_t *blocks(int set)
             for (; n > 0; n--, dst++, src++) if (dst < 512) map[dst] = (uint16_t)src;
         }
     }
-    for (int i = 0; i < 16; i++) pal[i] = rgb(rb(7, 0x85B0 + 16 * s_set[set].pal + i));
+    for (int i = 0; i < 16; i++) { pal[i] = rgb(rb(7, 0x85B0 + 16 * s_set[set].pal + i)); pal[16 + i] = rgb(rb(7, 0x85C0 + i)); }       /* the room's own, the sprites' */
+    if (s_set[set].prog != 0xFF)                      /* its color program ($10BC: the sky, water ...): what it sets before its first pause; $FF = end, $F0 = go on at */
+        for (int q = rw(7, 0x8800 + 2 * s_set[set].prog), c = 0; !(c & 0x80) && (c = rb(7, q)) < 0xF0; q += 2) pal[c & 31] = rgb(rb(7, q + 1));
     for (int b = 0; b < 256; b++) {
         unsigned r = 0, g = 0, l = 0;
         for (int k = 0; k < SQ * SQ; k++) {
@@ -116,7 +119,7 @@ static const uint32_t *blocks(int set)
             if (w & 0x400) Y = 7 - Y;
             size_t o = (size_t)map[w & 0x1FF] * 32 + (size_t)Y * 4;
             for (int q = 0; q < 4 && o + 4 <= s_rom_n; q++) c |= (s_rom[o + (size_t)q] >> (7 - X) & 1) << q;
-            uint32_t v = pal[c]; px[b * SQ * SQ + k] = v; r += v >> 16 & 255; g += v >> 8 & 255; l += v & 255;
+            uint32_t v = pal[c + (w & 0x800 ? 16 : 0)]; px[b * SQ * SQ + k] = v; r += v >> 16 & 255; g += v >> 8 & 255; l += v & 255;
         }
         s_set[set].avg[b] = BLACK | (r / 256) << 16 | (g / 256) << 8 | l / 256;
     }
@@ -176,11 +179,11 @@ static void lay_out(void)
 static void decode_rom(void)
 {
     for (int i = 0; i < NROOM; i++) {
-        Room *r = &s_room[i]; int p = 0x8000 + 18 * i, tiles = rw(4, p + 8), pal = rb(4, p + 16) & 0x3F, k = 0;
-        for (int j = 0; j < 8; j++) r->key[j] = rb(4, p + j);
+        Room *r = &s_room[i]; int p = 0x8000 + 18 * i, tiles = rw(4, p + 8), pal = rb(4, p + 16) & 0x3F, prog = rb(4, p + 7), k = 0;
+        for (int j = 0; j < KEY; j++) r->key[j] = rb(4, p + j);
         for (r->nscr = 0; r->nscr < 6 && rb(4, p + 10 + r->nscr) != 0xFF; r->nscr++) r->scr[r->nscr] = rb(4, p + 10 + r->nscr);
-        while (k < s_nset && (s_set[k].tiles != tiles || s_set[k].pal != pal)) k++;
-        if (k == s_nset && s_nset < NSET) { s_set[s_nset].tiles = (uint16_t)tiles; s_set[s_nset++].pal = (uint8_t)pal; }
+        while (k < s_nset && (s_set[k].tiles != tiles || s_set[k].pal != pal || s_set[k].prog != prog)) k++;
+        if (k == s_nset && s_nset < NSET) { s_set[s_nset].tiles = (uint16_t)tiles; s_set[s_nset].prog = (uint8_t)prog; s_set[s_nset++].pal = (uint8_t)pal; }
         r->set = (uint8_t)(k < NSET ? k : 0);
         for (int q = rw(4, p); r->nexit < MAXX && rb(4, q) != 0xFF; q += 7) {
             Exit *e = &r->ex[r->nexit++];
@@ -206,12 +209,12 @@ void wb3_map_frame(uint64_t frame)
         if (!s_rom || s_rom_n < 0x40000) { s_rom = NULL; return; }
         decode_rom();
     }
-    int was = s_at;
+    static int was = -1;                              /* the last room he was in */
     s_at = -1;
-    if (!sms_read8(0xCF87) || sms_read8(0xCF54) < 13) return;                         /* the demo, the title */
-    uint8_t key[8]; for (int i = 0; i < 8; i++) key[i] = sms_read8((uint16_t)(0xCF5E + i));
-    int n = was >= 0 && !memcmp(s_room[was].key, key, 8) ? was : 0;
-    while (n < NROOM && memcmp(s_room[n].key, key, 8)) n++;
+    if (!sms_read8(0xCF87) || sms_read8(0xCF54) < 13) { was = -1; return; }           /* the demo, the title */
+    uint8_t key[KEY]; for (int i = 0; i < KEY; i++) key[i] = sms_read8((uint16_t)(0xCF5E + i));
+    int n = was >= 0 && !memcmp(s_room[was].key, key, KEY) ? was : 0;
+    while (n < NROOM && memcmp(s_room[n].key, key, KEY)) n++;
     if (n == NROOM || !s_room[n].nscr) return;
     const Room *r = &s_room[n];
     /* the blocks in RAM must be this room's: not while the game changes from one to another */
@@ -224,7 +227,7 @@ void wb3_map_frame(uint64_t frame)
     else { s_ha = r->harea; s_hx = r->hx; s_hy = r->hy; }
     if (s_ha >= 0) s_last = s_ha;
     unsigned fresh = 0;
-    for (int x = (sx + 8) / SQ; x * SQ + 8 < sx + 256 && x < cols(r); x++)            /* half of the column must be in the picture */
+    for (int x = (sx + 8) / SQ; qol_screen_on() && x * SQ + 8 < sx + 256 && x < cols(r); x++)            /* half of the column must be in the picture */
         if (!bit(s_seen.col[n], x)) { s_seen.col[n][x >> 3] |= (uint8_t)(1u << (x & 7)); fresh++; }
     int t = sms_read8(0xC26E) & 0x1F, word = sms_read16(0xC26C);                      /* the exit he used, still in this room (a shop) */
     for (int i = 0; i < r->nexit; i++) {
@@ -236,8 +239,9 @@ void wb3_map_frame(uint64_t frame)
         for (int side = 0; side < 2; side++) {
             const Room *a = &s_room[side ? n : was]; int b = side ? was : n;
             for (int i = 0; i < a->nexit; i++)
-                if (a->ex[i].to == b && !edge(a->ex[i].type) && !(s_seen.used[a - s_room] >> i & 1)) { s_seen.used[a - s_room] |= 1u << i; fresh++; }
+                if (a->ex[i].to == b && !edge(a->ex[i].type) && !(s_seen.used[a - s_room] >> i & 1)) { s_seen.used[a - s_room] |= 1u << i; fresh++; if (mlog()) fprintf(stderr, "[wb3_map] exit %d (type %d) of room %04X used\n", i, a->ex[i].type, 0x8000 + 18 * (int)(a - s_room)); }
         }
+    was = n;
     if (fresh) { s_ver++; if (mlog()) fprintf(stderr, "[wb3_map] %llu room %04X area %d at %d,%d: %u new\n", (unsigned long long)frame, 0x8000 + 18 * n, s_ha, s_hx, s_hy, fresh); }
 }
 
@@ -531,7 +535,7 @@ static int values_box(uint32_t *b, int w, int h, int y)
     }
     for (int i = 0; i < 5; i++) {
         static const int px[5] = { 16, 96, 170, 16, 96 };
-        snprintf(t, sizeof t, "%u", sms_read8((uint16_t)(0xCF3E + i))); label(b, w, h, px[i], y + 80 + 11 * (i / 3), weapon[i], t);
+        snprintf(t, sizeof t, "%d", sms_read8((uint16_t)(0xCF3E + i)) & 0x7F); label(b, w, h, px[i], y + 80 + 11 * (i / 3), weapon[i], t);
     }
     snprintf(t, sizeof t, "%u", sms_read8(0xCF48)); label(b, w, h, 16, y + 105, "CHARM STONES", t);
     snprintf(t, sizeof t, "%u", sms_read8(0xCF4A)); label(b, w, h, 122, y + 105, "MEDICINE", t);

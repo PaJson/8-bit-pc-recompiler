@@ -84,8 +84,8 @@ class Room:
 
     def edge(self, col, screen):
         """the hero's y at the room's left or right end, in a screen: on the lowest floor there"""
-        free = [k for k in range(10 * screen, min(10 * screen + 10, 10 * self.h)) if not self.solid(col, k)]
-        return 16 * self.floor(col, max((k for k in free if k == 10 * screen or self.solid(col, k - 1) or k == free[0]), default=10 * screen + 5))
+        spots = [k for k in range(10 * screen + 1, 10 * screen + 10) if not self.solid(col, k) and not self.solid(col, k - 1) and self.solid(col, k + 1)]
+        return 16 * max(spots, default=10 * screen + 5)
 
     def floor(self, col, row):
         """the first free row above a floor, from row down"""
@@ -139,6 +139,7 @@ class Run:
 
     def go(self, room, y=None, x=None, side=0):
         """into a room, at a place (dots) or at one of its entrances"""
+        self.texts(3)                                           # (an open text does not see $C6E5: the jump would be lost, and all after it)
         self.put(0xC688, room)
         if y is None:
             self.way_out((0xC672, side))
@@ -184,7 +185,7 @@ def rooms(rom, n):
 
 
 def through(s, d):
-    """stand where door d is and go through"""
+    """stand where door d is and go through, the way the game asks for it ($39C1, $4C00, $A29C)"""
     room, xs, col, ys, flag, new, side = d
     r = s.rom.rooms[room]
     for e in s.rom.doors:                                       # (0 = open; two doors at one place: only this one is)
@@ -192,32 +193,57 @@ def through(s, d):
             s.put(0xCB00 + e[4], 0 if e[4] == flag else 0xFF)
     if flag == 1:                                               # the bell tower: only with the legendary sword
         s.put(0xC598, 4, 1, 1, 1, 1, 1)
-    spots = [(c, k) for c, k in r.blocks((0x20, 0x21, 0x50)) if xs != 0x80 and c // 16 == xs and r.floor(c, k) // 10 == ys and -2 < c % 16 - col < 2]
-    if room in BOSS or room == 0x30:                            # (its door comes when he is beaten)
-        spots = [(16 * xs + col + 1, 10 * ys + 5)]
-    if spots:
-        c, k = spots[0]
-        s.go(room, 16 * r.floor(c, k), 16 * c + 16)
-        s.key("U", 5, 40)
+    here = range(16 * r.w) if xs == 0x80 else range(16 * xs + col, 16 * xs + col + 3)
+    if room in HOUSE:                                           # DOWN at the door ($5238), to the place he came from
+        way = min((e for e in s.rom.doors if e[5] == room), key=lambda e: e[0] != new)
+        s.put(0xC6E1, way[4], way[0])
+        c, k = r.blocks((0x21,))[0]
+        s.go(room, 16 * k + 16, 16 * c + 16)
+        s.key("D", 5, 40)
     elif xs == 0xFF:                                            # left, right: walk out
         s.go(room, r.edge(0, ys), 6)
         s.key("L", 40, 50)
     elif xs == r.w:
         s.go(room, r.edge(16 * r.w - 1, ys), 256 * r.w - 7)
         s.key("R", 40, 50)
-    else:                                                       # up, down: he is there already
-        s.go(room, 160 * ys + (150 if ys == 0 else 2), 16 * (0 if xs == 0x80 else 16 * xs + col) + 24)
-        s.key("U", 5, 50)
+    elif ys == 0:                                               # up: a ladder or a rope; without one from the air (he falls a little before the picture is there)
+        ropes = [c for c in here if r.attribute(c, 10) & 15 == 8]
+        if ropes:
+            s.go(room, 160 + 24, 16 * ropes[-1] + 8)
+            s.f -= 60                                           # (he must have it before he falls)
+            s.key("U", 190, 200)
+        else:
+            s.go(room, 60, 16 * here[0] + 24)
+            s.key("U", 5, 50)
+    elif ys >= r.h:                                             # down: a hole; into the water only with the trident
+        s.put(0xC598, 2, 1, 1, 1, 1, 1)
+        holes = [c for c in here if not any(r.solid(c, k) for k in range(10 * r.h - 4, 10 * r.h))]
+        s.go(room, 160 * r.h - 60, 16 * (holes[len(holes) // 2] if holes else here[0]) + 8)
+        s.key("D", 60, 70)
+    else:                                                       # UP at a door: its block 8 dots left of him, a floor under him (a ladder's top is none)
+        spots = [(x, k + 1) for c, k in r.blocks((0x20, 0x50)) for x in (16 * c + 16, 16 * c + 12, 16 * c + 20)
+                 if x // 16 in here and (k + 1) // 10 == ys and r.attribute(x // 16, k + 2) & 15 in (1, 2)]
+        x, k = spots[0] if spots else (16 * here[0] + 16, 10 * ys + 6)
+        s.go(room, 16 * k, x)
+        s.key("U", 5, 40)
     s.f += LOAD - 60
+    if ys == 0:                                                 # (he falls back, once or twice)
+        s.f += 200
+    if new in BOSS:                                             # (nothing works before he has said his piece)
+        s.texts(4)
+    if flag in (0x1F, 0x23, 0x2D):                              # the way to the castle: a picture first
+        s.f += 420
 
 
 def doors(rom, n):
     s = Run(300 + n, rom)
     s.new_game()
     for i, d in enumerate(rom.doors[24 * n:24 * n + 24]):
+        if d[0] in BOSS:                                        # (the way out of a boss' room comes when he is beaten: bosses())
+            continue
         s.hero(i)
         through(s, d)
-        s.texts(1)
+        s.f += 40                                               # (no button: he would jump back through a hole he falls out of)
     return s
 
 
@@ -521,7 +547,9 @@ def bosses(rom, n):
         for _ in range(3 - 2 * again):
             s.life()
             s.play(260, ("L", "R", "LA", "RA", "A", "B", "RB", "LB", "D", "AB"))
-        for k in range(60 if n == 3 else 16):                   # he stands before him, sword out (the last one is only hurt when his eye is open)
+        for k in range(60 if n == 3 else 48 if n == 1 else 16):         # he stands before him, sword out (the last one is only hurt when his eye is open)
+            if n == 1:                                          # (the dragon walks about)
+                x = (0xAA, 0x92, 0x7A, 0xC0)[k // 4 % 4]
             s.life()
             for o in range(0xC320, 0xC500, 0x20):
                 s.put(o + 0x1B, 1)
@@ -537,12 +565,18 @@ def bosses(rom, n):
         s.f += 20
         s.put(0xC304, 0x60, 1, 0x80, 0)                         # the chest
         s.f += 30
-        s.key("U", 5, 200)
+        for _ in range(2):                                      # (one of them has two things in it)
+            s.key("U", 5, 230)
+            s.texts(3)
+        s.f += 120
         s.texts(3)
-        s.put(0xC304, 0x60, 1, 0x40, 0)                         # the door
-        s.f += 40
+        ways = [d for d in rom.doors if d[0] == 0x2C + n]       # the door: where it leads depends on where he came from
+        for d in ways:
+            s.put(0xCB00 + d[4], 0 if d == ways[again % len(ways)] else 0xFF)
+        s.put(0xC304, 0x60, 1, 16 * ways[0][2] + 0x20 - 16 * (n == 4), 0)
+        s.f += 60
         s.key("U", 5, 60)
-        s.f += LOAD
+        s.f += LOAD + (420 if n == 2 else 0)                    # (behind one of them the picture of the way to the castle)
     return s
 
 
@@ -596,7 +630,7 @@ def things(rom, n):
         s.key("U", 5, 60)
         s.play(90, ("U", "R", "L", "A", "RB", "LB"))
         s.f += 60
-        s.texts(3)
+        s.texts(8 if room == 0x24 else 3)                       # (the princess has a lot to say)
     return s
 
 

@@ -8,6 +8,8 @@
 # (Tools/compare_builds.sh), with the options of ini (a file or a name in Tools/sms/test_ini/; "-" = none): for a
 # change that must not change what the game does, expect "differ 0".
 # Every frame is compared (EVERY=<n>: every n-th): what differs for a moment only is a mistake too.
+#   sh Tools/sms/scen_suite.sh <game> jumps <outdir> [scenario...]
+# Does every place the scenarios jump to come up? After every change of a scenario file (jump_check.py says why).
 # For a new game add it to the list below and to Tools/sms/option_check.sh.
 P="$(cd "$(dirname "$0")/../.." && pwd)"
 . "$P/Tools/game_paths.sh"
@@ -18,7 +20,7 @@ case "$game" in
   ys) g=ys; pre=YS;;
   ml) g=wonder-boy-monster-land; pre=ML;;
   mw5) g=wonder-boy-monster-world; pre=MW5;;
-  *) sed -n '2,13p' "$0"; exit 2;;
+  *) sed -n '2,15p' "$0"; exit 2;;
 esac
 base=$g; mode=lockstep; ini=-; every=${EVERY:-1}
 if [ "$1" = compare ]; then
@@ -27,10 +29,12 @@ if [ "$1" = compare ]; then
   case "$old" in /*|?:*) ;; *) old="$(pwd)/$old";; esac
   [ -f "$old" ] || { echo "compare: no old exe $old"; exit 2; }
   case "$ini" in -|*/*|*.ini) ;; *) ini="$P/Tools/sms/test_ini/$ini.ini";; esac
+elif [ "$1" = jumps ]; then mode=jumps; out="$2"; [ $# -ge 2 ] && shift 2 || shift $#
 else out="$1"; [ $# -ge 1 ] && shift; fi
-[ -n "$out" ] || { sed -n '2,13p' "$0"; exit 2; }
+[ -n "$out" ] || { sed -n '2,15p' "$0"; exit 2; }
 mkdir -p "$out"; out="$(cd "$out" && pwd)"
 rom="$(game_rom $base)"; scen="$P/Tools/sms/${game}_scenario.py"
+[ $mode = jumps ] && exec python -I "$P/Tools/sms/jump_check.py" "$game" "$(cygpath -m "$(game_exe "$g")")" "$(cygpath -m "$rom")" "$(cygpath -m "$out")" "$@"
 names="$*"; [ -n "$names" ] || names=$(python -I "$scen" "$(cygpath -m "$rom")" list | tr -d '\r')
 one() {
   s=$1; d="$out/$s"; mkdir -p "$d"

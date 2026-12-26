@@ -112,6 +112,9 @@ void       qol_psg_gains(unsigned sfx);               /* PSG channels 0-3 */
 void       qol_fm_gains(unsigned sfx);                /* FM channels 0-8 (9-13 the rhythm: music) */
 
 /* ---- drawing, files ---- */
+/* a picture is to be seen: the display is on and not everything is black. While a game loads or fades, its room number and its
+   camera can already be the next ones or still the last ones: a map must not count that as seen */
+bool qol_screen_on(void);
 #define QOL_BOX   0xFF141E3Cu                         /* side panel / map pages: box inside */
 #define QOL_FRAME 0xFF3C6EA0u                         /* its 2-pixel frame */
 void qol_box(uint32_t *b, int w, int h, int x0, int y0, int x1, int y1);

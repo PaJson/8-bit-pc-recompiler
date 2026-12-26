@@ -40,6 +40,40 @@ class Rom:
             p += 7
         return out
 
+    def screen(self, n):
+        """its 16 x 11 blocks, row by row (packed in bank 5: Docs/notes/wonder-boy-3.md "Rooms")"""
+        p, out = self.w(0x8000 + 2 * n, 5), []
+        while len(out) < 176:
+            c, k = self.b(p, 5), 1
+            p += 1
+            if c >= 0xE3:
+                k = c - 0xE0
+                if c == 0xFF:
+                    k = self.b(p, 5)
+                    p += 1
+                    if k == 0xFF:
+                        break
+                c = self.b(p, 5)
+                p += 1
+            out += [c] * k
+        return (out + [0] * 176)[:176]
+
+    def floor(self, room, x):
+        """his y on the lowest floor at x (blocks below $10 are solid: `call $141F ; cp $10`). Inside the ground the game pushes him
+        to the side, at an entrance out of the world"""
+        s, c = self.screen(self.b(room + 10 + x // 256)), x // 16 % 16
+        rows = [r for r in range(2, 11) if s[16 * r + c] < 0x10 <= min(s[16 * r - 16 + c], s[16 * r - 32 + c])]
+        return 16 * max(rows) + 16 if rows else 0xB0
+
+    def gap(self, room, x0, x1, y):
+        """an x between x0 and x1 where nothing solid is, coming in from above or below at y"""
+        rows = (0, 1) if y <= 0x20 else (9, 10) if y >= 0xC0 else (y // 16 - 2, y // 16 - 3)
+        for x in range(x0 + 8, min(x1, 256 * sum(self.b(room + 10 + i) != 0xFF for i in range(6))), 16):
+            s = self.screen(self.b(room + 10 + x // 256))
+            if all(s[16 * r + x // 16 % 16] >= 0x10 for r in rows):
+                return x
+        return x0 + 8
+
     def rooms(self):
         """{room record: [a position to enter it at]} of all rooms one can reach"""
         ok = lambda r: 0x8000 <= r < 0x8C90 and (r - 0x8000) % 18 == 0
@@ -55,8 +89,9 @@ class Rom:
             for ex in self.exits(room):
                 e = ex[5]
                 if 0x8000 <= e < 0xC000 and ok(self.w(e + 4)):
-                    nx, ny = self.b(e), self.b(e + 1)
-                    todo.append((self.w(e + 4), ex[0] if nx == 0xFF else nx * 8, min(ex[1], 0xB0) if ny == 0xFF else ny))
+                    nx, ny, to = self.b(e), self.b(e + 1), self.w(e + 4)
+                    nx = nx * 8 if nx != 0xFF else ex[0] if ex[3] > 16 else self.gap(to, ex[0], ex[0] + ex[2], ny)
+                    todo.append((to, nx, self.floor(to, nx) if ny == 0xFF else ny))
         return dict(sorted(seen.items()))
 
 
@@ -101,7 +136,7 @@ class Run:
 
     def go(self, room, x, y):
         """into a room: the exit list that covers everything (type 0 = at once), our entry record"""
-        self.put(REC, (x // 8) & 255, y, 0x80, 0x80, room & 255, room >> 8)
+        self.put(REC, (x // 8) & 255, y, 0, 0xFA if y >= 0xD0 else 0, room & 255, room >> 8)      # (standing, from below: jumping; with $80, $80 = "as fast as he was" he can fly out of the world)
         self.put(BUF, 0, 0xFF, 0xFF, 0xFF, 0, REC & 255, REC >> 8, 0xFF)
         self.word(0xCF5E, BUF)
         self.f += 170                                           # (fades out and in)
@@ -140,10 +175,11 @@ def rooms(rom, n):
 
 
 def doors(rom, n):
-    """every exit that is no edge: stand there and press up; then buttons (shops, church, chests); 21 a scenario"""
+    """every exit that is no edge: stand there and press up; then buttons (shops, church, chests); 21 a scenario. Without the dragons'
+    doors (15): out of their rooms no jump leads (dragons())"""
     s = Run(300 + n)
     s.new_game()
-    every = [(room, ex) for room in rom.rooms() for ex in rom.exits(room) if ex[4] & 31 not in EDGE + (6, 7)]
+    every = [(room, ex) for room in rom.rooms() for ex in rom.exits(room) if ex[4] & 31 not in EDGE + (6, 7, 15)]
     for i, (room, ex) in enumerate(every[21 * n:21 * n + 21]):
         x, y = ex[0] + min(ex[2] // 2, 8), ex[1]
         s.hero((n + i) % 6, n + i)
@@ -153,6 +189,8 @@ def doors(rom, n):
         end = s.f + 400
         while s.f < end:
             s.key(s.r.choice("BBBBUDLRA"), 5, s.r.randint(14, 30))
+        for k in "ABAB" if ex[4] & 31 in (2, 3, 5, 10, 12) else "":        # (out of the shop)
+            s.key(k, 5, 50)
     return s
 
 

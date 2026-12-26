@@ -15,13 +15,13 @@ on_frame_post = "mw5_on_frame_post"   # mw5_qol.c: music / sound effects volume
 
 # mw5_qol.c: $5B21 = gold is found, $9C8A = your hit, $5382 = a hit on you, $0EEC = magic is used, $0E98 / $0EA6 / $53A8 = potion / elixir are used,
 # $0F0E = nothing is chosen any more, $2A72 / $2B0C = you pay (shop, inn). mw5_pass.c (PASSWORD MEMORY): $96F0 = the game has made a password,
-# $084B = NEW GAME / PASSWORD appears, $1020 / $107F = the password screen begins / is drawn
+# $084B = NEW GAME / PASSWORD appears, $1020 / $107F = the password screen begins / is drawn. mw5_map.c: $A343 = he goes through a door
 [insn_hooks]
-addr   = [0x5B21, 0x9C8A, 0x5382, 0x0EEC, 0x0E98, 0x0EA6, 0x53A8, 0x0F0E, 0x2A72, 0x2B0C, 0x96F0, 0x084B, 0x1020, 0x107F]
+addr   = [0x5B21, 0x9C8A, 0x5382, 0x0EEC, 0x0E98, 0x0EA6, 0x53A8, 0x0F0E, 0x2A72, 0x2B0C, 0x96F0, 0x084B, 0x1020, 0x107F, 0xA343]
 func   = ["mw5_gold", "mw5_dealt", "mw5_received", "mw5_magic", "mw5_item", "mw5_item", "mw5_item", "mw5_item", "mw5_pay", "mw5_pay",
-          "mw5_pw_made", "mw5_pw_title", "mw5_pw_fill", "mw5_pw_shown"]
-resume = [0x5B21, 0x9C8A, 0x5382, 0x0F02, 0x0E9B, 0x0EA9, 0x53AB, 0x0F18, 0x2A72, 0x2B0C, 0x96F0, 0x084B, 0x1020, 0x107F]
-bank   = [-1, 5, -1, -1, -1, -1, -1, -1, -1, -1, 21, -1, -1, -1]
+          "mw5_pw_made", "mw5_pw_title", "mw5_pw_fill", "mw5_pw_shown", "mw5_map_door"]
+resume = [0x5B21, 0x9C8A, 0x5382, 0x0F02, 0x0E9B, 0x0EA9, 0x53AB, 0x0F18, 0x2A72, 0x2B0C, 0x96F0, 0x084B, 0x1020, 0x107F, 0xA343]
+bank   = [-1, 5, -1, -1, -1, -1, -1, -1, -1, -1, 21, -1, -1, -1, 5]
 
 [mapper]
 kind = "sega"   # frame regs $FFFC-$FFFF; reset banks 0/1/2; first 1KB fixed

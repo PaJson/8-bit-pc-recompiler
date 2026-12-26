@@ -226,6 +226,8 @@ subsystem) stderr / stdout go to `<exe name>.log`. SDL is linked statically into
   iteration and after each one; when a handler returns with the next interrupt waiting, that one is taken first.
 - What an interrupt pushes is `g_dbg_pc`, the address of the instruction it came before. `take_irq` / `take_nmi` put it back after the handler (its code leaves the
   address of its own `RET` there): needed for a second interrupt right away (Wonder Boy in Monster World's boss rooms). Out of a HALT it is the address behind it.
+- **HALT** = NOPs of 4 cycles each until an interrupt comes; one that waits already is taken at once (also after `ei ; halt`: the interrupt comes after the HALT has begun, so the program goes on behind it). The
+  interpreted parts of a game (`hybrid_interpret`) take interrupts by the same rule, at their first and their last instruction, too (2026-12-26: Sonic 2 differed for single frames).
 - **R** counts like the console's (2026-12-26): after `sms_tick` (an interrupt there comes before the instruction is fetched), +2 for every round of a repeating block op, +1 for every
   4 cycles of a HALT, +1 for an interrupt. Games take their random numbers from it.
 - `glue_extra_cpu_time(cyc)` (`glue.h`, for game hooks): the program's next `cyc` cycles pass without the VDP and the sound chips moving on.
@@ -355,7 +357,7 @@ subsystem) stderr / stdout go to `<exe name>.log`. SDL is linked statically into
 
 `runner/external/superzazu/z80.c` (MIT) is linked into every exe for `--interp` and the hybrid fallback.
 `VENDORED.txt` lists our local changes: block-I/O flags (`71f869a`, mstan's), the test hooks for `LD A,R` and `BIT n,(HL)`, the undocumented flags of
-`LD A,I` / `LD A,R` / `IN r,(C)`, `OTDR`'s cycles. `tests/opcode_diff_selftest.c` holds it against the recompiler's code, instruction by instruction.
+`LD A,I` / `LD A,R` / `IN r,(C)`, `OTDR`'s cycles, two undocumented `IM 0`. `tests/opcode_diff_selftest.c` holds it against the recompiler's code, instruction by instruction.
 
 ## Sonic (regression only)
 
@@ -366,10 +368,10 @@ Sonic 1, Sonic 2, Sonic 2 Rev 1 and Sonic Chaos are kept to catch engine regress
 - Sonic 1: 0 misses, 100 % static; hand-added tables `$2AF6` (86, object functions), `$58E5` (28), `$1201`
   (4), `$724B` (9: the object routine `$700C`'s script commands; entry 10 = `$0000` never used),
   `[functions] banked = [0x4545, 3]` (art decompressor); manifest seed `$AC96` kept (a real `call $AC96`
-  from bank 1 into slot-2 bank 2). RAM drifts from `--interp` (`$C007` off by one; timing input in an idle
-  loop, not analyzed).
+  from bank 1 into slot-2 bank 2).
 - Sonic 2 (both revs), Sonic Chaos: never table-analyzed; ~17-75 hybrid misses, fine for regression.
-  Sonic 2 Rev 1 dies at frame 522 with `SMS_FIXED_R=1` only (same on the old engine; not analyzed). Their
+  Sonic 2 Rev 1 dies at frame 522 with `SMS_FIXED_R=1` only (same on the old engine; not analyzed).
+- All four are exact since 2026-12-26 (3 x 15,000 random frames each against `--interp`, every frame, the real R): a difference there is an engine bug. Their
   `generated/` C changes when soak runs append manifest seeds: an old and a new recompiler then still give
   identical output.
 

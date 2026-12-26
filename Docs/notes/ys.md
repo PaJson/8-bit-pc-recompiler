@@ -75,7 +75,8 @@ Option BUG FIXES (page FIXES) takes the words away. Without it `ys_left_house` r
 
 - 23 views: the maps 0-21 and the outer wall (all its floors are one map). Names = the game's own list of saves (`$42ED`: MINEA, FIELDS, ZEPIK, HILLS, PALACE,
   MINE, TOWER); houses and ways out are named once their door was seen (`k_spot`: map, row x 64 + column).
-- **Seen**: in play (`$C01F` = 6) every block that is at least half on the screen (248 x 160 pixels from the scroll), in the dark mine only 40 pixels around the hero.
+- **Seen**: in play (`$C01F` = 6), while a picture is to be seen (`qol_screen_on`), every block that is at least half on the screen (248 x 160 pixels from the scroll), in the dark mine only 40 pixels around the
+  hero. Checked 2026-12-26: 60,620 blocks marked in all scenarios, 60,512 of them were on the screen as the map draws them, the others lie at the rim of the lamp's light (`testing.md` "Maps").
   The page remembers the block itself (`$C600`), not only a bit: doors and chests look as they did when he saw them last. Not in a fight (`$11`): `$C600`
   holds something else then.
 - Kept per save slot in `<save>.ysmap`; hooks: `$0EDE` new game, `$422F` saved, `$418F` loaded (slot = `$C180`).
@@ -97,10 +98,12 @@ Pages MAP, MULTIPLIERS, CHEATS, FIXES, DISPLAY, SOUND; `ys_qol.ini`.
 ## Tests
 
 - `sh Tools/sms/ys_suite.sh <outdir>`: 59 scenarios from `ys_scenario.py` (every place of all 41 maps twice, walks with fights, houses, all messages,
-  the seven fights won and lost, menus, saving and loading, items, sounds, title, ending), about 40 s, "differ 0" everywhere; 94 % of the functions run (what is
-  left is mostly the FM code).
+  the seven fights won and lost, menus, saving and loading, items, sounds, title, ending), about 85 s, "differ 0" everywhere; 97 % of the functions run (what is
+  left is mostly the FM code). 697 jumps, checked with `scen_suite.sh ys jumps`.
 - A scenario **loads a map before it puts the hero on one of its places**: the lists have no end mark, so a place of another map runs past them and
   jumps anywhere, in the original, too. Button 1 ends texts and leaves houses; button 2 would open the menu.
+- **What makes a jump get lost here**: a long text that still waits for button 1 (it writes `$C01F` at its end), Game Over (he needs protection `$C224` and life all the time, but in the mayor's house, which waits
+  until his life is full, only the protection), a fight (out of it only victory or death).
 - Options: `Tools/sms/option_check.sh` (test inis `ys_a`, `ys_b`). Test env: `YS_LOG` (every changed number), `YS_HUD_OPEN` / `_PAGE`, `YS_QOL_INI`.
 
 ## Plans
