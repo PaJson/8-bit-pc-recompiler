@@ -11,7 +11,7 @@
 ; the title's settings, a save keeps its own (one without any, such as an original save, takes the
 ; title's). With PLUS, the pause box's OPTIONS opens the same pages. Five pages (options-spec.md): MULTIPLIERS (MONEY,
 ; DAMAGE OUT / IN), TRAVEL (WALK SPEED, TELEPORT), HELPERS (AUTO TORCH, SWORD WIDTH, CRYSTAL RETURN), CHEATS (INFINITE
-; LIFE / MAGIC, NO KNOCKBACK, FREE SHOPS, KEEP MONEY ON DEATH, RUST FREE), OTHER (SET DEFAULTS).
+; LIFE / MAGIC, NO KNOCKBACK, FREE SHOPS, KEEP MONEY ON DEATH, RUST FREE), OTHER (SET DEFAULTS, and below it the patch's VERSION).
 ; TELEPORT (VISITED or ALL, on the overworld): the pause box lists the towns and the labyrinths'
 ; entrances; the chosen one is entered as through a house's exit.
 ;
@@ -48,6 +48,8 @@
     ROMSIZE 1
     CHECKSUMSIZE 512*1024
 .ENDSMS
+
+.INCLUDE "version.inc"           ; PATCH_VERSION, VERSION_LEN (made by gaw_build_patch.py from app_info.toml)
 
 ; ---- the game's routines and RAM ----
 .DEFINE WaitVbl     $0B95        ; wait one frame (keeps every register)
@@ -2837,6 +2839,15 @@ OptDraw:                         ; the whole page C with the cursor on row B
     inc b
     cp b
     jr nz,@row
+    ld a,c
+    cp PAGES-1                   ; OTHER: VERSION below SET DEFAULTS, a line to read: no row for the cursor
+    jr nz,@cursor
+    ld hl,StrVersion
+    ld de,Shadow+(ROW_FIRST+2)*64+5*2
+    call PutText
+    ld hl,StrVersionNr
+    ld de,Shadow+(ROW_FIRST+2)*64+(28-VERSION_LEN)*2
+    call PutText
 @cursor:
     pop bc
     push bc
@@ -2936,7 +2947,7 @@ Page4:      PAGE_HEAD StrCheats, 6, 6
 PageS:      PAGE_HEAD StrSound, 10, 3           ; SOUND TEST (title only)
             .dw RowSong, RowEff, RowStop
 Page5:      PAGE_HEAD StrOther, 5, 1
-            .dw RowDefaults                                              ; SET DEFAULTS: the last row of the last page
+            .dw RowDefaults                                              ; SET DEFAULTS: the last row of the last page (VERSION: OptDraw)
 
 ; label, byte, flag bit (0 = the byte is the value), values, their names
 .MACRO ROW ARGS LABEL, ADDR, MASK, COUNT, NAMES
@@ -3035,6 +3046,8 @@ StrKnock:   TEXT "NO KNOCKBACK"
 StrFree:    TEXT "FREE SHOPS"
 StrKeep:    TEXT "KEEP MONEY ON DEATH"
 StrDefaults: TEXT "SET DEFAULTS"
+StrVersion: TEXT "VERSION"
+StrVersionNr: TEXT PATCH_VERSION
 StrSword:   TEXT "SWORD WIDTH"
 StrCrystal: TEXT "CRYSTAL RETURN"
 StrTorch:   TEXT "AUTO TORCH"

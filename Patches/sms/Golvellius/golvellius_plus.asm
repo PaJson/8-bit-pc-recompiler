@@ -124,6 +124,8 @@ MAP "*" = $BA                    ; our own tile (title pages only: StarTile)
 MAP ":" = $BB                    ; our own tile (GlyphUp ColonBits): see ColonTile
 .ENDA
 
+.INCLUDE "version.inc"           ; PATCH_VERSION, VERSION_LEN (made by gv_build_patch.py from app_info.toml)
+
 ; ---------------------------------------------------------------------------------------------
 ; RAM ($C0A1-$C0FF is never used by the game; $CB18-$CBFF neither; $D178-$DAE9 not while the
 ; title runs: RESEARCH.md). The boot code clears all RAM.
@@ -173,6 +175,7 @@ MAP ":" = $BB                    ; our own tile (GlyphUp ColonBits): see ColonTi
 .DEFINE OPT_COUNT   18
 .DEFINE OPT_PAGES   7                ; the title has all of them, the Pause screen all but SOUND TEST
 .DEFINE PAGE_SND    5                ; SOUND TEST: the title's OPTIONS only
+.DEFINE PAGE_OTHER  6                ; OTHER: SET DEFAULTS, and VERSION below it (OptDrawPage)
 .DEFINE OPT_SONG    18               ; SOUND TEST rows (no setting: the numbers are SndSong / SndEff)
 .DEFINE OPT_EFFECT  19
 .DEFINE OPT_STOP    20
@@ -4582,6 +4585,18 @@ OptDrawPage:                     ; the title, rows 2-20: this page's options, th
     pop af
     jr @rows
 @page:
+    ld a,(OptPage)
+    cp PAGE_OTHER                ; VERSION below SET DEFAULTS, a line to read: no row for the cursor
+    jr nz,@pagerow
+    ld bc,3+256*6                ; (the third row)
+    call NtAt
+    ld hl,LblVersion
+    call NtPrint
+    ld bc,23+256*6
+    call NtAt
+    ld hl,StrVersionNr
+    call NtPrint
+@pagerow:
     ld bc,12+256*20              ; "< PAGE >" centered: the arrows are the cursor, the left one mirrored
     call NtAt
     ld a,(NtAttr)
@@ -4807,6 +4822,10 @@ StrPlus:     .ASC "PLUS"
 LblGame:     .ASC "GAME"
              .DB 0
 LblDefaults: .ASC "SET DEFAULTS"
+             .DB 0
+LblVersion:  .ASC "VERSION"
+             .DB 0
+StrVersionNr: .ASC PATCH_VERSION
              .DB 0
 ValGold:     .DW StrX1, StrX2, StrX4, StrX6, StrX8, StrX10, StrX25, StrX50, StrX100, StrX0, StrXHalf
 ValDamage:   .DW StrX1, StrX2, StrX4, StrX6, StrX8, StrX10, StrX0, StrXHalf

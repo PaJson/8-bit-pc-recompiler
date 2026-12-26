@@ -240,7 +240,7 @@ drops those rows.
   (`$1DEB`), needed again before a fade in.
 - **OPTIONS pages** (bank 16, title and pause): MULTIPLIERS (GAME on the title only, MONEY, DAMAGE OUT / IN),
   TRAVEL (WALK SPEED, TELEPORT), HELPERS (AUTO TORCH, SWORD WIDTH, CRYSTAL RETURN), CHEATS (INFINITE LIFE / MAGIC,
-  NO KNOCKBACK, FREE SHOPS, KEEP MONEY ON DEATH, RUST FREE), SOUND TEST (title only, below), OTHER (SET DEFAULTS; the page scheme of `options-spec.md`). Up / down move, left / right / button 2 change, on - PAGE -
+  NO KNOCKBACK, FREE SHOPS, KEEP MONEY ON DEATH, RUST FREE), SOUND TEST (title only, below), OTHER (SET DEFAULTS, below it the line VERSION; the page scheme of `options-spec.md`). Up / down move, left / right / button 2 change, on - PAGE -
   they turn, PAUSE asks SET DEFAULTS, button 1 returns. On the title another row than GAME also sets PLUS.
   Drawn in the shadow and copied with `$229C` (rows 0-22; `$20F5` copies only rows 0-19). Font: A = `$D0`, 0 =
   `$F0`, "." = `$EB`; "?" (`$ED`) is in the title's font only.

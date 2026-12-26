@@ -18,7 +18,7 @@ import sys, os, re, shutil
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE); sys.path.insert(0, os.path.dirname(HERE))   # Tools/sms, Tools (apply_patch)
 import apply_patch, sms_checksum
-from gv_build_patch import crc, run, ensure_wla, make_ips, make_bps
+from gv_build_patch import crc, run, ensure_wla, make_ips, make_bps, patch_version, write_version_inc
 
 ROOT = os.path.dirname(os.path.dirname(HERE))
 SRC_DIR = os.path.join(ROOT, 'Patches', 'sms', 'MiracleWarriors')
@@ -35,6 +35,7 @@ README = """MIRACLE WARRIORS PLUS
 A patch for "Miracle Warriors - Seal of the Dark Lord" (Sega Master System): a Pause menu with a
 party STATS page and an OPTIONS page. Every option starts at the original game's behaviour.
 
+Version:    %(version)s (also in the game: OPTIONS, page OTHER)
 Base ROM:   Miracle Warriors - Seal of The Dark Lord (USA, Europe, Brazil) (En).sms
             256 KB, CRC32 %(crc_src)08X (No-Intro). Use the original, unpatched ROM.
 Result:     512 KB, CRC32 %(crc_dst)08X, header checksum $%(sum)04X (valid for the real BIOS).
@@ -88,6 +89,7 @@ turns the page.
     STOP                  button 2 silences everything
   OTHER
     SET DEFAULTS          button 2 asks
+    VERSION               this patch's version
 
 AUTO BATTLE
 -----------
@@ -126,6 +128,8 @@ def main(argv):
     wla, link = ensure_wla()
     os.makedirs(OUT_DIR, exist_ok=True)
     open(os.path.join(OUT_DIR, 'background.sms'), 'wb').write(src + b'\xFF' * (SIZE - len(src)))
+    version = patch_version('miracle_warriors_plus')
+    write_version_inc(OUT_DIR, version)
     shutil.copyfile(os.path.join(SRC_DIR, ASM), os.path.join(OUT_DIR, ASM))
     run([wla, '-o', 'mwplus.o', ASM], cwd=OUT_DIR)
     open(os.path.join(OUT_DIR, 'link.txt'), 'w').write('[objects]\nmwplus.o\n')
@@ -163,7 +167,7 @@ def main(argv):
         os.makedirs(rel, exist_ok=True)
         shutil.copyfile(pi, os.path.join(rel, NAME + '.ips')); shutil.copyfile(pb, os.path.join(rel, NAME + '.bps'))
         with open(os.path.join(rel, NAME + '.txt'), 'w', encoding='utf-8', newline='\r\n') as f:
-            f.write(README % {'crc_src': CRC_ORIG, 'crc_dst': crc(dst), 'sum': c})
+            f.write(README % {'crc_src': CRC_ORIG, 'crc_dst': crc(dst), 'sum': c, 'version': version})
     toml = os.path.join(ROOT, 'Games', 'sms', 'miracle-warriors-plus', 'game.toml')
     if os.path.isfile(toml):
         t = open(toml, encoding='utf-8', newline='').read()

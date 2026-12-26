@@ -6,3 +6,13 @@
 name       = "8-bit PC Recompiler"
 version    = "0.9.0"
 repository = "https://github.com/PaJson/8-bit-pc-recompiler"
+
+# Our own ROM patches (Patches/sms/): the app version in which each one last changed. The patch builds
+# (Tools/sms/<x>_build_patch.py) put it into the ROM (OPTIONS, page OTHER: VERSION) and into the patch's readme;
+# Tools/check_patch_versions.py (run by the Check workflow) compares them. A patch that changes gets the number of
+# the release the change will be in, then a rebuild (Tools/sms/plus_rebuild.sh).
+[patches]
+phantasy_star_plus      = "0.9.1"
+golvellius_plus         = "0.9.1"
+miracle_warriors_plus   = "0.9.1"
+golden_axe_warrior_plus = "0.9.1"

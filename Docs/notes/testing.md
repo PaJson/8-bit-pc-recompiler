@@ -78,6 +78,8 @@ Besides the ones above (each script's first lines say how to run it):
 | `Tools/sms/ml_suite.sh`, `ml_scenario.py` | Wonder Boy in Monster Land: 53 scenarios (every area, door, boss, enemy, thing to buy or pick up, the ending), about 22 s |
 | `Tools/sms/u4_suite.sh`, `u4_scenario.py` | Ultima IV: 70 scenarios (the people of every town, shops, dungeons, battles, all spells, items, shrines, the ending ...), recompiled vs `--interp` or old build vs new; about 55 s |
 | `Tools/sms/ps_mapart_test.c` | the pictures of the Phantasy Star dungeon map (bricks, doors, stairs, chest, heads) from a ROM, without the game: one line per ROM, the same in 17 of the 18 ROMs (Korea has its own figures); a sheet with everything as PPM |
+| `Tools/sms/ps_menu_test.py` | Phantasy Star Plus' own OPTIONS menu (start screen, in a game, without FM): what every row changes, and that the cursor reaches every row and `<PAGE>` both ways; two builds compared by label; about 20 s a build |
+| `Tools/check_patch_versions.py` | our four ROM patches: version numbers, readmes, built files and CRC32s fit together; what changed since the last release (also in the Check workflow) |
 | `Tools/sms/ps_map/` | the Phantasy Star Plus MAP tests (55 cases, page / view / frame checks, exits, timing, interrupts, lockstep routes) and MINI MAP's (`mini.py`): its `README.md` |
 
 Shell tools find a game's ROM and exe with `Tools/game_paths.sh` (from `game.toml` and the CMakeLists, as

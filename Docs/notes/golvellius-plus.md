@@ -180,7 +180,7 @@ a vertical facing). Test: poke `LoadY` `$C0A6` / `LoadX` `$C0A7` after choosing 
 
 The common pages (`options-spec.md`), 18 rows: MULTIPLIERS (MONEY, DAMAGE OUT, DAMAGE IN, DINA'S PAYOUT), TRAVEL (WALK
 SPEED, CAVE DOWN SPEED), HELPERS (SWORD REACH, EASY CAVE ENTRY), CHEATS (INFINITE LIFE, NO KNOCKBACK, FREE SHOPS, KEEP
-MONEY ON DEATH), FIXES (TEXT FIXES, MAP FIXES, SWORD HIT FIX), SOUND TEST (title only, below), OTHER (OVERWORLD MUSIC, SET DEFAULTS).
+MONEY ON DEATH), FIXES (TEXT FIXES, MAP FIXES, SWORD HIT FIX), SOUND TEST (title only, below), OTHER (OVERWORLD MUSIC, SET DEFAULTS; below them the line VERSION, `options-spec.md`).
 
 **SOUND TEST** (`OptPageS`, raw page 5 of `OPT_PAGES` = 7, before OTHER; the title's OPTIONS only: the PAGE row skips it when `NtTileOfs` <> 0, and the
 footer counts 6 pages there): SONG 01-32 (sounds `$01-$20`), EFFECT 01-26 (`$21-$3A`; the sound table in bank 2 has entries 0-58) and STOP. The rows are

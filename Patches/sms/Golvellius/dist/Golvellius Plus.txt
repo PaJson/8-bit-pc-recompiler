@@ -4,9 +4,10 @@ GOLVELLIUS PLUS
 A patch for "Golvellius - Valley of Doom" (Sega Master System): save slots, a title menu and an
 OPTIONS page. Every option starts at the original game's behavior, and passwords still work.
 
+Version:    0.9.1 (also in the game: OPTIONS, page OTHER)
 Base ROM:   Golvellius - Valley of Doom (USA, Europe, Brazil) (En).sms
             256 KB, CRC32 A51376FE (No-Intro). Use the original, unpatched ROM.
-Result:     512 KB, CRC32 C0EABBDD, header checksum $6E5E (valid for the real BIOS).
+Result:     512 KB, CRC32 A397832E, header checksum $5F61 (valid for the real BIOS).
 
 Apply "Golvellius Plus.bps" (it refuses a wrong base ROM) or "Golvellius Plus.ips" with any
 IPS / BPS patcher (for example Flips). Only one patch, nothing else to apply first.
@@ -70,6 +71,7 @@ game's (GAME stays).
     OVERWORLD MUSIC       AUTO (the game's own pick) or THEME 1-5: the overworld songs your sword and shield have
                           unlocked
     SET DEFAULTS          asks first
+    VERSION               this patch's version
 
 THE MAP (the Pause menu's MAP): every screen you have seen, in its area's color
 (a mark in the upper left corner once you have been inside its cave: white = a cave, black =

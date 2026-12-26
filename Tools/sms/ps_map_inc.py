@@ -6,8 +6,11 @@ Called by ps_build_patch.py; writes assembler for bank 34 (MAP_BANK) and 35 (PLA
                flag of $FF draws nothing); $FF ends
   MapNameTab   a word per floor -> its names: count, then (count > 1) 128 bytes of a name index a cell (a
                nibble, high = even cell), then each name as length + tiles
-  MapTiles     our 22 map tiles (4 bits a pixel, the sprite palette) and MapPalette (16 colors)
-  MiniTiles    (bank 36) the first 20 of them for the dungeon view's sprite palette, and MiniColors (MINI MAP)
+  MapTiles     our 22 map tiles (4 bits a pixel, the sprite palette) and MapPalette (16 colors: planets and towns)
+  CavePalettes (bank 35) the same palette with the floor and the bricks in a cave's own colors, one for each of the
+               game's 11 color sets, and FloorSet: a floor's palette
+  MiniTiles    (bank 36) the first 20 of them for the dungeon view's sprite palette, and MiniColors / MiniSet (the same
+               for MINI MAP)
   FvMarkTiles  our 16 x 16 mark of the full view (4 tiles)
   VStreams     (bank 35) where the planets' and the towns' packed tiles' four bit-plane streams start
 The names: every floor is split into 4-connected walkable parts; each dungeon entrance of the TELEPORT
@@ -43,33 +46,40 @@ HIDDEN_FLAGS = (0xC600, 0xC604)     # chests the new-game routine hides ($FF = n
 TITLE_MAX = 28                      # the name sits in the top frame of the 32-tile screen
 
 # Palette (sprite palette, CRAM 16-31; SMS colors --BBGGRR) and the tiles. The user is color blind: the
-# symbols differ by shape and brightness, not by color alone.
-PALETTE = [0x00, 0x15, 0x39, 0x3F, 0x0B, 0x06, 0x3C, 0x0F, 0x2A, 0x03, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00]
-PIX = {'k': 0, '.': 1, '#': 2, 'W': 3, 'o': 4, 'b': 5, 'm': 6, 'y': 7, 'g': 8, 'R': 9, 'r': 10, '1': 1, '2': 2}
+# symbols differ by shape and brightness, not by color alone. On a floor's page the colors '.', '#' and 'h' are the
+# cave's (cave_colors); a door, a lock and a pit are drawn so that they show on any of them.
+PALETTE = [0x00, 0x15, 0x39, 0x3F, 0x0B, 0x06, 0x3C, 0x0F, 0x2A, 0x03, 0x02, 0x3F, 0x00, 0x00, 0x00, 0x00]
+PIX = {'k': 0, '.': 1, '#': 2, 'W': 3, 'o': 4, 'm': 6, 'y': 7, 'g': 8, 'R': 9, 'h': 11, '1': 1, '2': 2}
 # MINI MAP: the same symbols in the dungeon view, where the sprite palette's colors 1-7 are the text's (VIEW_TEXT) and
 # 8-15 an enemy's, a person's or a chest's: free while the map is shown (the game's 14 and 15 stay)
 MINI_BANK = 36
-MINI_PIX = {'k': 1, 'W': 2, 'R': 5, 'o': 6, 'y': 7, '.': 8, '#': 9, 'b': 10, 'm': 11, 'g': 12, 'r': 13}
+MINI_PIX = {'k': 1, 'W': 2, 'R': 5, 'o': 6, 'y': 7, '.': 8, '#': 9, 'h': 10, 'm': 11, 'g': 12}
+MINI_COLORS = 6                     # colors 8-13, 13 unused
+# The colors of a cave (LABEL_6D7F): byte 2 of a floor's 4 bytes at $B619 (bank 3) + 1 = its set of 8 colors at $B5B9:
+# 1 the wall, 4 its light edge, 6 the floor. The floor on the map is darker than in the view, or the way would not stand
+# out from the walls (some sets have the same color for both); picked by hand from the console's 64 colors, one a set
+FLOOR_REC, COLOR_SETS, N_SETS = 3 * 0x4000 + 0x3619, 3 * 0x4000 + 0x35B9, 11
+CAVE_FLOOR = [0x02, 0x04, 0x24, 0x20, 0x25, 0x05, 0x06, 0x01, 0x14, 0x24, 0x04]
 MINI_N_TILES = 20                   # TILE_ORDER up to YOU_W
 VIEW_TEXT = 0x6DF7                  # LABEL_6DF7: the colors 1-7 ($C251-$C257)
 E = 'kkkkkkkk'                      # every cell keeps a black right column and bottom row: a grid
 TILES = {                           # name: 7 rows of 7 pixels (the right column and bottom row are added)
     'BLACK':  ['kkkkkkk'] * 7,
     'FLOOR':  ['.......'] * 7,
-    'WALL':   None,                 # solid, no grid line (walls join)
-    'SECRET': ['##..##.', '##..##.', '..##..#', '..##..#', '##..##.', '##..##.', '..##..#'],
+    'WALL':   None,                 # bricks (BRICKS), no grid line: walls join
+    'SECRET': None,                 # only the outlines of the bricks
     'UP':     ['...W...', '..WWW..', '.WWWWW.', 'WWWWWWW', '..WWW..', '..WWW..', '..WWW..'],
     'DOWN':   None,                 # UP upside down
-    'DOOR':   ['.ooooo.', '.ooooo.', '.ooooo.', '.ooooW.', '.ooooo.', '.ooooo.', '.ooooo.'],
-    'LOCKED': ['.bbbbb.', '.bbkbb.', '.bkkkb.', '.bbkbb.', '.bbkbb.', '.bbbbb.', '.bbbbb.'],
-    'MAGIC':  ['.mmmmm.', '.mmWmm.', '.mWWWm.', '.WWWWW.', '.mWWWm.', '.mmWmm.', '.mmmmm.'],
-    'XUP':    None,                 # exits (stairs / doors that lead out of the dungeon): on gray
+    'DOOR':   ['kkkkkkk', 'kookook', 'kookook', 'kokkkok', 'kookook', 'kookook', 'kookook'],     # two wings and their handles
+    'LOCKED': ['kkkkkkk', 'kkWWWkk', 'kkWkWkk', 'kWWWWWk', 'kWWkWWk', 'kWWWWWk', 'kkkkkkk'],     # a padlock
+    'MAGIC':  ['kkkkkkk', 'kkkmkkk', 'kkmmmkk', 'kmmWmmk', 'kkmmmkk', 'kkkmkkk', 'kkkkkkk'],     # a gem
+    'XUP':    None,                 # exits (stairs / doors that lead out of the dungeon): on gray, a door in a gray frame
     'XDOWN':  None,
-    'XDOOR':  None,
+    'XDOOR':  ['ggggggg', 'gookoog', 'gookoog', 'gokkkog', 'gookoog', 'gookoog', 'gookoog'],
     'CHEST':  ['.......', '.yyyyy.', '.yyyyy.', '.kkykk.', '.yyyyy.', '.yyyyy.', '.......'],
     'OPENED': ['.......', '.......', '.g...g.', '.g...g.', '.g...g.', '.ggggg.', '.......'],
     'EVENT':  ['...W...', '..WWW..', '..WWW..', '...W...', '...W...', '.......', '...W...'],
-    'PIT':    ['.......', '..rrr..', '.rkkkr.', '.rkkkr.', '.rkkkr.', '..rrr..', '.......'],
+    'PIT':    ['y.....y', '.y...y.', '..y.y..', '...y...', '..y.y..', '.y...y.', 'y.....y'],
     'YOU_N':  ['WWWWWWW', 'WWWRWWW', 'WWRRRWW', 'WRRRRRW', 'WWRRRWW', 'WWRRRWW', 'WWWWWWW'],
     'YOU_E': None, 'YOU_S': None, 'YOU_W': None,
     # the party on a planet: a sprite in the planet's palette (1 white, 2 red; 0 = transparent)
@@ -80,16 +90,41 @@ TILE_ORDER = ['BLACK', 'FLOOR', 'WALL', 'SECRET', 'UP', 'DOWN', 'DOOR', 'LOCKED'
               'CHEST', 'OPENED', 'EVENT', 'PIT', 'YOU_N', 'YOU_E', 'YOU_S', 'YOU_W', 'MARK', 'SPARE']
 
 
+# 8 x 8 pixels of a wall: a brick and two halves with a light upper edge, black joints; the ZOOM's cells have four of it
+BRICKS = ['khhhhhhh', 'k#######', 'k#######', 'kkkkkkkk', 'hhhhkhhh', '####k###', '####k###', 'kkkkkkkk']
+GHOST = [''.join('#' if c == 'k' else '.' for c in r) for r in BRICKS]     # a fake wall
+
+
+def cave_colors(src):
+    """[(floor, wall, light edge)] of the game's 11 color sets, and the set of each floor"""
+    sets = [src[COLOR_SETS + 8 * (k + 1):COLOR_SETS + 8 * (k + 1) + 8] for k in range(N_SETS)]
+    floors = [src[FLOOR_REC + 4 * f + 2] for f in range(N_FLOORS)]
+    if max(floors) >= N_SETS: raise SystemExit('map: a floor has color set %d' % max(floors))
+    return [(CAVE_FLOOR[k], s[1], s[4]) for k, s in enumerate(sets)], floors
+
+
+def cave_inc(src):
+    """CavePalettes and FloorSet (bank 35)"""
+    sets, floors = cave_colors(src)
+    out = ['.BANK %d SLOT 2' % PLANET_BANK, '.SECTION "cave_colors" FREE', 'CavePalettes:                       ; MapPalette with a cave\'s floor, bricks and their light edge']
+    for fl, wall, light in sets:
+        pal = list(PALETTE); pal[PIX['.']], pal[PIX['#']], pal[PIX['h']] = fl, wall, light
+        out.append('    .DB ' + ','.join('$%02X' % v for v in pal))
+    out.append('FloorSet:                           ; a floor\'s palette')
+    for r in range(0, N_FLOORS, 32): out.append('    .DB ' + ','.join('%d' % v for v in floors[r:r + 32]))
+    return '\n'.join(out + ['.ENDS']) + '\n'
+
+
 def _tiles(pix=PIX):
     t = dict(TILES)
     t['DOWN'] = t['UP'][::-1]
     gray = lambda rows: [r.replace('.', 'g') for r in rows]
-    t['XUP'], t['XDOWN'], t['XDOOR'] = gray(t['UP']), gray(t['DOWN']), gray(t['DOOR'])
+    t['XUP'], t['XDOWN'] = gray(t['UP']), gray(t['DOWN'])
     rot = lambda rows: [''.join(rows[6 - x][y] for x in range(7)) for y in range(7)]     # clockwise
     t['YOU_E'] = rot(t['YOU_N']); t['YOU_S'] = rot(t['YOU_E']); t['YOU_W'] = rot(t['YOU_S'])
     out = []
     for name in TILE_ORDER:
-        if name == 'WALL': rows = ['#' * 8] * 8
+        if name in ('WALL', 'SECRET'): rows = BRICKS if name == 'WALL' else GHOST
         else: rows = [r + 'k' for r in t[name]] + [E]
         assert len(rows) == 8 and all(len(r) == 8 for r in rows), name
         data = []
@@ -101,15 +136,25 @@ def _tiles(pix=PIX):
     return out
 
 
+def mini_colors(cave):
+    """MINI MAP's colors 8-13 in a cave (one of cave_colors' sets)"""
+    c = {'.': cave[0], '#': cave[1], 'h': cave[2]}
+    at = {i: ch for ch, i in MINI_PIX.items()}
+    return [c.get(at.get(i), PALETTE[PIX[at[i]]] if i in at else 0) for i in range(8, 8 + MINI_COLORS)]
+
+
 def mini_inc(src):
     """MINI MAP's tiles and colors (MINI_PIX); the text's colors it uses must be MAP's"""
     for c, i in MINI_PIX.items():
         if i < 8 and src[VIEW_TEXT + i - 1] != PALETTE[PIX[c]]:
             raise SystemExit('mini map: color %d of the dungeon view is $%02X, not MAP\'s $%02X' % (i, src[VIEW_TEXT + i - 1], PALETTE[PIX[c]]))
-    used = {c for n in TILE_ORDER[:MINI_N_TILES] for r in (TILES[n] or []) for c in r}
+    used = {c for n in TILE_ORDER[:MINI_N_TILES] for r in (TILES[n] or BRICKS) for c in r}
     if used - set(MINI_PIX): raise SystemExit('mini map: no color for %s' % sorted(used - set(MINI_PIX)))
-    out = ['.BANK %d SLOT 2' % MINI_BANK, '.SECTION "mini_data" FREE', 'MiniColors:                         ; colors 8-13']
-    out.append('    .DB ' + ','.join('$%02X' % PALETTE[PIX[c]] for c in sorted((c for c in MINI_PIX if MINI_PIX[c] >= 8), key=MINI_PIX.get)))
+    out = ['.BANK %d SLOT 2' % MINI_BANK, '.SECTION "mini_data" FREE', '.DEFINE MINI_COLORS %d' % MINI_COLORS, 'MiniColors:                         ; colors 8-13 for each of the game\'s color sets']
+    sets, floors = cave_colors(src)
+    for s in sets: out.append('    .DB ' + ','.join('$%02X' % v for v in mini_colors(s)))
+    out.append('MiniSet:                            ; a floor\'s colors: from MiniColors on')
+    for r in range(0, N_FLOORS, 32): out.append('    .DB ' + ','.join('%d' % (MINI_COLORS * v) for v in floors[r:r + 32]))
     out.append('MiniTiles:')
     for name, data in _tiles(MINI_PIX)[:MINI_N_TILES]:
         out.append('    .DB ' + ','.join('$%02X' % v for v in data) + '   ; %s' % name)
@@ -121,25 +166,23 @@ def mini_inc(src):
 BIG = {
     'BLACK':  ['k' * 15] * 15,
     'FLOOR':  ['.' * 15] * 15,
-    'SECRET': [''.join('#' if (x // 3 + y // 3) % 2 == 0 else '.' for x in range(15)) for y in range(15)],
     'UP':     ['...............', '.......W.......', '......WWW......', '.....WWWWW.....', '....WWWWWWW....',
                '...WWWWWWWWW...', '..WWWWWWWWWWW..', '.WWWWWWWWWWWWW.', '.....WWWWW.....', '.....WWWWW.....',
                '.....WWWWW.....', '.....WWWWW.....', '.....WWWWW.....', '.....WWWWW.....', '...............'],
-    'DOOR':   ['...............'] + ['..ooooooooooo..'] * 6 + ['..oooooooooWo..'] + ['..ooooooooooo..'] * 6 + ['...............'],
-    'LOCKED': ['...............', '..bbbbbbbbbbb..', '..bbbbbbbbbbb..', '..bbbbbbbbbbb..', '..bbbbbkbbbbb..',
-               '..bbbbkkkbbbb..', '..bbbbkkkbbbb..', '..bbbbbkbbbbb..', '..bbbbbkbbbbb..', '..bbbbkkkbbbb..',
-               '..bbbbbbbbbbb..', '..bbbbbbbbbbb..', '..bbbbbbbbbbb..', '..bbbbbbbbbbb..', '...............'],
-    'MAGIC':  ['...............', '..mmmmmmmmmmm..', '..mmmmmmmmmmm..', '..mmmmmWmmmmm..', '..mmmmWWWmmmm..',
-               '..mmmWWWWWmmm..', '..mmWWWWWWWmm..', '..mWWWWWWWWWm..', '..mmWWWWWWWmm..', '..mmmWWWWWmmm..',
-               '..mmmmWWWmmmm..', '..mmmmmWmmmmm..', '..mmmmmmmmmmm..', '..mmmmmmmmmmm..', '...............'],
+    'DOOR':   ['k' * 15] + ['kooooookoooooo' + 'k'] * 6 + ['kooookkkkkooook'] * 2 + ['kooooookoooooo' + 'k'] * 6,
+    'XDOOR':  ['g' * 15] + ['gooooookoooooog'] * 6 + ['gooookkkkkoooog'] * 2 + ['gooooookoooooog'] * 6,
+    'LOCKED': ['k' * 15, 'k' * 15, 'kkkkkWWWWWkkkkk', 'kkkkWWkkkWWkkkk', 'kkkkWWkkkWWkkkk',
+               'kkkkWWkkkWWkkkk', 'kkWWWWWWWWWWWkk', 'kkWWWWWWWWWWWkk', 'kkWWWWkkkWWWWkk', 'kkWWWWkkkWWWWkk',
+               'kkWWWWWkWWWWWkk', 'kkWWWWWkWWWWWkk', 'kkWWWWWWWWWWWkk', 'k' * 15, 'k' * 15],
+    'MAGIC':  ['k' * 15, 'kkkkkkkmkkkkkkk', 'kkkkkkmmmkkkkkk', 'kkkkkmmmmmkkkkk', 'kkkkmmmmmmmkkkk',
+               'kkkmmmmWmmmmkkk', 'kkmmmmWWWmmmmkk', 'kmmmmWWWWWmmmmk', 'kkmmmmWWWmmmmkk', 'kkkmmmmWmmmmkkk',
+               'kkkkmmmmmmmkkkk', 'kkkkkmmmmmkkkkk', 'kkkkkkmmmkkkkkk', 'kkkkkkkmkkkkkkk', 'k' * 15],
     'CHEST':  ['...............', '...............', '...yyyyyyyyy...', '..yyyyyyyyyyy..', '..yyyyyyyyyyy..',
                '..yyyyyyyyyyy..', '..kkkkkWkkkkk..', '..yyyyyWyyyyy..', '..yyyyyyyyyyy..', '..yyyyyyyyyyy..',
                '..yyyyyyyyyyy..', '..yyyyyyyyyyy..', '...............', '...............', '...............'],
     'OPENED': ['...............'] * 4 + ['..g.........g..'] * 7 + ['..ggggggggggg..'] + ['...............'] * 3,
     'EVENT':  ['...............'] + ['......WWW......'] * 8 + ['...............'] + ['......WWW......'] * 3 + ['...............'] * 2,
-    'PIT':    ['...............', '...............', '.....rrrrr.....', '....rkkkkkr....', '...rkkkkkkkr...',
-               '..rkkkkkkkkkr..', '..rkkkkkkkkkr..', '..rkkkkkkkkkr..', '..rkkkkkkkkkr..', '..rkkkkkkkkkr..',
-               '...rkkkkkkkr...', '....rkkkkkr....', '.....rrrrr.....', '...............', '...............'],
+    'PIT':    [''.join('y' if 1 <= y <= 13 and 1 <= x <= 13 and (abs(x - y) < 2 or abs(x + y - 14) < 2) else '.' for x in range(15)) for y in range(15)],
     'YOU_N':  ['WWWWWWWWWWWWWWW', 'WWWWWWWRWWWWWWW', 'WWWWWWRRRWWWWWW', 'WWWWWRRRRRWWWWW', 'WWWWRRRRRRRWWWW',
                'WWWRRRRRRRRRWWW', 'WWRRRRRRRRRRRWW', 'WWWWWRRRRRWWWWW', 'WWWWWRRRRRWWWWW', 'WWWWWRRRRRWWWWW',
                'WWWWWRRRRRWWWWW', 'WWWWWRRRRRWWWWW', 'WWWWWRRRRRWWWWW', 'WWWWWWWWWWWWWWW', 'WWWWWWWWWWWWWWW'],
@@ -170,12 +213,12 @@ def _big_tiles():
     t = dict(BIG)
     t['DOWN'] = t['UP'][::-1]
     gray = lambda rows: [r.replace('.', 'g') for r in rows]
-    t['XUP'], t['XDOWN'], t['XDOOR'] = gray(t['UP']), gray(t['DOWN']), gray(t['DOOR'])
+    t['XUP'], t['XDOWN'] = gray(t['UP']), gray(t['DOWN'])
     rot = lambda rows: [''.join(rows[14 - x][y] for x in range(15)) for y in range(15)]     # clockwise
     t['YOU_E'] = rot(t['YOU_N']); t['YOU_S'] = rot(t['YOU_E']); t['YOU_W'] = rot(t['YOU_S'])
     tiles, quarters = [], []
     for name in TILE_ORDER:
-        if name == 'WALL': rows = ['#' * 16] * 16
+        if name in ('WALL', 'SECRET'): rows = [r * 2 for r in (BRICKS if name == 'WALL' else GHOST) * 2]
         elif name in t: rows = [r + 'k' for r in t[name]] + ['k' * 16]
         else: rows = ['k' * 16] * 16                 # (MARK, SPARE: not on a floor)
         assert len(rows) == 16 and all(len(r) == 16 for r in rows), name
@@ -378,7 +421,7 @@ def map_inc(src, dungeons, scripted, special):
     out.append('FvMarkTiles:                        ; the full view\'s mark (MARK16: 2 x 2 tiles)')
     for r in range(0, 128, 32): out.append('    .DB ' + ','.join('$%02X' % v for v in m[r:r + 32]))
     out.append('.ENDS')
-    return '\n'.join(out) + '\n'
+    return '\n'.join(out) + '\n' + cave_inc(src)
 
 
 # --- planets (the world map) ------------------------------------------------------------------------

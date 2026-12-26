@@ -484,22 +484,24 @@ MAP "?" = $E9
 ; the moved code and data, and the tiles of the player-menu window with OPTN (generated from the
 ; user's ROM into the build folder): Moved_*, MenuPicture, FRAME_* tile defines
 .INCLUDE "moved.inc"
+.INCLUDE "version.inc"                    ; PATCH_VERSION_6: the patch's number (app_info.toml), 6 characters
 
 .DEFINE OPT_GAME  0                       ; GAME: only on the start screen's first page
 .DEFINE OPT_ADDITEM 18                    ; ADD ITEM: the CHEATS page's last row, in game only
-.DEFINE OPT_SONG  20                      ; SOUND TEST (start screen only): button 2 plays the song / effect, or stops
-.DEFINE OPT_EFFECT 21
-.DEFINE OPT_STOP  22
-.DEFINE OPT_SOUND2 23                     ; SOUND again (the same setting), hidden without FM
+.DEFINE OPT_SONG  21                      ; SOUND TEST (start screen only): button 2 plays the song / effect, or stops
+.DEFINE OPT_EFFECT 22
+.DEFINE OPT_STOP  23
+.DEFINE OPT_SOUND2 24                     ; SOUND again (the same setting), hidden without FM
 .IFDEF HAS_FONT
-.DEFINE OPT_FONT  24                      ; FONT's number in OptionTable (OTHER page)
-.DEFINE OPT_LETTERS 25                    ; LETTERS: the row is there only with FONT = PRISTINE
-.DEFINE N_OPT     29                      ; options (the table PageStart says which page has which)
+.DEFINE OPT_FONT  25                      ; FONT's number in OptionTable (OTHER page)
+.DEFINE OPT_LETTERS 26                    ; LETTERS: the row is there only with FONT = PRISTINE
+.DEFINE N_OPT     30                      ; options (the table PageStart says which page has which)
 .ELSE
-.DEFINE N_OPT     27
+.DEFINE N_OPT     28
 .ENDIF
-.DEFINE OPT_SOUND N_OPT - 2               ; SOUND: the row before SET DEFAULTS, hidden without FM
-.DEFINE OPT_DEFAULTS N_OPT - 1            ; SET DEFAULTS: the last row of the OTHER page
+.DEFINE OPT_SOUND N_OPT - 3               ; SOUND: the row before SET DEFAULTS, hidden without FM
+.DEFINE OPT_DEFAULTS N_OPT - 2            ; SET DEFAULTS: the last row of the OTHER page the cursor goes to
+.DEFINE OPT_VERSION N_OPT - 1             ; VERSION: the patch's number, a line to read (OptSkip)
 
 .DEFINE MINI_TILE0  $EC                   ; MINI MAP's symbols: tiles $0EC-$0FF, behind the game's font
 .DEFINE MiniView    $D06C                 ; ... its box in the view's picture: $D000 + row 1 * 64 + column 22 * 2 (a door's

@@ -3,7 +3,7 @@
 
 ; =================================================================================================
 ; MINI MAP (TRAVEL page: OFF, NORTH, AHEAD): the 7 x 7 cells around the party in a window's frame, columns 22-30 and
-; rows 1-9 of the view, in MAP's symbols and colors: what MAP shows of the floor (the cells seen, all of them with MAP
+; rows 1-9 of the view, in MAP's symbols and the cave's colors: what MAP shows of the floor (the cells seen, all of them with MAP
 ; REVEAL = ALL). NORTH: north is up and the mark points the way the party looks. AHEAD: the way it looks is up.
 ;
 ; The game puts every picture of the view together at $D000 and a frame interrupt copies that to the screen. The map is
@@ -13,7 +13,7 @@
 ; is there it has for itself: MsgBuf (its cells and what they cover), the tiles $0EC-$0FF (the small letters' with LETTERS =
 ; SMALL) and the sprite palette's colors 8-13 (an enemy, a person and a chest each set theirs).
 ; =================================================================================================
-.DEFINE MINI_FLOORS $3B              ; the floors from here on (the ending's dungeon) have no map
+.DEFINE MINI_FLOORS $3B              ; the floors from here on are the ending's dungeon: no map while the ending walks there
 .DEFINE MINI_N      7                ; cells across and down
 .DEFINE MINI_W      18               ; the box: (MINI_N + 2) cells of 2 bytes a row ...
 .DEFINE MINI_H      9                ; ... and as many rows
@@ -74,8 +74,10 @@ Mini_View:                           ; a picture is ready at $D000: B = its numb
     jr nc, Mini_Hide
     ld a, (MiniOn)
     or a
-    jr nz, MiniPut
-    jr MiniAppear
+    jr z, MiniAppear
+    ld de, $C258                     ; (stairs can lead to a floor of other colors: they fade in with it)
+    call MiniColorsTo
+    jr MiniPut
 
 Mini_Show:                           ; from the idle loop: the view is bare
     call MiniBuild
@@ -96,9 +98,18 @@ MiniRefresh:                         ; the frame interrupt that copies the color
     ld a, $10
     jp WaitForVInt
 
-MiniColorsTo:                        ; the six colors to DE
+MiniColorsTo:                        ; the cave's colors for the map (MINI_COLORS of them) to DE
+    push de
+    ld a, ($C30D)
+    ld e, a
+    ld d, 0
+    ld hl, MiniSet
+    add hl, de
+    ld e, (hl)
     ld hl, MiniColors
-    ld bc, 6
+    add hl, de
+    pop de
+    ld bc, MINI_COLORS
     ldir
     ret
 
@@ -172,16 +183,21 @@ MiniLoadTiles:                       ; the symbols into the tiles MINI_TILE0 and
     djnz -
     ret
 
-; MiniBox = the map as it is now. Carry = done; no carry: there is none here (a dark floor, the ending's dungeon, a
-; cartridge with 8 KB, a pit under the party)
+; MiniBox = the map as it is now. Carry = done; no carry: there is none here (a dark floor, the ending, a cartridge with
+; 8 KB, a pit under the party)
 MiniBuild:
     ld a, ($C315)
     or a
     ret z
     ld a, ($C30D)
     cp MINI_FLOORS
-    ret nc
-    ld a, FAR_MINI_SEEN              ; MapSeen = the floor's cells to show
+    jr c, +
+    ld a, (GameMode)                 ; the ending is a scene (mode $0D); by TELEPORT the party walks there as anywhere
+    cp $0B
+    jr z, +
+    or a
+    ret
++   ld a, FAR_MINI_SEEN              ; MapSeen = the floor's cells to show
     call Stub_Far
     ret nc
     ld a, ($C30C)

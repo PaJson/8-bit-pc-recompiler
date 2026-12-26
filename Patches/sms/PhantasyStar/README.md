@@ -48,12 +48,13 @@ the same in all our games (`Docs/notes/options-spec.md`):
 | 4 | MAP REVEAL | SEEN, ALL | ALL: MAP shows every floor, planet and town whole, also those not visited (SEEN: what you explored) |
 | 4 | ADD ITEM | | in game only: a list of all 64 items by kind, button 2 adds one |
 | 5 FIXES | BUG FIXES | NO, YES | two soft locks of the original game, below |
+| 5 | FULL WORDS | NO, YES | item, enemy and command names spelled out, with wider windows (below) |
 | 6 SOUND TEST | SONG, EFFECT, STOP, SOUND | | the start screen's window only: button 2 plays |
 | 7 OTHER | FONT | DEFAULT, PRISTINE, POLARIS | the game's text in Pristine Bold or Polaris |
 | 7 | LETTERS | CAPITALS, SMALL | there with FONT = PRISTINE only; SMALL: capitals and small letters (see below) |
-| 7 | FULL WORDS | NO, YES | item, enemy and command names spelled out, with wider windows (below) |
 | 7 | SOUND | PSG, FM | with the Japanese sound driver in the ROM (below) |
 | 7 | SET DEFAULTS | | button 2 asks SET DEFAULTS? NO / YES: every option back to the original (GAME stays) |
+| 7 | VERSION | | this patch's version, only to read (`app_info.toml` `[patches]`) |
 
 INFINITE LIFE and MAGIC keep what the party has: they do not heal or refill.
 
@@ -127,8 +128,9 @@ opens on the floor or the town the party is in, else on the planet, else on the 
   none of the game's pictures). The first time a town is shown takes about 1 second, a planet about 3; the console
   keeps what it made in the cartridge RAM, so later a planet takes under 2 seconds and a town under half a second.
 - **A dungeon floor:** one tile a cell (16 x 16), its name in the top frame and a key beside it: stairs up and down,
-  the exits (stairs and doors that lead out, on gray), doors, locked and magic doors, chests (an empty box once
-  opened), events ("!", gone when done), pits and fake walls. The party's mark blinks and points the way it faces.
+  the exits (stairs and doors that lead out, on gray), doors, locked doors (a padlock) and magic doors (a gem), chests (an
+  empty box once opened), events ("!", gone when done), pits (an X) and fake walls (only the outlines of the bricks). Floor and
+  bricks have the colors of that cave. The party's mark blinks and points the way it faces.
   ZOOM shows the same symbols at 16 x 16 pixels inside the frame, 11 of the floor's 16 rows (up / down move them);
   the frame's sides cover the outer half of the first and the last column. The game keeps some places on one floor
   (Medusa Tower 5F-7F and Baya Malay Tower B3F-B1F, Iala and Naula Cave, ...): each is a page of its own dungeon,
@@ -153,7 +155,7 @@ opens on the floor or the town the party is in, else on the planet, else on the 
 ## MINI MAP
 
 With NORTH or AHEAD (TRAVEL page) the dungeon view has a small map in its upper right corner, in a window's frame:
-the 7 x 7 cells around the party in MAP's symbols and colors, as far as the floor has been seen (all of it with MAP
+the 7 x 7 cells around the party in MAP's symbols and the cave's colors, as far as the floor has been seen (all of it with MAP
 REVEAL = ALL). NORTH: north is up, and the mark points the way the party looks. AHEAD: the way it looks is up, so the
 map turns with the party. It stays while the party walks and goes away while a menu, a message, a person or an enemy is
 on the screen. As with MAP there is none on a dark floor until it is lit, and none with 8 KB of cartridge RAM. A step

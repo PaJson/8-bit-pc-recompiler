@@ -20,6 +20,12 @@ Release for the tag `v<version>` (`.github/workflows/release.yml`); a release br
 - Export: our Plus versions get short names (`Phantasy Star Plus` instead of the ROM's whole name). If you already played in an exported folder of a Plus version, go on there, or copy its save files
   into the new folder and rename them like the ones there.
 - Fixed: exporting Miracle Warriors Plus failed when the launcher was in a folder with a long path.
+- Phantasy Star Plus (our ROM patch): MAP and MINI MAP show a cave in its own colors, with walls of bricks.
+  - New signs, so no color has to be told apart: a padlock on a locked door, a gem on a magic door, an X on a pit, and only the outlines of the bricks for a secret wall.
+  - MINI MAP also works in the Credits Dungeon when you go there with TELEPORT (not in the ending itself).
+- Our four ROM patches (Phantasy Star Plus, Golvellius Plus, Miracle Warriors Plus, Golden Axe Warrior Plus): the last page of OPTIONS, OTHER, shows the VERSION of the patch. To make room,
+  FULL WORDS of Phantasy Star Plus moved from there to the page FIXES. Saves and settings stay as they are.
+- Fixed (Phantasy Star Plus): on the page SOUND TEST the cursor could not go back to `<PAGE>`.
 - Launcher: Golden Axe Warrior shows its real title screen, and the Phantasy Star retranslations show theirs in the right colors. Pictures already taken stay: to get the new ones, delete the
   `(title).png` files of these games in `Images\sms`.
 

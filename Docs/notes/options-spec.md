@@ -21,7 +21,7 @@ and `PAGE` row for the rows it had before; what each game does today is in its o
 - Pages, the same order and title in every game (agreed 2026-12-19): MULTIPLIERS, TRAVEL, HELPERS, CHEATS, FIXES,
   SOUND TEST, OTHER. A page with no rows is left out. SOUND TEST is a page of its own, on the start screen only (built in
   Phantasy Star, Miracle Warriors, Golvellius and Golden Axe Warrior Plus; every game has it now); OTHER is in every game and its last row is SET
-  DEFAULTS (the game's text / sound rows come before it).
+  DEFAULTS (the game's text / sound rows come before it). In our ROM patches a line VERSION follows it, only to read (below).
 - What goes where (the user's rule): a **cheat** adds / enables or removes / disables something (infinite life, free
   shops, an item added, no knockback, no rust, keep the money on death). A **multiplier** only changes an amount or a
   rate (experience, money, damage, the encounter rate). A **helper** changes or automates how something is done (auto
@@ -101,9 +101,11 @@ and `PAGE` row for the rows it had before; what each game does today is in its o
 | | TEXT FIXES | | x | | |
 | | MAP FIXES | | x | | |
 | | SWORD HIT FIX | | x | | |
+| | FULL WORDS (names and words spelled out) | | | | x |
 | 6 Sound test (start screen only) | SONG, EFFECT, STOP (PS: also SOUND) | x | x | x | x |
-| 7 Other | game text / sound rows (PS: FONT, LETTERS, FULL WORDS, SOUND; Golvellius: OVERWORLD MUSIC) | | x | | x |
+| 7 Other | game text / sound rows (PS: FONT, LETTERS, SOUND; Golvellius: OVERWORLD MUSIC) | | x | | x |
 | | SET DEFAULTS (always last) | x | x | x | x |
+| | VERSION (a line to read; the cursor passes it) | x | x | x | x |
 
 - The PC overlay (F1) groups its rows by the same rules: MULTIPLIERS, TRAVEL, HELPERS, CHEATS, FIXES (empty pages are left out), then DISPLAY and SOUND, which are PC-only. Its row names are its own (EXP, UNLIMITED MESETA ...).
 - Ultima IV has a PC build only so far (no column above). It has EXPERIENCE, GOLD, DAMAGE DEALT, DAMAGE RECEIVED, BATTLES; WALK SPEED; AUTO
@@ -122,6 +124,7 @@ and `PAGE` row for the rows it had before; what each game does today is in its o
 - Phantasy Star Plus keeps BATTLES on TRAVEL for now: its window holds 5 rows and the start screen's first page has GAME
   too, so MULTIPLIERS would need 6 (a taller window needs RAM that OptBuf / MenuBuf do not have). A design decision
   for later: GAME on a page of its own, or a window with 6 rows.
+- For the same reason FULL WORDS is on FIXES in Phantasy Star Plus (2026-12-26): with VERSION the OTHER page would have needed 6 rows.
 - The sound rows (SOUND = PSG / FM) are on OTHER in Phantasy Star; Golvellius has its own SOUND options (music,
   chip) elsewhere, see `golvellius-options.md`.
 
@@ -180,6 +183,17 @@ then does nothing else in that window: the game's own back button closes it. In 
 Phantasy Star Plus; Golden Axe Warrior Plus gets it with its OPTIONS. PC overlay menus: no.
 Phantasy Star Plus (user, 2026-12-14: the hint line looked bad): no hint line; SET DEFAULTS is a row of its own,
 the last of the last page (button 2 asks), PAUSE still works. Golvellius and MW Plus still show a hint.
+
+## VERSION (built 2026-12-26)
+
+The user's wish: the version of the patch in its own menu, under SET DEFAULTS, and in the package for hack sites. The number is the app version
+in which **that** patch last changed (so the four may differ), kept in one place: `app_info.toml` `[patches]`. The patch builds write it into
+`build/version.inc` (`write_version_inc` in `gv_build_patch.py`: `PATCH_VERSION`, `PATCH_VERSION_6` right-aligned, `VERSION_LEN`; at most 6
+characters, the room of a value) and into the player's readme in `dist/`. `Tools/check_patch_versions.py` compares app_info.toml, readme, .bps
+and `game.toml`, and asks for a higher number when a patch differs from the last release; the Check workflow runs it on every pull request.
+
+In Golden Axe Warrior, Miracle Warriors and Golvellius Plus the page's drawing routine writes the line after the rows (the row count, and so the
+cursor, does not know it). In Phantasy Star Plus it is an option of the table (`OPT_VERSION`) that the cursor passes (`OptSkip`).
 
 ## Start screen: NORMAL / PLUS (Phantasy Star Plus, built 2026-12-14)
 
