@@ -231,7 +231,8 @@ def houses(rom, n):
 
 def market(rom, n):
     """the bug of the village market where it is harmless: the ring chosen twice although it is owned; two words stay on the stack and
-    run as code on leaving (Common/sms/Ys/ys_qol.c ys_left_house). The mirror writes over RAM: not comparable"""
+    run as code on leaving (Common/sms/Ys/ys_qol.c ys_left_house; with BUG FIXES they are gone: Tools/sms/test_ini/ys_market.ini).
+    n > 0: the mirror n times. That writes over RAM: not comparable, only for ys_test.py"""
     r = Run(440, rom)
     r.new_game()
     r.hero(5)
@@ -239,7 +240,7 @@ def market(rom, n):
     r.put(0xC119, 1)
     r.put(0xC01F, 7)
     r.f += 250
-    for keys in ("DDB", "DB", "B", "DB", "B", "B", "B"):        # want to buy, ring, text, ring, text, buy nothing, leave
+    for keys in ("DDB", *(("DDDB", "B") * n or ("DB", "B") * 2), "B", "B"):         # want to buy, ring / mirror, text, .., buy nothing, leave
         for k in keys:
             r.key(k, 5, 30 if k == "D" else 150)
     r.f += 300

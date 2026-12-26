@@ -17,7 +17,7 @@ and `PAGE` row for the rows it had before; what each game does today is in its o
 
 - Reachable before the game starts and while playing.
 - Settings are stored per save slot. The title screen sets what a new game starts with.
-- Every option starts at the original game's behavior.
+- Every option starts at the original game's behavior. One exception (user, 2026-12-26): BUG FIXES of the Ys PC build is on, because that bug costs everything since the last save.
 - Pages, the same order and title in every game (agreed 2026-12-19): MULTIPLIERS, TRAVEL, HELPERS, CHEATS, FIXES,
   SOUND TEST, OTHER. A page with no rows is left out. SOUND TEST is a page of its own, on the start screen only (built in
   Phantasy Star, Miracle Warriors, Golvellius and Golden Axe Warrior Plus; every game has it now); OTHER is in every game and its last row is SET
@@ -115,7 +115,7 @@ and `PAGE` row for the rows it had before; what each game does today is in its o
   ITEMS, FREE SHOPS; LANGUAGE (DISPLAY).
 - Wonder Boy in Monster World, PC build only: GOLD, DAMAGE DEALT, DAMAGE RECEIVED; PASSWORD MEMORY (HELPERS); INFINITE LIFE, INFINITE MAGIC, INFINITE ITEMS, FREE SHOPS.
 - Ys, PC build only: EXPERIENCE, GOLD, DAMAGE DEALT, DAMAGE RECEIVED; INFINITE LIFE, INFINITE ITEMS, HEAL ANYWHERE, FREE SHOPS; BUG FIXES
-  (`ys.md`).
+  (on by default; `ys.md`).
 - A row that does not fit a page's definition cleanly stays where the user put it: TELEPORT (adds a function, but it is
   travel; set to ALL it is a cheat), CRYSTAL RETURN (travel or helper: helper), RUN AWAY (helper).
 - At most 7 rows a page (Phantasy Star's window holds 5). MW's MULTIPLIERS has 7.

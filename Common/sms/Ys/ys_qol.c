@@ -1,6 +1,6 @@
 /*
  * ys_qol.c - Ys - The Vanished Omens: options (menu: F1 / gamepad L1; ys_qol.ini in the game folder or $YS_QOL_INI).
- * Every option defaults to the original game.
+ * Every option defaults to the original game, except BUG FIXES (on: the bug costs everything since the last save; the user, 2026-12-26).
  *
  *  MAP page    : ys_map.c.
  *  MULTIPLIERS page: EXPERIENCE, GOLD (what enemies give), DAMAGE DEALT / RECEIVED x0 ..
@@ -39,7 +39,7 @@ extern int ys_map_reveal;                             /* MAP REVEAL (ys_map.c): 
 extern void ys_map_init(void), ys_map_frame(uint64_t frame), ys_map_hud_closed(void), ys_map_panel(uint32_t *b, int w, int h);
 static int s_exp_i = 1, s_gold_i = 1, s_dealt_i = 1, s_recv_i = 1;                   /* multipliers x0 .. (= index) */
 static int s_life_i, s_item_i, s_heal_i, s_free_i;    /* the cheats, 0 = off */
-static int s_fix_i;                                   /* BUG FIXES */
+static int s_fix_i = 1;                               /* BUG FIXES: the one option that is on by default */
 static int s_panel_i;                                 /* SIDE PANEL: 0 off, 1 on */
 static uint64_t s_frame;
 static bool ylog(void) { static int on = -1; if (on < 0) on = getenv("YS_LOG") != NULL; return on; }
@@ -63,6 +63,7 @@ static int open_page(void)
 }
 
 static const char *const k_onoff[] = { "OFF (ORIGINAL)", "ON" };
+static const char *const k_fix[] = { "OFF (ORIGINAL)", "ON (DEFAULT)" };
 static const char *const k_reveal[] = { "WHAT YOU SAW", "WHOLE MAP" };
 static void on_panel(void) { hud_set_panel_enabled(s_panel_i != 0); }
 /* the options: the F1 pages (Docs/notes/options-spec.md) and ys_qol.ini (Common/sms/Shared/qol.h) */
@@ -83,8 +84,8 @@ static QolOpt k_opts[] = {
       "heal_anywhere", QOL_BOOL, "1 = standing still brings life back in caves and towers, too", 0 },
     { "CHEATS", { "FREE SHOPS", k_onoff, 2, &s_free_i, NULL, "You need no gold and pay nothing." },
       "free_shops", QOL_BOOL, "1 = no gold is needed and none is paid (shops, healer)", 0 },
-    { "FIXES", { "BUG FIXES", k_onoff, 2, &s_fix_i, NULL, "The village market cannot crash the game any more." },
-      "bug_fixes", QOL_BOOL, "1 = choosing a thing you already own in the village market does not crash the game any more", 0 },
+    { "FIXES", { "BUG FIXES", k_fix, 2, &s_fix_i, NULL, "One fix: the original can crash when you leave the village market after picking a ring or mirror you already own." },
+      "bug_fixes", QOL_BOOL, "1 = leaving the village market after picking a ring or mirror you already own cannot crash the game (0 = the original)", 0 },
     { "DISPLAY", { "SIDE PANEL", k_onoff, 2, &s_panel_i, on_panel, "Your values, what you wear and the map. Also R1." },
       "side_panel", QOL_BOOL, "widescreen window with a side panel: your values, what you wear, the map (F2 / pad R1)", QO_PLUS },
     { "DISPLAY", { "FAST FORWARD", qol_ff_names, 4, &qol_ff_i, qol_on_ff, "Speed while R2 (Tab) is held." },
