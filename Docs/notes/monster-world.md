@@ -78,10 +78,10 @@ MEMORY; the headers repeat the ROM facts they use; `mw5_` = Wonder Boy V, `mw_` 
 | --- | --- | --- | --- |
 | 0, `$1B`, `$1C` | the start, the way to the first village | `$1D`-`$21` | the pyramid's cave, the shrine |
 | 1, `$22` | the coast | `$25`, `$3B`-`$3D`, `$44`, `$0A` | under water: the sea, the castle's canals, Poseidon |
-| 2, `$0B`, `$0C` | the forest, ALSEDO (fairies), the queen | `$27`, `$28`, `$3A` | the castle in space |
+| 2, `$0B`, `$0C` | the forest, ALSEDO (fairies), the queen | `$27`, `$28`, `$3A` | the end of the castle, Biomeka's part |
 | 3, `$23`, `$24`, `$26` | the castle's garden, its halls | `$2C`-`$31` | the bosses: ice bomber, tyrant dragon, demon king, the last one (Biomeka), sphinx, mushroom spirit |
 | 4, `$29` | the monsters' cave behind ALSEDO | `$30` | the prince |
-| 5, `$40`-`$43` | the pyramid | `$32`-`$36` | the tower to the castle in space |
+| 5, `$40`-`$43` | the pyramid | `$32`-`$36` | the Nightmare Castle |
 | 6 | the desert | `$11`-`$13`, `$2A`, `$2B` | the ice world, CHILDAM (`$13`) |
 | 7, `$37`-`$39` | the shrine under LILYPAD | `$14`-`$19` | insides of houses: shops, inn, people |
 | 8, 9 | the jungle, LILYPAD (dwarfs) | `$3E`, `$3F` | the elder dragon, the smith |
@@ -101,7 +101,7 @@ MEMORY; the headers repeat the ROM facts they use; `mw5_` = Wonder Boy V, `mw_` 
 - **Bosses**: object kind `$33` (`$2F`: `$30`, only hurt while his eye is open), hit points from `$8BFE` (bank 21); `$C6AD` = 1 when beaten. Then gold falls (4 each) and a chest: the old axe, thunder, the
   legend armor, the trident, the fire storm; the second time a full set of hearts. The last one leads to the ending.
 - **Story**: the ocarina opens three doors of the cave (melodies `$0E41`), the queen is in room `$0C`, a knight holds princess Shiela in room `$0A` (beat him, then walk to her), the dwarfs'
-  child is inside an enemy of room 9, the mermaid's tears let the shrine of room 9 appear, Poseidon gives the desert boots, the dragon the bracelet that opens the volcano's wall (room `$11`), the smith makes the
+  child is inside an enemy of room 9, the mermaid's tears let the shrine of room 9 appear, Poseidon gives the desert boots, the dragon the bracelet that opens the way to the ice world (room `$11`), the smith makes the
   legend sword, which opens the bell tower of room 3.
 
 ## Passwords
@@ -121,7 +121,9 @@ MEMORY; the headers repeat the ROM facts they use; `mw5_` = Wonder Boy V, `mw_` 
 
 ## MAP page and side panel
 
-- Nine regions (`k_region`), a page each; the rooms stand where they join (`k_at`: their places, by hand), so the pyramid is one picture and the tower climbs to the castle. Rooms of 16 screens take
+- Nine regions (`k_region`), a page each; the rooms stand where they join (`k_at`: their places, by hand), so the pyramid is one picture and the castle one climb. **All names are the game's**: its signs
+  ("ALSEDO, THE FAIRY VILLAGE", "PURAPRIL, THE AQUA CAPITAL": texts 6-12) and its people ("THE UNDERGROUND WATERWAY" 95, "THE ICE CAPITAL" 125, "NIGHTMEAR CASTLE" 130, "THE BELL TOWER" 148). They also
+  speak of going into a volcano (143, 149): here there are only slopes with fire pits (rooms `$0E`, `$0F`); the Mega Drive version has more places. Rooms of 16 screens take
   two rows ("8 ..." = its second half). Every room has a number; a door that does not simply go on says where it leads: ITEMS, WEAPONS, DWARF, MERMAID, SONIA, INN, BOSS, PRINCE, "TO 5", "THE SEA 2". Doors
   that belong together inside a room: A and A, B and B.
 - **Seen** = what was on the screen, in cells of 4 x 5 blocks, and the doors gone through. The world is the same in every game, so there is one map for all games and passwords, `<save>.mw5map`. The

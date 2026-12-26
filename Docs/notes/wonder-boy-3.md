@@ -76,6 +76,9 @@ record's x tells how far to the side, in whole screens. Doors lead out of the pl
 
 - 14 areas (`k_area`: the first room of each; the others are found over the edges), 1008 x 66 blocks the largest one. `k_join`: floors joined by a door that belong to one
   picture (the ship's decks, the castle's floors: half screens to the side, from the two x of the door). The other rooms are chambers: the hero is shown at the door that leads there.
+- **Names of the areas**: the game names no place, but its credits (bank 7, from `$97D6`) name the dragons: MECHA DRAGON, MUMMY DRAGON, DRAGON ZOMBIE, CAPTAIN DRAGON, DAIMYO DRAGON, "VAMPIER" DRAGON.
+  So a dragon's place carries his name (exit type 15: rooms `$8048`, `$8762`, `$883A`, `$88B8`, `$896C`, `$8B1C`, in this order); the others say what one sees there. The first castle is "the
+  monster's castle" in the story text (`$9695`).
 - **Seen** = the columns of blocks that were on the screen (scroll `$D00F`; a room is always fully high), not while it is dark (`qol_screen_on`: a new room starts with the old scroll). The page shows
   nothing of a room he has not seen, not even that it is there. The room is known by the first 6 bytes at `$CF5E`.
   Shops, hospitals, the church and doors to other areas are named once he has used them (`$C26E` / `$C26C` = the exit he used).

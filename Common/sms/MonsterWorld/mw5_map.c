@@ -40,7 +40,7 @@ int mw5_map_reveal;                                  /* option MAP REVEAL: 0 wha
 
 /* ---- the regions; x, y = where the room's first block (column 0, row 0) would be, in blocks; c0, n, r0, rows = the part that stands there (n = 0:
    all columns, rows = 0: what one can get to). Rooms of 16 screens take two rows ---- */
-static const char *const k_region[] = { "ALSEDO", "PURAPRIL", "LILYPAD", "MAUGHAM DESERT", "THE PYRAMID", "BEGONIA", "THE SEA", "CHILDAM", "THE TOWER" };
+static const char *const k_region[] = { "ALSEDO", "PURAPRIL", "LILYPAD", "MAUGHAM DESERT", "THE PYRAMID", "BEGONIA", "THE SEA", "CHILDAM", "NIGHTMARE CASTLE" };
 #define NREG ((int)(sizeof k_region / sizeof k_region[0]))
 #define PYRAMID 4
 static const struct { uint8_t reg, room; int16_t x, y; uint8_t c0, n, r0, rows; } k_at[] = {      /* in the order of their numbers */
@@ -57,9 +57,11 @@ static const struct { uint8_t reg, room; int16_t x, y; uint8_t c0, n, r0, rows; 
     { 8, 0x32, 0, 132, 0, 0, 0, 0 }, { 8, 0x33, 96, 122, 0, 0, 0, 0 }, { 8, 0x34, 64, 92, 0, 0, 0, 0 }, { 8, 0x35, 64, 42, 0, 0, 0, 0 }, { 8, 0x36, 144, -8, 0, 0, 0, 0 }, { 8, 0x2E, 208, 18, 0, 0, 0, 0 }, { 8, 0x27, 176, -8, 0, 0, 0, 0 },
     { 8, 0x28, 184, 2, 0, 0, 0, 0 }, { 8, 0x3A, 176, 37, 0, 0, 0, 0 }, { 8, 0x2F, 208, 4, 0, 0, 0, 0 } };
 #define NAT ((int)(sizeof k_at / sizeof k_at[0]))
+/* all names, the regions' too, as the game's signs and people say them (texts 6-12, 53, 72, 95, 115, 125, 130 "NIGHTMEAR CASTLE", 145, 148) */
 static const struct { uint8_t room; const char *name; } k_name[] = {
-    { 0x0B, "THE FAIRIES' VILLAGE" }, { 0x0C, "QUEEN ELEANORA" }, { 0x0D, "THE CAPITAL" }, { 0x24, "PRINCESS SHIELA" }, { 0x03, "THE BELL TOWER" }, { 0x09, "THE DWARFS' VILLAGE" },
-    { 0x10, "THE DRAGONS' VILLAGE" }, { 0x3E, "THE ELDER DRAGON" }, { 0x3F, "THE SMITH" }, { 0x44, "POSEIDON" }, { 0x13, "THE DARKWORLD VILLAGE" } };
+    { 0x0B, "THE FAIRY VILLAGE" }, { 0x0C, "QUEEN ELEANORA" }, { 0x04, "THE CAVE" }, { 0x0D, "THE AQUA CAPITAL" }, { 0x23, "PURAPRIL CASTLE" }, { 0x24, "PRINCESS SHIELA" },
+    { 0x03, "THE BELL TOWER" }, { 0x09, "THE DWARF VILLAGE" }, { 0x07, "THE SHRINE" }, { 0x10, "THE DRAGON VILLAGE" }, { 0x3E, "THE ELDER DRAGON" }, { 0x3F, "THE BLACKSMITH" },
+    { 0x0A, "THE UNDERGROUND WATERWAY" }, { 0x44, "POSEIDON" }, { 0x11, "THE ICE WORLD" }, { 0x13, "THE DARKWORLD VILLAGE" }, { 0x2B, "THE ICE CAPITAL" } };
 /* doors to another place of the same room: pairs of row, column ($C60E: $1751, $176D, $1777, $177D) */
 static const struct { uint8_t room, row, col; } k_pair[] = {
     { 0x04, 14, 28 }, { 0x04, 16, 34 }, { 0x04, 19, 60 }, { 0x04, 24, 60 }, { 0x04, 26, 21 }, { 0x04, 26, 13 }, { 0x35, 16, 86 }, { 0x35, 18, 96 }, { 0x35, 18, 98 }, { 0x35, 13, 98 },
