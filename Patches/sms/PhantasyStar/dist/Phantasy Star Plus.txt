@@ -116,5 +116,6 @@ https://github.com/PaJson/8-bit-pc-recompiler
     Power!, https://www.smspower.org/Maps/PhantasyStar-SMS. Nothing of them is copied.
   - ps1disasm, the Phantasy Star disassembly (research by Veo and Isotarge), helped to find the way in the
     game's code.
+  - Made with the help of AI (Claude Code, by Anthropic).
 
 The patch holds our own code, not the game. Pass on the patch, never a patched ROM.

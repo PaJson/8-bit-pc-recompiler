@@ -140,6 +140,9 @@ HOW_TO_APPLY = ('You need your own ROM file of the game. Choose it and %s in a p
                 'Only this one patch, nothing else to apply first.')
 
 
+AI_NOTE = 'Made with the help of AI (Claude Code, by Anthropic).'          # user, 2026-12-26: the readmes and the hack sites' entries say so
+
+
 def player_readme(text, folder, name, version, src, dst, checksum, ips=True):
     """the readme that goes with a patch (dist/, the release, the packages for hack sites): the build script's own text
     with the numbers filled in, then HISTORY and CREDITS from Patches/sms/<folder>/package.toml"""
@@ -157,7 +160,7 @@ def player_readme(text, folder, name, version, src, dst, checksum, ips=True):
     out += '\nHISTORY\n-------\n'
     for h in news: out += '%s (%s)\n' % (h['version'], h['date']) + ''.join(bullet(t) for t in h['text'])
     out += '\nCREDITS\n-------\n%s by %s. The newest version, the source code and a PC version of the patched game:\n' % (info['title'], ', '.join(info['authors']))
-    out += 'https://github.com/PaJson/8-bit-pc-recompiler\n' + ''.join(bullet(t) for t in info['credits'])
+    out += 'https://github.com/PaJson/8-bit-pc-recompiler\n' + ''.join(bullet(t) for t in info['credits'] + [AI_NOTE])
     return out + '\nThe patch holds our own code, not the game. Pass on the patch, never a patched ROM.\n'
 
 

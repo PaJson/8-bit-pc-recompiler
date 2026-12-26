@@ -29,6 +29,7 @@ sys.path.insert(0, os.path.join(ROOT, "Tools"))
 sys.path.insert(0, os.path.join(ROOT, "Tools", "sms"))
 import apply_patch  # noqa: E402
 import check_patch_versions  # noqa: E402
+from gv_build_patch import AI_NOTE  # noqa: E402
 
 KEYS = {"ps": "phantasy_star_plus", "gv": "golvellius_plus", "mw": "miracle_warriors_plus", "gaw": "golden_axe_warrior_plus"}
 LINK = "https://github.com/PaJson/8-bit-pc-recompiler"
@@ -59,8 +60,8 @@ SMS Power! (https://www.smspower.org/) is the site for Master System fans.
 romhack.ing is another site that takes new hacks: look at its rules there.
 romhacking.net keeps its old hacks, but takes no new ones since August 2024.
 
-These patches were made with the help of AI (Claude Code). Romhack Plaza has no rule against that and marks such
-entries as "AI-assisted"; SMS Power! has a forum of its own for things made with AI. If a site asks, say so.
+These patches were made with the help of AI (Claude Code); every readme and entry.txt say so. Romhack Plaza has no rule
+against that and marks such entries as "AI-assisted"; SMS Power! has a forum of its own for things made with AI.
 
 A new version of a patch: put the new zip into the same entry, change version and date, and add what is new
 (HISTORY in the README).
@@ -104,7 +105,7 @@ def entry_text(info, version, readme, src_name, src, dst, zip_name):
     base = re.search(r"Base ROM:\s+(.+)\n\s+(\d+ \w+), CRC32 (\w+).*\n\s+MD5\s+(\w+)\n\s+SHA-1 (\w+)\nResult:\s+(\d+ \w+), CRC32 (\w+)", readme)
     f = [("Title", info["title"]), ("Game", info["game"]), ("Platform", info["platform"]), ("Genre", info["genre"]), ("Language", info["language"]),
          ("Kind of hack", info["kind"]), ("Status", info["status"]), ("Version", version), ("Release date", info["history"][0]["date"]),
-         ("Made by", ", ".join(info["authors"])), ("Link", LINK), ("In one sentence", info["summary"])]
+         ("Made by", ", ".join(info["authors"])), ("AI", AI_NOTE), ("Link", LINK), ("In one sentence", info["summary"])]
     wrap = lambda a, b: textwrap.fill(b, 108, initial_indent="%-17s" % a, subsequent_indent=" " * 17, break_long_words=False, break_on_hyphens=False)
     t = "%s v%s\n%s\n\nThe fields of an entry on a hack site. The text for \"Description\" is in description.md.\n\n" % (info["title"], version, "=" * (len(info["title"] + version) + 2))
     t += "\n".join(wrap(a, b) for a, b in f) + "\n\n"
