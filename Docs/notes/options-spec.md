@@ -111,6 +111,8 @@ and `PAGE` row for the rows it had before; what each game does today is in its o
   party's virtues) is a page of its own that is not listed until an option on DISPLAY is on.
 - Wonder Boy III, PC build only: GOLD, DAMAGE DEALT, DAMAGE RECEIVED; PASSWORD MEMORY (helper); INFINITE LIFE, INFINITE WEAPONS, FREE
   SHOPS, KEEP WEAPONS (cheats, like KEEP MONEY ON DEATH); TITLE SCREEN on DISPLAY (`wonder-boy-3.md`).
+- Wonder Boy in Monster Land, PC build only: GOLD, DAMAGE DEALT, DAMAGE RECEIVED; CONTINUE (HELPERS); INFINITE LIFE, INFINITE TIME, INFINITE MAGIC, INFINITE
+  ITEMS, FREE SHOPS; LANGUAGE (DISPLAY).
 - Ys, PC build only: EXPERIENCE, GOLD, DAMAGE DEALT, DAMAGE RECEIVED; INFINITE LIFE, INFINITE ITEMS, HEAL ANYWHERE, FREE SHOPS; BUG FIXES
   (`ys.md`).
 - A row that does not fit a page's definition cleanly stays where the user put it: TELEPORT (adds a function, but it is

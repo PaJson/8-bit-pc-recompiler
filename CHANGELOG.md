@@ -50,6 +50,15 @@ Release for the tag `v<version>` (`.github/workflows/release.yml`); a release br
   - FIXES, BUG FIXES: the original has a bad bug in the village market. If you pick the mirror a few times although you own it and then leave, the
     game falls back to the title screen and everything since your last save is lost. With this option on it cannot happen.
   - MUSIC and SOUND EFFECTS have their own volume. (This version of the game has no FM music.)
+- New game: **Wonder Boy in Monster Land** (the American / European version). The F1 menu has:
+  - CONTINUE (page HELPERS): the original has no saves, no passwords and no continue; Game Over means the title screen. With this option on, what you
+    have is kept each time a part of a round begins. After Game Over you start again there with full hearts, the title screen offers "2 CONTINUE", and the
+    page CONTINUE lists every round you have reached and lets you start any of them.
+  - MULTIPLIERS: gold, damage you do and damage you take.
+  - CHEATS: infinite life, infinite time (the hourglass stands still), infinite magic, infinite items (gauntlet, helmet, wing boots, potion) and free
+    shops.
+  - LANGUAGE (page DISPLAY): the game has all its Japanese texts in it, too. JAPANESE shows them, with the title Japanese players saw.
+  - SOUND CHIP: FM plays the second version of the music for the FM sound unit. MUSIC and SOUND EFFECTS have their own volume.
 - All games: interrupts now come at exactly the same moment as on the console. Golvellius' frame counters were one step
   off before; you will not notice it, but our tests can now compare every byte.
 
