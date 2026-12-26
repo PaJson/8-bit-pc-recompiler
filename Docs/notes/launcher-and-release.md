@@ -98,7 +98,7 @@ the rules, decisions and pitfalls.
 
 ## Release zip (`Tools/make_release.py`)
 
-`python -I Tools/make_release.py [<out>] [--zip] [--msys C:/msys64] [--with-images]` builds with MSYS2's gcc
+`python -I Tools/make_release.py [<out>] [--zip] [--msys C:/msys64] [--replace]` builds with MSYS2's gcc
 (path-free, reproducible binaries) and writes `Release/<name> v<version>/` (~1 min):
 
 - **SDL in game exes is static** (`SMSGG_STATIC_SDL`, `build.txt` `libs` = `-static -lSDL2 -liconv ...`):
@@ -107,7 +107,7 @@ the rules, decisions and pitfalls.
 - Top: `Launcher.exe`, `SDL2.dll` + the DLLs it needs (`copy_dlls` follows the import tables: MSYS2's SDL2
   is sdl2-compat, whose SDL2.dll loads SDL3.dll, which needs libiconv-2.dll; one missing = the program hangs
   on an error box), `README.txt`, `LICENSE.txt`, `CREDITS.md`, `launcher.ini.sample`, `Images/*.png|ico`
-  (app art only; the user's own covers only with `--with-images`; captured titles never),
+  (app art only; no covers, no captured titles),
   `release_info.txt` (version, commit, "with local changes" when `git status` lists anything but the script's own
   output folder: the workflows write `out/` inside the checkout; only a folder with it is ever deleted by the script).
 - `ROMs/README.txt` (one folder per console) + `ROMs/sms/Patches/`: our Golvellius Plus
@@ -142,11 +142,12 @@ the rules, decisions and pitfalls.
 
 ## Dist folder for the user's other PCs (`Tools/make_dist.py`)
 
-`python -I Tools/make_dist.py [<out>] [--saves] [--no-titles]` = `make_release.py Dist` (no zip) + the user's
+`python -I Tools/make_dist.py [<out>] [--saves] [--no-titles] [--replace]` = `make_release.py Dist` (no zip) + the user's
 ROMs a profile is for (CRC32, incl. patch bases) + every game built by the release's `Launcher.exe` (Build all via
 `LAUNCHER_AUTO=buildall`, PATH = Windows only, so it also tests the release build path and makes the patched ROMs),
 then the captured title screens; `--saves` copies each game's `saves/` and `*.ini`. Ends with a built / not built list.
 `Dist/` is git-ignored: ROMs and game exes, never shared.
+**The user plays in it**: a folder with saves, settings or ROMs is only deleted with `--replace` (both scripts, `players_files`); ask first.
 
 ## Windows Sandbox test
 

@@ -1,6 +1,6 @@
 """make_dist.py - a release folder with your ROMs and every game already built, to copy to another PC.
 
-    python -I Tools/make_dist.py [<out dir>] [--saves] [--no-titles] [--msys C:/msys64]
+    python -I Tools/make_dist.py [<out dir>] [--saves] [--no-titles] [--msys C:/msys64] [--replace]
 
 <out dir> (default Dist/, git-ignored) gets "<name> v<version>/": the release folder that
 Tools/make_release.py makes, plus
@@ -13,7 +13,8 @@ Tools/make_release.py makes, plus
   with --saves:      each game's saves/ and *.ini (settings) from your Games/<platform>/<slug>/
 
 The folder holds ROMs and programs made from them: it is for your own PCs only, never for git or a
-release. Run again to make it anew (the folder is rebuilt from scratch by make_release.py).
+release. Run again to make it anew: the folder is rebuilt from scratch by make_release.py, which needs
+--replace for that, because the saves of whoever played there go with it.
 """
 import os, shutil, subprocess, sys, tomllib, zlib
 
@@ -30,6 +31,9 @@ def crc_file(p):
 
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    unknown = {a for a in sys.argv[1:] if a.startswith("--")} - {"--saves", "--no-titles", "--msys", "--replace"}
+    if unknown:
+        sys.exit("%s\nunknown option: %s" % (__doc__, " ".join(sorted(unknown))))
     msys = None
     if "--msys" in sys.argv:
         msys = sys.argv[sys.argv.index("--msys") + 1]
@@ -43,6 +47,8 @@ def main():
     cmd = [sys.executable, "-I", os.path.join(ROOT, "Tools", "make_release.py"), out_parent]
     if msys:
         cmd += ["--msys", msys]
+    if "--replace" in sys.argv:
+        cmd += ["--replace"]
     print("> " + " ".join(cmd), flush=True)
     if subprocess.run(cmd).returncode:
         sys.exit("make_release.py failed")

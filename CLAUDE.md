@@ -126,6 +126,7 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
 - Bash tool: heredocs turn `\\` into `\` (and mangle `\n` in strings): write scripts with the Write tool.
 - MSYS mangles `[ ]` in paths: pass ROM paths as `cygpath -m` from bash.
 - One ninja per build dir at a time.
+- Our scripts have no `--help`: read the first lines instead. An option a script does not know can start it (2026-12-26: `make_release.py --help` deleted and refilled a release folder; it refuses unknown options now).
 - `dispatch_manifest.txt` seeds the recompiler: delete stale/junk seeds when static analysis is fixed.
 - `[jump_tables] bank`: -1 for fixed-slot targets, the slot-2 bank otherwise.
 - "differ 0" is not proof that a test did anything: a jump the game does not see is lost, often with all after it (`testing.md` "Coverage"); count what was reached.

@@ -1,6 +1,6 @@
 """make_release.py - make the release folder (and zip) a player downloads: "<name> v<version>".
 
-    python -I Tools/make_release.py [<out dir>] [--zip] [--msys C:/msys64]
+    python -I Tools/make_release.py [<out dir>] [--zip] [--msys C:/msys64] [--replace]
 
 <out dir> (default Release/) gets "<name> v<version>/" (name + version from app_info.toml) and, with
 --zip, "<name> v<version>.zip" holding that folder. Needs no ROMs and nothing outside the repository but
@@ -32,7 +32,8 @@ It builds, with MSYS2's gcc: the recompiler (Recomp/smsggrecomp/recompiler/build
 
 NOTHING derived from a ROM is in it: no game programs, no generated C, no title screens, no ROMs, no
 saves, no game art. The folder is rebuilt from scratch on every run (it must be a fresh release folder,
-recognised by its release_info.txt; another folder of that name is never deleted).
+recognised by its release_info.txt; another folder of that name is never deleted, and one that holds a
+player's saves or ROMs only with --replace).
 """
 import os, re, shutil, stat, subprocess, sys, tomllib, zipfile, zlib
 
@@ -48,6 +49,16 @@ def rm_tree(p):
         os.chmod(path, stat.S_IWRITE | stat.S_IREAD)
         func(path)
     shutil.rmtree(p, onexc=fix)
+
+
+def players_files(rel):
+    """what somebody has added to a release folder: saves, settings, ROMs (a few names)"""
+    found = []
+    for top in ("Games", "ROMs"):
+        for d, _, files in os.walk(os.path.join(rel, top)):
+            found += [f for f in files if os.path.basename(d) == "saves" or f.lower().endswith((".sav", ".ini", ".sms", ".gg"))]
+    found += [f for f in ("launcher.ini",) if os.path.isfile(os.path.join(rel, f))]
+    return found[:4]
 
 
 def crc_bytes(b):
@@ -198,6 +209,9 @@ ROMs\\<console>\\Patched\\  ROMs the launcher makes from a ROM + a patch
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     flags = [a for a in sys.argv[1:] if a.startswith("--")]
+    unknown = set(flags) - {"--zip", "--msys", "--replace"}
+    if unknown:                                          # (before anything is built or deleted: "--help" once cost a release folder)
+        sys.exit("%s\nunknown option: %s" % (__doc__, " ".join(sorted(unknown))))
     msys = "C:\\msys64"
     if "--msys" in sys.argv:
         msys = sys.argv[sys.argv.index("--msys") + 1]
@@ -211,6 +225,12 @@ def main():
     title = "%s v%s" % (info["name"], info["version"])
     out_parent = os.path.abspath(args[0]) if args else os.path.join(ROOT, "Release")
     rel = os.path.join(out_parent, title)
+    if os.path.exists(rel):                              # (it is deleted below: first of all, may it be?)
+        if not os.path.isfile(os.path.join(rel, "release_info.txt")):
+            sys.exit("%s exists and is not a release folder made by this script: not deleted" % rel)
+        own = players_files(rel)
+        if own and "--replace" not in flags:
+            sys.exit("%s holds a player's files (%s): not deleted. Move it away, or say --replace" % (rel, ", ".join(own)))
 
     env = dict(os.environ, PATH=os.path.join(mingw, "bin") + os.pathsep + os.environ.get("PATH", ""))
     for t in ("gcc.exe", "cmake.exe", "ninja.exe"):
@@ -226,8 +246,6 @@ def main():
 
     # 2. fresh release folder
     if os.path.exists(rel):
-        if not os.path.isfile(os.path.join(rel, "release_info.txt")):
-            sys.exit("%s exists and is not a release folder made by this script: not deleted" % rel)
         rm_tree(rel)
     os.makedirs(rel)
     with open(os.path.join(rel, "release_info.txt"), "w", newline="\r\n") as f:
