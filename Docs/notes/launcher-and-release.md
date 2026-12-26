@@ -153,11 +153,14 @@ the rules, decisions and pitfalls.
 
 ## Dist folder for the user's other PCs (`Tools/make_dist.py`)
 
-`python -I Tools/make_dist.py [<out>] [--saves] [--no-titles] [--no-export] [--replace]` = `make_release.py Dist` (no zip) + the user's
+`python -I Tools/make_dist.py [<out>] [--zip <release zip>] [--saves] [--saves-from <play folder>]... [--no-titles] [--no-export] [--replace]` =
+`make_release.py Dist` (no zip; with `--zip` a finished release zip, best the published one: then the user plays exactly the release) + the user's
 ROMs a profile is for (CRC32, incl. patch bases) + every game built by the release's `Launcher.exe` (Build all via
 `LAUNCHER_AUTO=buildall`, PATH = Windows only, so it also tests the release build path and makes the patched ROMs),
 then the captured title screens and every game as a folder of its own in `Export/` (`--export-all`; `--no-export` leaves it out, about 10 MB per game);
-`--saves` copies each game's `saves/` and `*.ini`. Ends with a built / not built list.
+`--saves` copies each game's `saves/` and `*.ini` from `Games/`, `--saves-from` from a play folder. Of all these places the one played last wins, game by game; the
+others are listed. **For a new version name the folder the user played in last:** its exported games (`Export/`) keep saves of their own that nothing copies back (2026-12-26:
+three games were further there than anywhere else). Ends with a built / not built list.
 `Dist/` is git-ignored: ROMs and game exes, never shared.
 **The user plays in it**: a folder with saves, settings or ROMs is only deleted with `--replace` (both scripts, `players_files`); ask first.
 
@@ -227,7 +230,7 @@ Claude does steps 1-3 and 6 only when the user says so.
    `CHANGELOG.md` (written for players). Engine changes: committed + pushed in the engine first.
    The ROM patches: `python -I Tools/check_patch_versions.py --release`. A patch that changed since the last release carries a number
    (`app_info.toml` `[patches]`) that is not above the app's; if the release gets another number than planned, set the patches' numbers to it and
-   build them again (`sh Tools/sms/plus_rebuild.sh ps|gv|mw|gaw`). After the release: `python -I Tools/make_patch_packages.py`.
+   build them again (`sh Tools/sms/plus_rebuild.sh ps|gv|mw|gaw`).
 2. Locally: engine self-tests, lockstep / soaks of what changed, `python -I Tools/make_release.py --zip`.
 3. Commit, push the branch, `gh pr create --base main` (title `"Release v<version>"`).
 4. Check passes -> `gh run download <run id> -D Release/_gh` -> `Tools/sandbox_test.ps1 -Zip <zip>`,
@@ -235,6 +238,11 @@ Claude does steps 1-3 and 6 only when the user says so.
 5. The user merges the PR on GitHub.
 6. `git switch main && git pull`, `git tag v<version> && git push origin v<version>` -> Release workflow ->
    GitHub Release with the zip and the zips of the four ROM patches. Tags are not covered by the ruleset.
+7. The user's play folder: `gh release download v<version> -D Release -p "8-bit*"`, then `python -I Tools/make_dist.py --zip <that zip> --saves --saves-from "<the
+   Dist folder they played in last>"`. And `python -I Tools/make_patch_packages.py` (`Dist/ROM patches`).
+
+GitHub's zip is not the one built here: its MSYS2 packages are newer (v0.9.1: another gcc package). So test the zip of the Check workflow in full, not only the local one: every game built
+from it (`make_dist.py <scratch folder> --zip <zip> --no-titles --no-export`) and compared with the developer builds (`Tools/compare_games.sh`).
 
 Between releases every player-visible change adds a line under `## Unreleased` in `CHANGELOG.md` (the first
 change after a release adds that heading). With several PRs open at once, only one of them may add the heading
