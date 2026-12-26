@@ -1,7 +1,7 @@
 # Wonder Boy in Monster World
 
-ROM facts, the PC build's options, tests and plans. Code: `Common/sms/MonsterWorld/` (`mw5_qol.c` options + hooks, `mw5_pass.c` PASSWORD MEMORY; the
-headers repeat the ROM facts they use; `mw5_` = Wonder Boy V, `mw_` is Miracle Warriors). Game folder `Games/sms/wonder-boy-monster-world`.
+ROM facts, the PC build's options, tests and plans. Code: `Common/sms/MonsterWorld/` (`mw5_qol.c` options + hooks, `mw5_map.c` MAP page and side panel, `mw5_pass.c` PASSWORD
+MEMORY; the headers repeat the ROM facts they use; `mw5_` = Wonder Boy V, `mw_` is Miracle Warriors). Game folder `Games/sms/wonder-boy-monster-world`.
 
 ## ROM and recompiling
 
@@ -60,7 +60,12 @@ headers repeat the ROM facts they use; `mw5_` = Wonder Boy V, `mw_` is Miracle W
 - **Attributes**, low digit: 1 solid, 2 from above only, 3 / 4 moving belt, 5 / 6 slope, 8 ladder or rope. High digit: 1 a door to another place of the room (`$C60E` = the list of
   places), 2 a door, `$22` a sealed door (room 4, ocarina), 3 hurts, 4 a sign (bank 7 `$A5B2`) or `$41` somebody one walks against, 5 a gate.
 - **Doors**: `$A29C` (bank 5), 7 bytes each at `$9D6B`: room, x screen (`$FF` / width = the left / right end), x / 16 (`$80` = any), y screen (0 / height = above / below), number,
-  new room, side. The first one that is open counts; behind one door can be a boss first and another room later.
+  new room, side. The first one that is open counts; behind one door can be a boss first and another room later. x / 16 may be up to 2 more than in the list; seven of the 189 are a second entry for the
+  same doorway. At `$A343` HL points to the door's new room (the map takes the door from there).
+- **What opens a door**: at the room's ends at once (`$39C1`); UP (`$4C00`): his x - 7 or - 9, y - 8 is in the door's block, and he stands on a block with 1 or 2 (a ladder's top is none). Out of a house
+  DOWN at its `$21` (`$5238`), to the room he came from (`$C6E2`). Into the water only with the trident.
+- **A new room**: `$C600` is the next room as soon as he goes through a door, while the old picture fades out with the old camera; then state 4 loads it, and in state 5 the camera still slides into place while
+  everything is black (`$C020`-`$C03F`, the colors on the screen, all 0). What looks at the camera must wait for both (`mw5_map_frame`).
 - **Places** he starts at: `$A0C4` (bank 22) by room, 4 bytes a side: y, x (words). `$C690` = 1 takes `$C691`-`$C694` instead.
 - **Lists** by room (bank 22), the number first: enemies `$88D1`, 12 bytes (x: screen and column; y: row, 10 a screen; kind, picture, ..., [7] gold, [10] hit points); later ones `$8A2B` and
   things that are there from the start `$8D5E`, 10 bytes (x, y, + x, + y, kind, picture, ..., [9] number of the chest; here y = screen and row as two digits).
@@ -114,25 +119,39 @@ headers repeat the ROM facts they use; `mw5_` = Wonder Boy V, `mw_` is Miracle W
 
 - An empty screen starts from the beginning. The story's things (axe, bracelet ...) follow from the bosses' numbers.
 
+## MAP page and side panel
+
+- Nine regions (`k_region`), a page each; the rooms stand where they join (`k_at`: their places, by hand), so the pyramid is one picture and the tower climbs to the castle. Rooms of 16 screens take
+  two rows ("8 ..." = its second half). Every room has a number; a door that does not simply go on says where it leads: ITEMS, WEAPONS, DWARF, MERMAID, SONIA, INN, BOSS, PRINCE, "TO 5", "THE SEA 2". Doors
+  that belong together inside a room: A and A, B and B.
+- **Seen** = what was on the screen, in cells of 4 x 5 blocks, and the doors gone through. The world is the same in every game, so there is one map for all games and passwords, `<save>.mw5map`. The
+  percentage counts only what one can get to (`flood`: from every entrance and door through everything that is not solid).
+- **Chests** seen and not yet opened in this game: CHEST; with MAP REVEAL their contents.
+- **Side panel**: hearts, gold, what he wears, magic left / most (`<` = the one UP + button 1 uses), potion, elixir, ocarina, the room around him and the region.
+- **Checked** 2026-12-26: 565 pictures of the running game, every tile of all rooms like the drawing from the ROM (only the queen's tree in room `$0C` opens and closes with the story); 5,118 cells marked in all
+  scenarios, each of them was on the screen with its own tiles (method: `testing.md` "Maps").
+- Test env: `MW5_MAP_LOG`, `MW5_MAP_AT=<page>`, `MW5_MAP_KEYS` (keys for the page: L R U D A X Y), `MW5_MAP_DUMP=<file>` (the page's picture: a line with its size and place, then ARGB).
+
 ## Options
 
-Pages PASSWORDS (only with its option), MULTIPLIERS, HELPERS, CHEATS, DISPLAY, SOUND; `mw5_qol.ini`.
+Pages MAP, PASSWORDS (only with its option), MULTIPLIERS, HELPERS, CHEATS, DISPLAY, SOUND; `mw5_qol.ini`.
 
 - **MULTIPLIERS**: GOLD (what one finds), DAMAGE DEALT, DAMAGE RECEIVED.
 - **PASSWORD MEMORY** (HELPERS): every password an inn gives is kept (the last eight, `<save>.passwords`, a text file: a line may be added by hand); the title screen's PASSWORD has the newest one
   filled in, one press of button 2 goes on there. The page shows the village, gold, hearts and equipment of each (read from the password) and puts any of them on the password screen.
 - **CHEATS**: INFINITE LIFE, INFINITE MAGIC, INFINITE ITEMS (potion, elixir), FREE SHOPS (inns too).
-- **FAST FORWARD** (DISPLAY), **MUSIC** and **SOUND EFFECTS** volume.
+- **SIDE PANEL**, **FAST FORWARD**, **MAP REVEAL** (DISPLAY), **MUSIC** and **SOUND EFFECTS** volume.
 
 ## Tests
 
-- `sh Tools/sms/mw5_suite.sh <outdir>`: 59 scenarios from `mw5_scenario.py` (every room from every side, all 189 doors, signs, people, shops, inns, passwords, magic, ocarina, all bosses and
-  their chests, every enemy, chest and platform, the equipment screen, demos, the ending, sounds), about 40 s, "differ 0" at every frame.
+- `sh Tools/sms/mw5_suite.sh <outdir>`: 59 scenarios from `mw5_scenario.py` (every room from every side, all doors, signs, people, shops, inns, passwords, magic, ocarina, all bosses and
+  their chests, every enemy, chest and platform, the equipment screen, demos, the ending, sounds), about 40 s, "differ 0" at every frame. "All doors" is counted with `MW5_MAP_LOG` ("room 05 -> 2D: door 14"); the
+  677 jumps with `scen_suite.sh mw5 jumps`.
+- **Jumps that get lost**: an open text, a boss before he has said his piece and the picture of the way to the castle do not look at `$C6E5`.
 - 95 % of the functions run. The rest: kinds of objects nothing makes (`$27`, `$35`, `$44`, `$4E`), fades and sound commands no data uses, one direction of a fish.
 - PASSWORD MEMORY: a night at each of the five inns, then the page's list against the RAM; continue with the third one.
 - Options: `Tools/sms/option_check.sh` (test inis `mw5_a`, `mw5_b`). Test env: `MW5_LOG` (every changed number), `MW5_PASS_LOG`, `MW5_HUD_OPEN` / `_PAGE`, `MW5_QOL_INI`.
 
 ## Plans
 
-- MAP page (all rooms, doors, chests) and side panel, as for the other Wonder Boy games.
 - A Plus patch: not decided.

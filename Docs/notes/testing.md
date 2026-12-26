@@ -41,8 +41,9 @@ scenarios and test env vars are in each game's notes; engine features in `engine
   (the stack unwound too far) prints the last 48 function entries and the stack below SP: read those first.
 - Engine self-tests: `sh tests/run_selftests.sh [<out dir>]` (engine root; default `build_selftest/`): decoder,
   Z80 ops, front end, PSG, VDP, bus, interrupts, generator bank, native spans, native hooks, GPU jobs, reference
-  presenter. `SMS_SELFTEST_SKIP_GPU=1` skips only `gpu_jobs` (GitHub has no GPU). `opcode_diff` runs every instruction that does not jump
-  (1289 forms, 200 random states each) as recompiled C and in the interpreter: registers, all flags, memory, ports, R and cycles must agree.
+  presenter. `SMS_SELFTEST_SKIP_GPU=1` skips only `gpu_jobs` (GitHub has no GPU). `opcode_diff` runs every instruction, jumps too
+  (1335 forms, 200 random states each), as recompiled C and in the interpreter: registers, all flags, memory, ports, R and cycles must agree.
+- **State of 2026-12-26: all 33 games are exact**, every byte of every frame with the real R (13 built games: all scenarios + random runs; the 20 other versions: 60 random runs of 15,000 frames).
 - After engine changes: self-tests, `sh Tools/sms/regen_all.sh <dir>` + diff against the game folders,
   lockstep of the affected games.
 - `sh Tools/verify_game.sh <slug>`: build + recompiled vs `--interp` frames at 250 / 1500 / 2900 with
@@ -68,9 +69,10 @@ Besides the ones above (each script's first lines say how to run it):
 | `Tools/sms/plus_rebuild.sh ps\|gv\|mw\|gaw` | a Plus patch rebuilt, then its PC build (PS Plus: its `[insn_hooks]` too) |
 | `Tools/sms/mw_auto_test.sh`, `mw_battles.py` | Miracle Warriors' AUTO BATTLE: the ROM's decisions against the C version (random battles, a stand-alone Z80 run), and battles played in the PC build, Plus and Plus interpreted |
 | `Tools/sms/scen_suite.sh <game>` | the scenario runner behind `u4_suite.sh`, `wb3_suite.sh`, `ys_suite.sh`, `ml_suite.sh`, `mw5_suite.sh` (a new game: one line in it + `<game>_scenario.py`); compares every frame (`EVERY=<n>`: every n-th) |
+| `Tools/sms/scen_suite.sh <game> jumps`, `jump_check.py` | do the scenarios' jumps arrive? After every change of a `<game>_scenario.py`: "0 did not arrive" (below, "Coverage") |
 | `Tools/sms/code_holes.py <slug>` | a new game: code the recompiler did not find (`engine.md` "Call contract") |
 | `Tools/sms/wb3_suite.sh`, `wb3_scenario.py` | Wonder Boy III: 35 scenarios (every room in all forms, every door, the dragons, status, title, Game Over), about 17 s |
-| `Tools/sms/ys_suite.sh`, `ys_scenario.py` | Ys: 59 scenarios (every place of all maps, houses, fights won and lost, menus, saves, ending), about 40 s |
+| `Tools/sms/ys_suite.sh`, `ys_scenario.py` | Ys: 59 scenarios (every place of all maps, houses, fights won and lost, menus, saves, ending), about 85 s |
 | `Tools/sms/mw5_suite.sh`, `mw5_scenario.py` | Wonder Boy in Monster World: 59 scenarios (every room and door, shop, inn, password, boss, enemy, chest, the ending), about 40 s |
 | `Tools/sms/ml_suite.sh`, `ml_scenario.py` | Wonder Boy in Monster Land: 53 scenarios (every area, door, boss, enemy, thing to buy or pick up, the ending), about 22 s |
 | `Tools/sms/u4_suite.sh`, `u4_scenario.py` | Ultima IV: 70 scenarios (the people of every town, shops, dungeons, battles, all spells, items, shrines, the ending ...), recompiled vs `--interp` or old build vs new; about 55 s |
@@ -107,9 +109,22 @@ report, not noise.** How they were found:
 - **A scenario that gets stuck is still "exact"** (Ys, 2026-12-26: the hero was dead, or a menu was open, for most of a run, and every line said
   "differ 0"). For new scenarios look at a sheet of pictures over the whole run and at the coverage list: code that should have run and
   did not shows where the script stands still. Usual reasons: a text waits for a button, a map is still loading (a poked state is
-  overwritten when the load ends), the hero has no life left.
+  overwritten when the load ends), the hero has no life left, he was put into a wall and pushed out of the world.
+- **"Every room is tested" must be counted**: a jump that comes at such a moment is lost, and often all jumps after it. Two suites said "all rooms" and were wrong: 84 of 377 jumps of Wonder Boy III and
+  173 of 697 of Ys never arrived (found 2026-12-26 by the maps check below). `scen_suite.sh <game> jumps` looks at the RAM after every jump.
 - **The interpreter runs no `[insn_hooks]`** (it is the original game): an option that works through a hook makes the two sides differ from its
   first use on. Lockstep with FM needs the unit plugged in at reset, before the game looks for it (Wonder Boy in Monster Land, 2026-12-26).
+
+## Maps
+
+What a map page shows is checked against the running game in two steps (2026-12-26: this found wrong colors, a room that was not recognized and columns marked that never were on the screen):
+
+- **The drawing**: `--dump-frame` pictures (`.vram`, `.ram`) of every room from every entrance against the ROM drawing, tile words and tile pictures. **Colors too**: compare pixels, not only tiles; the tile
+  words' bit `$800` (second palette) and colors a game changes by room are easy to miss.
+- **What is marked as seen**: for a test, code in `<game>_map_frame` calls `vdp_render_frame` (`video/sms_vdp.h`) and counts a marked piece as proved once at least 60 % of its pixels have been on the screen at
+  the place the scroll says; all scenarios, then the list of what was never proved. Expect nothing but known cases.
+- **Mark only what can be seen**: while a game loads or fades, its room number, scroll and hero are already the next ones or still the last ones. `qol_screen_on()` (`Common/sms/Shared/qol.h`: display on, not all
+  black) keeps the loading out; a room number that changes before the fade needs a look at the game's state, too (`mw5_map_frame`).
 
 ## Diagnostic build
 
@@ -157,7 +172,7 @@ cmake -S . -B build_diag -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=
   line of >= N sprites), `SMS_IRQ_TRACE` / `SMS_IRQ_LO` / `SMS_IRQ_HI`, `SMS_IC_TRACE`, `SMS_MISSBANK`,
   `SMS_RING_DUMP_FRAME`.
 - Options: `QOL_INI_DUMP=<file>` (our games: the options as each load left them, written in the ini's format,
-  also with `SMS_NO_SAVE`), `<GAME>_QOL_INI=<file>` (another ini; GAME = PS, GV, MW, GAW, U4, WB3, YS, ML).
+  also with `SMS_NO_SAVE`), `<GAME>_QOL_INI=<file>` (another ini; GAME = PS, GV, MW, GAW, U4, WB3, YS, ML, MW5).
 - Recompiler: `SMSREC_DEFER_LOG=1` (calls into a slot whose bank is unknown), `SMSREC_PUSHJP_LOG=1` (jumps with an own word on the
   stack), `SMSREC_GAP_LOG=1` (fall-through gaps), `SMSREC_TRUNC_LOG=1` (truncated traces),
   `SMSREC_DF_LOG=1` (every stack-dataflow claim), `SMSREC_DF_DUMP=<hex start>` (per-instruction states),

@@ -131,13 +131,15 @@ class Run:
     def life(self):
         self.put(0xC0BC, 40, 10)
 
-    def area(self, n):
-        self.put(0xC094, round_of(n), n)
-        self.put(0xC0A0, 0)
-        self.put(0xC1F5, 0)
-        self.put(0xC1B4, 0)
-        self.put(0xC091, 5)
-        self.f += LOAD
+    def area(self, n, times=1):
+        """load area n. While a tall picture scrolls (90 pictures) the game does not see it and writes $C091 at the end: then twice"""
+        for k in range(times):
+            self.put(0xC094, round_of(n), n)
+            self.put(0xC0A0, 0)
+            self.put(0xC1F5, 0)
+            self.put(0xC1B4, 0)
+            self.put(0xC091, 5)
+            self.f += LOAD if k == times - 1 else 100
         self.put(0xC091, 0)                                     # (a text at the area's start is skipped)
         self.put(0xC20B, 0)
         self.f += 4
@@ -169,7 +171,7 @@ class Run:
         """out of a shop or a boss' room, whatever happens there: what the end of the equipment screen does"""
         self.put(0xC189, 1, 1)
         self.put(0xC091, 8)
-        self.f += 30
+        self.f += 60                                            # (it writes $C091 itself at the end: a jump before that is lost)
 
     def play(self, frames, keys=("R", "R", "RA", "RB", "L", "LA", "A", "B", "D", "U", "RB", "DR", "AB")):
         end = self.f + frames
@@ -208,19 +210,19 @@ def exits(rom, n):
         r = rom.areas[a]
         for y, x in ((r.y, 0xE6), (0x0C, 0x80), (0xC4, 0x80), (r.y, 0x18), (0xBB, 0x60)):
             s.hero(i, 0)
-            s.area(a)
+            s.area(a, 2)
             s.at(r.goal if x != 0x18 else r.left, 0x60)
             s.put(0xC407, y)
             s.put(0xC40A, x)
-            s.f += 50
+            s.f += 90                                           # (the next area must be there before the next jump)
         if r.is_ladder:
             c, k = r.is_ladder[len(r.is_ladder) // 2]
             cam = min(max(k - 5 if r.tall else 2 * c - 14, r.left), r.right)
-            s.area(a)
+            s.area(a, 2)
             s.at(cam, (k - cam if r.tall else k) * 16 + 24, 16 * c + 8 if r.tall else (2 * c - cam) * 8 + 8)
             s.key("U", 130, 140)
             s.key("D", 50, 60)
-            s.key("U", 200, 260)
+            s.key("U", 200, 300)
     return s
 
 

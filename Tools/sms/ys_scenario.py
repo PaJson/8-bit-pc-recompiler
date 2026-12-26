@@ -52,6 +52,8 @@ class Rom:
 
 
 class Run:
+    place = None                                                # where the last jump went
+
     def __init__(self, seed, rom):
         self.press, self.poke, self.f, self.rom = [], [], 0, rom
         self.r = random.Random(seed)
@@ -96,14 +98,21 @@ class Run:
     def load(self, m, place):
         """the map with the hero near a place (state 3). Always before step_on: the list of places belongs to the map in $C181 and
         has no end mark; with another map's blocks loaded the search runs past it and jumps anywhere, in the original, too"""
+        start = self.f
+        for k in "AABAAA":                                      # (a long text can still wait for button 1, a house for button 2: they write $C01F at their end)
+            self.key(k, 4, 66 if k == "B" else 36)
+        self.guard(start, self.f)                               # (from the title screen no jump works)
+        self.place = m, place
         self.at(m, place)
         self.put(0xC01F, 3)
         self.f += 150
+        self.guard(self.f - 150, self.f)
 
     def step_on(self, m, place, wait=STEP):
         self.at(m, place)
         self.put(0xC01F, 0x0E)
         end = self.f + wait
+        self.guard(self.f, end)
         for _ in range(6):                                      # (button 1 ends a text and leaves a house; button 2 would open the menu)
             self.f += 38
             self.key("A", 4, 0)
@@ -113,7 +122,14 @@ class Run:
 
     def alive(self, start, end):
         """his life is full again every few pictures (hits cost up to 200)"""
-        self.poke += [(f, 0xC222, 250) for f in range(start, end, 6)]
+        self.poke += [(f, a, 250) for f in range(start, end, 2) for a in (0xC222, 0xC224)]        # (life, protection)
+
+    def guard(self, start, end):
+        """alive; but in the mayor's house, which waits until his life is full, only the protection"""
+        if self.place == MAYOR:
+            self.poke += [(f, 0xC224, 250) for f in range(start, end, 2)]
+        else:
+            self.alive(start, end)
 
     def walk(self, frames, keys=("U", "D", "L", "R", "U", "D", "L", "R", "UL", "DR", "A")):
         end = self.f + frames
@@ -129,6 +145,9 @@ class Run:
         return self.f + 60
 
 
+MAYOR = (2, 0xC8F)
+
+
 def exits(rom, n, own):
     r = Run((100 if own else 200) + n, rom)
     r.new_game()
@@ -139,8 +158,15 @@ def exits(rom, n, own):
             r.put(0xC1C8, *[r.r.choice((0, 0x80, 1, 0x81)) for _ in range(24)])       # what has happened, any way
         r.load(m, p)
         r.step_on(m, p)
-        if (m, p) in fights:                                    # its entrance has to end before the next map can come
+        if (m, p) == (20, 0x189):                               # Dogi has a lot to say
+            for _ in range(14):
+                r.key("A", 5, 60)
+        if (m, p) in fights:                                    # out of a fight no jump leads: he falls, then a new game
+            r.f += 300
+            r.put(0xC222, 0)
             r.f += 500
+            for _ in range(8):
+                r.key("B", 5, 75)
     return r
 
 
@@ -337,7 +363,10 @@ def items(rom, n):
             r.put(0xC01F, 3)
             r.f += 100
             r.put(0xC222, 40)
-            r.key("A", 5, 60)
+            r.guard(r.f, r.f + 20)
+            r.key("A", 5, 20)
+            r.alive(r.f, r.f + 380)
+            r.f += 40
             r.walk(120)
             r.key("A", 5, 200)
     return r

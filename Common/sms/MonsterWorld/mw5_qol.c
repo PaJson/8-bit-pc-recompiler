@@ -2,11 +2,11 @@
  * mw5_qol.c - Wonder Boy in Monster World: options (menu: F1 / gamepad L1; mw5_qol.ini in the game folder or $MW5_QOL_INI).
  * Every option defaults to the original game. (Wonder Boy V: the prefix mw_ is Miracle Warriors.)
  *
- *  PASSWORDS page: mw5_pass.c (with the option PASSWORD MEMORY).
+ *  MAP page    : mw5_map.c. PASSWORDS page: mw5_pass.c (with the option PASSWORD MEMORY).
  *  MULTIPLIERS page: GOLD (what you find), DAMAGE DEALT / RECEIVED x0 ..
  *  HELPERS page: PASSWORD MEMORY.
  *  CHEATS page : INFINITE LIFE, INFINITE MAGIC, INFINITE ITEMS (potion and elixir are not used up), FREE SHOPS (and inns).
- *  DISPLAY page: FAST FORWARD (speed while TAB / pad R2 is held).
+ *  DISPLAY page: SIDE PANEL (mw5_map.c), FAST FORWARD (speed while TAB / pad R2 is held), MAP REVEAL (what you have seen or the whole map).
  *  SOUND page  : MUSIC / SOUND EFFECTS volume (host mixing only). No SOUND CHIP: the driver knows only the PSG.
  *
  * ROM facts (found in the ROM 2026-12-26, details in Docs/notes/monster-world.md):
@@ -31,8 +31,11 @@
 
 extern int  mw5_pass_i;                               /* PASSWORD MEMORY (mw5_pass.c): 0 off, 1 on */
 extern void mw5_pass_init(void), mw5_pass_on(void);
+extern int  mw5_map_reveal;                           /* MAP REVEAL (mw5_map.c): 0 what was seen, 1 the whole map */
+extern void mw5_map_init(void), mw5_map_frame(uint64_t frame), mw5_map_hud_closed(void), mw5_map_panel(uint32_t *b, int w, int h);
 static int s_gold_i = 1, s_dealt_i = 1, s_recv_i = 1;                                /* multipliers x0 .. (= index) */
 static int s_life_i, s_magic_i, s_item_i, s_free_i;   /* the cheats, 0 = off */
+static int s_panel_i;                                 /* SIDE PANEL: 0 off, 1 on */
 static uint64_t s_frame;
 static bool qlog(void) { static int on = -1; if (on < 0) on = getenv("MW5_LOG") != NULL; return on; }
 
@@ -55,6 +58,8 @@ static int open_page(void)
 }
 
 static const char *const k_onoff[] = { "OFF (ORIGINAL)", "ON" };
+static const char *const k_reveal[] = { "WHAT YOU SAW", "WHOLE MAP" };
+static void on_panel(void) { hud_set_panel_enabled(s_panel_i != 0); }
 /* the options: the F1 pages (Docs/notes/options-spec.md) and mw5_qol.ini (Common/sms/Shared/qol.h) */
 static QolOpt k_opts[] = {
     { "MULTIPLIERS", { "GOLD", qol_mult, 101, &s_gold_i, NULL, "Gold you find." },
@@ -73,8 +78,12 @@ static QolOpt k_opts[] = {
       "infinite_items", QOL_BOOL, "1 = potion and elixir are not used up", 0 },
     { "CHEATS", { "FREE SHOPS", k_onoff, 2, &s_free_i, NULL, "You need no gold and pay nothing." },
       "free_shops", QOL_BOOL, "1 = no gold is needed and none is paid (shops, inns)", 0 },
+    { "DISPLAY", { "SIDE PANEL", k_onoff, 2, &s_panel_i, on_panel, "Your values, what you wear and the map. Also R1." },
+      "side_panel", QOL_BOOL, "widescreen window with a side panel: your values, what you wear, the map (F2 / pad R1)", QO_PLUS },
     { "DISPLAY", { "FAST FORWARD", qol_ff_names, 4, &qol_ff_i, qol_on_ff, "Speed while R2 (Tab) is held." },
       "fast_forward", QOL_FF, "speed while TAB / pad R2 is held: 0.5, 1, 2 or 4 (pad L2 = x0.5)", QO_PLUS },
+    { "DISPLAY", { "MAP REVEAL", k_reveal, 2, &mw5_map_reveal, NULL, "What you have seen, or the whole map with what is in the chests." },
+      "map_reveal", QOL_BOOL, "MAP page and side panel: 0 = what you have seen, 1 = the whole map with what is in the chests", QO_PLUS },
     { "SOUND", { "MUSIC", qol_pct, 101, &qol_music_i, on_volume_changed, "Volume of the music." },
       "music_volume", QOL_INT(0, 100, 0), "music volume in percent (0..100)", QO_PLUS },
     { "SOUND", { "SOUND EFFECTS", qol_pct, 101, &qol_sfx_i, on_volume_changed, "Volume of the sound effects." },
@@ -84,7 +93,8 @@ static QolGame s_qol = {
     .ini = "mw5_qol.ini", .ini_env = "MW5_QOL_INI", .first_page = "MULTIPLIERS", .opts = k_opts, .nopts = QOL_COUNT(k_opts),
     .title = "Wonder Boy in Monster World options (also in game: F1 / gamepad L1).",
 };
-static void on_close(void) { qol_save(&s_qol); }
+static void on_close(void) { qol_save(&s_qol); mw5_map_hud_closed(); }
+static void on_panel_toggled(bool on) { s_panel_i = on; qol_save(&s_qol); }   /* F2 / pad R1 */
 
 static unsigned scale(unsigned v, int mult, unsigned most, const char *what)
 {
@@ -122,6 +132,10 @@ void mw5_on_post_reset(void)
     hud_set_title("MONSTER WORLD - OPTIONS");
     qol_pages(&s_qol);                                /* (once) */
     hud_set_on_close(on_close);
+    mw5_map_init();                                   /* MAP page (once) */
+    hud_set_panel(mw5_map_panel);
+    hud_set_panel_enabled(s_panel_i != 0);
+    hud_set_on_panel_toggle(on_panel_toggled);
     mw5_pass_init();
     mw5_pass_on();
     {   static const char *const order[] = { "MAP", "PASSWORDS", "MULTIPLIERS", "TRAVEL", "HELPERS", "CHEATS", "FIXES", "DISPLAY", "SOUND" };
@@ -132,6 +146,7 @@ void mw5_on_frame_post(uint64_t frame)
 {
     s_frame = frame;
     sound_frame();
+    mw5_map_frame(frame);
     {   /* test: MW5_HUD_OPEN=<frame> opens the menu (window tests: SMS_WINDOW_SHOT + _EXIT; MW5_HUD_PAGE = the page) */
         static long ho = -2;
         if (ho == -2) { const char *e = getenv("MW5_HUD_OPEN"); ho = e ? atol(e) : -1; }

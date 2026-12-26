@@ -64,6 +64,11 @@ Release for the tag `v<version>` (`.github/workflows/release.yml`); a release br
   - LANGUAGE (page DISPLAY): the game has all its Japanese texts in it, too. JAPANESE shows them, with the title Japanese players saw.
   - SOUND CHIP: FM plays the second version of the music for the FM sound unit. MUSIC and SOUND EFFECTS have their own volume.
 - New game: **Wonder Boy in Monster World** (the European version). The F1 menu has:
+  - MAP: the whole world in nine pictures, from ALSEDO to the castle in space, put together from the game's rooms: the pyramid stands there as one building with
+    all its passages, and the way up the tower as one climb. It shows what you have seen; A zooms, X / Y show the other regions. Doors you went through say
+    where they lead, chests you saw and have not opened are marked. MAP REVEAL (page DISPLAY) shows everything, even what is in the chests. The map stays when you
+    start a new game or use another password.
+  - SIDE PANEL (F2 / R1, off at first): your hearts, gold, what you wear, your magic and things, the room around you and the map of the region.
   - PASSWORD MEMORY (page HELPERS): the original saves with passwords of 45 letters. With this option on, the last eight that the inns give you are kept.
     The title screen's PASSWORD has the newest one filled in already: one more press and you go on. The page PASSWORDS lists them with village, gold, hearts
     and equipment, and lets you go on from an older one.

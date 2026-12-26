@@ -27,7 +27,7 @@ This file holds what applies to any task; details are in `Docs/notes/`. Those fi
 | `ultima-iv.md` | Ultima IV ROM / RAM facts (tasks, texts in the code, maps, people, spells, moongates, virtues, saves), options, menu pages, tests |
 | `wonder-boy-3.md` | Wonder Boy III ROM / RAM facts (rooms, exits, passwords, sound), MAP page, side panel, options, PASSWORD MEMORY, tests, plans |
 | `monster-land.md` | Wonder Boy in Monster Land ROM / RAM facts (steps, areas and rounds, doors, sound), MAP page, side panel, options, CONTINUE, tests, plans |
-| `monster-world.md` | Wonder Boy in Monster World ROM / RAM facts (rooms, doors, chests, shops, passwords, bosses, story), options, PASSWORD MEMORY, tests, plans |
+| `monster-world.md` | Wonder Boy in Monster World ROM / RAM facts (rooms, doors, chests, shops, passwords, bosses, story), MAP page, side panel, options, PASSWORD MEMORY, tests, plans |
 | `ys.md` | Ys ROM / RAM facts (states, items, saves, maps and exits, the market's bug), MAP page, side panel, options, tests, plans |
 | `engine.md` | Recompiler (game.toml keys, insn hooks, idioms, misses), runner (CLI, saves, Pause, HUD, art, video, sound), Sonic, upstream changes |
 | `options-spec.md` | The agreed common options menu for all four games (pages, values, rules); before any option work |
@@ -105,6 +105,7 @@ sh Tools/sms/wb3_suite.sh <outdir> [scenario...]                           # 35 
 sh Tools/sms/ys_suite.sh <outdir> [scenario...]                            # 59 Ys scenarios
 sh Tools/sms/ml_suite.sh <outdir> [scenario...]                            # 53 Wonder Boy in Monster Land scenarios
 sh Tools/sms/mw5_suite.sh <outdir> [scenario...]                           # 59 Wonder Boy in Monster World scenarios
+sh Tools/sms/scen_suite.sh <u4|wb3|ys|ml|mw5> jumps <outdir>                # after a change of a scenario file: does every jump arrive?
 sh Tools/verify_game.sh <slug>
 python -I Tools/make_release.py [--zip]                                     # release zip (no ROMs needed)
 Tools/sandbox_test.ps1 [-Zip <zip>]                                        # test a release zip in Windows Sandbox
@@ -127,6 +128,7 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
 - One ninja per build dir at a time.
 - `dispatch_manifest.txt` seeds the recompiler: delete stale/junk seeds when static analysis is fixed.
 - `[jump_tables] bank`: -1 for fixed-slot targets, the slot-2 bank otherwise.
+- "differ 0" is not proof that a test did anything: a jump the game does not see is lost, often with all after it (`testing.md` "Coverage"); count what was reached.
 - A new game with 0 misses is not proof that all code is translated: code no test reached logs nothing. Compare the
   translated addresses with the code banks (Ultima IV's shops were missing that way; `engine.md` "Call contract").
 - Many `fall-through gaps` in the recompile log (`SMSREC_GAP_LOG=1` lists them) = data decoded as code, e.g. a
@@ -154,7 +156,7 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
   crash of the original in the village market; off = original, ask the user whether it should be on). No FM sound (not in this ROM). Not played yet.
 - **Wonder Boy in Monster Land**, PC build (2026-12-26): the game (53 scenarios exact), MAP (all rounds, the castle's ways), side panel, the common options, FM sound, its
   Japanese texts, CONTINUE (after Game Over, from the title screen, a page with every round reached). Not played yet.
-- **Wonder Boy in Monster World**, PC build (2026-12-26): the game (59 scenarios exact), the common options, PASSWORD MEMORY. MAP and side panel to come. Not played yet.
+- **Wonder Boy in Monster World**, PC build (2026-12-26): the game (59 scenarios exact), MAP (the whole world), side panel, the common options, PASSWORD MEMORY. Not played yet.
 - Decided: common options pages for all four games, patched into the ROMs (`Docs/notes/options-spec.md`); the PC
   overlay is for maps / stats; no raised level / money maximums; vehicle quick-mount (X / Y) stays PC-only.
   Original-game saves must always load in our patched ROMs; with every option off a patched game looks and plays
@@ -178,4 +180,4 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
   spawned heart).
 - The 2026-12-23 review is done (v0.7.1: #150-#161, PaJson/smsggrecomp#6-#10). Kept for later: a shared options
   include with the next Plus patch (plan in `options-spec.md` "The OPTIONS code in the four Plus patches").
-- Later: in-ROM maps for MW; Wonder Boy in Monster World's MAP page.
+- Later: in-ROM maps for MW.
