@@ -18,7 +18,7 @@ import sys, os, re, shutil
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE); sys.path.insert(0, os.path.dirname(HERE))   # Tools/sms, Tools (apply_patch)
 import apply_patch, sms_checksum
-from gv_build_patch import crc, run, ensure_wla, make_ips, make_bps, patch_version, write_version_inc
+from gv_build_patch import crc, run, ensure_wla, make_ips, make_bps, patch_version, player_readme, write_version_inc
 
 ROOT = os.path.dirname(os.path.dirname(HERE))
 SRC_DIR = os.path.join(ROOT, 'Patches', 'sms', 'MiracleWarriors')
@@ -33,16 +33,16 @@ README = """MIRACLE WARRIORS PLUS
 =====================
 
 A patch for "Miracle Warriors - Seal of the Dark Lord" (Sega Master System): a Pause menu with a
-party STATS page and an OPTIONS page. Every option starts at the original game's behaviour.
+party STATS page and an OPTIONS page. Every option starts at the original game's behavior.
 
-Version:    %(version)s (also in the game: OPTIONS, page OTHER)
+Version:    %(version)s, %(date)s (the number is also in the game: OPTIONS, page OTHER)
 Base ROM:   Miracle Warriors - Seal of The Dark Lord (USA, Europe, Brazil) (En).sms
             256 KB, CRC32 %(crc_src)08X (No-Intro). Use the original, unpatched ROM.
+            MD5   %(md5_src)s
+            SHA-1 %(sha1_src)s
 Result:     512 KB, CRC32 %(crc_dst)08X, header checksum $%(sum)04X (valid for the real BIOS).
 
-Apply "Miracle Warriors Plus.bps" (it refuses a wrong base ROM) or "Miracle Warriors Plus.ips" with
-any IPS / BPS patcher (for example Flips). Only one patch, nothing else to apply first.
-
+%(how_to_apply)s
 Needs battery-backed cartridge RAM (every emulator has it; on hardware a flash cart or board
 with 512 KB ROM, the Sega mapper and battery RAM). Saves of the original game load.
 
@@ -103,7 +103,7 @@ One character attacks in a round. That one gets the experience and the enemy's a
           against all of them; only GUY does eight times his damage to the Skeleton.
 Nobody attacks who could die from the enemy's next hit.
 
-White monks, travellers and merchants are talked to instead: killing them costs character points. With your
+White monks, travelers and merchants are talked to instead: killing them costs character points. With your
 points below zero the party leaves. Before any other enemy that costs points, and when the next hit could
 kill somebody, it stops with a message; PAUSE again goes on.
 """
@@ -167,7 +167,7 @@ def main(argv):
         os.makedirs(rel, exist_ok=True)
         shutil.copyfile(pi, os.path.join(rel, NAME + '.ips')); shutil.copyfile(pb, os.path.join(rel, NAME + '.bps'))
         with open(os.path.join(rel, NAME + '.txt'), 'w', encoding='utf-8', newline='\r\n') as f:
-            f.write(README % {'crc_src': CRC_ORIG, 'crc_dst': crc(dst), 'sum': c, 'version': version})
+            f.write(player_readme(README, 'MiracleWarriors', NAME, version, src, dst, c))
     toml = os.path.join(ROOT, 'Games', 'sms', 'miracle-warriors-plus', 'game.toml')
     if os.path.isfile(toml):
         t = open(toml, encoding='utf-8', newline='').read()

@@ -18,7 +18,7 @@ import sys, os, re, shutil
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE); sys.path.insert(0, os.path.dirname(HERE))   # Tools/sms, Tools (apply_patch)
 import apply_patch, sms_checksum, ps_fm, ps_map_inc
-from gv_build_patch import crc, run, ensure_wla, make_ips, make_bps, patch_version, write_version_inc
+from gv_build_patch import crc, run, ensure_wla, make_ips, make_bps, patch_version, player_readme, write_version_inc
 
 ROOT = os.path.dirname(os.path.dirname(HERE))
 SRC_DIR = os.path.join(ROOT, 'Patches', 'sms', 'PhantasyStar')
@@ -92,17 +92,19 @@ README = """PHANTASY STAR PLUS
 A patch for "Phantasy Star" (Sega Master System): an OPTIONS window inside the game. Every option starts
 at the original game's behavior, and saves from the original game load.
 
-Version:    %(version)s (also in the game: OPTIONS, page OTHER)
+Version:    %(version)s, %(date)s (the number is also in the game: OPTIONS, page OTHER)
 Base ROM:   Phantasy Star (USA, Europe) (Rev A).sms
             512 KB, CRC32 %(crc_src)08X (No-Intro). Use the original, unpatched ROM.
+            MD5   %(md5_src)s
+            SHA-1 %(sha1_src)s
 Result:     1 MB, CRC32 %(crc_dst)08X, header checksum $%(sum)04X (valid for the real BIOS).
 
-Apply "Phantasy Star Plus.bps" with any BPS patcher (for example Flips). It refuses a wrong base ROM.
-
+%(how_to_apply)s
 FM sound: bank 44 of the result is empty. With the Japanese sound driver (the 16 KB bank, CRC32 CFACAEB8, of
 Phantasy Star Japan, Japan Rev 1, SEGA AGES or Korea) copied into it, OPTIONS has a SOUND row: PSG or FM (the
-FM sound unit of a Japanese console, or an emulator's). The launcher of the PC version and the tool
-Tools\\Phantasy Star Plus ROM maker do this for you; without the driver the row is not there.
+FM sound unit of a Japanese console, or an emulator's). Two programs do this for you: the ROM maker that comes
+with this patch (a small window; it needs Python 3 and your two ROMs) and the launcher of the PC version.
+Without the driver the row is not there, and the game plays its normal sound.
 
 Needs battery-backed cartridge RAM (every emulator has it; on hardware a flash cart or board with 1 MB
 ROM, the Sega mapper and battery RAM). The MAP keeps what you explored in a second 16 KB of it (32 KB in
@@ -173,10 +175,6 @@ option back to the original game's (GAME stays as it is).
     SOUND                 PSG or FM; only with the Japanese sound driver in the ROM (above)
     SET DEFAULTS          button 2: every option back to the original game's
     VERSION               this patch's version
-
-CREDITS
--------
-Pristine and Polaris fonts by DamienG https://damieng.com/zx-origins
 """
 
 
@@ -785,7 +783,7 @@ def main(argv):
         os.makedirs(dist, exist_ok=True)
         shutil.copyfile(pb, os.path.join(dist, NAME + '.bps'))
         with open(os.path.join(dist, NAME + '.txt'), 'w', encoding='utf-8', newline='\r\n') as f:
-            f.write(README % {'crc_src': CRC_ORIG, 'crc_dst': crc(dst), 'sum': c, 'version': version})
+            f.write(player_readme(README, 'PhantasyStar', NAME, version, src, dst, c, ips=False))
         print('wrote %s (.bps, .txt)' % os.path.relpath(dist, ROOT))
     # the game folder's ROM CRC32 (header comment; the runner refuses any other ROM)
     gt = os.path.join(ROOT, 'Games', 'sms', 'ps-plus', 'game.toml')

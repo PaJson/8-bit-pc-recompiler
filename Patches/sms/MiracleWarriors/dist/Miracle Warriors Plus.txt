@@ -2,15 +2,21 @@ MIRACLE WARRIORS PLUS
 =====================
 
 A patch for "Miracle Warriors - Seal of the Dark Lord" (Sega Master System): a Pause menu with a
-party STATS page and an OPTIONS page. Every option starts at the original game's behaviour.
+party STATS page and an OPTIONS page. Every option starts at the original game's behavior.
 
-Version:    0.9.1 (also in the game: OPTIONS, page OTHER)
+Version:    0.9.1, 2026-12-26 (the number is also in the game: OPTIONS, page OTHER)
 Base ROM:   Miracle Warriors - Seal of The Dark Lord (USA, Europe, Brazil) (En).sms
             256 KB, CRC32 0E333B6E (No-Intro). Use the original, unpatched ROM.
+            MD5   e0a9cf889c27f3cb14903288f646d183
+            SHA-1 f952406bca4918ee91a89b27e949e224eae96d85
 Result:     512 KB, CRC32 6031E916, header checksum $F18E (valid for the real BIOS).
 
-Apply "Miracle Warriors Plus.bps" (it refuses a wrong base ROM) or "Miracle Warriors Plus.ips" with
-any IPS / BPS patcher (for example Flips). Only one patch, nothing else to apply first.
+HOW TO APPLY
+------------
+You need your own ROM file of the game. Choose it and "Miracle Warriors Plus.bps" (or the .ips) in a patch
+program, for example Rom Patcher JS, which runs in your browser
+(https://www.marcrobledo.com/RomPatcher.js/), or Flips (https://github.com/Sir-Walrus/Flips). The .bps
+refuses a wrong ROM, the .ips does not check it. Only this one patch, nothing else to apply first.
 
 Needs battery-backed cartridge RAM (every emulator has it; on hardware a flash cart or board
 with 512 KB ROM, the Sega mapper and battery RAM). Saves of the original game load.
@@ -72,6 +78,23 @@ One character attacks in a round. That one gets the experience and the enemy's a
           against all of them; only GUY does eight times his damage to the Skeleton.
 Nobody attacks who could die from the enemy's next hit.
 
-White monks, travellers and merchants are talked to instead: killing them costs character points. With your
+White monks, travelers and merchants are talked to instead: killing them costs character points. With your
 points below zero the party leaves. Before any other enemy that costs points, and when the next hit could
 kill somebody, it stops with a message; PAUSE again goes on.
+
+HISTORY
+-------
+0.9.1 (2026-12-26)
+  - OPTIONS shows the VERSION of the patch (page OTHER).
+0.8.0 (2026-12-24)
+  - AUTO BATTLE (page HELPERS).
+0.7.0 (2026-12-23)
+  - First version.
+
+CREDITS
+-------
+Miracle Warriors Plus by PaJson. The newest version, the source code and a PC version of the patched game:
+https://github.com/PaJson/8-bit-pc-recompiler
+  - All code in this patch is our own.
+
+The patch holds our own code, not the game. Pass on the patch, never a patched ROM.

@@ -1,0 +1,53 @@
+# Miracle Warriors Plus: what the end of its readme (HISTORY, CREDITS: Tools/sms/mw_build_patch.py) and its package for
+# hack sites (Tools/make_patch_packages.py) say. A new version of the patch (app_info.toml [patches]) needs an entry on
+# top of the history. The description is Markdown and goes into a site's "Description" field: no checksums in it.
+title       = "Miracle Warriors Plus"
+game        = "Miracle Warriors: Seal of the Dark Lord"
+platform    = "Sega Master System"
+genre       = "Role-playing game"
+language    = "English"
+kind        = "Improvement (menus, optional helpers, multipliers and cheats)"
+status      = "Complete"
+authors     = ["PaJson"]
+summary     = "A Pause menu with the party's stats, battles that can fight by themselves, travel to known places, multipliers and cheats for Miracle Warriors. Every option starts at the original game's behavior."
+
+description = """
+**Miracle Warriors Plus** adds a Pause menu and a menu with options to *Miracle Warriors: Seal of the Dark Lord*.
+With GAME = NORMAL (the default) it is the game as released. Your saves from the original game load.
+
+### New in the game (press PAUSE on the title screen for OPTIONS, and choose GAME = PLUS)
+
+- **Pause menu** on the map, in a town or in a cavern: STATS and OPTIONS, and TELEPORT on the overworld.
+- **STATS:** level, HP and experience of each character, and what is missing to the next level.
+- **AUTO BATTLE:** PAUSE in a battle makes the party fight by itself. EVEN lets the lowest level attack that can win the fight safely, so everybody
+  levels up; BEST lets the strongest attack. Nobody attacks who could die from the enemy's next hit, and monks, travelers and merchants are talked to instead of killed.
+- **TELEPORT:** go to the castle, the towns and the cavern: the ones you have been to, or all of them.
+
+### Options, each one on its own
+
+- Multipliers for experience, guilders, fangs, character points, damage dealt and damage received
+- Walking at double or four times the speed; more, fewer or no random battles; retreating that always works
+- Infinite life, shops that take no guilders, no fangs to pay
+- A sound test on the title screen
+
+Every saved game keeps its own settings.
+
+**Needs:** a ROM size of 512 KB and battery-backed cartridge RAM (the 8 KB of the original cartridge are enough), as emulators and flash carts have.
+"""
+
+credits = ["All code in this patch is our own."]
+
+[[history]]
+version = "0.9.1"
+date    = "2026-12-26"
+text = ["OPTIONS shows the VERSION of the patch (page OTHER)."]
+
+[[history]]
+version = "0.8.0"
+date    = "2026-12-24"
+text = ["AUTO BATTLE (page HELPERS)."]
+
+[[history]]
+version = "0.7.0"
+date    = "2026-12-23"
+text = ["First version."]

@@ -11,7 +11,7 @@ import sys, os, re, shutil
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE); sys.path.insert(0, os.path.dirname(HERE))   # Tools/sms, Tools (apply_patch)
 import apply_patch, sms_checksum
-from gv_build_patch import crc, run, ensure_wla, make_ips, make_bps, patch_version, write_version_inc
+from gv_build_patch import crc, run, ensure_wla, make_ips, make_bps, patch_version, player_readme, write_version_inc
 
 ROOT = os.path.dirname(os.path.dirname(HERE))
 SRC_DIR = os.path.join(ROOT, 'Patches', 'sms', 'GoldenAxeWarrior')
@@ -27,14 +27,19 @@ README = """GOLDEN AXE WARRIOR PLUS
 
 A patch for "Golden Axe Warrior" (Sega Master System): the original game plus options of its own.
 
-Version:    %(version)s (also in the game: OPTIONS, page OTHER)
+Version:    %(version)s, %(date)s (the number is also in the game: OPTIONS, page OTHER)
 Base ROM:   Golden Axe Warrior (USA, Europe, Brazil) (En).sms
             256 KB, CRC32 %(crc_src)08X (No-Intro). Use the original, unpatched ROM.
+            MD5   %(md5_src)s
+            SHA-1 %(sha1_src)s
 Result:     512 KB, CRC32 %(crc_dst)08X, header checksum $%(sum)04X (valid for the real BIOS).
 
-Apply "Golden Axe Warrior Plus.bps" (it refuses a wrong base ROM) or "Golden Axe Warrior Plus.ips"
-with any IPS / BPS patcher (for example Flips). Saves of the original game load.
+%(how_to_apply)s
+Needs battery-backed cartridge RAM (every emulator has it; on hardware a flash cart or board
+with 512 KB ROM, the Sega mapper and battery RAM). Saves of the original game load.
 
+WHAT IS NEW
+-----------
 The title menu has a third entry, OPTIONS. Button 2 or left / right = change, button 1 = back; on - PAGE -
 left / right turn the page; PAUSE (START on a controller) asks SET DEFAULTS.
   GAME = NORMAL (the default): the game as released.
@@ -238,7 +243,7 @@ def main(argv):
         os.makedirs(rel, exist_ok=True)
         shutil.copyfile(pi, os.path.join(rel, NAME + '.ips')); shutil.copyfile(pb, os.path.join(rel, NAME + '.bps'))
         with open(os.path.join(rel, NAME + '.txt'), 'w', encoding='utf-8', newline='\r\n') as f:
-            f.write(README % {'crc_src': CRC_ORIG, 'crc_dst': crc(dst), 'sum': c, 'version': version})
+            f.write(player_readme(README, 'GoldenAxeWarrior', NAME, version, src, dst, c))
     toml = os.path.join(ROOT, 'Games', 'sms', 'golden-axe-warrior-plus', 'game.toml')
     if os.path.isfile(toml):
         t = open(toml, encoding='utf-8', newline='').read()
