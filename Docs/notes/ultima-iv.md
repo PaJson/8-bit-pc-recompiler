@@ -165,6 +165,10 @@ Pages MAP, NOTEBOOK, SPELLS, MOONGATES, VIRTUES (only with its option), MULTIPLI
 - **EXPLORED** counts what can be seen at all (`find_can`: the rules of sight from every square the party can get to). 54 of the 81 maps have squares nobody
   can see (corners behind walls, rock, rooms). **At 100 % the whole map opens**, these too (user's idea: a bonus, and the proof that nothing was missed); before that
   they stay dark, and from 90 % on the page says how many squares are left. Britannia can be seen whole (from the balloon).
+- **Check marks** (`complete`; the user wanted both, marks and count): a place with all its floors at 100 % (Lord British's castle has two, a dungeon eight) carries a check mark at its
+  letter and behind its name, on the page, in the side panel and in the preview of a save slot (with that slot's squares). Beside the map of Britannia stands how many are COMPLETE (TOWNS n OF 12,
+  CASTLES n OF 4, DUNGEONS n OF 8), and the title says how much of the place at the cursor is explored (`, 43%` / `, COMPLETE`), where there is room. MAP REVEAL changes none of it. Shrines have no
+  map, so no mark. A dungeon can be complete without a mark: Hythloth, if the party only came in from the castle and never saw its entrance.
 - **NOTEBOOK** (`u4_notes.c`): the people met, by place, and everything they have said, read from the player's ROM; a name
   only after it was asked for.
 - Both are kept per save slot in `<save>.u4map` and follow saving, loading and a new party.
@@ -215,7 +219,7 @@ Pages MAP, NOTEBOOK, SPELLS, MOONGATES, VIRTUES (only with its option), MULTIPLI
   They start on the title and write the party a saved game would load (`Run.party`). `u4_suite.sh compare <outdir> <old exe>
   [ini]`: the same scenarios with two builds; `Tools/sms/option_check.sh` knows the pages (test inis `u4_a`, `u4_b`).
 - The map: `python -I Tools/sms/u4_map_test.py <outdir>` (10 s): works out from the ROM alone, with every way through the dungeons, what can be seen of each map, compares it
-  with the program's count, then puts the party on all those squares: 81 of 81 maps must end at 100 %.
+  with the program's count, then puts the party on all those squares: 81 of 81 maps must end at 100 %. Last the check marks: three save slots with maps written by the test.
 - AUTO BATTLE: `sh Tools/sms/u4_auto_test.sh <outdir>`: 128 fights without a key (random enemies, weapons, party sizes): none
   may be lost or stuck, and every missile hits the enemy `u4_auto.c` says (its `flight()` follows `$2BFE` / `$A190` exactly).
 - Test env: `U4_AUTO=1` (every battle starts by itself), `U4_AUTO_LOG`, `U4_LOG`, `U4_MAP_LOG`, `U4_NOTES_LOG`, `U4_HUD_OPEN` / `_PAGE`,

@@ -100,7 +100,7 @@ Games/sms/<slug>/play.ps1         # or Launcher.cmd
 sh Tools/lockstep.sh <slug> <outdir> <frames> Tools/test_input/rand1.txt   # recomp vs --interp
 sh Tools/sms/ps_suite.sh lockstep|qol <outdir> [slug] [ini]                # 56 PS scenarios (dungeon map pictures: Tools/sms/ps_mapart_test.c)
 sh Tools/sms/gaw_suite.sh <outdir> [frames]                                # 20 GAW scenarios
-sh Tools/sms/u4_suite.sh <outdir> [scenario...]                            # 70 Ultima IV scenarios (+ u4_map_test.py: can every map reach 100 %)
+sh Tools/sms/u4_suite.sh <outdir> [scenario...]                            # 70 Ultima IV scenarios (+ u4_map_test.py: can every map reach 100 %, check marks)
 sh Tools/sms/wb3_suite.sh <outdir> [scenario...]                           # 56 Wonder Boy III scenarios
 sh Tools/sms/ys_suite.sh <outdir> [scenario...]                            # 59 Ys scenarios (+ ys_test.py: doors on the map, BUG FIXES)
 sh Tools/sms/ml_suite.sh <outdir> [scenario...]                            # 53 Wonder Boy in Monster Land scenarios

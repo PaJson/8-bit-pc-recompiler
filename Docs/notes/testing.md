@@ -73,7 +73,7 @@ Besides the ones above (each script's first lines say how to run it):
 | `Tools/sms/code_holes.py <slug>` | a new game: code the recompiler did not find (`engine.md` "Call contract") |
 | `Tools/sms/wb3_suite.sh`, `wb3_scenario.py` | Wonder Boy III: 56 scenarios (every room in all forms, every door, chest and enemy, the dragons, prologue, ending, passwords), about 32 s |
 | `Tools/sms/ys_suite.sh`, `ys_scenario.py` | Ys: 59 scenarios (every place of all maps, houses, fights won and lost, menus, saves, ending), about 60 s |
-| `Tools/sms/u4_map_test.py` | Ultima IV: what can be seen of every map (worked out from the ROM, with every way through the dungeons) against the program's count, then every map to 100 % in the running game; 10 s |
+| `Tools/sms/u4_map_test.py` | Ultima IV: what can be seen of every map (worked out from the ROM, with every way through the dungeons) against the program's count, then every map to 100 % in the running game, and the check marks of complete places with three save slots; 10 s |
 | `Tools/sms/mw5_map_test.py` | Monster World: every spot the hero can reach, from the ROM, then he is moved over all of them in the running game: does every cell that counts come onto the screen? 5 s |
 | `Tools/sms/ys_test.py` | Ys: the numbers of the doors on the map (worked out from the ROM, then every door gone through) and BUG FIXES; about 10 s |
 | `Tools/sms/mw5_suite.sh`, `mw5_scenario.py` | Wonder Boy in Monster World: 59 scenarios (every room and door, shop, inn, password, boss, enemy, chest, the ending), about 40 s |

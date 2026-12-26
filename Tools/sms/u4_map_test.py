@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Ultima IV, the map's EXPLORED: can every town and every dungeon floor reach 100 % by playing?
+"""Ultima IV, the map's EXPLORED: can every town and every dungeon floor reach 100 % by playing? Do complete places get their check mark?
 
   python -I Tools/sms/u4_map_test.py <outdir>          about 10 s; needs the ROM and the built game
 
@@ -7,6 +7,8 @@
    with their switches, the altar rooms between the dungeons, the Abyss' altars, the spells Up, Down and Dispell) and what it sees from there.
 2. The program's own count (u4_map.c, U4_MAP_CHECK=1) must be the same for all 81 maps.
 3. The running game: the party is put on each of those squares; every map must end at 100 %.
+4. The check marks: three save slots, saved by the game, get maps written here (all that can be seen; one square of each place missing; one floor
+   of each place missing); the game loads them and must count the complete places right.
 Formats: Docs/notes/ultima-iv.md. Directions as in the ROM: 0 left, 1 up, 2 right, 3 down."""
 import glob
 import os
@@ -293,6 +295,56 @@ def best(run, *args):
     return r
 
 
+def marks(out, views):
+    """views: {(view, floor): squares that can be seen}; returns what is wrong"""
+    d = os.path.join(out, "marks")
+    os.makedirs(d, exist_ok=True)
+    env = dict(os.environ, SMS_SAVE_DIR=d, U4_MAP_LOG="1", PATH="C:/msys64/ucrt64/bin;" + os.environ["PATH"])
+    env.pop("SMS_NO_SAVE", None)
+
+    def run(s, name):
+        s.write(os.path.join(d, name))
+        return subprocess.run([EXE, ROM_FILE, "--frames", str(s.f + 60), "--press-file", name + ".press.txt", "--poke-file", name + ".poke.txt"],
+                              cwd=d, env=env, capture_output=True, text=True, errors="replace").stderr
+    s = U.Run(1)
+    s.party(8, 0x52, 0x6C)
+    for i in range(3):                                          # (Camp, Save; the list starts on the slot used last)
+        s.keys("AAA-", 24)
+        U.menu(s, 7, 3)
+        s.keys("--" + ("D-" if i else "") + "B----B--AA-", 30)
+    run(s, "save")
+
+    def bits(squares, side, size):
+        b = bytearray(size)
+        for x, y in squares:
+            b[(y * side + x) >> 3] |= 1 << ((y * side + x) & 7)
+        return bytes(b)
+
+    def slot(keep):                                             # "used", struct Seen (u4_map.c), the notebook
+        return b"\1" + bytes(8192 + 128) + b"".join(bits(keep(v, 0), 32, 128) for v in range(1, 18)) + \
+            b"".join(bits(keep(v, f), 16, 32) for v in range(18, 26) for f in range(8)) + bytes(512)
+    kinds = [lambda v, f: views[v, f],
+             lambda v, f: sorted(views[v, f])[f == (7 if v >= 18 else 0) and v != 2:],
+             lambda v, f: () if v == 2 or (v >= 18 and f == v - 18) else views[v, f]]
+    want = [(12, 4, 8), (0, 0, 0), (12, 3, 0)]
+    name = os.path.join(d, os.path.basename(ROM_FILE) + ".u4map")
+    if not os.path.exists(name):
+        return ["the game did not save"]
+    with open(name, "wb") as f:
+        f.write(b"U4M1" + b"".join(slot(k) for k in kinds))
+    got = {}
+    for i in range(3):                                          # Journey Onward; the slot below the one used last: 1, 2, 3
+        s = U.Run(1)
+        s.f = 400
+        s.put(0xC600, 1)
+        s.f += 260
+        s.keys("A--B----B---", 60)
+        s.keys("D-B------", 40)
+        for n, t, c, k in re.findall(r"loaded slot (\d), complete: (\d+) of 12 towns, (\d+) of 4 castles, (\d+) of 8 dungeons", run(s, "load%d" % i)):
+            got[int(n)] = (int(t), int(c), int(k))
+    return [(i + 1, got.get(i + 1), want[i]) for i in range(3) if got.get(i + 1) != want[i]]
+
+
 def main():
     if len(sys.argv) != 2 or sys.argv[1].startswith("-"):
         sys.exit(__doc__)
@@ -301,9 +353,8 @@ def main():
     stand = {(n, 0): town_squares(n) for n in range(1, 18)}
     for n, f, x, y in dungeon_cells():
         stand.setdefault((18 + n, f), set()).add((x, y))
-    can = {}
-    for (v, f), q in stand.items():
-        can[NAMES[v] if v < 18 else DUNGEONS[v - 18], f + 1] = len(set().union(*(town_view(v, *p) if v < 18 else dungeon_view(v - 18, f, *p) for p in q)))
+    views = {(v, f): set().union(*(town_view(v, *p) if v < 18 else dungeon_view(v - 18, f, *p) for p in q)) for (v, f), q in stand.items()}
+    can = {(NAMES[v] if v < 18 else DUNGEONS[v - 18], f + 1): len(q) for (v, f), q in views.items()}
     r = subprocess.run([EXE, ROM_FILE, "--frames", "5"], cwd=out, env=dict(os.environ, SMS_NO_SAVE="1", U4_MAP_CHECK="1",
                        PATH="C:/msys64/ucrt64/bin;" + os.environ["PATH"]), capture_output=True, text=True, errors="replace")
     own = {(a, int(f)): int(c) for a, f, c in re.findall(r"\[u4_map\] (.+?) floor (\d): (\d+) squares can be seen", r.stderr)}
@@ -316,7 +367,9 @@ def main():
         got = [j.result() for j in jobs]
     short = [g for g in got if g[2] != 100]
     print("in the running game: %d of %d maps end at 100 %% %s" % (len(got) - len(short), len(got), short or ""))
-    sys.exit(bool(wrong or short or len(can) != 81))
+    bad = marks(out, views)
+    print("check marks: %s" % ("wrong (slot, counted, expected): %s" % bad if bad else "right for 3 of 3 save slots"))
+    sys.exit(bool(wrong or short or bad or len(can) != 81))
 
 
 if __name__ == "__main__":
