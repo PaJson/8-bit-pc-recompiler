@@ -25,7 +25,7 @@ This file holds what applies to any task; details are in `Docs/notes/`. Those fi
 | `miracle-warriors.md` | MW ROM / RAM facts, options and hooks, map, side panel, slot preview, Plus plan |
 | `golden-axe-warrior.md` | GAW ROM / RAM facts (dispatch helpers, rooms, labyrinths), options, maps, slot preview, tests |
 | `ultima-iv.md` | Ultima IV ROM / RAM facts (tasks, texts in the code, maps, people, spells, moongates, virtues, saves), options, menu pages, tests |
-| `wonder-boy-3.md` | Wonder Boy III ROM / RAM facts (rooms, exits, passwords, sound), options, PASSWORD MEMORY, tests, plans |
+| `wonder-boy-3.md` | Wonder Boy III ROM / RAM facts (rooms, exits, passwords, sound), MAP page, side panel, options, PASSWORD MEMORY, tests, plans |
 | `ys.md` | Ys ROM / RAM facts (states, items, saves, maps and exits, the market's bug), MAP page, side panel, options, tests, plans |
 | `engine.md` | Recompiler (game.toml keys, insn hooks, idioms, misses), runner (CLI, saves, Pause, HUD, art, video, sound), Sonic, upstream changes |
 | `options-spec.md` | The agreed common options menu for all four games (pages, values, rules); before any option work |
@@ -144,8 +144,8 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
 - **Ultima IV**, PC build (user, 2026-12-25; a Plus patch later): the game (70 scenarios exact), FM sound, MAP, NOTEBOOK, SPELLS,
   MOONGATES, VIRTUES (hidden unless switched on), SOUND TEST, AUTO BATTLE (FIGHT ALL / SPARE HARMLESS), the common options, the side panel.
   The user has not played it yet.
-- **Wonder Boy III**, PC build (2026-12-25): the game (35 scenarios exact, all rooms), FM sound, the common options, PASSWORD MEMORY, the
-  other title screen. No MAP page or side panel yet. The user has not played it yet.
+- **Wonder Boy III**, PC build (2026-12-25): the game (35 scenarios exact, all rooms), MAP (the whole world), side panel, FM sound, the common
+  options, PASSWORD MEMORY, the other title screen. The user has not played it yet.
 - **Ys**, PC build (2026-12-26): the game (59 scenarios exact), MAP, side panel with slot preview, the common options, HEAL ANYWHERE, BUG FIXES (a
   crash of the original in the village market; off = original, ask the user whether it should be on). No FM sound (not in this ROM). Not played yet.
 - Decided: common options pages for all four games, patched into the ROMs (`Docs/notes/options-spec.md`); the PC

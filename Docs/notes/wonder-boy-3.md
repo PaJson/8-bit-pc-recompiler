@@ -1,7 +1,7 @@
 # Wonder Boy III - The Dragon's Trap
 
-ROM facts, the PC build's options, tests and plans. Code: `Common/sms/WonderBoy3/` (`wb3_qol.c` options + hooks, `wb3_pass.c`
-PASSWORD MEMORY; the headers repeat the ROM facts they use). Game folder `Games/sms/wonder-boy-3`.
+ROM facts, the PC build's options, map, tests and plans. Code: `Common/sms/WonderBoy3/` (`wb3_qol.c` options + hooks, `wb3_map.c` MAP page and
+side panel, `wb3_pass.c` PASSWORD MEMORY; the headers repeat the ROM facts they use). Game folder `Games/sms/wonder-boy-3`.
 
 ## ROM and recompiling
 
@@ -50,8 +50,10 @@ PASSWORD MEMORY; the headers repeat the ROM facts they use). Game folder `Games/
 
 178 records of 18 bytes from bank 4 `$8000`, 166 can be reached:
 
-- 8 bytes for `$CF5E` (word: exits, word: objects, word, 2 bytes), word: list of graphics (`$08FB`), six screen numbers (`$FF` = no more), flags,
-  music.
+- 8 bytes for `$CF5E` (word: exits, word: objects, word, 2 bytes; no two rooms have the same), word: list of tiles, six screen numbers (`$FF` = no
+  more), flags (bits 0-5 = colors), music.
+- **List of tiles** (`$08FB`): count, first tile (word), its number in the ROM / 32 (word), up to a 0; `$FFFF` = go on after the last one. The tiles stand in the ROM
+  as they are. Under it lies the list all rooms share (bank 0 `$2A55`, loaded once): without it some tiles are garbage. **Colors**: bank 7 `$85B0` + 16 n.
 - **Screens** (16 x 11 blocks): bank 5, addresses at `$8000`; packed: below `$E3` a block, `$E3`-`$FE` = the next byte (n - `$E0`) times, `$FF` = the
   next byte is the count (`$FF` = end).
 - **Blocks** (16 x 16 pixels): bank 6 `$8000` + 8 n: name table words left top, left bottom, right top, right bottom.
@@ -61,6 +63,21 @@ PASSWORD MEMORY; the headers repeat the ROM facts they use). Game folder `Games/
   form changes. A door opens after UP has been held for ten steps of the game.
 - **Entry record** (6 bytes, `$2620`): x / 8, y (`$FF` = as he is), speed x, speed y (`$80` = none), word = room record.
 
+**The rooms fit together on a plane** (found 2026-12-26: 196 of 210 edges exactly; the rest are the endless corridors of the castle and the pyramid's inside). A tall
+exit (height over 16) leads left or right: the next room stands beside this one. A flat one leads up (y at most 40) or down: 11 blocks higher or lower; the entry
+record's x tells how far to the side, in whole screens. Doors lead out of the plane.
+
+## MAP page and side panel
+
+- 14 areas (`k_area`: the first room of each; the others are found over the edges), 1008 x 66 blocks the largest one. `k_join`: floors joined by a door that belong to one
+  picture (the ship's decks, the castle's floors: half screens to the side, from the two x of the door). The other rooms are chambers: the hero is shown at the door that leads there.
+- **Seen** = the columns of blocks that were on the screen (scroll `$D00F`; a room is always fully high). The page shows nothing of a room he has not seen, not even that it is there.
+  Shops, hospitals, the church and doors to other areas are named once he has used them (`$C26E` / `$C26C` = the exit he used).
+- The game saves with passwords, so **a copy of the map is kept with every password** it shows or PASSWORDS keeps (`<save>.wb3map`, the last 16). Hooks: `$041D` a new game (empty),
+  `$0452` CONTINUE (the copy of the password typed, else empty).
+- The room he is in is drawn from RAM (`$CB00`: opened doors), the others from the ROM. Checked against the video memory of the running game in 159 rooms: every tile the same.
+- Test env: `WB3_MAP_LOG`, `WB3_MAP_KEYS` (keys for the page: L R U D A X Y), `WB3_MAP_DUMP=<file>` (the page's picture: a line with its size and place, then ARGB).
+
 ## The password
 
 14 characters from `$3BC1`, 5 bits each; made at `$3B13`, read at `$3C1F`; the 70 bits are listed in the header of `wb3_pass.c`. Gold is
@@ -69,13 +86,14 @@ weapons come back as 5, 5, 5, 1, 3 when there were at least that many. `WE5T 0NE
 
 ## Options and pages
 
-Pages PASSWORDS (only with its option), MULTIPLIERS, HELPERS, CHEATS, DISPLAY, SOUND; `wb3_qol.ini`.
+Pages MAP, PASSWORDS (only with its option), MULTIPLIERS, HELPERS, CHEATS, DISPLAY, SOUND; `wb3_qol.ini`.
 
 - **MULTIPLIERS**: GOLD, DAMAGE DEALT (enemies and dragons), DAMAGE RECEIVED.
 - **PASSWORD MEMORY** (HELPERS): every password the church shows is kept (the last ten, `<save>.passwords`, a text file); the page PASSWORDS
   shows the one of this moment and keeps it on confirm (`compose` packs the state in C like the game: 24 random states, the same
   as the game's); CONTINUE has the newest one filled in with the cursor on END, X / Y show the others.
 - **CHEATS**: INFINITE LIFE, INFINITE WEAPONS (and medicine), FREE SHOPS (and hospital), KEEP WEAPONS (after Game Over).
+- **SIDE PANEL** (DISPLAY, F2 / pad R1): form, hearts, gold, what is worn, special weapons, the map around the hero. **MAP REVEAL**: the whole map.
 - **TITLE SCREEN** (DISPLAY): MONSTER WORLD II = the runner answers the region test like a Japanese console, from the next start on.
 - **SOUND CHIP**: FM = `$C232`, everything off, the room's song again (`chip_switch`); the original only looks for the unit in Japan.
 
@@ -91,4 +109,4 @@ Pages PASSWORDS (only with its option), MULTIPLIERS, HELPERS, CHEATS, DISPLAY, S
 
 ## Plans
 
-- MAP page (the rooms are linked by their edges, so the world can be laid out by them) and side panel.
+- A Wonder Boy III Plus patch (options in the game), as for the other games: not decided.
