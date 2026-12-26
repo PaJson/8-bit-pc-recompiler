@@ -55,8 +55,9 @@ jobs:
             throw "tag ${{ github.ref_name }} does not match app_info.toml version $version (expected tag v$version)"
           }
           "title=$name v$version" >> $env:GITHUB_OUTPUT
-          # release notes: the CHANGELOG.md section of this version, wrapped lines joined (required for a tag)
-          python -I Tools/release_notes.py $version release_notes.md
+          # release notes: the CHANGELOG.md section of this version, wrapped lines joined (required for a tag). Not into the
+          # checkout: release_info.txt would say "with local changes"
+          python -I Tools/release_notes.py $version "$env:RUNNER_TEMP/release_notes.md"
           if ($LASTEXITCODE -ne 0 -and "${{ github.ref_type }}" -eq "tag") { throw "no release notes for v$version" }
           $global:LASTEXITCODE = 0
 
@@ -85,4 +86,4 @@ jobs:
           Copy-Item "out/$title.zip" $file
           gh release create "${{ github.ref_name }}" "$file#$title.zip" `
             --title "${{ steps.ver.outputs.title }}" `
-            --notes-file release_notes.md
+            --notes-file "$env:RUNNER_TEMP/release_notes.md"

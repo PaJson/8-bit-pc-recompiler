@@ -24,7 +24,7 @@ ROMs into `ROMs\sms\` (see `ROMs\README.txt`) and start `Launcher.exe`. Nothing 
 holds the launcher, the recompiler, a C compiler (complete MSYS2 gcc packages; versions and sources in
 `Engine\Compiler\SOURCES.txt`) and the prebuilt engine runner. The launcher shows each game's title
 screen taken from your ROM, and the first time you play a game it builds it on your PC from your ROM
-(1-2 minutes, Golvellius about 5). The zip contains no game programs and nothing taken from any ROM.
+(less than a minute on a PC with 8 cores, a few minutes on a small one). The zip contains no game programs and nothing taken from any ROM.
 
 ## Setup on a new PC (developing)
 

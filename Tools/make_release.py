@@ -143,8 +143,8 @@ No games are included.
 2. Start Launcher.exe. It lists every game it has a profile for and whose ROM it found, and takes each
    game's title screen from your ROM in the background (a few seconds per game).
 3. Choose a game and press Enter (pad A). The first time, the launcher builds the game from your ROM:
-   it recompiles the ROM to C and compiles that with the C compiler in Engine\\Compiler (about 1-2
-   minutes, Golvellius about 5). After that the game starts at once. To build every game that is not
+   it recompiles the ROM to C and compiles that with the C compiler in Engine\\Compiler (less than a minute
+   on a PC with 8 cores, a few minutes on a small one). After that the game starts at once. To build every game that is not
    built yet in one go, press A (pad X); Esc (pad B) stops it after the current game, a second press
    cancels that one too. Esc (pad B) during a single build cancels it.
 

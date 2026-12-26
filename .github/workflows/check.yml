@@ -66,10 +66,10 @@ jobs:
             if ($branch -ne "release/v$version") { throw "branch $branch does not match app_info.toml version $version (expected release/v$version)" }
             if (git ls-remote --tags origin "refs/tags/v$version") { throw "tag v$version already exists: bump the version" }
             # the release text exactly as release.yml will publish it (needs the CHANGELOG.md section)
-            python -I Tools/release_notes.py $version release_notes.md
+            python -I Tools/release_notes.py $version "$env:RUNNER_TEMP/release_notes.md"
             if ($LASTEXITCODE -ne 0) { throw "CHANGELOG.md has no '## v$version' section (it becomes the release notes)" }
             "release branch $branch OK (version $version, tag free). Release text:"
-            "----------"; Get-Content release_notes.md; "----------"
+            "----------"; Get-Content "$env:RUNNER_TEMP/release_notes.md"; "----------"
           } else {
             "not a release branch ($branch): version $version"
           }
