@@ -9,8 +9,12 @@ in C: maps, side panel, speed and reward options, FM / PSG sound, an in-game opt
 (F1 / pad L1) and a game launcher.
 
 Games: Phantasy Star (Rev A and 6 other official versions, plus the PSRP 2.6.1 retranslations),
-Golvellius (+ our own *Golvellius Plus* ROM patch), Miracle Warriors, Golden Axe Warrior, Ultima IV, Wonder Boy in Monster Land,
+Golvellius, Miracle Warriors, Golden Axe Warrior, Ultima IV, Wonder Boy in Monster Land,
 Wonder Boy III, Wonder Boy in Monster World, Ys, and Sonic 1 / 2 / Chaos (those only to test the engine).
+
+**ROM patches:** Phantasy Star, Golvellius, Miracle Warriors and Golden Axe Warrior each have a *Plus* version, our own patch
+with maps, menus and options inside the game. They also work without this program, in an emulator or on a flash cart:
+[where to find them](#patched-games-optional).
 
 **No ROMs are included.** Every build reads its own ROM at run time (CRC32-checked); you supply it.
 
@@ -52,6 +56,8 @@ screen taken from your ROM, and the first time you play a game it builds it on y
 - Double-click **`Launcher.cmd`**: builds the launcher on first use, lists every game whose ROM is
   present, builds a game the first time you play it (a few minutes), then starts it. A (pad X) builds
   every game that is not built yet, one after the other. Esc (pad B) cancels a build.
+- E (pad Start) on a game exports it: a folder with one program, its own icon, your ROM and your saves, to copy anywhere.
+  Shift+E exports every game that is built.
 - Or per game: `Games/<platform>/<slug>/build.ps1`, then `Games/<platform>/<slug>/play.ps1`.
 - Keys: arrows, Z / X = buttons 1 / 2, Enter = Pause, F1 = menu, F2 = side panel, Tab = fast forward,
   F11 = fullscreen. The thin black frame around the picture is SCREEN BORDER on the menu's DISPLAY page.
@@ -67,12 +73,17 @@ come with the project:
 - **Phantasy Star Retranslation 2.6.1** (SMS Power!, 7 languages, 9 versions): the official zips in
   `ThirdParty/sms/Patches/`, unchanged, as their terms require for passing them on. Needs the first
   Japanese ROM, "Phantasy Star (Japan)" (not Rev 1).
-- **Golvellius Plus** (our own patch): `Patches/sms/Golvellius/dist/` (source in `Patches/sms/Golvellius/`).
-  Needs the original "Golvellius - Valley of Doom" ROM.
-- **Miracle Warriors Plus** (our own patch): `Patches/sms/MiracleWarriors/dist/` (source in
-  `Patches/sms/MiracleWarriors/`). Needs the original "Miracle Warriors" ROM.
-- **Golden Axe Warrior Plus** (our own patch: the options, in the game): `Patches/sms/GoldenAxeWarrior/dist/`.
-  Needs the original "Golden Axe Warrior" ROM.
+- **Phantasy Star Plus** (our own patch: maps of planets, towns and caves, a mini map, travel, options):
+  [`Patches/sms/PhantasyStar/dist/`](Patches/sms/PhantasyStar/dist). Needs "Phantasy Star (USA, Europe) (Rev A)".
+- **Golvellius Plus** (our own patch: save slots, a map, a Pause menu, options):
+  [`Patches/sms/Golvellius/dist/`](Patches/sms/Golvellius/dist). Needs the original "Golvellius - Valley of Doom" ROM.
+- **Miracle Warriors Plus** (our own patch: the party's stats, auto battle, travel, options):
+  [`Patches/sms/MiracleWarriors/dist/`](Patches/sms/MiracleWarriors/dist). Needs the original "Miracle Warriors" ROM.
+- **Golden Axe Warrior Plus** (our own patch: maps, travel, options):
+  [`Patches/sms/GoldenAxeWarrior/dist/`](Patches/sms/GoldenAxeWarrior/dist). Needs the original "Golden Axe Warrior" ROM.
+
+Our four patches can be used on their own: each `dist` folder has the patch (`.bps`, for three of them also `.ips`) and a
+readme with the ROM's checksums, how to apply it, and everything the patch does. Their source is in the folder above.
 
 Put the patch files into `ROMs/sms/Patches/` (the zips as they are, any subfolder) and the original ROM into
 `ROMs/sms/`. The launcher then lists the patched game; the first time you play it, the launcher finds the
