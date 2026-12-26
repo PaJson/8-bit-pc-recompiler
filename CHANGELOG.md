@@ -41,14 +41,17 @@ Release for the tag `v<version>` (`.github/workflows/release.yml`); a release br
   - TITLE SCREEN (page DISPLAY): the game has two names in it. MONSTER WORLD II shows the one Japanese players saw.
 - New game: **Ys - The Vanished Omens** (the American / European version). The F1 menu has:
   - MAP: every place from Minea to the top of the tower, drawn with the game's own pictures. It shows what you have seen; A zooms, X / Y show the
-    other maps. Shops and houses you have found carry their names. Each save slot keeps its own map.
+    other maps. Shops and houses you have found carry their names. In the palace, the mine and the tower every door you have used gets a number,
+    the same one at both ends; `51>` is a mirror that leads one way, and `>51` is where you come out. Put the cursor on a door to read where it
+    leads. Each save slot keeps its own map.
   - SIDE PANEL (F2 / R1, off at first): your values, what you wear, the map around you and the whole map. While you choose a save slot it shows what is
     in it.
   - MULTIPLIERS: experience, gold, damage you do and damage you take.
   - CHEATS: infinite life, infinite items (potion, wing, mirror), HEAL ANYWHERE (standing still brings your life back in caves and towers, too) and
     free shops.
   - FIXES, BUG FIXES: the original has a bad bug in the village market. If you pick the mirror a few times although you own it and then leave, the
-    game falls back to the title screen and everything since your last save is lost. With this option on it cannot happen.
+    game falls back to the title screen and everything since your last save is lost. Here it cannot happen: this fix is on from the start, the only
+    option that is. OFF brings the original's behavior back.
   - MUSIC and SOUND EFFECTS have their own volume. (This version of the game has no FM music.)
 - New game: **Wonder Boy in Monster Land** (the American / European version). The F1 menu has:
   - MAP: every round in one picture, drawn with the game's own pictures. It shows what you have seen: shops and taverns you went into carry their names, and

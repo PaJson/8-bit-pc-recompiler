@@ -3,6 +3,7 @@
 # The scenarios are made by Tools/sms/<game>_scenario.py from the user's ROM (default: all of its `list`; its first lines say
 # what they cover). Every byte of RAM / VRAM / CRAM is compared, the stack too: expect "misses 0, stack 0, differ 0, final SAME"
 # everywhere. (u4_suite.sh, wb3_suite.sh, ys_suite.sh, ml_suite.sh, mw5_suite.sh = this with the first argument.)
+# The games run with their default options; Tools/sms/test_ini/<game>_<scenario>.ini gives one scenario others (Ys' market: the fix off).
 #   sh Tools/sms/scen_suite.sh <game> compare <outdir> <old exe> [ini] [slug] [scenario...]
 # The same scenarios with two builds (an exe kept before a change, the current one), state for state
 # (Tools/compare_builds.sh), with the options of ini (a file or a name in Tools/sms/test_ini/; "-" = none): for a
@@ -20,7 +21,7 @@ case "$game" in
   ys) g=ys; pre=YS;;
   ml) g=wonder-boy-monster-land; pre=ML;;
   mw5) g=wonder-boy-monster-world; pre=MW5;;
-  *) sed -n '2,15p' "$0"; exit 2;;
+  *) sed -n '2,16p' "$0"; exit 2;;
 esac
 base=$g; mode=lockstep; ini=-; every=${EVERY:-1}
 if [ "$1" = compare ]; then
@@ -31,7 +32,7 @@ if [ "$1" = compare ]; then
   case "$ini" in -|*/*|*.ini) ;; *) ini="$P/Tools/sms/test_ini/$ini.ini";; esac
 elif [ "$1" = jumps ]; then mode=jumps; out="$2"; [ $# -ge 2 ] && shift 2 || shift $#
 else out="$1"; [ $# -ge 1 ] && shift; fi
-[ -n "$out" ] || { sed -n '2,15p' "$0"; exit 2; }
+[ -n "$out" ] || { sed -n '2,16p' "$0"; exit 2; }
 mkdir -p "$out"; out="$(cd "$out" && pwd)"
 rom="$(game_rom $base)"; scen="$P/Tools/sms/${game}_scenario.py"
 [ $mode = jumps ] && exec python -I "$P/Tools/sms/jump_check.py" "$game" "$(cygpath -m "$(game_exe "$g")")" "$(cygpath -m "$rom")" "$(cygpath -m "$out")" "$@"
@@ -46,7 +47,8 @@ one() {
         "$d/in.press.txt" $every "$d/in.poke.txt" 2>&1 | tail -1)
     echo "$s: $r" > "$d/result.txt"
   else
-    sh "$P/Tools/lockstep.sh" "$g" "$d/ls" "$n" "$d/in.press.txt" "$d/in.poke.txt" $every 2>&1 | tail -1 | sed "s/ ls:/ $s:/" > "$d/result.txt"
+    i="$P/Tools/sms/test_ini/${game}_$s.ini"; [ -f "$i" ] || i="$d/none.ini"
+    env ${pre}_QOL_INI="$(cygpath -m "$i")" sh "$P/Tools/lockstep.sh" "$g" "$d/ls" "$n" "$d/in.press.txt" "$d/in.poke.txt" $every 2>&1 | tail -1 | sed "s/ ls:/ $s:/" > "$d/result.txt"
   fi
   cat "$d/result.txt"
 }

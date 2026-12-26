@@ -62,14 +62,26 @@ slot preview; the headers repeat the ROM facts they use). Game folder `Games/sms
 - `$0BEF`: n (1-127) + a byte = the byte n times; `$80` + n = n bytes as they are; 0 = end.
 - **Places**: a block with bit 6 in the collision map sets state `$0E`. `$4B63` works out row x 64 + column and looks it up (also one to the left or right)
   in the map's list; `$4ABF` + 4 n = its address and that of the table of routines behind it. The list has no end mark.
-- A place's routine loads another map (`$4C2B`: A = map, HL / DE = scroll, BC = hero y / x), opens a house, a chest or begins a fight.
+- A place's routine moves him, opens a house, a door or a chest, or begins a fight.
+- **Doors** (200 places; the lookup reports 185 of them, for a door two blocks wide always the first one): every routine that moves him ends in `$2654`, which takes HL / DE = scroll x / y and B / C = his x / y on the screen. The ways there:
+  `$4C2B` to map A, `$4C26` the same but he looks down, `$4F17` / `$4C3C` / `$4C3F` on the same map, `$4C37` a mirror (with its sound). The new map is in `$C181` before `$2654` is called;
+  the hook that knows where he came from is `$4BB2` (A = which place of the list).
+  - The **outer wall** (22-40): 19 walks, each with two doors, places `$5B` (west) and `$1B` (east), and each joins two doors inside. The lookup keeps only the lowest 7 bits there, so
+    an odd row adds `$40` to the column: `$5B` is column 27 of row 5.
+  - The **mirrors** of maps 19 and 20: 2 pairs, all others one way; several lead to one spot. Every such spot has a way on (checked), none is a trap.
+  - Not doors although they move him: three places of map 14 (if he does not wear the necklace, a spell takes his silver equipment and puts him into the cell of map 20), the chest `$8F7` of
+    map 17 (throws him out, the same condition), the start of the last fight. Never used by the game: `$307` of map 16 (inside a wall), `$DA0` of map 18 (outside of every room).
+- **An arch that is no place is a way, too**: he walks through it behind the wall (tiles with priority, word bit 12) into the room right above. Solid = word bit 15. Do not
+  take such arches for decoration, the collision data decides.
+- Sealed in the ROM, nobody gets there: a room of map 15 and one of map 18 (each with chests), cliffs of the maps 1-3, a few single blocks.
 
-## A bug of the original: the village market
+## A bug of the original: the village market (BUG FIXES, on by default)
 
 Choosing the sapphire ring or the mirror although you own it leaves two message numbers on the stack (`$2DDA` pushes them before it looks). When you leave
 the shop, `$374C` RET takes them for an address: `$6F50` (harmless) or `$7040`, which writes over a lot of RAM. The mirror chosen twice or three times =
 the title screen, four times = the console hangs; what was not saved is gone (seen in the interpreter, i.e. the ROM as it is).
-Option BUG FIXES (page FIXES) takes the words away. Without it `ys_left_house` runs the harmless case as the Z80 does and turns the others into the title screen.
+Option BUG FIXES (page FIXES) takes the words away, that is all it does. It is **on by default**, the only option of all our games that is (user, 2026-12-26): the bug costs everything since
+the last save, and nothing else changes. Off, `ys_left_house` runs the harmless case as the Z80 does and turns the others into the title screen.
 
 ## MAP page, side panel, slot preview
 
@@ -79,7 +91,13 @@ Option BUG FIXES (page FIXES) takes the words away. Without it `ys_left_house` r
   hero. Checked 2026-12-26: 60,620 blocks marked in all scenarios, 60,512 of them were on the screen as the map draws them, the others lie at the rim of the lamp's light (`testing.md` "Maps").
   The page remembers the block itself (`$C600`), not only a bit: doors and chests look as they did when he saw them last. Not in a fight (`$11`): `$C600`
   holds something else then.
-- Kept per save slot in `<save>.ysmap`; hooks: `$0EDE` new game, `$422F` saved, `$418F` loaded (slot = `$C180`).
+- **Doors he used carry a number** (palace, mine, tower; `k_end`, 66 numbers, 138 ends): the same number at both ends, also for the two doors a walk along the outer wall joins. One way:
+  `51>` at every mirror that leads there, `>51` on the floor where he comes out. The signs hang above the doors, so they hide neither the door nor the hero's marker. The outer wall is one picture for 19
+  floors: its two doors show the number of the floor he is on. With the cursor on a door the page's last line says where it leads. The numbers are fixed (order of the maps), the same for
+  every player; MAP REVEAL shows them all. The table comes from the ROM: `python -I Tools/sms/ys_test.py "<ROM>"`.
+- **EXPLORED** counts the blocks he can walk to (`find_walk`: from every place of a map through everything that is not solid), so 100 % can be reached, in the dark mine, too. (Before, all blocks
+  counted; sealed rooms and rock made it impossible.)
+- Kept per save slot in `<save>.ysmap` ("YSM2": blocks seen, doors used); hooks: `$0EDE` new game, `$422F` saved, `$418F` loaded (slot = `$C180`).
 - The pictures are drawn from the ROM. Check after a change: `YS_MAP_DUMP=<file>` writes the page's picture (first line = its size, then ARGB); it was compared pixel
   by pixel with the maps drawn from the video memory of the running game.
 - **Slot preview** in the side panel: LOAD DATA, SAVE DATA and Game Over use the menu `$44A3` with the cursor places `$42CB` (`$C533`), `$C530` = the slot.
@@ -93,13 +111,16 @@ Pages MAP, MULTIPLIERS, CHEATS, FIXES, DISPLAY, SOUND; `ys_qol.ini`.
   (`$4922`, bosses `$49D5`).
 - **CHEATS**: INFINITE LIFE (also the tower's music `$BA2C` and the holes of the last fight `$7C07`), INFINITE ITEMS (potion, wing `$0ED8`, mirror `$0E46`), HEAL
   ANYWHERE (standing still helps on maps with `$C193` = 0, too), FREE SHOPS (`$3EA4`).
-- **FIXES**: BUG FIXES (above). DISPLAY: SIDE PANEL (F2 / pad R1), FAST FORWARD, MAP REVEAL. SOUND: MUSIC, SOUND EFFECTS (effects are on the tracks `$DF2F` and `$DF4F` only).
+- **FIXES**: BUG FIXES (above; on by default). DISPLAY: SIDE PANEL (F2 / pad R1), FAST FORWARD, MAP REVEAL. SOUND: MUSIC, SOUND EFFECTS (effects are on the tracks `$DF2F` and `$DF4F` only).
 
 ## Tests
 
 - `sh Tools/sms/ys_suite.sh <outdir>`: 59 scenarios from `ys_scenario.py` (every place of all 41 maps twice, walks with fights, houses, all messages,
-  the seven fights won and lost, menus, saving and loading, items, sounds, title, ending), about 85 s, "differ 0" everywhere; 97 % of the functions run (what is
-  left is mostly the FM code). 697 jumps, checked with `scen_suite.sh ys jumps`.
+  the seven fights won and lost, menus, saving and loading, items, sounds, title, ending), about 60 s, "differ 0" everywhere; 97 % of the functions run (what is
+  left is mostly the FM code). 697 jumps, checked with `scen_suite.sh ys jumps`. It runs with the default options; only `market` gets `test_ini/ys_market.ini` (the fix off), because it is the
+  bug and the interpreter knows no fix.
+- `python -I Tools/sms/ys_test.py "<ROM>" "<exe>" <workdir>` (10 s) tests what lockstep cannot see: the table of the doors against the ROM, the signs of all 185 places that move him, and the
+  market with the mirror chosen four times (he plays on; without the fix his gold is gone).
 - A scenario **loads a map before it puts the hero on one of its places**: the lists have no end mark, so a place of another map runs past them and
   jumps anywhere, in the original, too. Button 1 ends texts and leaves houses; button 2 would open the menu.
 - **What makes a jump get lost here**: a long text that still waits for button 1 (it writes `$C01F` at its end), Game Over (he needs protection `$C224` and life all the time, but in the mayor's house, which waits
@@ -108,5 +129,4 @@ Pages MAP, MULTIPLIERS, CHEATS, FIXES, DISPLAY, SOUND; `ys_qol.ini`.
 
 ## Plans
 
-- Doors on the map: palace and tower are many separate rooms; the page could number the doors the hero has used (the same number = both ends).
 - FM sound from the user's own Japanese ROM, as Phantasy Star Plus does it.

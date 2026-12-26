@@ -7,10 +7,12 @@
  * bank + address of 16 colors, then the tiles ($0695, 4 planes) from tile 0. The second 16 colors: bank 7 $B9C3.
  * Maps 22-40 are the tower's outer wall: one record, 128 blocks round (the second 64 at $CE00), built by the game ($2497).
  * The game changes single blocks (open doors, chests), so the page remembers each block as the hero saw it last.
+ * Doors: a block that does something ("a place") -> $4B63 looks it up in the map's list ($4ABF + 4 * map -> the places, their routines); a
+ * routine that moves him gives the new position to $2654. Doors he used carry a number, the same one at both ends (k_end).
  * What the hero sees: 248 x 160 pixels from the scroll $C182 / $C184; in the dark mine ($C198) only the light around him. He is at
  * scroll + ($C211 - 8, $C210). States $C01F: 6 play, $11 a fight.
  * Kept per save slot in "<save>.ysmap": [insn_hooks] $0EDE a new game starts empty, $422F the game is saved, $418F a save is loaded
- * (slot 1-5 = $C180).
+ * (slot 1-5 = $C180). $4BB2 he is on a place, $2654 he is moved.
  * Side panel (F2 / pad R1): the values, what is worn, the map around the hero, the whole map. While a slot is chosen (LOAD DATA, SAVE DATA,
  * Game Over: the list of places of the cursor is $42CB, the row $C530 = the slot) it shows that slot from the cartridge RAM: $0C00 +
  * $400 * (slot - 1) = $C180-$C57F as they were, first byte 0 = empty.
@@ -54,18 +56,54 @@ static const struct { uint8_t map; uint16_t at; const char *name; } k_spot[] = {
     { 0, 0x7F1, "WEAPON SHOP" }, { 0, 0x466, "BAR" },
     { 1, 0xEC9, "MINEA" }, { 1, 0x43F, "TO ZEPIK" }, { 1, 0x0F7, "MINE" },
     { 2, 0xE40, "TO THE FIELDS" }, { 2, 0x07D, "TO THE HILLS" }, { 2, 0xC8F, "HOME OF THE MAYOR" }, { 2, 0xEF2, "JEBA'S HOUSE" }, { 2, 0x19B, "PALACE" },
-    { 3, 0x583, "TO ZEPIK" }, { 3, 0x37B, "THIEVES' DEN" } };
+    { 3, 0x583, "TO ZEPIK" }, { 3, 0x37B, "THIEVES' DEN" }, { 4, 0x244, "TO ZEPIK" }, { 9, 0xEBB, "TO THE FIELDS" } };
 #define NSPOT ((int)(sizeof k_spot / sizeof k_spot[0]))
+/* the doors of palace, mine and tower, one entry an end; from the ROM: python -I Tools/sms/ys_test.py "<ROM>". at = its place (row * 64 + column);
+   x, y = its sign (middle, top) in 8 pixels, above the door. kind 0: a door, one number for both ends. 22-40: a door to the outer wall (that map,
+   its west door first): the two doors inside share the number. 1: one way (a mirror), "7>"; 2: where that ends, ">7", on the floor */
+static const struct { uint8_t no, map; uint16_t at; uint8_t x, y, kind; } k_end[] = {
+    { 1, 4, 0x15C, 57, 0, 0 }, { 1, 4, 0x41C, 57, 22, 0 }, { 2, 4, 0x0F8, 114, 1, 0 }, { 2, 5, 0xBB7, 112, 92, 0 }, { 3, 5, 0x0FE, 124, 3, 0 },
+    { 3, 6, 0xB7D, 124, 90, 0 }, { 4, 6, 0x082, 4, 1, 0 }, { 4, 7, 0xB81, 4, 92, 0 }, { 5, 7, 0x14B, 23, 0, 0 }, { 5, 7, 0xB29, 83, 78, 0 },
+    { 6, 7, 0x153, 39, 0, 0 }, { 6, 7, 0x7FC, 121, 52, 0 }, { 7, 7, 0x0E8, 80, 3, 0 }, { 7, 8, 0xDA7, 80, 108, 0 }, { 8, 7, 0x3FD, 123, 20, 0 },
+    { 8, 8, 0xA4C, 25, 72, 0 }, { 9, 8, 0xA02, 5, 70, 0 }, { 9, 8, 0xA7E, 125, 72, 0 }, { 10, 8, 0x6B1, 99, 42, 0 }, { 10, 8, 0x3B7, 111, 18, 0 },
+    { 11, 9, 0x179, 115, 5, 0 }, { 11, 10, 0x13A, 117, 3, 0 }, { 12, 9, 0x0E7, 79, 1, 1 }, { 12, 12, 0x000, 23, 45, 2 }, { 13, 10, 0x15F, 63, 5, 0 },
+    { 13, 11, 0xB73, 103, 85, 0 }, { 14, 11, 0xB47, 15, 85, 0 }, { 14, 18, 0xD6D, 92, 101, 0 }, { 15, 12, 0x781, 4, 57, 0 }, { 15, 12, 0xA81, 4, 81, 0 },
+    { 16, 12, 0x0B6, 110, 1, 23 }, { 16, 12, 0x094, 42, 1, 23 }, { 17, 12, 0x4A5, 76, 33, 22 }, { 17, 13, 0x605, 12, 45, 22 }, { 18, 12, 0x0A9, 82, 1, 0 },
+    { 18, 13, 0xC12, 36, 93, 0 }, { 19, 12, 0xC34, 106, 93, 0 }, { 19, 20, 0x0CA, 22, 3, 0 }, { 20, 13, 0x622, 68, 45, 24 }, { 20, 13, 0x7BD, 124, 57, 24 },
+    { 21, 13, 0x7A7, 80, 57, 25 }, { 21, 13, 0x13D, 124, 5, 25 }, { 22, 13, 0x1AF, 96, 9, 26 }, { 22, 13, 0x0A1, 68, 1, 26 }, { 23, 13, 0x0A7, 80, 1, 0 },
+    { 23, 14, 0x086, 15, 1, 0 }, { 24, 13, 0xD84, 9, 105, 0 }, { 24, 15, 0xBA2, 68, 89, 0 }, { 25, 13, 0xDBB, 119, 105, 0 }, { 25, 18, 0x8AA, 84, 65, 0 },
+    { 26, 13, 0xDCF, 32, 107, 0 }, { 26, 15, 0x5BE, 124, 41, 0 }, { 27, 14, 0x09C, 58, 1, 27 }, { 27, 14, 0x0B1, 100, 1, 27 }, { 28, 14, 0x0BD, 124, 1, 28 },
+    { 28, 15, 0x0E3, 72, 3, 28 }, { 29, 14, 0xD19, 52, 101, 0 }, { 29, 15, 0x2B1, 98, 17, 0 }, { 30, 15, 0x09C, 58, 1, 29 }, { 30, 14, 0x683, 8, 49, 29 },
+    { 31, 14, 0x722, 68, 53, 32 }, { 31, 15, 0xC35, 106, 93, 32 }, { 32, 15, 0x806, 14, 61, 31 }, { 32, 14, 0x73C, 122, 53, 31 }, { 33, 14, 0x485, 10, 33, 0 },
+    { 33, 17, 0x0B8, 112, 1, 0 }, { 34, 15, 0x087, 16, 1, 0 }, { 34, 20, 0x348, 16, 23, 0 }, { 35, 15, 0x0BE, 124, 1, 30 }, { 35, 15, 0x89A, 54, 65, 30 },
+    { 36, 19, 0x0D7, 46, 3, 35 }, { 36, 16, 0x0BA, 116, 1, 35 }, { 37, 16, 0x3D7, 46, 27, 0 }, { 37, 16, 0x6FD, 123, 51, 0 }, { 38, 16, 0x082, 4, 1, 36 },
+    { 38, 17, 0x818, 48, 61, 36 }, { 39, 16, 0xBC0, 2, 91, 0 }, { 39, 17, 0x09D, 58, 1, 0 }, { 40, 19, 0x0D3, 40, 3, 34 }, { 40, 17, 0x0A3, 70, 1, 34 },
+    { 41, 17, 0x801, 4, 61, 37 }, { 41, 18, 0x5CF, 32, 43, 37 }, { 42, 18, 0x59D, 60, 41, 38 }, { 42, 17, 0x6E2, 70, 51, 38 }, { 43, 18, 0xB36, 112, 88, 0 },
+    { 43, 20, 0x805, 10, 61, 0 }, { 44, 18, 0x5E6, 76, 43, 33 }, { 44, 19, 0x0CA, 22, 3, 33 }, { 45, 18, 0x582, 4, 41, 39 }, { 45, 18, 0x0AD, 92, 1, 39 },
+    { 46, 18, 0x082, 4, 1, 40 }, { 46, 20, 0x0BD, 124, 1, 40 }, { 47, 18, 0x0B8, 112, 1, 0 }, { 47, 21, 0x11F, 64, 3, 0 }, { 48, 18, 0x2DB, 56, 19, 0 },
+    { 48, 18, 0xD99, 52, 105, 0 }, { 49, 19, 0x5CE, 30, 39, 0 }, { 49, 19, 0x742, 6, 51, 0 }, { 50, 19, 0xA41, 4, 75, 1 }, { 50, 19, 0x000, 54, 11, 2 },
+    { 51, 19, 0x8CC, 24, 63, 1 }, { 51, 19, 0x8F5, 106, 63, 1 }, { 51, 19, 0x000, 106, 71, 2 }, { 52, 19, 0x15A, 52, 3, 1 }, { 52, 19, 0x000, 122, 11, 2 },
+    { 53, 19, 0x15D, 58, 3, 1 }, { 53, 19, 0x000, 100, 27, 2 }, { 54, 19, 0x372, 100, 19, 0 }, { 54, 19, 0xB53, 38, 83, 0 }, { 55, 19, 0x739, 114, 49, 1 },
+    { 55, 19, 0x6E3, 70, 47, 1 }, { 55, 19, 0x8D1, 34, 63, 1 }, { 55, 19, 0x000, 22, 35, 2 }, { 56, 19, 0x9AA, 86, 69, 1 }, { 56, 19, 0x000, 70, 55, 2 },
+    { 57, 19, 0x8A1, 68, 61, 1 }, { 57, 19, 0x000, 49, 46, 2 }, { 58, 19, 0x5D3, 38, 39, 1 }, { 58, 19, 0x000, 34, 71, 2 }, { 59, 20, 0x37B, 118, 19, 1 },
+    { 59, 20, 0x645, 12, 43, 1 }, { 59, 20, 0x115, 44, 1, 1 }, { 59, 20, 0x000, 62, 9, 2 }, { 60, 20, 0x468, 81, 27, 1 }, { 60, 20, 0x000, 87, 68, 2 },
+    { 61, 20, 0x130, 98, 1, 1 }, { 61, 20, 0x000, 104, 67, 2 }, { 62, 20, 0x83B, 118, 57, 1 }, { 62, 20, 0x000, 16, 69, 2 }, { 63, 20, 0x88A, 22, 61, 1 },
+    { 63, 20, 0x4D8, 48, 31, 1 }, { 63, 20, 0x000, 48, 39, 2 }, { 64, 20, 0x465, 75, 27, 1 }, { 64, 20, 0x000, 15, 51, 2 }, { 65, 20, 0x2A6, 76, 13, 1 },
+    { 65, 20, 0x000, 44, 8, 2 }, { 66, 20, 0x956, 44, 67, 1 }, { 66, 20, 0x000, 114, 36, 2 } };
+#define NEND  ((int)(sizeof k_end / sizeof k_end[0]))
+#define DOORB 24                                    /* bytes for a bit an end */
+_Static_assert(sizeof k_end / sizeof k_end[0] <= 8 * DOORB, "DOORB is too small");
 
 /* ---- the ROM's maps and pictures ---- */
 static const uint8_t *s_rom; static size_t s_rom_n;
 static uint32_t s_pal[NSET][32];
 static uint8_t  s_tile[NSET][512][64];              /* color numbers */
 static uint16_t s_def[NVIEW][256][4];               /* the four tiles of a block */
-static uint8_t  s_map[NVIEW][4096], s_void[NVIEW][256];   /* as in the ROM; a block of one plain color = outside */
+static uint8_t  s_map[NVIEW][4096];                  /* as in the ROM */
+static uint8_t  s_walk[NVIEW][512];                 /* the blocks he can walk on, one bit each */
 static int      s_rows[NVIEW];
 
-typedef struct { uint8_t seen[NVIEW][512], blk[NVIEW][4096]; } Seen;                /* seen: one bit a block; blk: the block as last seen */
+typedef struct { uint8_t seen[NVIEW][512], blk[NVIEW][4096], door[DOORB]; } Seen;   /* seen: one bit a block; blk: the block as last seen; door: the ends used */
 static Seen s_seen;
 static const Seen *s_show = &s_seen; static int s_who;                               /* what is drawn: the game being played, or save slot 1-5 */
 static uint32_t s_ver = 1;                          /* changes with every newly seen block */
@@ -73,6 +111,7 @@ static uint32_t s_ver = 1;                          /* changes with every newly 
 static uint8_t rb(int bank, int a) { size_t o = a < 0x8000 ? (size_t)a : (size_t)bank * 0x4000 + (a & 0x3FFF); return o < s_rom_n ? s_rom[o] : 0; }
 static int rw(int bank, int a) { return rb(bank, a) | rb(bank, a + 1) << 8; }
 static bool bit(const uint8_t *m, unsigned i) { return m[i >> 3] >> (i & 7) & 1; }
+static bool mlog(void) { static int on = -1; if (on < 0) on = getenv("YS_MAP_LOG") != NULL; return on; }
 static int set_of(int v) { return v < 12 ? v : v == 21 ? 13 : 12; }
 static int cols_of(int v) { return v == WALL ? 128 : 64; }
 /* a block's place in RAM and in our tables (the wall's second half stands 32 rows lower) */
@@ -96,6 +135,30 @@ static int unpack(const uint8_t *src, int bank, int p, int planes, uint8_t *out,
     return top;
 }
 static uint32_t rgb(uint8_t v) { return BLACK | (uint32_t)((v & 3) * 85) << 16 | (uint32_t)((v >> 2 & 3) * 85) << 8 | (uint32_t)((v >> 4 & 3) * 85); }
+/* he can be at tile x, y: he is two tiles wide; bit 15 of a tile's word = solid */
+static bool is_free(int v, int x, int y)
+{
+    if (x < 0 || y < 0 || x > 126 || y >= 2 * s_rows[v]) return false;
+    for (int i = x; i <= x + 1; i++) if (s_def[v][s_map[v][(y >> 1) * 64 + (i >> 1)]][(y & 1) * 2 + (i & 1)] & 0x8000) return false;
+    return true;
+}
+/* all he can walk to: from every place of the map (3 blocks up and 3 down: what is behind and in front of a door that opens later) and from where
+   one way ends. There are rooms and cliffs nobody can get to */
+static void find_walk(int v)
+{
+    static uint8_t been[128][128]; static uint16_t todo[128 * 128]; int n = 0;
+    memset(been, 0, sizeof been);
+    #define TRY(a, b) do { int X = (a), Y = (b); if (is_free(v, X, Y) && !been[Y][X]) { been[Y][X] = 1; todo[n++] = (uint16_t)(Y << 7 | X); } } while (0)
+    for (int a = rw(0, 0x4ABF + 4 * v); a < rw(0, 0x4AC1 + 4 * v); a += 2)              /* (the list, right behind it the routines) */
+        for (int i = 0; i < 48; i++) TRY((rw(0, a) & 63) * 2 - 1 + i % 4, (rw(0, a) >> 6) * 2 - 6 + i / 4);
+    for (int i = 0; i < NEND; i++) if (k_end[i].kind == 2 && k_end[i].map == v) { TRY(k_end[i].x - 1, k_end[i].y); TRY(k_end[i].x - 1, k_end[i].y + 1); }
+    while (n) {
+        int y = todo[--n] >> 7, x = todo[n] & 127;
+        for (int i = 0; i < 2; i++) { unsigned at = (unsigned)((y >> 1) * 64 + ((x + i) >> 1)); s_walk[v][at >> 3] |= (uint8_t)(1u << (at & 7)); }
+        TRY(x + 1, y); TRY(x - 1, y); TRY(x, y + 1); TRY(x, y - 1);
+    }
+    #undef TRY
+}
 static uint32_t pixel(int v, int b, int x, int y)
 {
     int w = s_def[v][b][(y >> 3) * 2 + (x >> 3)], X = x & 7, Y = y & 7, st = set_of(v);
@@ -131,16 +194,17 @@ static void decode_rom(void)
         for (int i = 0; i < 1024; i++) s_def[v][i >> 2][i & 3] = (uint16_t)(b[2 * i] | b[2 * i + 1] << 8);
         s_rows[v] = unpack(NULL, rb(0, r + 3), rw(0, r + 4), 1, s_map[v], 4096) / 64;
         if (s_rows[v] > 64) s_rows[v] = 64;
-        for (int i = 0; i < 256; i++) {
-            uint32_t c = pixel(v, i, 0, 0); bool one = true;
-            for (int k = 1; k < SQ * SQ && one; k++) one = pixel(v, i, k % SQ, k / SQ) == c;
-            s_void[v][i] = v > 3 && one;
+        for (int y = 0; v == WALL && y < s_rows[v]; y++) {                             /* $2497: 16 parts of 8 blocks, two of them with a door */
+            uint8_t part[16]; memcpy(part, s_map[v] + y * 64, 16);
+            for (int i = 0; i < 16; i++) memcpy(s_map[v] + y * 64 + (i & 7) * 8 + (i & 8 ? 0x800 : 0), part + ((i & 7) == 3 ? 8 : 0), 8);
         }
+        if (v != WALL) find_walk(v);
+        else for (int i = 0; i < s_rows[v] * 8; i++) s_walk[v][i] = s_walk[v][0x100 + i] = 0xFF;         /* (seen from top to bottom) */
+        if (mlog()) { int n = 0; for (unsigned i = 0; i < 4096; i++) n += bit(s_walk[v], i); fprintf(stderr, "[ys_map] map %d: he can walk on %d blocks\n", v, n); }
     }
 }
 
 /* ---- every frame: what the hero sees ---- */
-static bool mlog(void) { static int on = -1; if (on < 0) on = getenv("YS_MAP_LOG") != NULL; return on; }
 static int s_at = -1, s_px, s_py;                   /* the view he is on, his block; -1 = not playing */
 static int s_last = -1, s_lx, s_ly;                 /* the last such view (the panel keeps showing it) */
 static int view_of(int m) { return m < WALL ? m : m <= 40 ? WALL : -1; }
@@ -170,14 +234,55 @@ void ys_map_frame(uint64_t frame)
     if (n) { s_ver++; if (mlog()) fprintf(stderr, "[ys_map] %llu %s at %d,%d: %u new blocks\n", (unsigned long long)frame, k_name[v], s_px, s_py, n); }
 }
 
-/* ---- kept per save slot: "YSM1", then per slot a byte (1 = used), for each map the seen bits and the blocks seen ---- */
+/* ---- the doors he uses ---- */
+static int s_from = -1;                             /* the place he stepped on: map << 12 | row * 64 + column */
+/* [insn_hooks] $4BB2: he stepped on a place (state $0E), A = which one of the map's list */
+int ys_place(void)
+{
+    int m = sms_read8(0xC181) & 0x7F;
+    if (s_rom && m <= 40) s_from = m << 12 | (rw(0, rw(0, 0x4ABF + 4 * m) + 2 * g_z80.a) & 0xFFF);
+    return 0;
+}
+/* p is the place of end i: the block itself or its second one, to the right (or below, where the map ends at the left) */
+static bool is_place(int i, int p) { int at = k_end[i].at, d = p - at; return at && (!d || d == (at & 63 ? 1 : 64)); }
+static bool second(int i) { return i && k_end[i - 1].no == k_end[i].no; }
+/* the other end of a door; of one way: where it ends */
+static int other(int i)
+{
+    if (k_end[i].kind != 1) return second(i) ? i - 1 : i + 1;
+    while (k_end[i].kind != 2) i++;
+    return i;
+}
+static void mark_door(int i)
+{
+    if (mlog()) fprintf(stderr, " %d", i);
+    if (!bit(s_seen.door, (unsigned)i)) { s_seen.door[i >> 3] |= (uint8_t)(1u << (i & 7)); s_ver++; }
+}
+/* [insn_hooks] $2654: he is moved: HL / DE = scroll x / y, B / C = his x / y on the screen; the map is $C181 already */
+int ys_moved(void)
+{
+    int m = s_from >> 12, p = s_from & 0xFFF, i = 0;
+    if (s_from < 0 || sms_read8(0xC01F) != 0x0E) return 0;                             /* (a new game, the wing, sent away in a house) */
+    s_from = -1;
+    while (i < NEND && !(m < WALL ? k_end[i].map == m && is_place(i, p) : k_end[i].kind == m && second(i) == (p != 0x5B))) i++;      /* (on the wall $5B = west, $1B = east) */
+    if (mlog()) fprintf(stderr, "[ys_map] place %d %03X -> %d at %d,%d: signs", m, (unsigned)p, sms_read8(0xC181) & 0x7F,
+                        (g_z80.h << 8 | g_z80.l) + g_z80.b - 8, (g_z80.d << 8 | g_z80.e) + g_z80.c);
+    if (i < NEND) {
+        mark_door(i);
+        if (k_end[i].kind < 2) mark_door(other(i));   /* (out on the wall he does not know yet where the other door leads) */
+    }
+    if (mlog()) fprintf(stderr, "\n");
+    return 0;
+}
+
+/* ---- kept per save slot: "YSM2", then per slot a byte (1 = used), for each map the seen bits and the blocks seen; the doors ---- */
 static struct { bool used; Seen seen; } s_slot[NSLOT];
 static void keep_save(void)
 {
     char p[1100]; qol_save_file(p, sizeof p, ".ysmap");
     if (!p[0] || getenv("SMS_NO_SAVE")) return;
     FILE *f = safe_fopen_w(p, "wb"); if (!f) return;
-    fwrite("YSM1", 1, 4, f);
+    fwrite("YSM2", 1, 4, f);
     for (int n = 0; n < NSLOT; n++) {
         fputc(s_slot[n].used, f);
         for (int v = 0; s_slot[n].used && v < NVIEW; v++) {
@@ -185,6 +290,7 @@ static void keep_save(void)
             fwrite(s->seen[v], 1, 512, f);
             for (unsigned i = 0; i < 4096; i++) if (bit(s->seen[v], i)) fputc(s->blk[v][i], f);
         }
+        if (s_slot[n].used) fwrite(s_slot[n].seen.door, 1, DOORB, f);
     }
     safe_fclose(f, p);
 }
@@ -192,7 +298,7 @@ static void keep_load(void)
 {
     char p[1100], m[4]; qol_save_file(p, sizeof p, ".ysmap");
     FILE *f = p[0] ? fopen(p, "rb") : NULL; if (!f) return;
-    bool ok = fread(m, 1, 4, f) == 4 && !memcmp(m, "YSM1", 4);
+    bool ok = fread(m, 1, 4, f) == 4 && !memcmp(m, "YSM2", 4);
     for (int n = 0; n < NSLOT && ok; n++) {
         int u = fgetc(f); Seen *s = &s_slot[n].seen;
         if (u == EOF) break;
@@ -200,6 +306,7 @@ static void keep_load(void)
             ok = fread(s->seen[v], 1, 512, f) == 512;
             for (unsigned i = 0; ok && i < 4096; i++) if (bit(s->seen[v], i)) { int c = fgetc(f); ok = c != EOF; s->blk[v][i] = (uint8_t)c; }
         }
+        if (u && ok) ok = fread(s->door, 1, DOORB, f) == DOORB;
         s_slot[n].used = u && ok;
     }
     fclose(f);
@@ -229,13 +336,46 @@ int ys_new_game(void)
     return 0;
 }
 
-/* ---- the picture of a map: 16 x 16 pixels a block, names at the known places ---- */
+static const uint8_t *s_blk;                         /* what is drawn: NULL = the game being played, else a save slot's bytes */
+static unsigned g8(int a) { return !s_blk ? sms_read8((uint16_t)a) : s_blk[a - 0xC180]; }
+static unsigned g16(int a) { return g8(a) | g8(a + 1) << 8; }
+
+/* ---- the picture of a map: 16 x 16 pixels a block, names at the known places, numbers at the doors he used ---- */
 static bool seen_sq(int v, int x, int y) { return ys_map_reveal || bit(s_show->seen[v], cell(x, y)); }
 static uint8_t block(int v, int x, int y) { unsigned i = cell(x, y); return bit(s_show->seen[v], i) ? s_show->blk[v][i] : s_map[v][i]; }
-typedef struct { uint32_t *px, *blk, ver, gen; int v, w, h, rev, who; } Pic;    /* blk: the map's 256 blocks, 16 x 16 pixels each */
+static bool went(int i) { return ys_map_reveal || bit(s_show->door, (unsigned)i); }          /* he went through this end of a door */
+static int wall(void) { int m = (int)g8(0xC181) & 0x7F; return m >= WALL && m <= 40 ? m : -1; }        /* the floor of the outer wall he is on */
+/* is there a sign for end i on view v, and where (8 pixels)? The wall is one picture for all floors: the two doors of the one he is on, once seen */
+static bool sign(int v, int i, int *x, int *y)
+{
+    *x = k_end[i].x; *y = k_end[i].y;
+    if (v != WALL) return k_end[i].map == v && went(i);
+    *x = second(i) ? 185 : 57; *y = 3;
+    return k_end[i].kind == wall() && seen_sq(v, *x / 2, 4);
+}
+/* where the door leads whose sign is at the cursor (in blocks), in words; NULL = no door there */
+static const char *door_text(int v, int cx, int cy)
+{
+    static char t[64]; int i = -1, near = 33, x, y, X = cx * SQ + SQ / 2, Y = cy * SQ + SQ / 2;
+    for (int k = 0; k < NEND; k++) if (sign(v, k, &x, &y)) {                           /* anywhere from the sign down to the door's place */
+        int y0 = y * 8, y1 = v == WALL ? 96 : k_end[k].at ? (k_end[k].at >> 6) * SQ + SQ : y0 + 20, d = abs(x * 8 - X) + (Y < y0 ? y0 - Y : Y > y1 ? Y - y1 : 0);
+        if (d < near) { near = d; i = k; }
+    }
+    if (i < 0) return NULL;
+    int no = k_end[i].no, kind = k_end[i].kind, j = kind == 2 ? i : other(i);
+    const char *to = k_name[k_end[j].map]; bool here = k_end[j].map == k_end[i].map;
+    if (v == WALL) snprintf(t, sizeof t, went(i) ? "DOOR %d: TO %s" : "DOOR %d", no, k_name[k_end[i].map]);
+    else if (kind == 2) snprintf(t, sizeof t, "DOOR %d ENDS HERE, NO WAY BACK", no);
+    else if (kind == 1) { if (here) snprintf(t, sizeof t, "DOOR %d, ONE WAY: TO >%d ON THIS MAP", no, no); else snprintf(t, sizeof t, "DOOR %d, ONE WAY: TO %s", no, to); }
+    else if (kind && !went(j)) snprintf(t, sizeof t, "DOOR %d: TO THE OUTER WALL", no);
+    else if (here) snprintf(t, sizeof t, "DOOR %d: %sTO THE OTHER %d ON THIS MAP", no, kind ? "ALONG THE OUTER WALL " : "", no);
+    else snprintf(t, sizeof t, "DOOR %d: %sTO %s", no, kind ? "ALONG THE OUTER WALL " : "", to);
+    return t;
+}
+typedef struct { uint32_t *px, *blk, ver, gen; int v, w, h, rev, who, wall; } Pic;    /* blk: the map's 256 blocks, 16 x 16 pixels each */
 static Pic s_pic[2];                                /* one for the page, one for the panel */
 typedef struct { int x, y, x1, y1; } Rect;
-static void name_tag(uint32_t *pic, int w, int h, int cx, int y, const char *t, Rect *used, int *n)
+static void name_tag(uint32_t *pic, int w, int h, int cx, int y, const char *t, uint32_t ink, uint32_t paper, Rect *used, int *n)
 {
     enum { K = 2 };                                   /* font scale: the picture is shown at about its own size */
     int tw = 6 * K * (int)strlen(t), x = cx - tw / 2;
@@ -245,17 +385,17 @@ static void name_tag(uint32_t *pic, int w, int h, int cx, int y, const char *t, 
     for (int i = 0; i < *n; i++)                      /* below another name, not over it */
         if (x - 2 * K < used[i].x1 && x + tw + K > used[i].x && y - K < used[i].y1 && y + 9 * K > used[i].y) { y = used[i].y1 + K; i = -1; }
     used[*n] = (Rect){ x - 2 * K, y - K, x + tw + K, y + 9 * K }; ++*n;
-    hud_fill(pic, w, h, x - 2 * K, y - K, x + tw + K, y + 9 * K, BLACK, false);
-    hud_text_scaled(pic, w, h, x, y, t, WHITE, K);
+    hud_fill(pic, w, h, x - 2 * K, y - K, x + tw + K, y + 9 * K, paper, false);
+    hud_text_scaled(pic, w, h, x, y, t, ink, K);
 }
 static const Pic *picture(int which, int v)
 {
     Pic *p = &s_pic[which];
     if (!p->px) { p->px = malloc(1024 * 1024 * 4 + 256 * SQ * SQ * 4); p->blk = p->px ? p->px + 1024 * 1024 : NULL; p->v = -1; }
     if (!p->px) return NULL;
-    if (p->v == v && p->ver == s_ver && p->rev == ys_map_reveal && p->who == s_who) return p;
+    if (p->v == v && p->ver == s_ver && p->rev == ys_map_reveal && p->who == s_who && p->wall == wall()) return p;
     if (p->v != v) for (int i = 0; i < 256 * SQ * SQ; i++) p->blk[i] = pixel(v, i / (SQ * SQ), i % SQ, i / SQ % SQ);
-    p->v = v; p->ver = s_ver; p->rev = ys_map_reveal; p->who = s_who; p->gen++;
+    p->v = v; p->ver = s_ver; p->rev = ys_map_reveal; p->who = s_who; p->wall = wall(); p->gen++;
     int cols = cols_of(v), rows = s_rows[v];
     p->w = cols * SQ; p->h = rows * SQ;
     for (int y = 0; y < rows; y++)
@@ -266,10 +406,15 @@ static const Pic *picture(int which, int v)
                 if (on) memcpy(d, p->blk + (b * SQ + j) * SQ, SQ * 4); else for (int i = 0; i < SQ; i++) d[i] = FOG;
             }
         }
-    Rect used[NSPOT]; int n = 0;
+    Rect tag[NEND + NSPOT]; int n = 0, x, y;
+    for (int last = 0; last < 2; last++)              /* (where one way ends: below the doors that are there) */
+        for (int i = 0; i < NEND; i++) if ((k_end[i].kind == 2) == last && sign(v, i, &x, &y)) {
+            char t[8]; snprintf(t, sizeof t, "%s%d%s", last ? ">" : "", k_end[i].no, k_end[i].kind == 1 ? ">" : "");
+            name_tag(p->px, p->w, p->h, x * 8, y * 8 + 2, t, BLACK, WHITE, tag, &n);
+        }
     for (int i = 0; i < NSPOT; i++) {
-        int x = k_spot[i].at & 63, y = k_spot[i].at >> 6;
-        if (k_spot[i].map == v && seen_sq(v, x, y)) name_tag(p->px, p->w, p->h, x * SQ + SQ / 2, (y + 1) * SQ + 6, k_spot[i].name, used, &n);
+        x = k_spot[i].at & 63; y = k_spot[i].at >> 6;
+        if (k_spot[i].map == v && seen_sq(v, x, y)) name_tag(p->px, p->w, p->h, x * SQ + SQ / 2, (y + 1) * SQ + 6, k_spot[i].name, WHITE, BLACK, tag, &n);
     }
     return p;
 }
@@ -283,15 +428,11 @@ static bool view_ok(int v)
     for (int i = 0; i < 512; i++) if (s_seen.seen[v][i]) return true;
     return false;
 }
-static int pct(int v)
+static int pct(int v)                                 /* of what he can walk on: 100 can always be reached */
 {
     int n = 0, t = 0;
-    for (int y = 0; y < s_rows[v]; y++)
-        for (int x = 0; x < cols_of(v); x++) {
-            if (s_void[v][s_map[v][cell(x, y)]] && v != WALL) continue;
-            t++; n += bit(s_show->seen[v], cell(x, y));
-        }
-    return t ? (n * 100 + (n < t ? 0 : t - 1)) / t : 0;
+    for (unsigned i = 0; i < 4096; i++) if (bit(s_walk[v], i)) { t++; n += bit(s_show->seen[v], i); }
+    return t ? n * 100 / t : 0;
 }
 static void cursor_home(void)
 {
@@ -359,7 +500,7 @@ static void map_draw(uint32_t *fb, int w, int h, int x0, int y0, int x1, int y1)
     hud_text(fb, w, h, x0 + 4, y0, k_name[v], CYAN);
     snprintf(t, sizeof t, "%d%% EXPLORED", pct(v));
     hud_text(fb, w, h, x1 - 4 - 6 * (int)strlen(t), y0, t, GREY);
-    if (!hud_preview()) hud_text(fb, w, h, x0 + 4, ly, "ARROWS MOVE  A ZOOM  X/Y OTHER MAPS", GREY);
+    if (!hud_preview()) { const char *door = door_text(v, s_cx, s_cy); hud_text(fb, w, h, x0 + 4, ly, door ? door : "ARROWS MOVE  A ZOOM  X/Y OTHER MAPS", door ? WHITE : GREY); }
     const Pic *p = picture(0, v);
     if (!p) return;
     {   static int sent; const char *f = getenv("YS_MAP_DUMP");      /* test: the picture as it is */
@@ -381,9 +522,6 @@ static void map_draw(uint32_t *fb, int w, int h, int x0, int y0, int x1, int y1)
 
 /* ---- side panel ---- */
 #define PBG 0xFF0A1020u
-static const uint8_t *s_blk;                         /* NULL = the game being played, else a save slot's bytes */
-static unsigned g8(int a) { return !s_blk ? sms_read8((uint16_t)a) : s_blk[a - 0xC180]; }
-static unsigned g16(int a) { return g8(a) | g8(a + 1) << 8; }
 /* the slot being chosen, 1-5, 0 = none */
 static int slot_menu(void)
 {

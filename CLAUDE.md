@@ -57,7 +57,7 @@ trap any task can hit in Gotchas below.
   user's word.
 - Nothing ROM-derived or SEGA artwork in git or in a release: no ROMs, `generated/`, game exes,
   captured `(title)` pictures, `Images/<platform>/`. Only `Images/*.png|ico` (the app's own art).
-- Every game option defaults to the original game; features are our own C hooks (`[insn_hooks]`,
+- Every game option defaults to the original game (one exception, the user's word: Ys' BUG FIXES is on); features are our own C hooks (`[insn_hooks]`,
   frame hooks), not third-party patch files at run time.
 - Never edit generated C: fix the recompiler, regenerate.
 - After engine changes: `sh tests/run_selftests.sh` (engine root); regenerate all games into a scratch
@@ -102,7 +102,7 @@ sh Tools/sms/ps_suite.sh lockstep|qol <outdir> [slug] [ini]                # 56 
 sh Tools/sms/gaw_suite.sh <outdir> [frames]                                # 20 GAW scenarios
 sh Tools/sms/u4_suite.sh <outdir> [scenario...]                            # 70 Ultima IV scenarios
 sh Tools/sms/wb3_suite.sh <outdir> [scenario...]                           # 56 Wonder Boy III scenarios
-sh Tools/sms/ys_suite.sh <outdir> [scenario...]                            # 59 Ys scenarios
+sh Tools/sms/ys_suite.sh <outdir> [scenario...]                            # 59 Ys scenarios (+ ys_test.py: doors on the map, BUG FIXES)
 sh Tools/sms/ml_suite.sh <outdir> [scenario...]                            # 53 Wonder Boy in Monster Land scenarios
 sh Tools/sms/mw5_suite.sh <outdir> [scenario...]                           # 59 Wonder Boy in Monster World scenarios
 sh Tools/sms/scen_suite.sh <u4|wb3|ys|ml|mw5> jumps <outdir>                # after a change of a scenario file: does every jump arrive?
@@ -153,8 +153,8 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
   The user has not played it yet.
 - **Wonder Boy III**, PC build (2026-12-25): the game (56 scenarios exact, all rooms, enemies, the ending), MAP (the whole world), side panel, FM sound, the common
   options, PASSWORD MEMORY, the other title screen. The user has not played it yet.
-- **Ys**, PC build (2026-12-26): the game (59 scenarios exact), MAP, side panel with slot preview, the common options, HEAL ANYWHERE, BUG FIXES (a
-  crash of the original in the village market; off = original, ask the user whether it should be on). No FM sound (not in this ROM). Not played yet.
+- **Ys**, PC build (2026-12-26): the game (59 scenarios exact), MAP (doors he used carry numbers), side panel with slot preview, the common options, HEAL ANYWHERE, BUG FIXES (a
+  crash of the original in the village market; on by default). No FM sound (not in this ROM). Not played yet.
 - **Wonder Boy in Monster Land**, PC build (2026-12-26): the game (53 scenarios exact), MAP (all rounds, the castle's ways), side panel, the common options, FM sound, its
   Japanese texts, CONTINUE (after Game Over, from the title screen, a page with every round reached). Not played yet.
 - **Wonder Boy in Monster World**, PC build (2026-12-26): the game (59 scenarios exact), MAP (the whole world), side panel, the common options, PASSWORD MEMORY. Not played yet.
