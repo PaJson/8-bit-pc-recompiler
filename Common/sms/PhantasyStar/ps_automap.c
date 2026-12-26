@@ -297,33 +297,63 @@ static void draw_glyph(FillFn f, int k, bool visited, int sx, int sy, int cs)
     }
 }
 
+/* Which cells of the floor belong to the place the party was in: 1 = counts for EXPLORED, 2 = a shaft one only falls through. Several places
+   share a layout, and one place can have parts on a floor that only stairs elsewhere join: the name tells them apart (ps_fly.c). Without a
+   name: what hangs together with a visited cell */
+extern const char *ps_fly_area_name(int floor, int pos);
+static bool is_wall(int p) { return (g_cur->cells[p] & 7) == 1; }
+static void place_cells(uint8_t in[256])
+{
+    const char *nm[16]; int names = 0, n = 0; uint8_t todo[256];
+    memset(in, 0, 256);
+    for (int p = 0; p < 256; p++) {
+        if (!(g_cur->flags[p] & VISITED) || is_wall(p)) continue;
+        const char *s = ps_fly_area_name(g_cur->index, p); int i = 0;
+        if (!s) { in[p] = 1; todo[n++] = (uint8_t)p; continue; }
+        while (i < names && strcmp(nm[i], s)) i++;
+        if (i == names && names < 16) nm[names++] = s;
+    }
+    for (int p = 0; p < 256; p++) {
+        const char *s = is_wall(p) ? NULL : ps_fly_area_name(g_cur->index, p);
+        for (int i = 0; s && i < names; i++) if (!strcmp(nm[i], s)) in[p] = 1;
+    }
+    while (n) {
+        int p = todo[--n];
+        for (int d = 0; d < 4; d++) {
+            int x = (p & 15) + DX[d], y = (p >> 4) + DY[d], q = y * 16 + x;
+            if (x >= 0 && x < 16 && y >= 0 && y < 16 && !in[q] && !is_wall(q)) { in[q] = 1; todo[n++] = (uint8_t)q; }
+        }
+    }
+    for (int p = 0; p < 256; p++) if (in[p]) {
+        bool way = false;
+        for (int d = 0; d < 4; d++) { int x = (p & 15) + DX[d], y = (p >> 4) + DY[d]; way |= x >= 0 && x < 16 && y >= 0 && y < 16 && !is_wall(y * 16 + x); }
+        if (!way) in[p] = 2;
+    }
+}
+/* what is still not seen of the place's cells on this floor, and how many there are; walls do not count (most are never seen) */
+static int left_in(const uint8_t in[256], int *all)
+{
+    int left = 0; *all = 0;
+    for (int p = 0; p < 256; p++) if (in[p] == 1) { ++*all; left += !(g_cur->flags[p] & (SEEN | VISITED)); }
+    return left;
+}
+/* nothing is left: the whole floor opens (another place's part looks like solid rock); set before the cells are drawn */
+static uint8_t g_in[256]; static bool g_open;
+static void open_floor(void) { int all, left; place_cells(g_in); left = left_in(g_in, &all); g_open = all && !left; }
+
 /* what the map shows on cell p of g_cur: K_..., -1 = nothing (not seen yet) */
 static int shown(int p, bool *walked, bool *exit)
 {
     uint8_t fl = g_cur->flags[p];
     *walked = (fl & VISITED) != 0; *exit = false;
-    if (!(fl & (SEEN | VISITED)) && !g_reveal_all) return -1;
+    if (!(fl & (SEEN | VISITED)) && !g_reveal_all) {
+        if (!g_open) return -1;
+        if (!g_in[p]) return K_WALL;
+    }
     bool ev; int k = classify(g_cur->index, p, g_cur->cells[p], fl, &ev);
     if (is_secret(k) && !g_show_secrets && !*walked) return k == K_SECRET ? K_WALL : K_FLOOR;    /* looks like what it pretends to be */
     *exit = ev && (g_show_secrets || *walked);
     return k;
-}
-/* how much of the floor is seen, in percent of the cells one can walk to from where the party has been: walls
-   do not count (most are never seen), nor another place's part of a shared layout, so 100 % can be reached */
-static int explored_pct(void)
-{
-    uint8_t in[256] = { 0 }, todo[256]; int n = 0, all = 0, seen = 0;
-    for (int p = 0; p < 256; p++) if ((g_cur->flags[p] & VISITED) && (g_cur->cells[p] & 7) != 1) { in[p] = 1; todo[n++] = (uint8_t)p; }
-    while (n) {
-        int p = todo[--n];
-        all++; seen += (g_cur->flags[p] & (SEEN | VISITED)) != 0;
-        for (int d = 0; d < 4; d++) {
-            int x = (p & 15) + DX[d], y = (p >> 4) + DY[d], q = y * 16 + x;
-            if (x < 0 || x > 15 || y < 0 || y > 15 || in[q] || (g_cur->cells[q] & 7) == 1) continue;
-            in[q] = 1; todo[n++] = (uint8_t)q;
-        }
-    }
-    return all ? seen * 100 / all : 0;
 }
 
 /* Draws the 16x16 map at (mx,my) with cell size cs, plain signs. */
@@ -331,6 +361,7 @@ static void draw_map(FillFn f, int mx, int my, int cs)
 {
     g_u = cs >= 16 ? cs / 8 : 1;
     int u = g_u;
+    open_floor();
     f(mx - u, my - u, mx + 16 * cs + u, my + 16 * cs + u, C_BG);
     for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) {
         bool walked, exit; int k = shown(y * 16 + x, &walked, &exit);
@@ -399,6 +430,7 @@ static void map_image(MapImg *m)
 {
     uint32_t v[256 + 1], sig = 2166136261u;
     ArtCell c;
+    open_floor();
     for (int p = 0; p < 256; p++) v[p] = art_cell(p, &c);
     v[256] = (uint32_t)g_cur->index | (g_in_dungeon ? 0x100u | (uint32_t)g_cur_dir << 9 | (uint32_t)(g_cur_py * 16 + g_cur_px) << 12 : 0);
     for (int i = 0; i < 257; i++) { sig = (sig ^ v[i]) * 16777619u; sig ^= sig >> 15; }
@@ -497,14 +529,13 @@ void ps_automap_hud_draw_floor(uint32_t *fb, int w, int h, int x0, int y0, int x
         map_image(&hud_img);
         map_image_show(&hud_img, HUD_SPACE_GAME, (float)mx, (float)my, (float)size / 16);
     } else draw_map(hud_fill_rgb, mx, my, cs);
-    int pct = explored_pct();
+    uint8_t in_place[256]; int all, left; place_cells(in_place); left = left_in(in_place, &all);
     g_cur = cur; g_in_dungeon = in;
     /* info + legend to the right of the map */
     int tx = mx + size + 7, ty = my, maxc = (x1 - tx) / 6;
     char buf[48];
     /* the place's name: where the party is, its own part's name (a shared layout has several places);
        else every name of the layout */
-    extern const char *ps_fly_area_name(int floor, int pos);
     const char *nm = here && ps_fly_area_name(d->index, g_cur_py * 16 + g_cur_px) ? ps_fly_area_name(d->index, g_cur_py * 16 + g_cur_px)
                                                                                   : ps_automap_floor_name(d->index);
     if (nm) {
@@ -517,7 +548,7 @@ void ps_automap_hud_draw_floor(uint32_t *fb, int w, int h, int x0, int y0, int x
     ty += 3;
     if (here) { snprintf(buf, sizeof buf, "X%d Y%d %s", g_cur_px, g_cur_py, k_face[g_cur_dir]); hud_text(fb, w, h, tx, ty, buf, WHITE); ty += 9; }
     else if (d == g_cur) { hud_text(fb, w, h, tx, ty, "LAST FLOOR", GREY); ty += 9; }
-    snprintf(buf, sizeof buf, "EXPLORED %d%%", pct); hud_text(fb, w, h, tx, ty, buf, GREY); ty += 9;
+    qol_explored(buf, sizeof buf, left, all, "SQUARE", maxc); hud_text(fb, w, h, tx, ty, buf, GREY); ty += 9;
     for (int i = 0; i < nlines; i++, ty += 9) hud_text(fb, w, h, tx, ty, lines[i], WHITE);
     ty += 4;
     /* legend: a second glyph = the other state (stairs down, opened chest, event done) */

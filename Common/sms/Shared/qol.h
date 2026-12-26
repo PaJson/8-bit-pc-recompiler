@@ -115,6 +115,12 @@ void       qol_fm_gains(unsigned sfx);                /* FM channels 0-8 (9-13 t
 /* a picture is to be seen: the display is on and not everything is black. While a game loads or fades, its room number and its
    camera can already be the next ones or still the last ones: a map must not count that as seen */
 bool qol_screen_on(void);
+/* EXPLORED, the same in every game's map. all = what can be seen or reached at all, left = what of it is still missing. In percent: rounded
+   up, but 100 only for all of it. At 100 the whole map opens (each map does that itself), also what nobody can see: nothing was missed */
+int  qol_percent(int left, int all);
+/* the text at the top right of a MAP page, at most `room` letters: "43% EXPLORED", from 90 % on "99% EXPLORED, 4 SQUARES LEFT" (what: one of
+   the things counted, "SQUARE"; NULL = without that part), at the end "100% EXPLORED, MAP COMPLETE"; shorter when there is less room */
+void qol_explored(char *t, size_t n, int left, int all, const char *what, int room);
 #define QOL_BOX   0xFF141E3Cu                         /* side panel / map pages: box inside */
 #define QOL_FRAME 0xFF3C6EA0u                         /* its 2-pixel frame */
 void qol_box(uint32_t *b, int w, int h, int x0, int y0, int x1, int y1);

@@ -86,7 +86,7 @@ record's x tells how far to the side, in whole screens. Doors lead out of the pl
   `$0452` CONTINUE (the copy of the password typed, else empty).
 - **EXPLORED can reach 100 %** in all 14 areas (checked 2026-12-26): a flood fill through every room from its exits and entries, everything passable but blocks below
   `$10`, brings every column onto the screen. Block `$00` is one that can be broken (the hidden way through the right wall of room `$8A56`); an exit's y is its lowest line,
-  its height goes up from there.
+  its height goes up from there. At 100 % the space without a room turns from fog to black: there is nothing (`nothing`).
 - The room he is in is drawn from RAM (`$CB00`: opened doors), the others from the ROM. Checked 2026-12-26 pixel by pixel, colors too: 6,995 columns marked in all scenarios, all
   but 5 (blocks the game changes) were on the screen as the map draws them (method: `testing.md` "Maps").
 - Test env: `WB3_MAP_LOG`, `WB3_MAP_KEYS` (keys for the page: L R U D A X Y), `WB3_MAP_DUMP=<file>` (the page's picture: a line with its size and place, then ARGB).

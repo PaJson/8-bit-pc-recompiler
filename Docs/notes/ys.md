@@ -96,7 +96,9 @@ the last save, and nothing else changes. Off, `ys_left_house` runs the harmless 
   floors: its two doors show the number of the floor he is on. With the cursor on a door the page's last line says where it leads. The numbers are fixed (order of the maps), the same for
   every player; MAP REVEAL shows them all. The table comes from the ROM: `python -I Tools/sms/ys_test.py "<ROM>"`.
 - **EXPLORED** counts the blocks he can walk to (`find_walk`: from every place of a map through everything that is not solid), so 100 % can be reached, in the dark mine, too. (Before, all blocks
-  counted; sealed rooms and rock made it impossible.)
+  counted; sealed rooms and rock made it impossible.) At 100 % the whole map opens, with the rock and the rooms nobody gets into. Checked 2026-12-26: each of the 90 parts that count has a way in
+  (doors, mirrors, a locked door between two parts). Two are special: on the palace's last floor the mask opens a wall while it is worn (`$2201`), and the corridor from the mine's map to the tower has no
+  way in at all: a house sends him there (`$3509`). The outer wall is 100 % after one walk around it.
 - Kept per save slot in `<save>.ysmap` ("YSM2": blocks seen, doors used); hooks: `$0EDE` new game, `$422F` saved, `$418F` loaded (slot = `$C180`).
 - The pictures are drawn from the ROM. Check after a change: `YS_MAP_DUMP=<file>` writes the page's picture (first line = its size, then ARGB); it was compared pixel
   by pixel with the maps drawn from the video memory of the running game.

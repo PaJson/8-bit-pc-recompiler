@@ -127,7 +127,13 @@ MEMORY; the headers repeat the ROM facts they use; `mw5_` = Wonder Boy V, `mw_` 
   two rows ("8 ..." = its second half). Every room has a number; a door that does not simply go on says where it leads: ITEMS, WEAPONS, DWARF, MERMAID, SONIA, INN, BOSS, PRINCE, "TO 5", "THE SEA 2". Doors
   that belong together inside a room: A and A, B and B.
 - **Seen** = what was on the screen, in cells of 4 x 5 blocks, and the doors gone through. The world is the same in every game, so there is one map for all games and passwords, `<save>.mw5map`. The
-  percentage counts only what one can get to (`flood`: from every entrance and door through everything that is not solid).
+  percentage counts only what one is sure to see (next point).
+- **EXPLORED** (`flood`): from every entrance and door through everything that is not solid, but only what the camera shows. **The camera never goes above row 10** (`$37FC`), so the top
+  screen of a room does not exist for the player, and in rooms higher than two screens it follows him (`$378E`: he stays between the lines 64 and 160 of the screen; it moves only while he is
+  within one screen of it): there a cell counts beside a spot where he stands, climbs or swims. Four cells behind a wall he cannot pass do not count (`k_never`). Until 2026-12-26 the rows
+  above 10 and the open sky counted, so seven of the nine regions could not reach 100 %. At 100 % the region's whole map opens.
+- **His jump**: 34 pixels up, 34 frames long with the boots 0, 2 and 4; sideways about 45 pixels with the first, 77 with the best. With that every ledge of all rooms can be reached; rooms 9 and `$2B` need their
+  moving platforms (thing `$0D`).
 - **Chests** seen and not yet opened in this game: CHEST; with MAP REVEAL their contents.
 - **Side panel**: hearts, gold, what he wears, magic left / most (`<` = the one UP + button 1 uses), potion, elixir, ocarina, the room around him and the region.
 - **Checked** 2026-12-26: 565 pictures of the running game, every tile of all rooms like the drawing from the ROM (only the queen's tree in room `$0C` opens and closes with the story); 5,118 cells marked in all
@@ -146,6 +152,8 @@ Pages MAP, PASSWORDS (only with its option), MULTIPLIERS, HELPERS, CHEATS, DISPL
 
 ## Tests
 
+- The map: `python -I Tools/sms/mw5_map_test.py <outdir>` (5 s): every spot he can reach, worked out from the ROM; then he is moved over all of them in the running game: no cell that
+  counts stays unseen, and with the map files of all 62 rooms together the program says 0 to see in all nine regions.
 - `sh Tools/sms/mw5_suite.sh <outdir>`: 59 scenarios from `mw5_scenario.py` (every room from every side, all doors, signs, people, shops, inns, passwords, magic, ocarina, all bosses and
   their chests, every enemy, chest and platform, the equipment screen, demos, the ending, sounds), about 40 s, "differ 0" at every frame. "All doors" is counted with `MW5_MAP_LOG` ("room 05 -> 2D: door 14"); the
   677 jumps with `scen_suite.sh mw5 jumps`.

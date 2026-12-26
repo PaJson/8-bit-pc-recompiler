@@ -96,5 +96,6 @@ CREDITS
 Miracle Warriors Plus by PaJson. The newest version, the source code and a PC version of the patched game:
 https://github.com/PaJson/8-bit-pc-recompiler
   - All code in this patch is our own.
+  - Made with the help of AI (Claude Code, by Anthropic).
 
 The patch holds our own code, not the game. Pass on the patch, never a patched ROM.

@@ -135,6 +135,9 @@ Settings: `gaw_qol.ini` in the game folder or `$GAW_QOL_INI`. Every default = th
   map; R2 / L2 zoom in / out, back = out. X / Y (Q / E) = WORLD and each labyrinth seen (all with MAP
   REVEAL). The explored %, the hero blinking (in a house: the room it was entered
   from); the cursor starts on the hero's room each time the menu opens. MAP REVEAL = explored / whole map.
+- **EXPLORED can reach 100 %** (checked 2026-12-26): every one of the 225 rooms can be entered. 19 have no open edge in the ROM's layout: water (name-table bits `$C0`; walls have only `$80`), where he sails freely
+  with the boat (an item flag in `$C0E1`-`$C0F8`; tried in rooms `$19`, `$89`, `$99`), and caves, a channel and a town behind a secret, all with a door script inside. The labyrinths' rooms are found by the doors
+  themselves. (Until then the number was rounded up: 100 % with a room missing.)
 - **Town names** (`k_towns`, by overworld room): `$22` Numibi, `$2E` Eren, `$4C` Sid, `$55` Kari-Kari, `$57`
   Dagorald, `$C7` Saylun, `$CE` Halls, `$F0` Riksas, `$FE` Aires. From the dialogue (bank 3, plain ASCII):
   house room scripts pick a line by `$C0BB`, the outside room (lists of room + text pointer, `$667E`). Each town

@@ -198,6 +198,20 @@ bool qol_screen_on(void)
     for (int i = 0; i < 32; i++) if (g_vdp.cram[i]) return true;
     return false;
 }
+int qol_percent(int left, int all)
+{
+    int p = all > 0 ? ((all - left) * 100 + all - 1) / all : 0;
+    return p == 100 && left ? 99 : p;
+}
+void qol_explored(char *t, size_t n, int left, int all, const char *what, int room)
+{
+    char tail[40] = ""; int p = qol_percent(left, all);
+    if (p == 100) snprintf(tail, sizeof tail, ", MAP COMPLETE"); else if (p >= 90 && what) snprintf(tail, sizeof tail, ", %d %s%s LEFT", left, what, left == 1 ? "" : "S");
+    snprintf(t, n, "%d%% EXPLORED%s", p, tail);
+    if ((int)strlen(t) > room) snprintf(t, n, "%d%%%s", p, tail);
+    if ((int)strlen(t) > room) snprintf(t, n, "%d%% EXPLORED", p);
+    if ((int)strlen(t) > room) snprintf(t, n, "%d%%", p);
+}
 void qol_box(uint32_t *b, int w, int h, int x0, int y0, int x1, int y1)
 {
     hud_fill(b, w, h, x0, y0, x1, y1, QOL_FRAME, false);

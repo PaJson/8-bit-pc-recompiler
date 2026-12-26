@@ -82,7 +82,7 @@ screens (720 x 576 picture, hi-res layer) with the hero blinking, GOLD / MAX / P
   (ring k-17..k-2), screen x shows `(x - reg8) mod 256`, cells from name row 2 (status bar above), hero
   center = picture y - 32 / x (fitted over 1352 random-play positions).
 - On entering `$0A` every step from the ring's oldest to the end is marked explored (the boss room's last
-  rows are partly never on screen).
+  rows are partly never on screen). EXPLORED counts the steps, so whoever reached the boss has 100 % and nothing is dark.
 - Panel: top-down = a 1:1 window around the hero + the whole dungeon as a strip; side-view = the whole
   dungeon in stacked strips (the game's view framed). The MAP page inside a dungeon: wrapped segments.
 - Option DUNGEON MAP = explored part / whole. Explored steps + a VRAM `$2000-$3FFF` snapshot per dungeon

@@ -74,6 +74,7 @@ Besides the ones above (each script's first lines say how to run it):
 | `Tools/sms/wb3_suite.sh`, `wb3_scenario.py` | Wonder Boy III: 56 scenarios (every room in all forms, every door, chest and enemy, the dragons, prologue, ending, passwords), about 32 s |
 | `Tools/sms/ys_suite.sh`, `ys_scenario.py` | Ys: 59 scenarios (every place of all maps, houses, fights won and lost, menus, saves, ending), about 60 s |
 | `Tools/sms/u4_map_test.py` | Ultima IV: what can be seen of every map (worked out from the ROM, with every way through the dungeons) against the program's count, then every map to 100 % in the running game; 10 s |
+| `Tools/sms/mw5_map_test.py` | Monster World: every spot the hero can reach, from the ROM, then he is moved over all of them in the running game: does every cell that counts come onto the screen? 5 s |
 | `Tools/sms/ys_test.py` | Ys: the numbers of the doors on the map (worked out from the ROM, then every door gone through) and BUG FIXES; about 10 s |
 | `Tools/sms/mw5_suite.sh`, `mw5_scenario.py` | Wonder Boy in Monster World: 59 scenarios (every room and door, shop, inn, password, boss, enemy, chest, the ending), about 40 s |
 | `Tools/sms/ml_suite.sh`, `ml_scenario.py` | Wonder Boy in Monster Land: 53 scenarios (every area, door, boss, enemy, thing to buy or pick up, the ending), about 22 s |
@@ -137,7 +138,9 @@ What a map page shows is checked against the running game in two steps (2026-12-
   `ys_map.c`, `reach` in `mw5_map.c`: a flood from every door through what is not solid). In a view with a line of sight, what can be
   seen from there (Ultima IV: `find_can`). Then the proof in the running game: put the party on every such square and read the number. **Only on squares a player
   can get to**: twice "all maps reach 100 %" was wrong because the test stood where nobody can (in battle rooms, on the square of a person who never moves, at a
-  town's edge without a road). So trace the ways from the real entrances first (`Tools/sms/u4_map_test.py`).
+  town's edge without a road). So trace the ways from the real entrances first (`Tools/sms/u4_map_test.py`), with the hero's real jump where there is one, and look at the **camera's limits**: in Monster
+  World it never shows the top ten rows of a room, which counted (`mw5_map_test.py`: measure the jump, trace the ledges, move him over all of them).
+- **100 % means all**: never round up to it (Miracle Warriors and Golden Axe Warrior did): `qol_percent`.
 - **What a picture seems to say is a guess until the collision data confirms it**: the arches in Ys' tower look like decoration and are ways; "closed" rooms turned out to have a way out.
 
 ## Diagnostic build

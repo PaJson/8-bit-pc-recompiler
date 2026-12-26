@@ -444,11 +444,7 @@ static int unseen(int v, int fl, int *all)
     for (int i = 0; i < t; i++) if (v == V_WORLD || bit(can, (unsigned)i)) { ++*all; left += !bit(m, (unsigned)i); }
     return left;
 }
-static int pct(int v, int fl)
-{
-    int all, left = unseen(v, fl, &all), p = ((all - left) * 100 + all - 1) / all;
-    return p == 100 && left ? 99 : p;                /* rounded up, but 100 only for all of it */
-}
+static int pct(int v, int fl) { int all, left = unseen(v, fl, &all); return qol_percent(left, all); }
 static void cursor_home(void)
 {
     s_fl = s_view == s_at ? s_floor : 0;
@@ -622,12 +618,8 @@ static void map_draw(uint32_t *fb, int w, int h, int x0, int y0, int x1, int y1)
         snprintf(t, sizeof t, near ? "%s: %s" : "%s", k_place[v].name, near);
     }
     hud_text(fb, w, h, x0 + 4, y0, t, CYAN);
-    int all, left = unseen(v, s_fl, &all), p = pct(v, s_fl), room = (x1 - x0 - 8) / 6 - (int)strlen(t) - 2;       /* letters beside the title */
-    char tail[24] = "";
-    if (!left) snprintf(tail, sizeof tail, ", MAP COMPLETE"); else if (p >= 90) snprintf(tail, sizeof tail, ", %d SQUARE%s LEFT", left, left == 1 ? "" : "S");
-    snprintf(t, sizeof t, "%d%% EXPLORED%s", p, tail);
-    if ((int)strlen(t) > room) snprintf(t, sizeof t, "%d%%%s", p, tail);
-    if ((int)strlen(t) > room) snprintf(t, sizeof t, "%d%%", p);
+    int all, left = unseen(v, s_fl, &all);
+    qol_explored(t, sizeof t, left, all, "SQUARE", (x1 - x0 - 8) / 6 - (int)strlen(t) - 2);          /* (what fits beside the title) */
     hud_text(fb, w, h, x1 - 4 - 6 * (int)strlen(t), y0, t, GREY);
     if (!hud_preview())
         hud_text(fb, w, h, x0 + 4, ly, v >= V_DUN ? "ARROWS FLOOR  X/Y OTHER MAPS" : "ARROWS MOVE  A ZOOM  X/Y OTHER MAPS", GREY);

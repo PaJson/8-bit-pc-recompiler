@@ -90,7 +90,7 @@ static QolOpt k_opts[] = {
       "side_panel", QOL_BOOL, "widescreen window with a side panel: your values, what you wear, the map (F2 / pad R1)", QO_PLUS },
     { "DISPLAY", { "FAST FORWARD", qol_ff_names, 4, &qol_ff_i, qol_on_ff, "Speed while R2 (Tab) is held." },
       "fast_forward", QOL_FF, "speed while TAB / pad R2 is held: 0.5, 1, 2 or 4 (pad L2 = x0.5)", QO_PLUS },
-    { "DISPLAY", { "MAP REVEAL", k_reveal, 2, &ys_map_reveal, NULL, "What you have seen, or the whole map." },
+    { "DISPLAY", { "MAP REVEAL", k_reveal, 2, &ys_map_reveal, NULL, "What you have seen, or the whole map. At 100% a map opens whole by itself." },
       "map_reveal", QOL_BOOL, "MAP page and side panel: 0 = what you have seen, 1 = the whole map", QO_PLUS },
     { "SOUND", { "MUSIC", qol_pct, 101, &qol_music_i, on_volume_changed, "Volume of the music." },
       "music_volume", QOL_INT(0, 100, 0), "music volume in percent (0..100)", QO_PLUS },

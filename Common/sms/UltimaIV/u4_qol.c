@@ -113,7 +113,7 @@ static QolOpt k_opts[] = {
       "side_panel", QOL_BOOL, "widescreen window with a side panel: the party, the map around it, Britannia (F2 / pad R1)", QO_PLUS },
     { "DISPLAY", { "FAST FORWARD", qol_ff_names, 4, &qol_ff_i, qol_on_ff, "Speed while R2 (Tab) is held." },
       "fast_forward", QOL_FF, "speed while TAB / pad R2 is held: 0.5, 1, 2 or 4 (pad L2 = x0.5)", QO_PLUS },
-    { "DISPLAY", { "MAP REVEAL", k_reveal, 2, &u4_map_reveal, NULL, "The explored part or the whole map. A map also opens whole once everything that can be seen there was seen." },
+    { "DISPLAY", { "MAP REVEAL", k_reveal, 2, &u4_map_reveal, NULL, "The explored part or the whole map. At 100% a map opens whole by itself." },
       "map_reveal", QOL_BOOL, "MAP page: 0 = the explored part, 1 = the whole map", QO_PLUS },
     { "DISPLAY", { "VIRTUES PAGE", k_onoff, 2, &s_virtues_i, on_virtues, "A page with your progress in the eight virtues. The game keeps it secret." },
       "virtues_page", QOL_BOOL, "1 = the menu has a page with the party's progress in the eight virtues (the game keeps it secret)", QO_PLUS },

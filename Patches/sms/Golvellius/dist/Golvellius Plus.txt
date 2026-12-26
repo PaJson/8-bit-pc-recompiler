@@ -120,5 +120,6 @@ https://github.com/PaJson/8-bit-pc-recompiler
   - The idea of saving in Golvellius comes from Ichigobankai's SRAM save hack,
     https://www.romhacking.net/hacks/3631/
   - All code in this patch is our own.
+  - Made with the help of AI (Claude Code, by Anthropic).
 
 The patch holds our own code, not the game. Pass on the patch, never a patched ROM.

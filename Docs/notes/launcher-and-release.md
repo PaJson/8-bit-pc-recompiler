@@ -175,6 +175,8 @@ The texts come from `Patches/sms/<Game>/package.toml` (title, description, credi
 writes (`player_readme` in `gv_build_patch.py`: the build script's own text, checksums, how to apply, HISTORY, CREDITS). A new version of a patch needs
 an entry on top of the history; `check_patch_versions.py` compares it with `app_info.toml`. Pictures of the game stay in `Dist/` (git-ignored).
 
+**Made with AI** (user, 2026-12-26: "Yes, of course"): the last line of every patch's readme and the field "AI" of `entry.txt` say so (`AI_NOTE` in `gv_build_patch.py`).
+
 **On GitHub** (user's wish, 2026-12-26): from the release after v0.9.0 on, the four zips are downloads of their own beside the release zip, labeled
 "... (ROM patch only).zip"; `release.yml` packs them with `--no-shots`. The same
 contents as in `Dist/ROM patches/`.

@@ -204,6 +204,22 @@ static void decode_rom(void)
     }
 }
 
+/* what he can walk on and has not seen yet, and how much there is */
+static int left_in(int v, int *all)
+{
+    int left = 0; *all = 0;
+    for (unsigned i = 0; i < 4096; i++) if (bit(s_walk[v], i)) { ++*all; left += !bit(s_show->seen[v], i); }
+    return left;
+}
+static int pct(int v) { int all, left = left_in(v, &all); return qol_percent(left, all); }
+/* nothing is missing: the whole map opens, also the rock and the rooms nobody can get to */
+static bool opened(int v)
+{
+    static struct { uint32_t ver; const Seen *who; bool on; } o[NVIEW]; int all;
+    if (o[v].ver != s_ver || o[v].who != s_show) { o[v].ver = s_ver; o[v].who = s_show; o[v].on = !left_in(v, &all) && all; }
+    return o[v].on;
+}
+
 /* ---- every frame: what the hero sees ---- */
 static int s_at = -1, s_px, s_py;                   /* the view he is on, his block; -1 = not playing */
 static int s_last = -1, s_lx, s_ly;                 /* the last such view (the panel keeps showing it) */
@@ -231,7 +247,7 @@ void ys_map_frame(uint64_t frame)
             if (bit(s_seen.seen[v], i) && s_seen.blk[v][i] == b) continue;
             s_seen.seen[v][i >> 3] |= (uint8_t)(1u << (i & 7)); s_seen.blk[v][i] = b; n++;
         }
-    if (n) { s_ver++; if (mlog()) fprintf(stderr, "[ys_map] %llu %s at %d,%d: %u new blocks\n", (unsigned long long)frame, k_name[v], s_px, s_py, n); }
+    if (n) { s_ver++; if (mlog()) fprintf(stderr, "[ys_map] %llu %s at %d,%d: %u new blocks, %d%%\n", (unsigned long long)frame, k_name[v], s_px, s_py, n, pct(v)); }
 }
 
 /* ---- the doors he uses ---- */
@@ -341,7 +357,7 @@ static unsigned g8(int a) { return !s_blk ? sms_read8((uint16_t)a) : s_blk[a - 0
 static unsigned g16(int a) { return g8(a) | g8(a + 1) << 8; }
 
 /* ---- the picture of a map: 16 x 16 pixels a block, names at the known places, numbers at the doors he used ---- */
-static bool seen_sq(int v, int x, int y) { return ys_map_reveal || bit(s_show->seen[v], cell(x, y)); }
+static bool seen_sq(int v, int x, int y) { return ys_map_reveal || bit(s_show->seen[v], cell(x, y)) || opened(v); }
 static uint8_t block(int v, int x, int y) { unsigned i = cell(x, y); return bit(s_show->seen[v], i) ? s_show->blk[v][i] : s_map[v][i]; }
 static bool went(int i) { return ys_map_reveal || bit(s_show->door, (unsigned)i); }          /* he went through this end of a door */
 static int wall(void) { int m = (int)g8(0xC181) & 0x7F; return m >= WALL && m <= 40 ? m : -1; }        /* the floor of the outer wall he is on */
@@ -428,12 +444,6 @@ static bool view_ok(int v)
     for (int i = 0; i < 512; i++) if (s_seen.seen[v][i]) return true;
     return false;
 }
-static int pct(int v)                                 /* of what he can walk on: 100 can always be reached */
-{
-    int n = 0, t = 0;
-    for (unsigned i = 0; i < 4096; i++) if (bit(s_walk[v], i)) { t++; n += bit(s_show->seen[v], i); }
-    return t ? n * 100 / t : 0;
-}
 static void cursor_home(void)
 {
     if (s_view == s_at) { s_cx = s_px; s_cy = s_py; }
@@ -498,7 +508,8 @@ static void map_draw(uint32_t *fb, int w, int h, int x0, int y0, int x1, int y1)
     int v = s_view, ly = y1 - 9;
     char t[64];
     hud_text(fb, w, h, x0 + 4, y0, k_name[v], CYAN);
-    snprintf(t, sizeof t, "%d%% EXPLORED", pct(v));
+    int all, left = left_in(v, &all);
+    qol_explored(t, sizeof t, left, all, "SQUARE", (x1 - x0 - 8) / 6 - (int)strlen(k_name[v]) - 2);
     hud_text(fb, w, h, x1 - 4 - 6 * (int)strlen(t), y0, t, GREY);
     if (!hud_preview()) { const char *door = door_text(v, s_cx, s_cy); hud_text(fb, w, h, x0 + 4, ly, door ? door : "ARROWS MOVE  A ZOOM  X/Y OTHER MAPS", door ? WHITE : GREY); }
     const Pic *p = picture(0, v);

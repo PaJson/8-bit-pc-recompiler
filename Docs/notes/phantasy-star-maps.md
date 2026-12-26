@@ -77,8 +77,9 @@ the scripted entries (every `ld (Dungeon_position),hl` in ps1.asm), stairs (same
 - **Events:** the party never steps onto a person or monster: the battle / talk starts when it stands right in front
   (LABEL_6963 with b = 1, also after a turn). The cell then gets the flag MET and shows the head of whoever was there
   instead of "!" (`ps_mapart_who`); a finished event the dimmed head and a check mark. So the map never tells who waits.
-- **EXPLORED** counts the cells one can walk to (a flood from the visited cells through everything but walls, secret walls
-  included), not walls and not another place's part of a shared layout: 100 % can be reached.
+- **EXPLORED** counts all cells of the floor one can walk on that belong to the place the party was in (`place_cells`, by `ps_fly_area_name`): also the parts only other stairs
+  lead to (32 floors have such parts, e.g. Medusa Tower 2F; until 2026-12-26 only the part one had been in counted, so it said 100 % too early), secret walls and the room below the
+  pit trap; not walls, not another place's part of a shared layout, not the shafts one falls through (a single pit). At 100 % the whole floor opens: all walls; another place's part looks like rock.
 - **Seen cells = exactly what the 3D view draws** (above), plus the 3 x 3 around the party.
 - Recording waits for a settled state: after a floor change until the position moves or 90 frames;
   the layout must be non-zero and stable for 2 frames, and **>= 224 of 256 cells** of `$CB00` (low

@@ -446,11 +446,8 @@ static void wrap_draw(Wrap *w, int space, uint32_t *fb, int fw, int fh, float bx
 }
 
 /* ---- side panel (the whole panel while inside) ---- */
-static int explored(void)
-{
-    int e = 0; for (int s = 0; s < s_n; s++) e += seen_step(s_id, s);
-    return s_n ? e * 100 / s_n : 0;
-}
+static int left_in(void) { int e = 0; for (int s = 0; s < s_n; s++) e += !seen_step(s_id, s); return e; }          /* steps of the way not seen yet */
+static int explored(void) { return qol_percent(left_in(), s_n); }
 static void soft_copy(uint32_t *b, int w, int h, int dx, int dy, int dw, int dh, int sx, int sy, int sw, int sh)
 {
     for (int y = 0; y < dh; y++) {
@@ -507,7 +504,7 @@ bool gv_cave_hud(uint32_t *fb, int w, int h, int x0, int y0, int x1, int y1)
     snprintf(t, sizeof t, "DUNGEON %d: %s", s_id, gv_cave_title(s_id));
     if (s_id == 0) snprintf(t, sizeof t, "%s", s_names[0]);
     hud_text(fb, w, h, x0 + 4, y0, t, 0xFF60D0FFu);
-    snprintf(t, sizeof t, "%d%% EXPLORED", explored());
+    qol_explored(t, sizeof t, left_in(), s_n, NULL, (x1 - x0 - 8) / 6 - (int)strlen(t) - 2);
     hud_text(fb, w, h, x1 - 4 - 6 * (int)strlen(t), y0, t, 0xFFA0A0B0u);
     hud_text(fb, w, h, x0 + 4, y1 - 9, gv_cave_reveal ? "WHOLE DUNGEON (OPTION DUNGEON MAP)" : "EXPLORED PART (OPTION DUNGEON MAP)", 0xFFA0A0B0u);
     int by = y0 + 11, bh = y1 - 11 - by;

@@ -166,7 +166,7 @@ Star Plus); button 1 or 2 takes over: the menu is back in the next round. The ru
   party (arrows move, back / L2 / confirm = whole map). Side panel (F2 / pad R1) = the current map, the party box
   and the WORLD overview. MAP REVEAL = explored / whole map.
 - **EXPLORED can reach 100 %** (checked 2026-12-26 with a flood fill and the 5 x 5 window): with both water items every cell of the world can be entered, and in every town
-  and cavern all 256 cells come into the window.
+  and cavern all 256 cells come into the window (each is one connected part). Until 2026-12-26 the number was rounded up: 100 % with up to 67 cells of the world missing.
 - Explored = cells whose name-table entries match the map data (blank 256 allowed in the dark). Kept per
   save slot: hooks `mw_map_saved` (the five save routines `$31D3 / $3200 / $322D / $325A / $3287`),
   `mw_map_loaded` (`$6F8C`), `mw_map_new_game` (`$02AE`); file `<save>.mwmap` ("MWM1", 6 sets of 13928 bits).

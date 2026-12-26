@@ -104,7 +104,7 @@ sh Tools/sms/u4_suite.sh <outdir> [scenario...]                            # 70 
 sh Tools/sms/wb3_suite.sh <outdir> [scenario...]                           # 56 Wonder Boy III scenarios
 sh Tools/sms/ys_suite.sh <outdir> [scenario...]                            # 59 Ys scenarios (+ ys_test.py: doors on the map, BUG FIXES)
 sh Tools/sms/ml_suite.sh <outdir> [scenario...]                            # 53 Wonder Boy in Monster Land scenarios
-sh Tools/sms/mw5_suite.sh <outdir> [scenario...]                           # 59 Wonder Boy in Monster World scenarios
+sh Tools/sms/mw5_suite.sh <outdir> [scenario...]                           # 59 Wonder Boy in Monster World scenarios (+ mw5_map_test.py: can every region reach 100 %)
 sh Tools/sms/scen_suite.sh <u4|wb3|ys|ml|mw5> jumps <outdir>                # after a change of a scenario file: does every jump arrive?
 sh Tools/verify_game.sh <slug>
 python -I Tools/sms/ps_menu_test.py <outdir> [old exe dir] [new exe dir]    # every row of Phantasy Star Plus' own OPTIONS menu
@@ -150,7 +150,7 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
 
 - Latest release v0.9.0 (2026-12-26: five new games, the ones below; released before the user played them, on their word; v0.8.0 before it: Miracle
   Warriors' AUTO BATTLE, Phantasy Star Plus' MINI MAP). What is on `main` since then: `CHANGELOG.md` "Unreleased" (Phantasy Star's dungeon map in the look
-  of the caves, also in Phantasy Star Plus' MAP and MINI MAP; Export with an icon per game and Export all; a VERSION line in our four ROM patches; Ultima IV's map can reach 100 % everywhere and then opens whole). No release or tag until the user says so.
+  of the caves, also in Phantasy Star Plus' MAP and MINI MAP; Export with an icon per game and Export all; a VERSION line in our four ROM patches; every PC map can really reach 100 % EXPLORED and then opens whole). No release or tag until the user says so.
 - The four ROM patches are packed for hack sites (user's wish, 2026-12-26): `Dist/ROM patches/` with "HOW TO PUBLISH.txt" (`launcher-and-release.md` "Packages for hack
   sites"). Where and when to publish is the user's decision; made with the next number, 0.9.1, so pack again if the release gets another one. The next GitHub release also carries them, each as a zip of its own (`release.yml`). In another emulator (Cega) three of
   the four were compared, Golvellius Plus not.
