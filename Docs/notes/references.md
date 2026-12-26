@@ -10,6 +10,11 @@
 - **Emulicious** (the user keeps it outside the project since 2026-11-15; banking-aware debugger/tracer; use it to trace a computed jump when static reading is not enough).
 - <https://codeberg.org/chn/MasterlatorSDL/> - SMS/GG emulator + debugger (C/C++, SDL2, wla-dx .sym support), **GPL-3.0**. Was extracted in `Masterlator/` (never used; deleted 2026-11-15): **use it only as a tool to run/inspect ROMs** (disassembly, breakpoints, VDP/tile view). Never copy its source into this engine (license clash).
 
+## Maps by fans (names of places; the site refuses programs for its pictures, only its lists can be read)
+
+- <https://vgmaps.de/maps/master-system/wonder-boy-iii-the-dragons-trap> (by Maxim), <https://vgmaps.de/maps/genesis/wonder-boy-in-monster-world> (the Mega Drive version, larger than ours). Their titles are
+  partly made up, too: the game's own texts come first.
+
 ## Audio references (for sound problems)
 
 - <https://github.com/PaJson/banjo> (user's fork — contents not reviewed yet)

@@ -42,12 +42,12 @@ extern uint8_t *glue_rom_image(size_t *size);
 
 int wb3_map_reveal;                                 /* option MAP REVEAL: 0 what was seen, 1 the whole map */
 
-/* the areas: the room each begins with */
+/* the areas: the room each begins with. The dragons' names are the game's own (its credits, bank 7 $9985; it writes "VAMPIER"), its places have none */
 static const struct { uint16_t first; const char *name; } k_area[] = {
     { 0x80B4, "THE VILLAGE AND AROUND IT" }, { 0x80EA, "INSIDE THE VILLAGE TOWER" }, { 0x8264, "THE DESERT AND THE LAVA" }, { 0x8396, "UNDER THE SPHINX" },
-    { 0x871A, "INSIDE THE PYRAMID" }, { 0x8438, "THE HOUSE IN THE LAVA" }, { 0x8798, "THE FOREST TEMPLE" }, { 0x885E, "THE SHIP" },
-    { 0x88CA, "THE CASTLE IN THE CAVES" }, { 0x8990, "THE GREEN DUNGEON" }, { 0x8A44, "THE LONG DUNGEON" }, { 0x8AC2, "THE BLUE DUNGEON" },
-    { 0x8000, "MONSTER CASTLE, THE BEGINNING" }, { 0x868A, "MONSTER CASTLE" } };
+    { 0x871A, "MUMMY DRAGON'S PYRAMID" }, { 0x8438, "THE CASTLE IN THE LAVA" }, { 0x8798, "DRAGON ZOMBIE'S TOWER" }, { 0x885E, "CAPTAIN DRAGON'S SHIP" },
+    { 0x88CA, "DAIMYO DRAGON'S CASTLE" }, { 0x8990, "VAMPIRE DRAGON'S CASTLE, PART 1" }, { 0x8A44, "VAMPIRE DRAGON'S CASTLE, PART 2" }, { 0x8AC2, "VAMPIRE DRAGON'S CASTLE, PART 3" },
+    { 0x8000, "MECHA DRAGON'S CASTLE, PART 1" }, { 0x868A, "MECHA DRAGON'S CASTLE, PART 2" } };
 #define NAREA ((int)(sizeof k_area / sizeof k_area[0]))
 /* rooms joined by a door that belong to one picture: the second stands `up` rows of rooms above the first */
 static const struct { uint16_t from, to; int8_t up; } k_join[] = {
