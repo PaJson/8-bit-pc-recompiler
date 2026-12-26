@@ -71,7 +71,7 @@ Besides the ones above (each script's first lines say how to run it):
 | `Tools/sms/scen_suite.sh <game>` | the scenario runner behind `u4_suite.sh`, `wb3_suite.sh`, `ys_suite.sh`, `ml_suite.sh`, `mw5_suite.sh` (a new game: one line in it + `<game>_scenario.py`); compares every frame (`EVERY=<n>`: every n-th) |
 | `Tools/sms/scen_suite.sh <game> jumps`, `jump_check.py` | do the scenarios' jumps arrive? After every change of a `<game>_scenario.py`: "0 did not arrive" (below, "Coverage") |
 | `Tools/sms/code_holes.py <slug>` | a new game: code the recompiler did not find (`engine.md` "Call contract") |
-| `Tools/sms/wb3_suite.sh`, `wb3_scenario.py` | Wonder Boy III: 35 scenarios (every room in all forms, every door, the dragons, status, title, Game Over), about 17 s |
+| `Tools/sms/wb3_suite.sh`, `wb3_scenario.py` | Wonder Boy III: 56 scenarios (every room in all forms, every door, chest and enemy, the dragons, prologue, ending, passwords), about 32 s |
 | `Tools/sms/ys_suite.sh`, `ys_scenario.py` | Ys: 59 scenarios (every place of all maps, houses, fights won and lost, menus, saves, ending), about 85 s |
 | `Tools/sms/mw5_suite.sh`, `mw5_scenario.py` | Wonder Boy in Monster World: 59 scenarios (every room and door, shop, inn, password, boss, enemy, chest, the ending), about 40 s |
 | `Tools/sms/ml_suite.sh`, `ml_scenario.py` | Wonder Boy in Monster Land: 53 scenarios (every area, door, boss, enemy, thing to buy or pick up, the ending), about 22 s |

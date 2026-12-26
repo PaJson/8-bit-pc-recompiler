@@ -29,7 +29,7 @@ side panel, `wb3_pass.c` PASSWORD MEMORY; the headers repeat the ROM facts they 
 | `$CF52` / `$CF54` | HP x 16 (word) / most HP, 13 a heart |
 | `$CF55`-`$CF5A` | gold, one digit a byte, ones first |
 | `$CF5B` / `$CF5C` | the last dragon beaten / opened locks (4 bits) |
-| `$CF5E`-`$CF65` | the room's record: exits (word), objects (word), ... ; the game changes `$CF65` (`$FE` while its color program runs, `$FF` at the end). `$CB00` its blocks, 96 a row |
+| `$CF5E`-`$CF65` | the room's record: exits (word), things in blocks (word), enemies (word), ... ; the game changes `$CF65` (`$FE` while its color program runs, `$FF` at the end). `$CB00` its blocks, 96 a row |
 | `$CF87` / `$CF88` / `$CF8A` | 0 = demo / 1 = prologue (the first castle) / 1 = the game goes on after Game Over |
 | `$CF89` | leave the main loop; `$CF90` buttons pressed now, `$CF95` held |
 | `$CFF9` | the room's song |
@@ -50,7 +50,7 @@ side panel, `wb3_pass.c` PASSWORD MEMORY; the headers repeat the ROM facts they 
 
 178 records of 18 bytes from bank 4 `$8000`, 166 can be reached:
 
-- 8 bytes for `$CF5E` (word: exits, word: objects, word - no two rooms have the same first 6 bytes -, the block that is put where one is broken, number of the color program), word: list of tiles,
+- 8 bytes for `$CF5E` (word: exits, word: what is hidden in blocks one can break, word: enemies - no two rooms have the same first 6 bytes -, the block that is put where one is broken, number of the color program), word: list of tiles,
   six screen numbers (`$FF` = no more), flags (bits 0-5 = colors), music.
 - **List of tiles** (`$08FB`): count, first tile (word), its number in the ROM / 32 (word), up to a 0; `$FFFF` = go on after the last one. The tiles stand in the ROM
   as they are. Under it lies the list all rooms share (bank 0 `$2A55`, loaded once): without it some tiles are garbage.
@@ -63,6 +63,9 @@ side panel, `wb3_pass.c` PASSWORD MEMORY; the headers repeat the ROM facts they 
   the room's edge (at once), 1 and 13 = door, 2 / 10 / 12 = shop, 3 = hospital, 5 = church, 15 = dragon (word = its number, then an entry
   record), 18-21 = locked, 28 = needs 99 charm stones, 6 / 7 / 9 / 16 / 17 = things in the room (chests, hidden doors), 26 = where the
   form changes. A door opens after UP has been held for ten steps of the game. No exit works in the first eight steps in a room (`$C27D`).
+- **Enemies** (`$2948`): kind (`$01`-`$45`), x / 8, y, a byte; an entry with bit 7 is one byte (pictures the room needs); `$FF` = end.
+- **Chests** (type 16, its word = number, x / 8, y; `$608F`): 1-7 = a heart, only for a hero who has exactly as many hearts as the number, 8 = the key, 9-11 = the swords `$CF25`, `$CF26`, `$CF20`, the others gold and
+  special weapons.
 - **Entry record** (6 bytes, `$2620`): x / 8, y (`$FF` = as he is), speed x, speed y (`$80` = as fast as he was), word = room record.
 
 **The rooms fit together on a plane** (found 2026-12-26: 196 of 210 edges exactly; the rest are the endless corridors of the castle and the pyramid's inside). A tall
@@ -103,9 +106,9 @@ Pages MAP, PASSWORDS (only with its option), MULTIPLIERS, HELPERS, CHEATS, DISPL
 
 ## Tests
 
-- `sh Tools/sms/wb3_suite.sh <outdir>`: 35 scenarios from `wb3_scenario.py` (all 166 rooms in all forms, every door, the six dragons, the
-  status screen, title and password, the demo, Game Over, the prologue), about 17 s, "differ 0" everywhere; 87 % of the functions run.
-  They write the state of a player on the way and send the hero to a room by a list of exits in free RAM (`$DC00`, `$CF5E`); 371 jumps, checked with `scen_suite.sh wb3 jumps`.
+- `sh Tools/sms/wb3_suite.sh <outdir>`: 56 scenarios from `wb3_scenario.py` (all 166 rooms in all forms, every door and chest, all 69 kinds of enemies, the six dragons, the prologue with the curse and the
+  way out of the falling castle, the ending, the status screen, five passwords typed in, the demo, Game Over), about 32 s, "differ 0" everywhere; 95 % of the functions run.
+  They write the state of a player on the way and send the hero to a room by a list of exits in free RAM (`$DC00`, `$CF5E`); 510 jumps, checked with `scen_suite.sh wb3 jumps`.
 - **How a jump gets lost here** (until 2026-12-26 this happened to 84 of 377): put into the ground or a wall he is pushed aside, 8 pixels a picture, at an entrance out of the
   world, and falls for ever; no exit works out there. So: his y from the floor (`floor`), a free column for entries from above and below (`gap`), speed 0. Out of a dragon's room and a shop no exit leads, either.
 - **Odd jumps to garbage in a scenario** (`$36DD`, `$603A`) were the scenario's fault: the form was changed while Lizard-Man's flame was in the

@@ -74,6 +74,18 @@ class Rom:
                 return x
         return x0 + 8
 
+    def enemies(self):
+        """{kind: [(room, x, y)]} (the room's third word: kind, x / 8, y, a byte; bit 7 = no place, which pictures the room needs; $FF)"""
+        out = {}
+        for room in self.rooms():
+            p = self.w(room + 4)
+            while self.b(p) != 0xFF:
+                if self.b(p) < 0x80:
+                    out.setdefault(self.b(p), []).append((room, self.b(p + 1) * 8, self.b(p + 2)))
+                    p += 3
+                p += 1
+        return out
+
     def rooms(self):
         """{room record: [a position to enter it at]} of all rooms one can reach"""
         ok = lambda r: 0x8000 <= r < 0x8C90 and (r - 0x8000) % 18 == 0
@@ -183,10 +195,19 @@ def doors(rom, n):
     for i, (room, ex) in enumerate(every[21 * n:21 * n + 21]):
         x, y = ex[0] + min(ex[2] // 2, 8), ex[1]
         s.hero((n + i) % 6, n + i)
+        if ex[4] & 31 == 16:                                    # a chest ($608F): 1-7 a heart for one who has as many, 8 the key, 9-11 a sword, the others gold and weapons
+            chest = rom.b(ex[5])
+            if chest < 8:
+                s.word(0xCF52, 13 * 16 * chest)
+                s.put(0xCF54, 13 * chest)
+            elif chest < 12:
+                s.put((0xCF49, 0xCF25, 0xCF26, 0xCF20)[chest - 8], 0)
         s.go(room, x, max(y - 16, 16))                          # (his y is 16 above the ground, inside the exit)
         s.alone()
         s.key("U", 50, 150)                                     # (held for ten steps of the game: the door opens)
         end = s.f + 400
+        for k in ("L", "RB", "R", "LB", "L", "R") if ex[4] & 31 == 16 else ():     # a chest: what is in it flies out, he has to touch it
+            s.key(k, 34, 40)
         while s.f < end:
             s.key(s.r.choice("BBBBUDLRA"), 5, s.r.randint(14, 30))
         for k in "ABAB" if ex[4] & 31 in (2, 3, 5, 10, 12) else "":        # (out of the shop)
@@ -194,22 +215,42 @@ def doors(rom, n):
     return s
 
 
+def enemies(rom, n):
+    """every kind of enemy at two of its places: it acts, he fights, then its hit points are gone"""
+    s = Run(700 + n)
+    s.new_game()
+    every = [(kind, e) for kind, places in sorted(rom.enemies().items()) for e in (places[0], places[-1])]
+    for i, (kind, (room, x, y)) in enumerate(every[12 * n:12 * n + 12]):
+        x = max(x - 72, 24)
+        s.hero((n + i) % 6, n + i)
+        s.go(room, x, rom.floor(room, x))
+        s.play(260)
+        for k in range(17):
+            s.word(0xC340 + 64 * k + 0x1C, 1)
+        s.play(200)
+    return s
+
+
+PASSWORDS = ("WE5T0NE", "3YGUPYWZE7ZPEW", "W9FD8EZZE7AUUF", "W1Z5R6W7E7KN9D", "TNJP9NXZE6JL1B")       # the game's own one; four its church gave for four states
+
+
 def title(rom, n):
-    s = Run(500)
+    """CONTINUE with a password: first a wrong one, then the right one, then on in the game"""
+    s = Run(500 + n)
     s.f = 250
     s.key("B", gap=150)                                         # CONTINUE / NEW GAME
     s.key("B", gap=200)                                         # CONTINUE: the password
     s.key("L", gap=40)                                          # END: a wrong one
     s.key("B", gap=80)
     s.key("R", gap=40)
-    for want in "WE5T0NE":                                      # all others stay 0
+    for want in PASSWORDS[n]:
         steps = "0123456789ABCDEFGHJKLMNPRTUVWXYZ".index(want)
-        for _ in range(steps):
-            s.key("U", 4, 14)
+        for _ in range(min(steps, 32 - steps)):
+            s.key("U" if steps <= 16 else "D", 4, 14)
         s.key("R", 4, 20)
-    s.key("L", gap=30)
-    for _ in range(12):
-        s.key("L", 4, 16)
+    for _ in range(14 - len(PASSWORDS[n])):                     # to END
+        s.key("R", 4, 16)
+    s.f += 20
     s.key("B", gap=400)
     s.play(1500)
     return s
@@ -221,18 +262,27 @@ def demo(rom, n):
     return s
 
 
-def dragons(rom, n):
-    """to the door of dragon n, a fight, his last hit points taken away, what comes after it"""
+def dragons(rom, n, fight=False):
+    """to the door of dragon n, a fight, his last hit points taken away, what comes after it: the curse (0, as in the prologue), the ending (5).
+    fight: only that, but long (each dragon has moves it seldom makes)"""
     s = Run(540 + n)
     s.new_game()
     room, ex = [(room, ex) for room in rom.rooms() for ex in rom.exits(room) if ex[4] & 31 == 15][n]
     s.hero(n, n)
     s.put(0xCF5B, 0)                                            # (no dragon beaten yet)
+    if n == 0:
+        s.put(0xCF88, 1)
     s.go(room, ex[0] + 8, ex[1] - 16)
-    for _ in range(3):
+    end = s.f + 24
+    for s.f in range(end - 124, end, 6):                        # (nobody may push him away from the door)
         s.alone()
-        s.f += 8
+    s.f = end
     s.key("U", 60, 420)
+    for k in range(56 if fight else 0):
+        s.word(0xCF52, 78 * 16)
+        s.play(105)
+    if fight:
+        return s
     for k in range(5):
         s.word(0xCF52, 78 * 16)
         s.put(0xCF69, 0x30 + k)
@@ -242,6 +292,18 @@ def dragons(rom, n):
         s.word(0xD16A, 0x10)                                    # the dragon's hit points
         s.play(400)
     s.play(1500)
+    if n == 0:                                                  # out of the falling castle: to the right, back to the door there; over the roof to the left
+        for way in "RRRLL":
+            for _ in range(36):
+                s.word(0xCF52, 78 * 16)
+                s.key(way, 50, 50)
+                s.key(way + "B", 20, 30)
+            for _ in range(8 if way == "R" else 0):
+                s.key("L", 10, 16)
+                s.key("U", 50, 80)
+        s.f += 300
+    elif n == 5:                                                # the ending with everybody in it
+        s.f += 12500
     return s
 
 
@@ -297,10 +359,15 @@ for i in range(14):
     SCEN["rooms_%d" % i] = (rooms, i)
 for i in range(10):
     SCEN["doors_%d" % i] = (doors, i)
+for i in range(12):
+    SCEN["enemies_%d" % i] = (enemies, i)
 for i in range(6):
     SCEN["dragons_%d" % i] = (dragons, i)
+for i in range(1, 6):
+    SCEN["fights_%d" % i] = (lambda rom, n: dragons(rom, n, True), i)
 SCEN["status"] = (status, 0)
-SCEN["title"] = (title, 0)
+for i in range(5):
+    SCEN["title_%d" % i] = (title, i)
 SCEN["demo"] = (demo, 0)
 SCEN["over"] = (over, 0)
 SCEN["prologue"] = (prologue, 0)
