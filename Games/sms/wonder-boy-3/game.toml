@@ -18,13 +18,15 @@ on_frame_post = "wb3_on_frame_post"   # wb3_qol.c: music / sound effects volume
 # is used, $5A32 = the boomerang is caught, $4BB8 = the medicine is used, $34C7 / $3AB3 = can it be paid (shop, hospital), $373F / $38A1 =
 # it is paid, $2B1A = Game Over takes the special weapons, $0FEE / $1004 = wait for the next picture (SOUND CHIP)
 # wb3_pass.c (PASSWORD MEMORY): $3BE1 = the game shows a password, $2B44 / $3EE9 / $3EEC = CONTINUE: filled with zeros / drawn / its loop
+# wb3_map.c (MAP): $041D = a new game, $0452 = CONTINUE with a password
 [insn_hooks]
 addr   = [0x2441, 0x4B49, 0x6793, 0x99CE, 0x57EB, 0x5A32, 0x4BB8, 0x34C7, 0x3AB3, 0x373F, 0x38A1, 0x2B1A, 0x0FEE, 0x1004,
-          0x3BE1, 0x2B44, 0x3EE9, 0x3EEC]
+          0x3BE1, 0x2B44, 0x3EE9, 0x3EEC, 0x041D, 0x0452]
 func   = ["wb3_gold", "wb3_received", "wb3_dealt", "wb3_dealt", "wb3_weapon", "wb3_weapon", "wb3_weapon", "wb3_afford", "wb3_afford",
-          "wb3_pay", "wb3_pay", "wb3_keep", "wb3_tick", "wb3_tick", "wb3_pw_made", "wb3_pw_fill", "wb3_pw_shown", "wb3_pw_loop"]
+          "wb3_pay", "wb3_pay", "wb3_keep", "wb3_tick", "wb3_tick", "wb3_pw_made", "wb3_pw_fill", "wb3_pw_shown", "wb3_pw_loop",
+          "wb3_map_new", "wb3_map_continue"]
 resume = [0x2441, 0x4B4C, 0x6793, 0x99CE, 0x57F0, 0x5A33, 0x4BBC, 0x34C7, 0x3AB3, 0x3742, 0x38A4, 0x2B1D, 0x0FEE, 0x1004,
-          0x3BE1, 0x2B44, 0x3EE9, 0x3EEC]
+          0x3BE1, 0x2B44, 0x3EE9, 0x3EEC, 0x041D, 0x0452]
 
 [mapper]
 kind = "sega"   # frame regs $FFFC-$FFFF; reset banks 0/1/2; first 1KB fixed

@@ -28,6 +28,10 @@ Release for the tag `v<version>` (`.github/workflows/release.yml`); a release br
   - SOUND TEST opens the game's own hidden sound test (from the title screen).
   - The map, the notebook and the recipes you have learned are kept with each save slot.
 - New game: **Wonder Boy III - The Dragon's Trap** (the American / European version). The F1 menu has:
+  - MAP: the whole world in one picture, put together from the game's 166 rooms: the village, the forest, the beach, the sea, the desert, the lava, and the
+    pyramid, the ship, the castle and the dungeons from the inside. It shows what you have seen; A zooms, X / Y show the other areas. Every password keeps its
+    own map, so CONTINUE brings it back.
+  - SIDE PANEL (F2 / R1, off at first): your form, hearts, gold, what you wear, your special weapons and the map around you.
   - PASSWORD MEMORY (page HELPERS): the passwords the church gives you are kept, the last ten. A page shows the password of this very moment, and
     CONTINUE on the title screen has your last one filled in already; X / Y show the older ones. The original has no other way to save.
   - MULTIPLIERS: gold, damage you do and damage you take.

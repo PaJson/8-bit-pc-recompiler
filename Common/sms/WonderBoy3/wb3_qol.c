@@ -2,12 +2,12 @@
  * wb3_qol.c - Wonder Boy III - The Dragon's Trap: options (menu: F1 / gamepad L1; wb3_qol.ini in the game folder or
  * $WB3_QOL_INI). Every option defaults to the original game.
  *
- *  PASSWORDS page: wb3_pass.c (with the option PASSWORD MEMORY).
+ *  MAP page    : wb3_map.c. PASSWORDS page: wb3_pass.c (with the option PASSWORD MEMORY).
  *  MULTIPLIERS page: GOLD (what enemies and chests give), DAMAGE DEALT / RECEIVED x0 ..
  *  HELPERS page: PASSWORD MEMORY.
  *  CHEATS page : INFINITE LIFE, INFINITE WEAPONS (fire balls, arrows ... and the medicine are not used up), FREE SHOPS,
  *                KEEP WEAPONS (Game Over takes them away).
- *  DISPLAY page: FAST FORWARD (speed while TAB / pad R2 is held), TITLE SCREEN (the game has two: it is "Monster World II" on a
+ *  DISPLAY page: SIDE PANEL (wb3_map.c), FAST FORWARD (speed while TAB / pad R2 is held), MAP REVEAL (what you have seen or the whole map), TITLE SCREEN (the game has two: it is "Monster World II" on a
  *                console sold in Japan; asked for at power-on, so it changes with the next start).
  *  SOUND page  : MUSIC / SOUND EFFECTS volume (host mixing only), SOUND CHIP PSG (original: the game looks for the FM unit only
  *                on a Japanese console) / FM (the game plays all its sounds on it).
@@ -37,10 +37,13 @@
 
 extern int  wb3_pass_i;                               /* PASSWORD MEMORY (wb3_pass.c): 0 off, 1 on */
 extern void wb3_pass_init(void), wb3_pass_on(void), wb3_pass_tick(void);
+extern int  wb3_map_reveal;                           /* MAP REVEAL (wb3_map.c): 0 what was seen, 1 the whole map */
+extern void wb3_map_init(void), wb3_map_frame(uint64_t frame), wb3_map_hud_closed(void), wb3_map_panel(uint32_t *b, int w, int h);
 static int s_gold_i = 1, s_dealt_i = 1, s_recv_i = 1;                                /* multipliers x0 .. (= index) */
 static int s_life_i, s_weap_i, s_free_i, s_keep_i;    /* the cheats, 0 = off */
 static int s_japan_i;                                 /* TITLE SCREEN: 0 Wonder Boy III, 1 Monster World II */
 static int s_fm_i;                                    /* SOUND CHIP: 0 PSG (original), 1 FM */
+static int s_panel_i;                                 /* SIDE PANEL: 0 off, 1 on */
 static uint64_t s_frame;
 static bool wlog(void) { static int on = -1; if (on < 0) on = getenv("WB3_LOG") != NULL; return on; }
 
@@ -57,12 +60,14 @@ static void on_volume_changed(void) { sound_frame(); }
 static int open_page(void)
 {
     const char *t = getenv("WB3_HUD_PAGE");               /* test: the page the menu opens on */
-    return hud_page_index(t ? t : "MULTIPLIERS");
+    return hud_page_index(t ? t : "MAP");
 }
 
 static const char *const k_onoff[] = { "OFF (ORIGINAL)", "ON" };
 static const char *const k_chip[] = { "PSG (ORIGINAL)", "FM" };
 static const char *const k_title[] = { "WONDER BOY III", "MONSTER WORLD II" };
+static const char *const k_reveal[] = { "WHAT YOU SAW", "WHOLE MAP" };
+static void on_panel(void) { hud_set_panel_enabled(s_panel_i != 0); }
 /* the options: the F1 pages (Docs/notes/options-spec.md) and wb3_qol.ini (Common/sms/Shared/qol.h) */
 static QolOpt k_opts[] = {
     { "MULTIPLIERS", { "GOLD", qol_mult, 101, &s_gold_i, NULL, "Gold you find." },
@@ -81,8 +86,12 @@ static QolOpt k_opts[] = {
       "free_shops", QOL_BOOL, "1 = no gold is needed and none is paid (shops, hospital)", 0 },
     { "CHEATS", { "KEEP WEAPONS", k_onoff, 2, &s_keep_i, NULL, "Game Over does not take your special weapons." },
       "keep_weapons", QOL_BOOL, "1 = Game Over does not take the special weapons away", 0 },
+    { "DISPLAY", { "SIDE PANEL", k_onoff, 2, &s_panel_i, on_panel, "Your values, what you wear and the map. Also R1." },
+      "side_panel", QOL_BOOL, "widescreen window with a side panel: your values, what you wear, the map (F2 / pad R1)", QO_PLUS },
     { "DISPLAY", { "FAST FORWARD", qol_ff_names, 4, &qol_ff_i, qol_on_ff, "Speed while R2 (Tab) is held." },
       "fast_forward", QOL_FF, "speed while TAB / pad R2 is held: 0.5, 1, 2 or 4 (pad L2 = x0.5)", QO_PLUS },
+    { "DISPLAY", { "MAP REVEAL", k_reveal, 2, &wb3_map_reveal, NULL, "What you have seen, or the whole map." },
+      "map_reveal", QOL_BOOL, "MAP page and side panel: 0 = what you have seen, 1 = the whole map", QO_PLUS },
     { "DISPLAY", { "TITLE SCREEN", k_title, 2, &s_japan_i, NULL, "The game's name in Japan. From the next start on." },
       "japan_title", QOL_BOOL, "title screen: 0 = Wonder Boy III (original), 1 = Monster World II, the game's name in Japan (from the next start on)", QO_PLUS },
     { "SOUND", { "MUSIC", qol_pct, 101, &qol_music_i, on_volume_changed, "Volume of the music." },
@@ -96,7 +105,8 @@ static QolGame s_qol = {
     .ini = "wb3_qol.ini", .ini_env = "WB3_QOL_INI", .first_page = "MULTIPLIERS", .opts = k_opts, .nopts = QOL_COUNT(k_opts),
     .title = "Wonder Boy III options (also in game: F1 / gamepad L1).",
 };
-static void on_close(void) { qol_save(&s_qol); }
+static void on_close(void) { qol_save(&s_qol); wb3_map_hud_closed(); }
+static void on_panel_toggled(bool on) { s_panel_i = on; qol_save(&s_qol); }   /* F2 / pad R1 */
 
 void wb3_call(uint16_t addr)                          /* run a game routine from a hook (its RET pops the dummy) */
 {
@@ -179,9 +189,13 @@ void wb3_on_post_reset(void)
     hud_set_title("WONDER BOY III - OPTIONS");
     qol_pages(&s_qol);                                /* (once) */
     hud_set_on_close(on_close);
+    wb3_map_init();                                   /* MAP page (once) */
+    hud_set_panel(wb3_map_panel);
+    hud_set_panel_enabled(s_panel_i != 0);
+    hud_set_on_panel_toggle(on_panel_toggled);
     wb3_pass_init();
     wb3_pass_on();
-    {   static const char *const order[] = { "PASSWORDS", "MULTIPLIERS", "TRAVEL", "HELPERS", "CHEATS", "DISPLAY", "SOUND" };
+    {   static const char *const order[] = { "MAP", "PASSWORDS", "MULTIPLIERS", "TRAVEL", "HELPERS", "CHEATS", "DISPLAY", "SOUND" };
         hud_set_page_order(order, (int)(sizeof order / sizeof order[0])); }
     hud_set_open_page(open_page);
 }
@@ -189,6 +203,7 @@ void wb3_on_frame_post(uint64_t frame)
 {
     s_frame = frame;
     sound_frame();
+    wb3_map_frame(frame);
     {   /* test: WB3_HUD_OPEN=<frame> opens the menu (window tests: SMS_WINDOW_SHOT + _EXIT; WB3_HUD_PAGE = the page) */
         static long ho = -2;
         if (ho == -2) { const char *e = getenv("WB3_HUD_OPEN"); ho = e ? atol(e) : -1; }

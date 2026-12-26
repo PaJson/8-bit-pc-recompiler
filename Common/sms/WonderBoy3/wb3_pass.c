@@ -29,6 +29,7 @@
 
 extern uint8_t *glue_rom_image(size_t *size);
 extern void wb3_call(uint16_t addr);                  /* wb3_qol.c */
+extern void wb3_map_keep(const char *pw);             /* wb3_map.c: the map of this moment belongs to the password */
 int wb3_pass_i;                                       /* PASSWORD MEMORY */
 
 #define WHITE 0xFFFFFFFFu
@@ -138,6 +139,7 @@ int wb3_pw_made(void)
     char pw[LEN + 1]; for (int i = 0; i < LEN; i++) pw[i] = (char)sms_read8((uint16_t)(0xD137 + i));
     pw[LEN] = 0;
     if (plog()) for (int k = 0; k < 4; k++) { char c[LEN + 1]; if (compose(c, k)) fprintf(stderr, "[wb3_pass] game %s, ours (key %d) %s%s\n", pw, k, c, strcmp(c, pw) ? "" : "  SAME"); }
+    wb3_map_keep(pw);
     if (wb3_pass_i) { if (!s_loaded) load(); remember(pw); }
     return 0;
 }
@@ -215,7 +217,7 @@ static void draw(uint32_t *fb, int w, int h, int x0, int y0, int x1, int y1)
 static void key(int k)
 {
     char pw[LEN + 1];
-    if (k == HUD_KEY_SELECT && compose(pw, 0)) { remember(pw); s_said = 90; }
+    if (k == HUD_KEY_SELECT && compose(pw, 0)) { remember(pw); wb3_map_keep(pw); s_said = 90; }
 }
 void wb3_pass_on(void) { hud_show_page("PASSWORDS", wb3_pass_i != 0); }
 void wb3_pass_init(void)
