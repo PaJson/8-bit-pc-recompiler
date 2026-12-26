@@ -6,6 +6,8 @@
 [game]
 output_prefix = "wonderboymonsterland"
 display_name  = "Wonder Boy in Monster Land"
+icon          = "104 90 42, 108 92 36"   # an exported game's icon: x y size in the title screen, then the one for small sizes (launcher-and-release.md)
+icon_frame    = 1230   # ... in this frame of the opening (the hero in the demo)
 platform      = "sms"
 region        = "export"   # the ROM asks (port $3F, $0184): in Japan it is "Super Wonder Boy - Monster World" with a Mark III logo
 rom           = "../../../ROMs/sms/Wonder Boy in Monster Land (USA, Europe).sms"

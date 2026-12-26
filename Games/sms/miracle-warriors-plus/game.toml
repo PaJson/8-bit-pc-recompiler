@@ -7,6 +7,8 @@
 [game]
 output_prefix = "miracle_warriors_plus"
 display_name  = "Miracle Warriors - Seal of The Dark Lord (USA, Europe, Brazil) (En) [Miracle Warriors Plus]"
+icon          = "192 0 60, 206 6 44"   # an exported game's icon: x y size in the title screen, then the one for small sizes (launcher-and-release.md)
+icon_plus     = 1   # ... with a "+"
 platform      = "sms"
 rom           = "../../../ROMs/sms/Patched/Miracle Warriors - Seal of The Dark Lord (USA, Europe, Brazil) (En) [Miracle Warriors Plus].sms"
 

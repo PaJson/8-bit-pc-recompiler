@@ -45,7 +45,8 @@
  * Build all the first press stops it after the current game, a second one cancels that game too. The
  * key help shows the keys of the device used last (keyboard or pad). launcher.ini:
  * `splash = 0` skips it, `press_start_y = 50` = its height (% of the window, centre of the text).
- * Export (E / pad Start): Export/<ROM name>/ with a game that runs without the launcher (see below).
+ * Export (E / pad Start; Shift+E: every built game): Export/<ROM name>/ with a game that runs without the
+ * launcher, with an icon of its own (see below).
  * Keys: Up/Down (PgUp/PgDn, Home/End) select, Enter play (build first if needed), R rebuild,
  * A build all, F11 / Alt+Enter fullscreen. Gamepad: D-pad / stick, A play, Y rebuild, X build all.
  * Mouse: wheel, click selects, double click plays.
@@ -58,6 +59,7 @@
 #include <SDL.h>
 #include <SDL_syswm.h>
 #include <shellapi.h>
+#include <shlobj.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -67,6 +69,7 @@
 #include "hud.h"
 #include "art.h"
 #include "release_build.h"
+#include "game_icon.h"
 
 #ifndef APP_NAME                                /* from app_info.toml (Launcher/CMakeLists.txt) */
 #define APP_NAME "8-bit PC Recompiler"
@@ -478,6 +481,8 @@ typedef struct {
     char cover[MAX_PATH], logo[MAX_PATH];        /* optional art (Images/), "" = none */
     char title[MAX_PATH];                        /* Images\<platform>\<name> (title).png: captured from the ROM */
     int  title_frame;                            /* game.toml `title_frame = N`: take that frame (0 = find it) */
+    char icon[64], icon_art[MAX_PATH];           /* game.toml `icon`: where the exported program's icon is cut from; the player's own "<title> (icon)" picture */
+    int  icon_frame, icon_plus;                  /* ... from this frame instead of the title screen; 1 = with a "+" (Plus versions) */
     int  state;
     uint32_t crc;                                /* the ROM this build is made for */
     /* a patched ROM the launcher can make (game.toml patch_* keys): base ROM + patch, out = ROMs/<platform>/Patched/<rom_name> */
@@ -587,6 +592,7 @@ static void find_art(Game *g)
     if (!art_find(dir, name, "front", g->cover, sizeof g->cover)) art_find(dir, stem, "front", g->cover, sizeof g->cover);
     if (!art_find(dir, name, "logo", g->logo, sizeof g->logo)) art_find(dir, stem, "logo", g->logo, sizeof g->logo);
     if (g->logo[0]) g_any_logo = true;
+    if (!art_find(dir, name, "icon", g->icon_art, sizeof g->icon_art)) art_find(dir, stem, "icon", g->icon_art, sizeof g->icon_art);
     g->title[0] = 0;
     if (g->state == ST_NO_PROFILE) return;
     char fn[200]; snprintf(fn, sizeof fn, "%s", g->name);
@@ -664,6 +670,9 @@ static void scan_games(void)
             find_exe(g, toml);
             g->state = st >= 0 ? st : g->exe[0] ? ST_READY : ST_NOT_BUILT;
             toml_int(toml, "title_frame", &g->title_frame);
+            toml_str(toml, "icon", g->icon, sizeof g->icon);
+            toml_int(toml, "icon_frame", &g->icon_frame);
+            toml_int(toml, "icon_plus", &g->icon_plus);
         } while (FindNextFileA(h, &fd));
         FindClose(h);
     }
@@ -698,6 +707,7 @@ static bool g_q_on, g_q_stop;
 static int  g_q_built, g_q_failed;
 static char g_q_fail[64];                     /* the first failed game's slug (selected at the end) */
 static int  g_msg_sel = -1;                   /* main loop: the selection the shown message belongs to */
+static int  g_x_i = -1, g_x_ok, g_x_bad;      /* Export all (below): the next game, -1 = not running; done, failed */
 /* build progress (drawn under the status line): elapsed time + a bar. Release builds (release_build.c)
    report 4 steps; step 2 (compiling) is long and silent, so its share of the bar follows an estimate
    from the sizes of the generated <prefix>_full_NN.c (compile_estimate_ms) and stops at 97 % of the step
@@ -1212,15 +1222,17 @@ static void draw_ui(void)
     }
     else if (g_status[0]) { char line[260]; fit_text(line, sizeof line, g_status, (L.x1 - L.x0 - 16 * sc) / (6 * sc), false); text(tx, dy + 33 * sc, line, g_status_col, sc); }
     {   /* key help, two lines, the keys of the device used last (one letter must not mean two things:
-           keyboard A = Build all, pad A = Play); at most 29 characters (the narrowest panel) */
+           keyboard A = Build all, pad A = Play); at most 29 characters (the narrowest panel), 36 with more room */
         int hc = (L.x1 - L.x0 - 16 * sc) / (6 * sc);
         const char *back = g_pad_ui ? "B" : "ESC";
         char h1[48], h2[48];
         if (g_pad_ui) { snprintf(h1, sizeof h1, "A PLAY  Y REBUILD  B BACK"); snprintf(h2, sizeof h2, "X BUILD ALL  START EXPORT"); }
+        else if (hc >= 36) { snprintf(h1, sizeof h1, "ENTER PLAY  R REBUILD  A BUILD ALL"); snprintf(h2, sizeof h2, "E EXPORT (SHIFT+E ALL)  ESC BACK"); }
         else { snprintf(h1, sizeof h1, "ENTER PLAY  R REBUILD"); snprintf(h2, sizeof h2, "A ALL  E EXPORT  ESC BACK"); }
         if (g_q_on && !g_q_stop) { snprintf(h1, sizeof h1, "Building all games ..."); snprintf(h2, sizeof h2, "%s STOP AFTER THIS GAME", back); }
         else if (g_q_on) { snprintf(h1, sizeof h1, "Stopping after this game."); snprintf(h2, sizeof h2, "%s CANCEL THIS ONE TOO", back); }
         else if (g_proc_kind == 2) { snprintf(h1, sizeof h1, "Please wait ..."); snprintf(h2, sizeof h2, "%s CANCEL THE BUILD", back); }
+        if (g_x_i >= 0) { snprintf(h1, sizeof h1, "Exporting all games ..."); snprintf(h2, sizeof h2, "ESC STOP"); }
         char line[80];
         fit_text(line, sizeof line, h1, hc, false); text(tx, L.y1 - 23 * sc, line, 0xFF8890A0, sc);
         fit_text(line, sizeof line, h2, hc, false); text(tx, L.y1 - 13 * sc, line, 0xFF8890A0, sc);
@@ -1570,8 +1582,9 @@ static const char *base_name(const char *p)
     return b;
 }
 
-/* copy <dir>\<pattern> into <to>; existing files stay. `*failed` counts real errors. */
-static int copy_keep(const char *dir, const char *pattern, const char *to, int *failed)
+/* copy <dir>\<pattern> into <to>; existing files stay. `*failed` counts real errors. With `was`, the files' names
+   begin with it and get `now` in its place (the saves of a game exported under another name). */
+static int copy_keep(const char *dir, const char *pattern, const char *to, const char *was, const char *now, int *failed)
 {
     char pat[MAX_PATH], src[MAX_PATH], dst[MAX_PATH];
     snprintf(pat, sizeof pat, "%s\\%s", dir, pattern);
@@ -1581,7 +1594,8 @@ static int copy_keep(const char *dir, const char *pattern, const char *to, int *
     do {
         if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) || has_ext(fd.cFileName, ".tmp")) continue;
         snprintf(src, sizeof src, "%s\\%s", dir, fd.cFileName);
-        snprintf(dst, sizeof dst, "%s\\%s", to, fd.cFileName);
+        if (was && !_strnicmp(fd.cFileName, was, strlen(was))) snprintf(dst, sizeof dst, "%s\\%s%s", to, now, fd.cFileName + strlen(was));
+        else snprintf(dst, sizeof dst, "%s\\%s", to, fd.cFileName);
         if (is_file(dst)) continue;
         if (CopyFileA(src, dst, TRUE)) n++; else (*failed)++;
     } while (FindNextFileA(h, &fd));
@@ -1615,33 +1629,82 @@ static void export_sound_donor(const char *rom, const char *out, int *failed)
         }
 }
 
-/* writes the export; `out` receives the folder */
+/* The exported program's icon (game_icon.c): the player's own picture "<title> (icon).png|jpg", else a square of
+   the game's title screen, or of its opening's frame `icon_frame`. game.toml: icon = "x y size" or, with a closer
+   cut for the sizes up to 40 pixels, "x y size, x y size" (pixels of the 256 x 192 picture). The title screen is the
+   captured one (title_capture_tick); without it, or for icon_frame, the program takes it now (about a second).
+   No icon is no error: the program keeps the launcher's. */
+static void export_icon(const Game *g, const char *exe)
+{
+    int w = 0, h = 0; uint32_t *px = g->icon_art[0] ? load_image(g->icon_art, &w, &h) : NULL;
+    bool own = px != NULL;
+    if (!px && !g->icon_frame && is_file(g->title)) {
+        px = load_image(g->title, &w, &h);
+        if (px && (w != 256 || h != 192)) { free(px); px = NULL; }         /* not a captured one */
+    }
+    if (!px) {
+        char shot[MAX_PATH], cmd[4 * MAX_PATH]; int frame = g->icon_frame ? g->icon_frame : g->title_frame;
+        snprintf(shot, sizeof shot, "%s.icon.png", exe);
+        int n = snprintf(cmd, sizeof cmd, "\"%s\" \"%s\" --title-shot \"%s\"", g->exe, g->rom, shot);
+        if (frame > 0) snprintf(cmd + n, sizeof cmd - (size_t)n, " --title-frame %d", frame);
+        STARTUPINFOA si; memset(&si, 0, sizeof si); si.cb = sizeof si;
+        PROCESS_INFORMATION pi;
+        if (CreateProcessA(NULL, cmd, NULL, NULL, FALSE, CREATE_NO_WINDOW, NULL, g->dir, &si, &pi)) {
+            if (WaitForSingleObject(pi.hProcess, 60000) != WAIT_OBJECT_0) { TerminateProcess(pi.hProcess, 1); WaitForSingleObject(pi.hProcess, 2000); }
+            CloseHandle(pi.hProcess); CloseHandle(pi.hThread);
+            px = load_image(shot, &w, &h);
+        }
+        DeleteFileA(shot);
+    }
+    if (!px) { fprintf(stderr, "[launcher] %s: no picture for the icon\n", g->slug); return; }
+    int s = w < h ? w : h; IconCut c[2] = { { (w - s) / 2, (h - s) / 2, s } };    /* the middle of the picture */
+    c[1] = c[0];
+    if (!own) {
+        IconCut a, b;
+        int n = sscanf(g->icon, "%d %d %d , %d %d %d", &a.x, &a.y, &a.size, &b.x, &b.y, &b.size);
+        if (n >= 3 && a.size > 0) c[0] = c[1] = a;
+        if (n == 6 && b.size > 0) c[1] = b;
+    }
+    game_icon_set(exe, px, w, h, c[0], c[1], !own, g->icon_plus != 0);
+    free(px);
+    SHChangeNotify(SHCNE_UPDATEITEM, SHCNF_PATHA, exe, NULL);              /* Explorer looks at the file again */
+}
+
+/* writes the export; `out` receives the folder. The name is the ROM's, for a ROM of ours ("<ROM> [<X> Plus]") just
+   "<X> Plus": shorter (the path has it twice, with the folder's and the file's name), and nicer on a desktop. */
+static const char *g_x_why;                      /* why it failed, NULL = files could not be written */
 static bool export_game(const Game *g, char *out, size_t outn)
 {
     char stem[MAX_PATH], ext[8] = ".sms", path[MAX_PATH], src[MAX_PATH];
     const char *romfile = base_name(g->rom);
+    g_x_why = NULL;
     snprintf(stem, sizeof stem, "%s", romfile);
     char *dot = strrchr(stem, '.');
     if (dot) { snprintf(ext, sizeof ext, "%s", dot); *dot = 0; }
+    size_t sl = strlen(stem); char *tag = strrchr(stem, '[');
+    if (tag && sl > 6 && !strcmp(stem + sl - 6, " Plus]")) { stem[sl - 1] = 0; memmove(stem, tag + 1, strlen(tag + 1) + 1); }
+    char romname[MAX_PATH]; snprintf(romname, sizeof romname, "%s%s", stem, ext);
     snprintf(path, sizeof path, "%s\\Export", g_root); CreateDirectoryA(path, NULL);
-    snprintf(out, outn, "%s\\Export\\%s", g_root, stem); CreateDirectoryA(out, NULL);
-    if (strlen(out) + strlen(stem) * 1 + 24 >= MAX_PATH) return false;   /* no room for the save files */
+    snprintf(out, outn, "%s\\Export\\%s", g_root, stem);
+    if (strlen(out) + strlen(stem) + 24 >= MAX_PATH) { g_x_why = "Export: the path is too long. Move this folder to a shorter one."; return false; }   /* no room for the save files */
+    CreateDirectoryA(out, NULL);
     snprintf(path, sizeof path, "%s\\%s.exe", out, stem);
-    if (!CopyFileA(g->exe, path, FALSE) || !exe_make_windowed(path)) return false;
+    if (!CopyFileA(g->exe, path, FALSE) || !exe_make_windowed(path)) { g_x_why = "Export failed (is the exported game still running?)"; return false; }
+    export_icon(g, path);
     int failed = 0;
-    snprintf(path, sizeof path, "%s\\%s%s", out, stem, ext);
+    snprintf(path, sizeof path, "%s\\%s", out, romname);
     if (!CopyFileA(g->rom, path, FALSE)) return false;
     SetFileAttributesA(path, FILE_ATTRIBUTE_NORMAL);
     char pattern[MAX_PATH]; snprintf(pattern, sizeof pattern, "%s.*", romfile);
     snprintf(src, sizeof src, "%s\\saves", g->dir);
-    copy_keep(src, pattern, out, &failed);
-    copy_keep(g->dir, "*.ini", out, &failed);
+    copy_keep(src, pattern, out, romfile, romname, &failed);
+    copy_keep(g->dir, "*.ini", out, NULL, NULL, &failed);
     /* an exe that still needs SDL2.dll (no static SDL where it was built): the DLLs go along */
-    if (exe_imports(g->exe, "SDL2.dll")) { snprintf(src, sizeof src, "%s\\build", g->dir); copy_keep(src, "*.dll", out, &failed); }
+    if (exe_imports(g->exe, "SDL2.dll")) { snprintf(src, sizeof src, "%s\\build", g->dir); copy_keep(src, "*.dll", out, NULL, NULL, &failed); }
     if (rom_has_bank(g->rom, PS_DRV_WEST) || rom_has_bank(g->rom, PS_DRV_JP)) {
-        copy_keep(g->dir, "ps_item_names.txt", out, &failed);
+        copy_keep(g->dir, "ps_item_names.txt", out, NULL, NULL, &failed);
         snprintf(src, sizeof src, "%s\\Common\\sms\\PhantasyStar", g_root);
-        copy_keep(src, "ps_item_names.txt", out, &failed);
+        copy_keep(src, "ps_item_names.txt", out, NULL, NULL, &failed);
         export_sound_donor(g->rom, out, &failed);
     }
     if (g->logo[0]) {                                /* the player's own title logo, found by the ROM's name */
@@ -1657,7 +1720,7 @@ static void export_now(const Game *g, bool show)
 {
     char out[MAX_PATH], m[MAX_PATH + 64];
     if (!export_game(g, out, sizeof out)) {
-        set_error("Export failed (is the exported game still running?)");
+        set_error(g_x_why ? g_x_why : "Export failed: the files could not be written.");
         fprintf(stderr, "[launcher] export failed: %s\n", out);
         return;
     }
@@ -1667,9 +1730,39 @@ static void export_now(const Game *g, bool show)
     if (show && !getenv("LAUNCHER_KEYS")) ShellExecuteA(NULL, "open", out, NULL, NULL, SW_SHOWNORMAL);
 }
 
+/* Export all (Shift+E; `Launcher.exe --export-all`): every built game, one per round of the main loop, so the
+   window stays alive; Esc stops it */
+static void export_all(void) { if (!g_proc_kind && g_x_i < 0) { g_x_i = 0; g_x_ok = g_x_bad = 0; g_msg_sel = g_sel; } }
+static void export_all_end(bool show)
+{
+    int rest = 0;
+    for (int i = 0; i < g_ngames; i++) rest += g_games[i].state == ST_NOT_BUILT || g_games[i].state == ST_PATCH;
+    int n = snprintf(g_status, sizeof g_status, "%d game%s exported to Export", g_x_ok, g_x_ok == 1 ? "" : "s");
+    if (g_x_bad) snprintf(g_status + n, sizeof g_status - (size_t)n, ", %d failed", g_x_bad);
+    else if (rest) snprintf(g_status + n, sizeof g_status - (size_t)n, ", %d not built yet", rest);
+    g_status_col = g_x_bad ? 0xFFFF6060 : 0xFF7CE07C; g_msg_sel = g_sel;
+    g_x_i = -1;
+    fprintf(stderr, "[launcher] %s\n", g_status);
+    char dir[MAX_PATH]; snprintf(dir, sizeof dir, "%s\\Export", g_root);
+    if (show && g_x_ok && !getenv("LAUNCHER_KEYS")) ShellExecuteA(NULL, "open", dir, NULL, NULL, SW_SHOWNORMAL);
+}
+/* the next game; `draw` shows the message before the work */
+static void export_all_step(void (*draw)(void))
+{
+    while (g_x_i < g_ngames && g_games[g_x_i].state != ST_READY) g_x_i++;
+    if (g_x_i >= g_ngames) { export_all_end(draw != NULL); return; }
+    const Game *g = &g_games[g_x_i++];
+    char out[MAX_PATH] = "";
+    snprintf(g_status, sizeof g_status, "Exporting %d: %s", g_x_ok + g_x_bad + 1, g->name); g_status_col = 0xFFFFE040; g_msg_sel = g_sel;
+    if (draw) draw();
+    bool ok = export_game(g, out, sizeof out);
+    if (ok) g_x_ok++; else g_x_bad++;
+    fprintf(stderr, "[launcher] export %s: %s%s%s\n", ok ? "ok" : "FAILED", out, !ok && g_x_why ? " - " : "", !ok && g_x_why ? g_x_why : "");
+}
+
 static void export_selected(void)
 {
-    if (g_proc_kind || g_sel < 0 || g_sel >= g_ngames) return;
+    if (g_proc_kind || g_x_i >= 0 || g_sel < 0 || g_sel >= g_ngames) return;
     Game *g = &g_games[g_sel];
     g_msg_sel = g_sel;
     if (g->state == ST_NOT_BUILT || (g->state == ST_READY && exe_imports(g->exe, "SDL2.dll"))) {
@@ -1684,7 +1777,7 @@ static void export_selected(void)
 
 static void play_selected(bool force_build)
 {
-    if (g_proc_kind || g_sel < 0 || g_sel >= g_ngames) return;
+    if (g_proc_kind || g_x_i >= 0 || g_sel < 0 || g_sel >= g_ngames) return;
     Game *g = &g_games[g_sel];
     if (g->state == ST_NO_PROFILE) { set_error("Cannot play this one yet."); return; }
     if (g->state == ST_NEEDS_PATCH) { char m[200]; snprintf(m, sizeof m, "Put %s into ROMs\\<platform>\\Patches first.", g->patch_name[0] ? g->patch_name : "the patch"); set_error(m); return; }
@@ -1750,7 +1843,7 @@ static void queue_next(void)
 }
 static void build_all(void)
 {
-    if (g_proc_kind || g_q_on) return;
+    if (g_proc_kind || g_q_on || g_x_i >= 0) return;
     g_nq = g_qi = g_q_built = g_q_failed = 0; g_q_fail[0] = 0; g_q_stop = false;
     for (int i = 0; i < g_ngames && g_nq < MAX_QUEUE; i++)
         if (g_games[i].state == ST_NOT_BUILT || g_games[i].state == ST_PATCH)
@@ -1961,6 +2054,11 @@ int main(int argc, char **argv)
         fprintf(stderr, "[launcher] %s: no built game of that name\n", argv[2]);
         return 1;
     }
+    if (argc == 2 && !strcmp(argv[1], "--export-all")) {     /* every built game (Tools/make_dist.py) */
+        scan_games();
+        for (g_x_i = 0; g_x_i >= 0; ) export_all_step(NULL);
+        return g_x_bad != 0;
+    }
     find_background();
     if (getenv("LAUNCHER_NO_IMAGE")) { g_bg_path[0] = 0; g_bg_is_app = false; }   /* test: the generic background */
     scan_games();
@@ -2022,7 +2120,9 @@ int main(int argc, char **argv)
                                       : c[3] == 'd' ? SDL_CONTROLLER_BUTTON_DPAD_DOWN : SDL_CONTROLLER_BUTTON_A;
                 } else {
                     ev.type = SDL_KEYDOWN;
-                    ev.key.keysym.sym = !strncmp(c, "esc", 3) ? SDLK_ESCAPE : !strncmp(c, "enter", 5) ? SDLK_RETURN : (SDL_Keycode)c[0];
+                    bool shift = c[0] >= 'A' && c[0] <= 'Z';           /* a capital letter = with Shift */
+                    ev.key.keysym.sym = !strncmp(c, "esc", 3) ? SDLK_ESCAPE : !strncmp(c, "enter", 5) ? SDLK_RETURN : (SDL_Keycode)(shift ? c[0] + 32 : c[0]);
+                    if (shift) ev.key.keysym.mod = KMOD_LSHIFT;
                 }
                 fprintf(stderr, "[launcher] test input %.*s\n", (int)strcspn(c, ","), c);
                 SDL_PushEvent(&ev);
@@ -2056,7 +2156,7 @@ int main(int argc, char **argv)
             else if (e.type == SDL_KEYDOWN) {
                 SDL_Keycode k = e.key.keysym.sym;
                 if (k == SDLK_ESCAPE && !e.key.repeat) {      /* building: cancel (Build all: stop after this game first) */
-                    if (g_proc_kind == 2) build_escape(); else enter_splash();
+                    if (g_x_i >= 0) export_all_end(true); else if (g_proc_kind == 2) build_escape(); else enter_splash();
                 }
                 else if (k == SDLK_F11 || (k == SDLK_RETURN && (e.key.keysym.mod & KMOD_ALT))) {
                     bool fs = (SDL_GetWindowFlags(g_win) & SDL_WINDOW_FULLSCREEN_DESKTOP) != 0;
@@ -2070,6 +2170,7 @@ int main(int argc, char **argv)
                 else if (k == SDLK_END) g_sel = g_ngames - 1;
                 else if (!e.key.repeat && (k == SDLK_RETURN || k == SDLK_KP_ENTER)) play_selected(false);
                 else if (!e.key.repeat && k == SDLK_r) play_selected(true);
+                else if (!e.key.repeat && k == SDLK_e && (e.key.keysym.mod & KMOD_SHIFT)) export_all();
                 else if (!e.key.repeat && k == SDLK_e) export_selected();
                 else if (!e.key.repeat && k == SDLK_a) build_all();
             }
@@ -2143,6 +2244,7 @@ int main(int argc, char **argv)
         int was = g_proc_kind;
         poll_process();
         title_capture_tick();
+        if (g_x_i >= 0 && !g_proc_kind && !g_ts_running) export_all_step(render);
         if (exit_after && was && !g_proc_kind) { fprintf(stderr, "[launcher] %s\n", g_status[0] ? g_status : "game ended"); quit = true; }
         if (g_proc_kind == 1 && g_wait_win) {                     /* game started: focus its window, then hide */
             HWND gw = process_window(g_proc.dwProcessId);

@@ -7,6 +7,8 @@
 [game]
 output_prefix = "golvellius_plus"
 display_name  = "Golvellius - Valley of Doom (USA, Europe, Brazil) (En) [Golvellius Plus]"
+icon          = "134 72 64, 142 74 44"   # an exported game's icon: x y size in the title screen, then the one for small sizes (launcher-and-release.md)
+icon_plus     = 1   # ... with a "+"
 platform      = "sms"
 rom           = "../../../ROMs/sms/Patched/Golvellius - Valley of Doom (USA, Europe, Brazil) (En) [Golvellius Plus].sms"
 

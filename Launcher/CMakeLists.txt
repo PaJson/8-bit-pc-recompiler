@@ -6,7 +6,7 @@ set(SMSGG_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../Recomp/smsggrecomp" CACHE PATH "s
 
 find_package(SDL2 CONFIG REQUIRED)
 
-add_executable(Launcher WIN32 launcher.c release_build.c "${SMSGG_ROOT}/runner/hud.c" "${SMSGG_ROOT}/runner/art.c"
+add_executable(Launcher WIN32 launcher.c release_build.c game_icon.c "${SMSGG_ROOT}/runner/hud.c" "${SMSGG_ROOT}/runner/art.c"
     "${SMSGG_ROOT}/runner/safe_file.c")
 target_include_directories(Launcher PRIVATE "${SMSGG_ROOT}/runner")
 # Name / version from app_info.toml (the project's one place for them)

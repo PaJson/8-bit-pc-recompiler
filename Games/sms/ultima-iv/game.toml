@@ -6,6 +6,7 @@
 [game]
 output_prefix = "ultimaiv"
 display_name  = "Ultima IV - Quest of the Avatar"
+icon          = "180 38 74, 184 42 64"   # an exported game's icon: x y size in the title screen, then the one for small sizes (launcher-and-release.md)
 platform      = "sms"
 rom           = "../../../ROMs/sms/Ultima IV - Quest of the Avatar (Europe, Brazil) (En).sms"
 

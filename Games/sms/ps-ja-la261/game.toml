@@ -6,6 +6,7 @@
 [game]
 output_prefix = "psjala261"
 display_name  = "Phantasy Star (Retranslation 2.6.1 LA)"
+icon          = "166 4 64, 180 8 40"   # an exported game's icon: x y size in the title screen, then the one for small sizes (launcher-and-release.md)
 platform      = "sms"
 rom           = "../../../ROMs/sms/Patched/Phantasy Star (Japan) [Retranslation 2.6.1 LA].sms"
 

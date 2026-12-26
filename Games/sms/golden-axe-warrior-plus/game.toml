@@ -8,6 +8,9 @@
 [game]
 output_prefix = "goldenaxewarrior_plus"
 display_name  = "Golden Axe Warrior [Golden Axe Warrior Plus]"
+icon          = "128 84 80, 138 88 56"   # an exported game's icon: x y size in the title screen, then the one for small sizes (launcher-and-release.md)
+icon_plus     = 1   # ... with a "+"
+title_frame   = 6200   # the title screen comes only after the story (the launcher's picture showed the first page of it)
 platform      = "sms"
 rom           = "../../../ROMs/sms/Patched/Golden Axe Warrior (USA, Europe, Brazil) (En) [Golden Axe Warrior Plus].sms"
 

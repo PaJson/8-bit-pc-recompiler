@@ -6,6 +6,8 @@
 [game]
 output_prefix = "wonderboy3"
 display_name  = "Wonder Boy III - The Dragon's Trap"
+icon          = "106 84 42, 110 86 36"   # an exported game's icon: x y size in the title screen, then the one for small sizes (launcher-and-release.md)
+icon_frame    = 4800   # ... in this frame of the opening (the hero in the demo)
 platform      = "sms"
 region        = "export"   # the ROM asks (port $3F, $0237): in Japan it is "Monster World II" with a SEGA logo of its own
 rom           = "../../../ROMs/sms/Wonder Boy III - The Dragon's Trap (USA, Europe).sms"

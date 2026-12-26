@@ -6,6 +6,7 @@
 [game]
 output_prefix = "psagesja"
 display_name  = "Phantasy Star (SEGA AGES, Ja)"
+icon          = "166 4 64, 180 8 40"   # an exported game's icon: x y size in the title screen, then the one for small sizes (launcher-and-release.md)
 platform      = "sms"
 rom           = "../../../ROMs/sms/Phantasy Star (World) (Ja) (Sega Ages).sms"
 
