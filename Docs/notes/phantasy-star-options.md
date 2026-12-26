@@ -214,7 +214,7 @@ One option, four parts (all hooks only observe):
   `Tools/sms/ps_plus_tool.py` in a window) copy the bank (CRC32 `CFACAEB8`) into it: byte-identical ROMs. The header
   checksum covers 256 KB and does not change. `Far_SndLoad` finds the bank by its first byte not being `$FF` and the unit
   by the JP code's test (`$F2` written and read back 7 times, `$3E` bit 2 set meanwhile); without either the row is hidden
-  (`OptHidden`) and the setting is PSG.
+  (`OptHidden`) and the setting is PSG. Without FM is what most players of the patch have: test the menu that way too (`ps_menu_test.py` does).
 - PC build `ps-plus`: `game.toml` `[sound] fm_unit = true` (engine: unit plugged in from power-on, the ROM decides by its
   `$F2` writes), `[game] crc_mask_bank = 44` (the runner accepts the ROM with or without the bank), `banked` entries and
   jump tables for banks 12 and 44; generate from the ROM WITH FM. The `ps_sound.c` hooks stay off there (the shims no

@@ -228,7 +228,7 @@ reveal and sound).
   in pieces.
 - **OPTIONS pages** (the scheme of `options-spec.md`, `PageTable`): MULTIPLIERS (EXPERIENCE, GUILDERS, FANGS, DAMAGE OUT,
   DAMAGE IN, CHARACTER POINTS, BATTLES; GAME first on the title: 8 rows, so `PAGE_ROW` = 20), TRAVEL (WALK SPEED, TELEPORT), HELPERS
-  (AUTO BATTLE, RUN AWAY), CHEATS (INFINITE LIFE, FREE SHOPS, FREE FANGS), SOUND TEST (title only, below), OTHER (SET DEFAULTS). No FIXES page yet (no row).
+  (AUTO BATTLE, RUN AWAY), CHEATS (INFINITE LIFE, FREE SHOPS, FREE FANGS), SOUND TEST (title only, below), OTHER (SET DEFAULTS; below it the line VERSION, `options-spec.md`). No FIXES page yet (no row).
 - **SOUND TEST** (`PageSnd`, raw page 4 of `PAGES` = 6, before OTHER; on the title's OPTIONS only: `OptTurn` skips it when
   `OptPtr` is not `TitleOpts`, and the footer counts 5 pages in game): rows SONG 01-08 (requests `$81-$88`), EFFECT 01-31
   (`$89-$A7`) and STOP (`$A8`, stop all). The rows have no setting byte: their option ids `OPT_SONG / OPT_EFFECT / OPT_STOP`

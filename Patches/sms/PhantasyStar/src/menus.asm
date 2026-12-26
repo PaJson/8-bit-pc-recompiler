@@ -791,6 +791,7 @@ OptionTable:                         ; page 1 MULTIPLIERS: GAME (on the start sc
     OPTION TxtAddItem, OptByte0, 1, $01, 1, ValBlank      ; button 2: the item list (no value of its own)
                                      ; page 5 FIXES
     OPTION TxtFixes,   OptByte2, 3, $01, 2, ValNoYes
+    OPTION TxtWords,   OptByte5, 4, $01, 2, ValNoYes     ; (here and not on OTHER: that page is full, OPT_PAGE rows)
                                      ; page 6 SOUND TEST (start screen only)
     OPTION TxtSong,    SndTestSong, 0, $FF, 20, 0         ; (values 0 = shown as the number 01-20)
     OPTION TxtEffect,  SndTestEff, 0, $FF, 53, 0         ; (01-53)
@@ -801,11 +802,11 @@ OptionTable:                         ; page 1 MULTIPLIERS: GAME (on the start sc
     OPTION TxtFont,    OptByte4, 0, $03, 3, ValFont, 9    ; 3 = PRISTINE with LETTERS = SMALL
     OPTION TxtLetters, OptByte4, 1, $01, 2, ValLetters, 8  ; FONT's bit 1, with PRISTINE (bit 0) only
 .ENDIF
-    OPTION TxtWords,   OptByte5, 4, $01, 2, ValNoYes
     OPTION TxtSound,   SndByte, 0, $01, 2, ValSound      ; only with the FM driver in the ROM (OptHidden)
     OPTION TxtDefaults, OptByte0, 1, $01, 1, ValBlank    ; button 2: "SET DEFAULTS?" (no value of its own)
+    OPTION TxtVersion, OptByte0, 1, $00, 1, ValVersion   ; (always its first text) the cursor passes it (OptSkip)
 
-PageStart:  .DB 1, 5, 9, 14, 19, 20, 24, N_OPT   ; the first option of each page, and the end of the last (the
+PageStart:  .DB 1, 5, 9, 14, 19, 21, 25, N_OPT   ; the first option of each page, and the end of the last (the
                                          ; start screen's first page starts with GAME, option 0)
 PageTitle:  .DW TxtMult, TxtTravel, TxtHelp, TxtCheats, TxtFixesPage, TxtSoundTest, TxtOther
 TxtSoundTest: .DB 12
@@ -867,6 +868,8 @@ TxtMini:    .ASC "MINI MAP          "
 ValMini:    .ASC "   OFF", " NORTH", " AHEAD"
 TxtGame:    .ASC "GAME              "
 TxtDefaults: .ASC "SET DEFAULTS      "
+TxtVersion: .ASC "VERSION           "
+ValVersion: .ASC PATCH_VERSION_6         ; (OPT_VALUE characters, right-aligned as every value)
 ValGame:    .ASC "NORMAL", "  PLUS"
 ValBlank:   .ASC "      "
 ValTeleport: .ASC "     OFF", " VISITED", "     ALL"
@@ -956,10 +959,12 @@ OptionsMenu:
     xor a
 @move:
     ld (OptRow), a
+    cp OPT_PAGE
+    jr z, +                          ; (the PAGE row is always there, and no option: its sum is another page's)
     call SelOption
-    call OptHidden
-    jr z, @step                      ; hidden: on to the next row
-    xor a
+    call OptSkip
+    jr z, @step                      ; hidden, or only to read: on to the next row
++   xor a
     ld (OptBlink), a                 ; the cursor shows at once on the new row
     jp @loop
 @value:
@@ -1510,6 +1515,10 @@ BuildOptionRow:
     pop af
     ret
 
+; Z = the cursor does not stop at option A: VERSION, or a row that is not there
+OptSkip:
+    cp OPT_VERSION
+    ret z
 ; Z = option A is not there: LETTERS with a font that has no small letters, SOUND with no FM
 OptHidden:
 .IFDEF HAS_FONT

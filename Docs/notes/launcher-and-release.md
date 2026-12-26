@@ -189,6 +189,9 @@ Claude does steps 1-3 and 6 only when the user says so.
 
 1. `git switch -c release/v<version>`; set `version` in `app_info.toml`; add `## v<version>` to
    `CHANGELOG.md` (written for players). Engine changes: committed + pushed in the engine first.
+   The ROM patches: `python -I Tools/check_patch_versions.py --release`. A patch that changed since the last release carries a number
+   (`app_info.toml` `[patches]`) that is not above the app's; if the release gets another number than planned, set the patches' numbers to it and
+   build them again (`sh Tools/sms/plus_rebuild.sh ps|gv|mw|gaw`).
 2. Locally: engine self-tests, lockstep / soaks of what changed, `python -I Tools/make_release.py --zip`.
 3. Commit, push the branch, `gh pr create --base main` (title `"Release v<version>"`).
 4. Check passes -> `gh run download <run id> -D Release/_gh` -> `Tools/sandbox_test.ps1 -Zip <zip>`,

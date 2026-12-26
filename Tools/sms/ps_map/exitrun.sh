@@ -1,7 +1,8 @@
 #!/bin/sh
 # Leaving MAP must give back the game as it was: the same cases with two builds, the state after MAP closed compared
 # (Tools/sms/dumpdiff.py: tiles, name table, colors, registers, RAM without MAP's work room StatsBuf $D8A4-$DD23; not
-# the sprite table, which the game rebuilds). For a change in MAP: build A = one saved before (psplus.py save).
+# the sprite table, which the game rebuilds). For a change in MAP: build A = one saved before (psplus.py save). The stack's
+# bytes ($CA80-$CAFF) are left out: they hold return addresses, which move with the code; its height (SP) must be the same.
 #   sh exitrun.sh <outdir> <exe dir A> [exe dir B = the dev tree's build]
 # Cases: planets, a town, Scion (from a dungeon), with REVEAL ALL, PAUSE in MAP, a floor's ZOOM, page switches.
 H="$(cd "$(dirname "$0")" && pwd)"
@@ -16,7 +17,8 @@ run() {
   T_EXEDIR="$A" python -I "$H/t_map.py" "$out/a/$n.png" $w "" "$x" --late=200 "$@" | grep -v "^0 "
   if [ -n "$B" ]; then T_EXEDIR="$B" python -I "$H/t_map.py" "$out/b/$n.png" $w "" "$x" --late=200 "$@" | grep -v "^0 "
   else python -I "$H/t_map.py" "$out/b/$n.png" $w "" "$x" --late=200 "$@" | grep -v "^0 "; fi
-  r=$(python -I "$H/../dumpdiff.py" "$out/a/$n.png" "$out/b/$n.png" --skip D8A4-DD23 --skip-vram 3F00-3FFF)
+  r=$(python -I "$H/../dumpdiff.py" "$out/a/$n.png" "$out/b/$n.png" --skip D8A4-DD23 --skip CA80-CAFF --skip-vram 3F00-3FFF)
+  [ "$(grep '^sp=' "$out/a/$n.png.cpu")" = "$(grep '^sp=' "$out/b/$n.png.cpu")" ] || r="$r (the stack's height differs)"
   case "$r" in *"ALL SAME") printf '%-4s ALL SAME\n' "$n";; *) printf '%-4s DIFFER\n%s\n' "$n" "$r";; esac
 }
 run E5 map:0 "........B..RRDD..A......A"

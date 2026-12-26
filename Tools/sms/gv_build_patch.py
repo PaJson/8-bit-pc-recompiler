@@ -19,7 +19,7 @@ patched ROM (header + checksum by .SMSHEADER). Then:
 WLA-DX is the git submodule External/wla-dx (the user's fork); it is built on first use into
 External/build/wla-dx with the MSYS2 tool chain (C:/msys64/ucrt64).
 """
-import sys, os, re, shutil, subprocess, zlib
+import sys, os, re, shutil, subprocess, tomllib, zlib
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE); sys.path.insert(0, os.path.dirname(HERE))   # Tools/sms (sms_checksum), Tools (apply_patch)
 import apply_patch, sms_checksum
@@ -42,6 +42,7 @@ README = """GOLVELLIUS PLUS
 A patch for "Golvellius - Valley of Doom" (Sega Master System): save slots, a title menu and an
 OPTIONS page. Every option starts at the original game's behavior, and passwords still work.
 
+Version:    %(version)s (also in the game: OPTIONS, page OTHER)
 Base ROM:   Golvellius - Valley of Doom (USA, Europe, Brazil) (En).sms
             256 KB, CRC32 %(crc_src)08X (No-Intro). Use the original, unpatched ROM.
 Result:     512 KB, CRC32 %(crc_dst)08X, header checksum $%(sum)04X (valid for the real BIOS).
@@ -108,6 +109,7 @@ game's (GAME stays).
     OVERWORLD MUSIC       AUTO (the game's own pick) or THEME 1-5: the overworld songs your sword and shield have
                           unlocked
     SET DEFAULTS          asks first
+    VERSION               this patch's version
 
 THE MAP (the Pause menu's MAP): every screen you have seen, in its area's color
 (a mark in the upper left corner once you have been inside its cave: white = a cave, black =
@@ -123,6 +125,21 @@ Passwords work as before (passwords from the original game too).
 
 
 def crc(b): return zlib.crc32(b) & 0xFFFFFFFF
+
+
+def patch_version(key):
+    """our patch's version number: app_info.toml [patches] (the app version in which the patch last changed)"""
+    with open(os.path.join(ROOT, 'app_info.toml'), 'rb') as f: v = tomllib.load(f)['patches'][key]
+    if not re.fullmatch(r'\d+\.\d+\.\d+', v) or len(v) > 6:
+        raise SystemExit('app_info.toml [patches] %s: "%s" is not MAJOR.MINOR.PATCH in at most 6 characters (the menus\' room)' % (key, v))
+    return v
+
+
+def write_version_inc(out_dir, v):
+    """build/version.inc: the number as text for the OPTIONS menu's VERSION line"""
+    with open(os.path.join(out_dir, 'version.inc'), 'w', newline='\n') as f:
+        f.write('; made by the patch build from app_info.toml [patches]\n'
+                '.DEFINE PATCH_VERSION "%s"\n.DEFINE PATCH_VERSION_6 "%6s"\n.DEFINE VERSION_LEN %d\n' % (v, v, len(v)))
 
 
 def run(cmd, cwd=None, env=None):
@@ -250,6 +267,8 @@ def main(argv):
     wla, link = ensure_wla()
     os.makedirs(OUT_DIR, exist_ok=True)
     open(os.path.join(OUT_DIR, 'background.sms'), 'wb').write(src + b'\xFF' * (SIZE - len(src)))
+    version = patch_version('golvellius_plus')
+    write_version_inc(OUT_DIR, version)
     shutil.copyfile(os.path.join(SRC_DIR, ASM), os.path.join(OUT_DIR, ASM))
     run([wla, '-o', 'gvplus.o', ASM], cwd=OUT_DIR)
     open(os.path.join(OUT_DIR, 'link.txt'), 'w').write('[objects]\ngvplus.o\n')
@@ -291,7 +310,7 @@ def main(argv):
     os.makedirs(rel, exist_ok=True)
     shutil.copyfile(pi, os.path.join(rel, NAME + '.ips')); shutil.copyfile(pb, os.path.join(rel, NAME + '.bps'))
     with open(os.path.join(rel, NAME + '.txt'), 'w', encoding='utf-8', newline='\r\n') as f:
-        f.write(README % {'crc_src': CRC_ORIG, 'crc_dst': crc(dst), 'sum': c})
+        f.write(README % {'crc_src': CRC_ORIG, 'crc_dst': crc(dst), 'sum': c, 'version': version})
     print('wrote %s (.ips, .bps, .txt)' % os.path.relpath(rel, ROOT))
 
     # committed copy (Patches/sms/Golvellius/dist/): the release ships it (Tools/make_release.py, also on

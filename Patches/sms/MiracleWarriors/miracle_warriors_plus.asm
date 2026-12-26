@@ -53,6 +53,8 @@ MAP "!" = $3E
 MAP "?" = $3F
 .ENDA
 
+.INCLUDE "version.inc"           ; PATCH_VERSION, VERSION_LEN (made by mw_build_patch.py from app_info.toml)
+
 ; ---- the game's routines ----
 .DEFINE SetVram     $0008        ; DE -> VDP control port
 .DEFINE WaitVbl     $2079        ; wait one frame (the frame interrupt reads the pad into PadNew)
@@ -2743,6 +2745,22 @@ OptDraw:
     inc a
     pop bc
     djnz -
+    ld a,(Page)
+    cp PAGES-1                   ; OTHER: VERSION below SET DEFAULTS, a line to read: no row for the cursor
+    jr nz,+
+    ld a,1
+    call RowNumber
+    push bc
+    ld c,OPT_COL+1
+    call NtAt
+    ld hl,StrVersion
+    call PutText
+    pop bc
+    ld c,VAL_COL
+    call NtAt
+    ld hl,StrVersionNr
+    call PutText
++:
     ; < PAGE >
     ld bc,PAGE_ROW*256+12
     call NtAt
@@ -3003,6 +3021,8 @@ StrMax:         TEXT "MAX"
 StrPage:        TEXT " PAGE "
 StrGame:        TEXT "GAME"
 StrDefaults:    TEXT "SET DEFAULTS"
+StrVersion:     TEXT "VERSION"
+StrVersionNr:   TEXT PATCH_VERSION
 StrAsk:         TEXT "SET DEFAULTS?"
 StrNo:          TEXT "NO"
 StrYes:         TEXT "YES"

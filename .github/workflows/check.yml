@@ -2,10 +2,11 @@
 #
 #   1. a release branch (release/v<version>): name = app_info.toml version, CHANGELOG.md has a "## v<version>"
 #      section (the release text is printed in the log), the tag v<version> does not exist yet
-#   2. the engine self-tests (Recomp/smsggrecomp/tests/run_selftests.sh; gpu_jobs skipped: no GPU here)
-#   3. the whole release build (Tools/make_release.py --zip, ends with the smoke test: a tiny ROM of our own
+#   2. the version numbers of our four ROM patches (Tools/check_patch_versions.py)
+#   3. the engine self-tests (Recomp/smsggrecomp/tests/run_selftests.sh; gpu_jobs skipped: no GPU here)
+#   4. the whole release build (Tools/make_release.py --zip, ends with the smoke test: a tiny ROM of our own
 #      built and run with nothing but the release on PATH)
-#   4. the zip is attached to the run (Artifacts), so the exact zip can be tested before merging
+#   5. the zip is attached to the run (Artifacts), so the exact zip can be tested before merging
 #      (Tools/sandbox_test.ps1 -Zip <downloaded zip>)
 #
 # No ROMs on GitHub: lockstep tests and play-testing stay on the developer's PC (Docs/notes/testing.md).
@@ -73,6 +74,15 @@ jobs:
           } else {
             "not a release branch ($branch): version $version"
           }
+
+      # app_info.toml [patches] against the built ROM patches; the release tags say what changed since the last release
+      - name: Versions of our ROM patches
+        shell: pwsh
+        run: |
+          git fetch --depth=1 origin "refs/tags/v*:refs/tags/v*"
+          $a = @(); if ("${{ github.head_ref }}" -like "release/*") { $a = @("--release") }
+          python -I Tools/check_patch_versions.py @a
+          if ($LASTEXITCODE -ne 0) { throw "app_info.toml [patches], the patches' readmes and the built patches do not fit together" }
 
       - name: Engine self-tests
         shell: msys2 {0}

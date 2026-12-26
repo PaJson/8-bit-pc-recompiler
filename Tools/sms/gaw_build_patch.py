@@ -11,7 +11,7 @@ import sys, os, re, shutil
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE); sys.path.insert(0, os.path.dirname(HERE))   # Tools/sms, Tools (apply_patch)
 import apply_patch, sms_checksum
-from gv_build_patch import crc, run, ensure_wla, make_ips, make_bps
+from gv_build_patch import crc, run, ensure_wla, make_ips, make_bps, patch_version, write_version_inc
 
 ROOT = os.path.dirname(os.path.dirname(HERE))
 SRC_DIR = os.path.join(ROOT, 'Patches', 'sms', 'GoldenAxeWarrior')
@@ -27,6 +27,7 @@ README = """GOLDEN AXE WARRIOR PLUS
 
 A patch for "Golden Axe Warrior" (Sega Master System): the original game plus options of its own.
 
+Version:    %(version)s (also in the game: OPTIONS, page OTHER)
 Base ROM:   Golden Axe Warrior (USA, Europe, Brazil) (En).sms
             256 KB, CRC32 %(crc_src)08X (No-Intro). Use the original, unpatched ROM.
 Result:     512 KB, CRC32 %(crc_dst)08X, header checksum $%(sum)04X (valid for the real BIOS).
@@ -51,7 +52,7 @@ Pages:
   CHEATS       INFINITE LIFE, INFINITE MAGIC, NO KNOCKBACK, FREE SHOPS, KEEP MONEY ON DEATH, RUST FREE (the
                armor never rusts)
   SOUND TEST   the title screen's only: SONG and EFFECT (left / right pick the number, button 2 plays it), STOP
-  OTHER        SET DEFAULTS
+  OTHER        SET DEFAULTS; below it this patch's VERSION
 TELEPORT (VISITED or ALL): on the overworld the pause box has a TELEPORT entry between MAP and OPTIONS. It
 lists the towns and, on a second page, the labyrinths (left / right turns). Button 2 goes there, button 1
 goes back, PAUSE returns to the game. You arrive in the town, or right below the labyrinth's entrance.
@@ -197,6 +198,8 @@ def main(argv):
     wla, link = ensure_wla()
     os.makedirs(OUT_DIR, exist_ok=True)
     open(os.path.join(OUT_DIR, 'background.sms'), 'wb').write(src + b'\xFF' * (SIZE - len(src)))
+    version = patch_version('golden_axe_warrior_plus')
+    write_version_inc(OUT_DIR, version)
     shutil.copyfile(os.path.join(SRC_DIR, ASM), os.path.join(OUT_DIR, ASM))
     open(os.path.join(OUT_DIR, 'map.inc'), 'w').write(map_inc(src))
     run([wla, '-o', 'gawplus.o', ASM], cwd=OUT_DIR)
@@ -235,7 +238,7 @@ def main(argv):
         os.makedirs(rel, exist_ok=True)
         shutil.copyfile(pi, os.path.join(rel, NAME + '.ips')); shutil.copyfile(pb, os.path.join(rel, NAME + '.bps'))
         with open(os.path.join(rel, NAME + '.txt'), 'w', encoding='utf-8', newline='\r\n') as f:
-            f.write(README % {'crc_src': CRC_ORIG, 'crc_dst': crc(dst), 'sum': c})
+            f.write(README % {'crc_src': CRC_ORIG, 'crc_dst': crc(dst), 'sum': c, 'version': version})
     toml = os.path.join(ROOT, 'Games', 'sms', 'golden-axe-warrior-plus', 'game.toml')
     if os.path.isfile(toml):
         t = open(toml, encoding='utf-8', newline='').read()

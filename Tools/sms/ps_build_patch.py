@@ -18,7 +18,7 @@ import sys, os, re, shutil
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE); sys.path.insert(0, os.path.dirname(HERE))   # Tools/sms, Tools (apply_patch)
 import apply_patch, sms_checksum, ps_fm, ps_map_inc
-from gv_build_patch import crc, run, ensure_wla, make_ips, make_bps
+from gv_build_patch import crc, run, ensure_wla, make_ips, make_bps, patch_version, write_version_inc
 
 ROOT = os.path.dirname(os.path.dirname(HERE))
 SRC_DIR = os.path.join(ROOT, 'Patches', 'sms', 'PhantasyStar')
@@ -92,6 +92,7 @@ README = """PHANTASY STAR PLUS
 A patch for "Phantasy Star" (Sega Master System): an OPTIONS window inside the game. Every option starts
 at the original game's behavior, and saves from the original game load.
 
+Version:    %(version)s (also in the game: OPTIONS, page OTHER)
 Base ROM:   Phantasy Star (USA, Europe) (Rev A).sms
             512 KB, CRC32 %(crc_src)08X (No-Intro). Use the original, unpatched ROM.
 Result:     1 MB, CRC32 %(crc_dst)08X, header checksum $%(sum)04X (valid for the real BIOS).
@@ -162,15 +163,16 @@ option back to the original game's (GAME stays as it is).
     ADD ITEM              in game only: button 2 opens a list of all items, button 2 there adds one
   FIXES
     BUG FIXES             two soft locks of the original game (the Air Castle, the ship)
+    FULL WORDS            names spelled out (LACONIAN SHIELD, GREAT SCORPION, ATTACK, MAGIC ...), with wider
+                          windows and up to 25 letters a line in the message box
   SOUND TEST              title screen only: SONG and EFFECT (left / right pick the number, button 2 plays), STOP
   OTHER
     FONT                  PRISTINE or POLARIS: the game's text in another font (capitals and digits)
     LETTERS               with FONT = PRISTINE only. SMALL: capitals and small letters in the messages, menus,
                           windows and lists
-    FULL WORDS            names spelled out (LACONIAN SHIELD, GREAT SCORPION, ATTACK, MAGIC ...), with wider
-                          windows and up to 25 letters a line in the message box
     SOUND                 PSG or FM; only with the Japanese sound driver in the ROM (above)
     SET DEFAULTS          button 2: every option back to the original game's
+    VERSION               this patch's version
 
 CREDITS
 -------
@@ -747,6 +749,8 @@ def main(argv):
     wla, link = ensure_wla()
     os.makedirs(OUT_DIR, exist_ok=True)
     open(os.path.join(OUT_DIR, 'background.sms'), 'wb').write(src + b'\xFF' * (SIZE - len(src)))
+    version = patch_version('phantasy_star_plus')
+    write_version_inc(OUT_DIR, version)
     open(os.path.join(OUT_DIR, 'moved.inc'), 'w').write(moved_inc(src) + menu_inc(src) + font_inc(src) + teleport_inc(src) + item_inc(src) + words_inc(src) + stats_inc(src) + names_inc(src)
                                                                  + ps_map_inc.map_inc(src, DUNGEONS, SCRIPTED, SPECIAL)
                                                                  + ps_map_inc.planet_inc(src, TOWNS)
@@ -781,7 +785,7 @@ def main(argv):
         os.makedirs(dist, exist_ok=True)
         shutil.copyfile(pb, os.path.join(dist, NAME + '.bps'))
         with open(os.path.join(dist, NAME + '.txt'), 'w', encoding='utf-8', newline='\r\n') as f:
-            f.write(README % {'crc_src': CRC_ORIG, 'crc_dst': crc(dst), 'sum': c})
+            f.write(README % {'crc_src': CRC_ORIG, 'crc_dst': crc(dst), 'sum': c, 'version': version})
         print('wrote %s (.bps, .txt)' % os.path.relpath(dist, ROOT))
     # the game folder's ROM CRC32 (header comment; the runner refuses any other ROM)
     gt = os.path.join(ROOT, 'Games', 'sms', 'ps-plus', 'game.toml')

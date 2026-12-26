@@ -37,7 +37,10 @@ pages (`PageStart`, `PageTitle`), at most 5 options on one; turning the page red
 frame. The last row is always `< PAGE >` (the menu cursor tile `$F0`, mirrored for `<`) with two blank rows
 above it, so it does not read as an option; it and `n OF 4` in the bottom frame are centered. Left / Right
 on the PAGE row turns the page. The font has no slash, hence `n OF 4`: tiles `$C0-$EB` are blank, digits,
-letters and `, ; . ! ? - "`.
+letters and `, ; . ! ? - "`. Rows can be hidden (`OptHidden`: SOUND without FM, LETTERS without PRISTINE, ADD ITEM on the start screen) or only
+to read (`OptSkip`: VERSION): the cursor passes them. The PAGE row must be asked for first (`OptRow` = `OPT_PAGE`): its "option number" is the page's
+first one + 5, an option of another page. Until 2026-12-26 it was not: on SOUND TEST that sum was LETTERS (hidden), and the cursor never got back to
+`< PAGE >`. After any change of the option numbers: `python -I Tools/sms/ps_menu_test.py <outdir> <old exe dir> <new exe dir>`.
 
 ## How the player menu works (Rev A)
 
@@ -255,7 +258,12 @@ Built: dungeon floors, planets and towns, a full view for planets and towns and 
 `$C604`), `MapNameTab` (per floor its names; a floor with several gets a nibble per cell saying which, 15 for a
 wall: the parts of the floor named from the TELEPORT table's entrances and spread through stairs and pits, as
 `ps_fly.c areas_init`), `MapTiles` / `MapPalette` (our 22 tiles, the last two the planet mark and a spare; told
-apart by shape and brightness). Bank 35 (PLANET_BANK, reached through `Call35` in bank 1): `MapLayouts` (copied a
+apart by shape and brightness).
+**A floor's page has the cave's own colors** (user, 2026-12-26): floor, bricks and their light edge are the sprite palette's colors 1, 2 and 11, from the
+game's color set of that floor (`cave_colors`: byte 2 of the floor's record at `$B619` + 1 = the set at `$B5B9`; 11 sets for 61 floors). `MapLayout`
+(bank 35) writes all 16 colors when it fetches the floor (`CavePalettes`, `FloorSet`). The floor's color is picked by hand from the console's 64
+(`CAVE_FLOOR`): darker than in the view, or the way would not stand out (some sets have one color for floor and walls). Bricks (`BRICKS`) are 8 x 8 and repeat, so
+the ZOOM needs one tile for them; a fake wall has only their outlines. Doors, padlock, gem and the pit's X are drawn on black or in yellow: they show in every cave. Bank 35 (PLANET_BANK, reached through `Call35` in bank 1): `MapLayouts` (copied a
 floor at a time to `MapLay`, RAM `$DC00`), the planets' pictures and `PlanetTiles`.
 
 - **Dungeon pages:** a page is a part of a floor (a floor's name: 81 parts on 61 floors, 36 of them on the 16 floors
@@ -501,8 +509,10 @@ floor at a time to `MapLay`, RAM `$DC00`), the planets' pictures and `PlanetTile
 
 TRAVEL page: OFF (default), NORTH (north is up, as on the MAP screen), AHEAD (the way the party looks is up); `$C4EA` bits 3-4.
 The 7 x 7 cells around the party in the window frame's tiles, columns 22-30 and rows 1-9 of the view, in MAP's symbols and
-colors, with MAP's idea of what has been seen (REVEAL = ALL counts too). None on a dark floor, in the ending's dungeon
-(floors `$3B`, `$3C`) and with a cartridge of 8 KB.
+the cave's colors, with MAP's idea of what has been seen (REVEAL = ALL counts too). None on a dark floor, in the ending and with a cartridge
+of 8 KB. The ending walks through floors `$3C` and `$3B` as a scene (mode `$0D`, script `$AB`); who goes there by TELEPORT
+(mode `$0B`) has the map (user's question, 2026-12-26). These two floors have different colors, so every view at rest sets the colors' targets
+(`$C258-`) again: they come with the fade of the stairs.
 
 - **Into every picture:** the game puts a picture of the view together at `$D000` (LABEL_6B62 unpacks it, LABEL_6C46 adds
   passages and doors) and a frame interrupt copies all of it (modes `$0C`, `$10`). LABEL_6AED ends with `call $6C46`:
@@ -518,7 +528,8 @@ colors, with MAP's idea of what has been seen (REVEAL = ALL counts too). None on
 - **Colors:** windows and letters use the background palette (1 black, 2 white on every screen). Of the sprite palette
   1-7 are the text's (LABEL_6DF7: black, white, blue, light blue, red, orange, yellow) and 8-15 an enemy's, a person's
   or a chest's, which set theirs each time (`$C258-`): free while the map is shown. So the symbols keep MAP's colors:
-  1, 2, 5, 6, 7 are the text's (`mini_inc` checks that they are MAP's too), 8-13 our own (`MiniColors`).
+  1, 2, 5, 6, 7 are the text's (`mini_inc` checks that they are MAP's too), 8-13 our own: the cave's floor, bricks and
+  light edge, then the gem's and the exit's (`MiniColors`, a row for each color set; `MiniSet`, the row of a floor).
 - **Away and back:** windows and enemies never share the view with it. `Mini_Hide` puts back into `$D000` what the box
   covers (kept when it was laid) and lets the next frame interrupt show it (mode `$10`: the colors and `$D000`): when the
   player menu or the Pause menu opens (FAR_MENU_ENTER), a message (FAR_MSG_OPEN), and before a battle is set up or a

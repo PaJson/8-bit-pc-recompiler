@@ -107,6 +107,8 @@ sh Tools/sms/ml_suite.sh <outdir> [scenario...]                            # 53 
 sh Tools/sms/mw5_suite.sh <outdir> [scenario...]                           # 59 Wonder Boy in Monster World scenarios
 sh Tools/sms/scen_suite.sh <u4|wb3|ys|ml|mw5> jumps <outdir>                # after a change of a scenario file: does every jump arrive?
 sh Tools/verify_game.sh <slug>
+python -I Tools/sms/ps_menu_test.py <outdir> [old exe dir] [new exe dir]    # every row of Phantasy Star Plus' own OPTIONS menu
+python -I Tools/check_patch_versions.py                                     # our ROM patches: numbers (app_info.toml), readmes, built files
 python -I Tools/make_release.py [--zip]                                     # release zip (no ROMs needed)
 Tools/sandbox_test.ps1 [-Zip <zip>]                                        # test a release zip in Windows Sandbox
 ```
@@ -147,8 +149,7 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
 
 - Latest release v0.9.0 (2026-12-26: five new games, the ones below; released before the user played them, on their word; v0.8.0 before it: Miracle
   Warriors' AUTO BATTLE, Phantasy Star Plus' MINI MAP). What is on `main` since then: `CHANGELOG.md` "Unreleased" (Phantasy Star's dungeon map in the look
-  of the caves, Export with an icon per game and Export all). No release or tag until the user says so.
-- Next, decided by the user (2026-12-26): the MAP inside Phantasy Star Plus gets the caves' own colors and a brick pattern (own 8 x 8 tiles; no pictures of the game in the patch).
+  of the caves, also in Phantasy Star Plus' MAP and MINI MAP; Export with an icon per game and Export all; a VERSION line in our four ROM patches). No release or tag until the user says so.
 - **Ultima IV**, PC build (user, 2026-12-25; a Plus patch later): the game (70 scenarios exact), FM sound, MAP, NOTEBOOK, SPELLS,
   MOONGATES, VIRTUES (hidden unless switched on), SOUND TEST, AUTO BATTLE (FIGHT ALL / SPARE HARMLESS), the common options, the side panel.
   The user has not played it yet.
