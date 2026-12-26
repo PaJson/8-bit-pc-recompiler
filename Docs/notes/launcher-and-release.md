@@ -167,7 +167,7 @@ The user wants to publish the four ROM patches on hack sites (2026-12-26). `pyth
 [ps] [gv] [mw] [gaw]` writes `Dist/ROM patches/` (6 seconds): "HOW TO PUBLISH.txt" and a folder `<name> v<version>/` for each patch with
 
 - `<name> v<version>.zip`: the patch (`.bps`, and `.ips` where there is one) and `README.txt`; Phantasy Star Plus also its ROM maker (FM
-  sound). Always the same bytes for the same version. The packed patch is applied once more and the result's CRC32 compared;
+  sound). The same version always gives the same files in it (the zip's own bytes depend on Python's zlib). The packed patch is applied once more and the result's CRC32 compared;
 - `readme.txt`: the same text beside the zip, `description.md` (the entry's Description), `entry.txt` (all other fields, checksums, credits);
 - `Screenshots/`: made by the PC builds of the patched ROMs (`Tools/sms/patch_shots.py`: key presses and pokes for each picture), 256 x 192.
 
@@ -176,7 +176,8 @@ writes (`player_readme` in `gv_build_patch.py`: the build script's own text, che
 an entry on top of the history; `check_patch_versions.py` compares it with `app_info.toml`. Pictures of the game stay in `Dist/` (git-ignored).
 
 **On GitHub** (user's wish, 2026-12-26): from the release after v0.9.0 on, the four zips are downloads of their own beside the release zip, labeled
-"... (ROM patch only).zip"; `release.yml` packs them with `--no-shots`. The same bytes as in `Dist/ROM patches/`.
+"... (ROM patch only).zip"; `release.yml` packs them with `--no-shots`. The same
+contents as in `Dist/ROM patches/`.
 
 What the sites want (their own help pages, 2026-12-26): Romhack Plaza: only patches; a `readme.txt` uploaded **next to** the zip is shown on the
 page; at least one screenshot, native size, three or more are better; no checksums in the description (its form makes them from the original
