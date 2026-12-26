@@ -131,7 +131,8 @@ What a map page shows is checked against the running game in two steps (2026-12-
 - **Mark only what can be seen**: while a game loads or fades, its room number, scroll and hero are already the next ones or still the last ones. `qol_screen_on()` (`Common/sms/Shared/qol.h`: display on, not all
   black) keeps the loading out; a room number that changes before the fade needs a look at the game's state, too (`mw5_map_frame`).
 - **100 % must be possible**: count what the hero can get to, not every block. Ys' ROM has sealed rooms and cliffs nobody can enter, and in the dark only the light around him counts (`find_walk` in
-  `ys_map.c`, `reach` in `mw5_map.c`: a flood from every door through what is not solid).
+  `ys_map.c`, `reach` in `mw5_map.c`: a flood from every door through what is not solid). In a view with a line of sight, what can be
+  seen from there (Ultima IV's dungeons: `d_look`). Then the proof in the running game: put the party on every open cell and read the number.
 - **What a picture seems to say is a guess until the collision data confirms it**: the arches in Ys' tower look like decoration and are ways; "closed" rooms turned out to have a way out.
 
 ## Diagnostic build

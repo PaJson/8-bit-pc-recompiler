@@ -242,7 +242,7 @@ void wb3_map_frame(uint64_t frame)
                 if (a->ex[i].to == b && !edge(a->ex[i].type) && !(s_seen.used[a - s_room] >> i & 1)) { s_seen.used[a - s_room] |= 1u << i; fresh++; if (mlog()) fprintf(stderr, "[wb3_map] exit %d (type %d) of room %04X used\n", i, a->ex[i].type, 0x8000 + 18 * (int)(a - s_room)); }
         }
     was = n;
-    if (fresh) { s_ver++; if (mlog()) fprintf(stderr, "[wb3_map] %llu room %04X area %d at %d,%d: %u new\n", (unsigned long long)frame, 0x8000 + 18 * n, s_ha, s_hx, s_hy, fresh); }
+    if (fresh) { s_ver++; if (mlog()) fprintf(stderr, "[wb3_map] %llu room %04X area %d at %d,%d scroll %d: %u new\n", (unsigned long long)frame, 0x8000 + 18 * n, s_ha, s_hx, s_hy, sx, fresh); }
 }
 
 /* ---- kept with the passwords: "W3M1", then for each its 14 characters and the map ---- */
