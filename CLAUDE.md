@@ -26,7 +26,7 @@ This file holds what applies to any task; details are in `Docs/notes/`. Those fi
 | `golden-axe-warrior.md` | GAW ROM / RAM facts (dispatch helpers, rooms, labyrinths), options, maps, slot preview, tests |
 | `ultima-iv.md` | Ultima IV ROM / RAM facts (tasks, texts in the code, maps, people, spells, moongates, virtues, saves), options, menu pages, tests |
 | `wonder-boy-3.md` | Wonder Boy III ROM / RAM facts (rooms, exits, passwords, sound), MAP page, side panel, options, PASSWORD MEMORY, tests, plans |
-| `monster-land.md` | Wonder Boy in Monster Land ROM / RAM facts (steps, areas, doors, sound), options, CONTINUE, tests, plans |
+| `monster-land.md` | Wonder Boy in Monster Land ROM / RAM facts (steps, areas and rounds, doors, sound), MAP page, side panel, options, CONTINUE, tests, plans |
 | `ys.md` | Ys ROM / RAM facts (states, items, saves, maps and exits, the market's bug), MAP page, side panel, options, tests, plans |
 | `engine.md` | Recompiler (game.toml keys, insn hooks, idioms, misses), runner (CLI, saves, Pause, HUD, art, video, sound), Sonic, upstream changes |
 | `options-spec.md` | The agreed common options menu for all four games (pages, values, rules); before any option work |
@@ -102,7 +102,7 @@ sh Tools/sms/gaw_suite.sh <outdir> [frames]                                # 20 
 sh Tools/sms/u4_suite.sh <outdir> [scenario...]                            # 70 Ultima IV scenarios
 sh Tools/sms/wb3_suite.sh <outdir> [scenario...]                           # 35 Wonder Boy III scenarios
 sh Tools/sms/ys_suite.sh <outdir> [scenario...]                            # 59 Ys scenarios
-sh Tools/sms/ml_suite.sh <outdir> [scenario...]                            # 50 Wonder Boy in Monster Land scenarios
+sh Tools/sms/ml_suite.sh <outdir> [scenario...]                            # 53 Wonder Boy in Monster Land scenarios
 sh Tools/verify_game.sh <slug>
 python -I Tools/make_release.py [--zip]                                     # release zip (no ROMs needed)
 Tools/sandbox_test.ps1 [-Zip <zip>]                                        # test a release zip in Windows Sandbox
@@ -150,8 +150,8 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
   options, PASSWORD MEMORY, the other title screen. The user has not played it yet.
 - **Ys**, PC build (2026-12-26): the game (59 scenarios exact), MAP, side panel with slot preview, the common options, HEAL ANYWHERE, BUG FIXES (a
   crash of the original in the village market; off = original, ask the user whether it should be on). No FM sound (not in this ROM). Not played yet.
-- **Wonder Boy in Monster Land**, PC build (2026-12-26): the game (50 scenarios exact), the common options, FM sound, its Japanese texts, CONTINUE (after
-  Game Over, from the title screen, a page with every round reached). Not played yet. MAP and side panel come next.
+- **Wonder Boy in Monster Land**, PC build (2026-12-26): the game (53 scenarios exact), MAP (all rounds, the castle's ways), side panel, the common options, FM sound, its
+  Japanese texts, CONTINUE (after Game Over, from the title screen, a page with every round reached). Not played yet.
 - Decided: common options pages for all four games, patched into the ROMs (`Docs/notes/options-spec.md`); the PC
   overlay is for maps / stats; no raised level / money maximums; vehicle quick-mount (X / Y) stays PC-only.
   Original-game saves must always load in our patched ROMs; with every option off a patched game looks and plays

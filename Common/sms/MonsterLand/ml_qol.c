@@ -2,12 +2,12 @@
  * ml_qol.c - Wonder Boy in Monster Land: options (menu: F1 / gamepad L1; ml_qol.ini in the game folder or $ML_QOL_INI).
  * Every option defaults to the original game.
  *
- *  CONTINUE page: ml_cont.c (with the option CONTINUE).
+ *  MAP page    : ml_map.c. CONTINUE page: ml_cont.c (with the option CONTINUE).
  *  MULTIPLIERS page: GOLD (what you find), DAMAGE DEALT / RECEIVED x0 ..
  *  HELPERS page: CONTINUE.
  *  CHEATS page : INFINITE LIFE, INFINITE TIME (the hourglass), INFINITE MAGIC, INFINITE ITEMS (gauntlet, helmet, wing boots and
  *                medicine are not used up), FREE SHOPS.
- *  DISPLAY page: FAST FORWARD (speed while TAB / pad R2 is held), LANGUAGE (the game has its Japanese texts, too, and shows them on a
+ *  DISPLAY page: SIDE PANEL (ml_map.c), FAST FORWARD (speed while TAB / pad R2 is held), MAP REVEAL (what you have seen or the whole map), LANGUAGE (the game has its Japanese texts, too, and shows them on a
  *                console sold in Japan; asked for at power-on, so it changes with the next start).
  *  SOUND page  : MUSIC / SOUND EFFECTS volume (host mixing only), SOUND CHIP PSG (original: no console sold outside Japan has the FM
  *                unit) / FM (the game looks for the unit on every console and plays all its sounds on it).
@@ -38,11 +38,14 @@
 
 extern int  ml_cont_i;                                /* CONTINUE (ml_cont.c): 0 off, 1 on */
 extern void ml_cont_init(void), ml_cont_on(void), ml_cont_tick(void), ml_cont_frame(uint64_t frame);
+extern int  ml_map_reveal;                            /* MAP REVEAL (ml_map.c): 0 what was seen, 1 the whole map */
+extern void ml_map_init(void), ml_map_frame(uint64_t frame), ml_map_hud_closed(void), ml_map_panel(uint32_t *b, int w, int h);
 enum { GOLD = 0xC0B9, GOLD_MOST = 8999, FM = 0xDE00, PLAY = 0xDE04, ALL_OFF = 0x96CC };
 static int s_gold_i = 1, s_dealt_i = 1, s_recv_i = 1;                                /* multipliers x0 .. (= index) */
 static int s_life_i, s_time_i, s_magic_i, s_item_i, s_free_i;                        /* the cheats, 0 = off */
 static int s_japan_i;                                 /* LANGUAGE: 0 English, 1 Japanese */
 static int s_fm_i;                                    /* SOUND CHIP: 0 PSG (original), 1 FM */
+static int s_panel_i;                                 /* SIDE PANEL: 0 off, 1 on */
 static uint8_t  s_song;                               /* the last song started ($81-$90) */
 static uint64_t s_frame;
 static bool mlog(void) { static int on = -1; if (on < 0) on = getenv("ML_LOG") != NULL; return on; }
@@ -65,12 +68,14 @@ static void on_volume_changed(void) { sound_frame(); }
 static int open_page(void)
 {
     const char *t = getenv("ML_HUD_PAGE");                /* test: the page the menu opens on */
-    return hud_page_index(t ? t : "MULTIPLIERS");
+    return hud_page_index(t ? t : "MAP");
 }
 
 static const char *const k_onoff[] = { "OFF (ORIGINAL)", "ON" };
 static const char *const k_chip[] = { "PSG (ORIGINAL)", "FM" };
 static const char *const k_lang[] = { "ENGLISH", "JAPANESE" };
+static const char *const k_reveal[] = { "WHAT YOU SAW", "WHOLE MAP" };
+static void on_panel(void) { hud_set_panel_enabled(s_panel_i != 0); }
 /* the options: the F1 pages (Docs/notes/options-spec.md) and ml_qol.ini (Common/sms/Shared/qol.h) */
 static QolOpt k_opts[] = {
     { "MULTIPLIERS", { "GOLD", qol_mult, 101, &s_gold_i, NULL, "Gold you find." },
@@ -91,8 +96,12 @@ static QolOpt k_opts[] = {
       "infinite_items", QOL_BOOL, "1 = gauntlet, helmet, wing boots and medicine are not used up", 0 },
     { "CHEATS", { "FREE SHOPS", k_onoff, 2, &s_free_i, NULL, "You need no gold and pay nothing." },
       "free_shops", QOL_BOOL, "1 = no gold is needed and none is paid (shops, taverns, hospitals)", 0 },
+    { "DISPLAY", { "SIDE PANEL", k_onoff, 2, &s_panel_i, on_panel, "Your values, what you wear and the map. Also R1." },
+      "side_panel", QOL_BOOL, "widescreen window with a side panel: your values, what you wear, the map (F2 / pad R1)", QO_PLUS },
     { "DISPLAY", { "FAST FORWARD", qol_ff_names, 4, &qol_ff_i, qol_on_ff, "Speed while R2 (Tab) is held." },
       "fast_forward", QOL_FF, "speed while TAB / pad R2 is held: 0.5, 1, 2 or 4 (pad L2 = x0.5)", QO_PLUS },
+    { "DISPLAY", { "MAP REVEAL", k_reveal, 2, &ml_map_reveal, NULL, "What you have seen, or the whole map with all that is hidden." },
+      "map_reveal", QOL_BOOL, "MAP page and side panel: 0 = what you have seen, 1 = the whole map with all that is hidden", QO_PLUS },
     { "DISPLAY", { "LANGUAGE", k_lang, 2, &s_japan_i, NULL, "The game's own Japanese texts and title. From the next start on." },
       "japanese", QOL_BOOL, "language: 0 = English (original), 1 = the game's own Japanese texts and title (from the next start on)", QO_PLUS },
     { "SOUND", { "MUSIC", qol_pct, 101, &qol_music_i, on_volume_changed, "Volume of the music." },
@@ -106,7 +115,8 @@ static QolGame s_qol = {
     .ini = "ml_qol.ini", .ini_env = "ML_QOL_INI", .first_page = "MULTIPLIERS", .opts = k_opts, .nopts = QOL_COUNT(k_opts),
     .title = "Wonder Boy in Monster Land options (also in game: F1 / gamepad L1).",
 };
-static void on_close(void) { qol_save(&s_qol); }
+static void on_close(void) { qol_save(&s_qol); ml_map_hud_closed(); }
+static void on_panel_toggled(bool on) { s_panel_i = on; qol_save(&s_qol); }   /* F2 / pad R1 */
 
 void ml_call(uint16_t addr)                           /* run a game routine from a hook (its RET pops the dummy) */
 {
@@ -196,6 +206,10 @@ void ml_on_post_reset(void)
     hud_set_title("MONSTER LAND - OPTIONS");
     qol_pages(&s_qol);                                /* (once) */
     hud_set_on_close(on_close);
+    ml_map_init();                                    /* MAP page (once) */
+    hud_set_panel(ml_map_panel);
+    hud_set_panel_enabled(s_panel_i != 0);
+    hud_set_on_panel_toggle(on_panel_toggled);
     ml_cont_init();
     ml_cont_on();
     {   static const char *const order[] = { "MAP", "CONTINUE", "MULTIPLIERS", "TRAVEL", "HELPERS", "CHEATS", "FIXES", "DISPLAY", "SOUND" };
@@ -207,6 +221,7 @@ void ml_on_frame_post(uint64_t frame)
     s_frame = frame;
     sound_frame();
     ml_cont_frame(frame);
+    ml_map_frame(frame);
     {   /* test: ML_HUD_OPEN=<frame> opens the menu (window tests: SMS_WINDOW_SHOT + _EXIT; ML_HUD_PAGE = the page) */
         static long ho = -2;
         if (ho == -2) { const char *e = getenv("ML_HUD_OPEN"); ho = e ? atol(e) : -1; }

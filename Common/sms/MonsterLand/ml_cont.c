@@ -149,6 +149,7 @@ static const char *const k_shield[5] = { "NO SHIELD", "LIGHT SHIELD", "KNIGHT SH
 static const char *const k_armor[6]  = { "LEATHER ARMOR", "LIGHT ARMOR", "KNIGHT ARMOR", "HEAVY ARMOR", "HARD ARMOR", "ARMOR OF LEGEND" };
 static const char *const k_boots[5]  = { "NO BOOTS", "CLOTH BOOTS", "LEATHER BOOTS", "CERAMIC BOOTS", "BOOTS OF LEGEND" };
 static const char *name(const char *const *t, int n, int i) { return i < n ? t[i] : "?"; }
+const char *ml_gear(int what, int i) { return what == 0 ? name(k_sword, 5, i) : what == 1 ? name(k_shield, 5, i) : what == 2 ? name(k_armor, 6, i) : name(k_boots, 5, i); }      /* (also for ml_map.c) */
 static int next(int from, int d) { for (int i = from + d; i >= 0 && i < ROUNDS; i += d) if (s_kept[i].have) return i; return from; }
 static void draw(uint32_t *fb, int w, int h, int x0, int y0, int x1, int y1)
 {
@@ -174,8 +175,8 @@ static void draw(uint32_t *fb, int w, int h, int x0, int y0, int x1, int y1)
     const Kept *k = &s_kept[s_row];
     y += 3; hud_fill(fb, w, h, x0 + 4, y, x1 - 4, y + 1, LINE, false); y += 4;
     if (y + 26 > y1) y = y1 - 26;
-    snprintf(t, sizeof t, "%s, %s", name(k_sword, 5, of(k, 0xC1A2)), name(k_shield, 5, of(k, 0xC1A1))); hud_text(fb, w, h, x0 + 4, y, t, GREY); y += 9;
-    snprintf(t, sizeof t, "%s, %s", name(k_armor, 6, of(k, 0xC1A0)), name(k_boots, 5, of(k, 0xC19F))); hud_text(fb, w, h, x0 + 4, y, t, GREY); y += 9;
+    snprintf(t, sizeof t, "%s, %s", ml_gear(0, of(k, 0xC1A2)), ml_gear(1, of(k, 0xC1A1))); hud_text(fb, w, h, x0 + 4, y, t, GREY); y += 9;
+    snprintf(t, sizeof t, "%s, %s", ml_gear(2, of(k, 0xC1A0)), ml_gear(3, of(k, 0xC19F))); hud_text(fb, w, h, x0 + 4, y, t, GREY); y += 9;
     if (pre) { snprintf(t, sizeof t, "%.16s", k->when); hud_text(fb, w, h, x0 + 4, y, t, GREY); }
     else hud_text(fb, w, h, x0 + 4, y, s_ask ? "A AGAIN  START THERE" : "A  START THERE", YEL);
 }
