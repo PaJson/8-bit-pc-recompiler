@@ -1317,11 +1317,7 @@ ShowPage:
     ld (MapSprMode), a
     ld a, $D0                        ; no mark sprite
     ld ($C900), a
-    ld hl, MapPalette
-    ld de, $C010
-    ld bc, 16
-    call VramRaw
-    jp MapDraw
+    jp MapDraw                       ; (the colors come with the floor's layout: a cave has its own)
 
 MapPageShown:                           ; A = page -> NZ if it can be shown
     cp TOWN_PAGE0

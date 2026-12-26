@@ -34,7 +34,6 @@ import ps_map_inc as inc  # noqa: E402
 ROW, COL, N = 1, 22, 7                   # the box's first row and column in the view, the cells across
 KINDS = ["FLOOR", "WALL", "UP", "DOWN", "DOOR", "LOCKED", "MAGIC", "SECRET", None, "WALL", "XUP", "XDOWN", "XDOOR",
          "XDOOR", "XDOOR", "SECRET"]     # a cell's value (map.asm CELL_TYPES); 8 = a chest, an event or a pit
-COLORS = {8: 0x15, 9: 0x39, 10: 0x06, 11: 0x3C, 12: 0x2A, 13: 0x02}
 TILE0 = 0xEC
 GOOD = ("map", "kept", "fade", "none", "away", "copy")
 
@@ -162,9 +161,22 @@ def check(dump, objects, tiles, letters, pics, before):
         out.append("%d tiles are not the map's" % n)
     if cram[2] != 0x3F:                      # (the text's white: the screen is fading or black)
         return "; ".join(out) if "tiles" in "".join(out) else "fade"
-    if any(cram[16 + i] != v for i, v in COLORS.items()):
-        out.append("colors " + " ".join("%02X" % cram[16 + i] for i in COLORS))
+    colors = cave(ram(0xC30D))
+    if list(cram[24:24 + len(colors)]) != colors:
+        out.append("colors " + cram[24:24 + len(colors)].hex(" ") + ", not " + bytes(colors).hex(" "))
     return "; ".join(out) or "map"
+
+
+_caves = []
+
+
+def cave(floor):
+    """the map's colors 8-13 on a floor: the cave's own, from the original ROM"""
+    if not _caves:
+        import ps_build_patch as b
+        _caves.append(inc.cave_colors(open(b.find_rom(), "rb").read()))
+    sets, floors = _caves[0]
+    return inc.mini_colors(sets[floors[floor]])
 
 
 def data(rom):

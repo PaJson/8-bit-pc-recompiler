@@ -38,7 +38,7 @@ PlanetDispatch:                      ; A = FAR_PLANET_FIRST and up (Call35)
     jp ViewBuild
 +   cp FAR_MAP_LAYOUT
     jp nz, PlanetTiles
-    ld a, (MapF)                     ; MapLayout: the floor's 128 bytes -> MapLay
+    ld a, (MapF)                     ; MapLayout: the floor's 128 bytes -> MapLay, and its page's colors
     ld l, a
     ld h, 0
     add hl, hl
@@ -53,6 +53,26 @@ PlanetDispatch:                      ; A = FAR_PLANET_FIRST and up (Call35)
     ld de, MapLay
     ld bc, 128
     ldir
+    ld a, (MapF)                     ; the sprite palette with the cave's own floor and bricks
+    ld e, a
+    ld d, 0
+    ld hl, FloorSet
+    add hl, de
+    ld l, (hl)
+    ld h, d
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    ld de, CavePalettes
+    add hl, de
+    ld de, $C010
+    di
+    rst $08
+    ld bc, $10BE
+-   outi
+    jr nz, -
+    ei
     ret
 
 FvTiles:                             ; the full view: tiles FvTFirst on (FvTN of them) of the set FvTSet (0 the
