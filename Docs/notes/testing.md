@@ -170,7 +170,7 @@ cmake -S . -B build_diag -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=
 
 ## Env vars
 
-- Runs: `SMS_NO_SAVE=1`, `SMS_SAVE_DIR=<dir>`, `SMS_FIXED_R=1`, `SMS_FM=1`, `SMS_STATS=1`, `SMS_RESET_AT=<frame>,...`
+- Runs: `SMS_NO_SAVE=1` (no save is written, and none is read: a test that needs one takes `SMS_SAVE_DIR=<dir>` with a copy for each run), `SMS_FIXED_R=1`, `SMS_FM=1`, `SMS_STATS=1`, `SMS_RESET_AT=<frame>,...`
   (Reset held 10 frames), `SMS_TEST_KEYS="<frame>:<SDL key name>,..."` (injects key presses;
   also `pad:<button>` and `axis:<trigger>`, e.g. `pad:leftshoulder,pad:back,axis:lefttrigger`; keys with the
   same frame are sent one after another, also while the menu has the emulation paused). Window shots of a
