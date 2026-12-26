@@ -101,7 +101,7 @@ sh Tools/lockstep.sh <slug> <outdir> <frames> Tools/test_input/rand1.txt   # rec
 sh Tools/sms/ps_suite.sh lockstep|qol <outdir> [slug] [ini]                # 56 PS scenarios
 sh Tools/sms/gaw_suite.sh <outdir> [frames]                                # 20 GAW scenarios
 sh Tools/sms/u4_suite.sh <outdir> [scenario...]                            # 70 Ultima IV scenarios
-sh Tools/sms/wb3_suite.sh <outdir> [scenario...]                           # 35 Wonder Boy III scenarios
+sh Tools/sms/wb3_suite.sh <outdir> [scenario...]                           # 56 Wonder Boy III scenarios
 sh Tools/sms/ys_suite.sh <outdir> [scenario...]                            # 59 Ys scenarios
 sh Tools/sms/ml_suite.sh <outdir> [scenario...]                            # 53 Wonder Boy in Monster Land scenarios
 sh Tools/sms/mw5_suite.sh <outdir> [scenario...]                           # 59 Wonder Boy in Monster World scenarios
@@ -150,7 +150,7 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
 - **Ultima IV**, PC build (user, 2026-12-25; a Plus patch later): the game (70 scenarios exact), FM sound, MAP, NOTEBOOK, SPELLS,
   MOONGATES, VIRTUES (hidden unless switched on), SOUND TEST, AUTO BATTLE (FIGHT ALL / SPARE HARMLESS), the common options, the side panel.
   The user has not played it yet.
-- **Wonder Boy III**, PC build (2026-12-25): the game (35 scenarios exact, all rooms), MAP (the whole world), side panel, FM sound, the common
+- **Wonder Boy III**, PC build (2026-12-25): the game (56 scenarios exact, all rooms, enemies, the ending), MAP (the whole world), side panel, FM sound, the common
   options, PASSWORD MEMORY, the other title screen. The user has not played it yet.
 - **Ys**, PC build (2026-12-26): the game (59 scenarios exact), MAP, side panel with slot preview, the common options, HEAL ANYWHERE, BUG FIXES (a
   crash of the original in the village market; off = original, ask the user whether it should be on). No FM sound (not in this ROM). Not played yet.
