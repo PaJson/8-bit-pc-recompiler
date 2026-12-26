@@ -103,7 +103,7 @@ the rules, decisions and pitfalls.
   `LAUNCHER_AUTO=play:<slug>|build:<slug>|buildall` (+ `LAUNCHER_AUTO_MS`), `LAUNCHER_KEYS=<ms>:<input>,...`
   (esc, enter, a, r, d, pada, padb, padx, padd, quit; a capital letter = with Shift), `LAUNCHER_EXIT_AFTER=1`, `LAUNCHER_GAME_EXTRA="--hidden
   --frames 300"`, `LAUNCHER_NO_IMAGE=1`, `LAUNCHER_NO_TITLES=1`, `LAUNCHER_CAPTURE_ONLY=1` (every missing
-  title, no window, then quit). The launcher logs focus hand-overs on stderr.
+  title, no window, then quit), `SDL_VIDEODRIVER=dummy` (`build` / `buildall` without a window: use it, the user may be working). The launcher logs focus hand-overs on stderr.
 - Ideas (not done): the PS side panel's pre-game screen could show the captured title; unknown ROMs could
   get a profile through mkgame; sorting / grouping by series.
 
@@ -156,7 +156,7 @@ the rules, decisions and pitfalls.
 `python -I Tools/make_dist.py [<out>] [--zip <release zip>] [--saves] [--saves-from <play folder>]... [--no-titles] [--no-export] [--replace]` =
 `make_release.py Dist` (no zip; with `--zip` a finished release zip, best the published one: then the user plays exactly the release) + the user's
 ROMs a profile is for (CRC32, incl. patch bases) + every game built by the release's `Launcher.exe` (Build all via
-`LAUNCHER_AUTO=buildall`, PATH = Windows only, so it also tests the release build path and makes the patched ROMs),
+`LAUNCHER_AUTO=buildall`, PATH = Windows only, so it also tests the release build path and makes the patched ROMs; `SDL_VIDEODRIVER=dummy`: without a window),
 then the captured title screens and every game as a folder of its own in `Export/` (`--export-all`; `--no-export` leaves it out, about 10 MB per game);
 `--saves` copies each game's `saves/` and `*.ini` from `Games/`, `--saves-from` from a play folder. Of all these places the one played last wins, game by game; the
 others are listed. **For a new version name the folder the user played in last:** its exported games (`Export/`) keep saves of their own that nothing copies back (2026-12-26:

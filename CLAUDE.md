@@ -146,8 +146,8 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
   `Tools/compare_builds.sh` (old exe vs new, state for state), not only with "0 misses".
 - A VS Code tab holding a file's old text can be saved back over Claude's change (autosave; `CHANGELOG.md`
   lost two lines that way): run `git diff --stat` before every commit.
-- **Open nothing in VS Code** (`code <file>` takes the focus away from the user, whatever they are doing; no setting stops it). Markdown: `python -I Tools/lint_md.py`
-  checks every new or changed `.md` with the editor's own extension, without a window.
+- **No windows in the user's way:** never open a file in VS Code (`code <file>` takes the focus away, whatever the user is doing; no setting stops it): `python -I
+  Tools/lint_md.py` checks every new or changed `.md` with the editor's own extension, without a window. Games in tests run with `--hidden`, the launcher with `SDL_VIDEODRIVER=dummy`.
 
 ## Current state (replace, don't append)
 

@@ -1,7 +1,7 @@
 # Golvellius Plus - ROM research (step 2, 2026-11-16)
 
 Addresses in the original ROM (No-Intro USA/Europe/Brazil, CRC32 A51376FE). Bank n = file offset
-n * $4000; code in banks 0/1 at its address, bank-7 code at `$8000-$BFFF` with bank 7 in slot 2.
+`n * $4000`; code in banks 0/1 at its address, bank-7 code at `$8000-$BFFF` with bank 7 in slot 2.
 Found with `Tools/sms/z80dis.c`, runner dumps (`--dump-frame`: `.vram/.cram/.ram`) and the recompiled
 build's generated C. Facts only; the plan is in `README.md`.
 
@@ -29,7 +29,7 @@ with damage received x10 (Game Overs), Despa's dungeon to the boss and out, 1500
 New Game side-view area. Never non-zero AND not named by any real (non data-as-code) instruction:
 
 | Range | Bytes | Use |
-|---|---|---|
+| --- | --- | --- |
 | `$C0A1-$C0FF` | 95 | **our variables** (the SRAM hack uses `$C0A1/$C0A2/$C0B0-$C0CF` too) |
 | `$CB18-$CBFF` | 232 | buffer |
 | `$D178-$DAE9` | 2418 | buffer, only while the game is not running (dungeon tables nearby: other dungeons not tested) |
@@ -43,8 +43,8 @@ New Game side-view area. Never non-zero AND not named by any real (non data-as-c
 - `$27F8`: `$C047 = 1` (text tiles from the upper set: tile 256 + ASCII), clear name table
   `$3D00`, `$100` bytes (rows 20-23), draw `$28AC` "NEW@GAME" (col 12, row 20) and `$28B7`
   "CONTINUE" (12, 22). Selection `$C100` = 0 / 1 (1 when `$C817` != 0 = a game in RAM).
-- Loop `$281D`: `$07C3` (frame), `$2899` (cursor: tile `$61` blinking with 0 at name table `$3D14`
-  + `$80` * selection = col 10), `$0DBB` (pad), button 1/2 (`$30`) -> `$2844`, up/down toggles.
+- Loop `$281D`: `$07C3` (frame), `$2899` (cursor: tile `$61` blinking with 0 at name table `$3D14` +
+  `$80` * selection = col 10), `$0DBB` (pad), button 1/2 (`$30`) -> `$2844`, up/down toggles.
 - `$2844`: 0 -> New Game `$12C8`; 1 -> draw `$28C2` "LAST@GAME@CONTINUE" (8, 20) and `$28D7`
   "PASSWORD@CONTINUE" (8, 22), loop `$2863` (cursor `$2894`, col 6), `$288A`: 0 -> `$131B`, 1 -> `$133F`.
   No way back from the second menu.
@@ -63,7 +63,7 @@ its own tile number in the low set.
 ## Helpers (bank 0)
 
 | Addr | What |
-|---|---|
+| --- | --- |
 | `$07C3` | wait one frame (clears `$C005`; no pause check) |
 | `$07C0` | pause check (`$28EB`) + wait one frame |
 | `$0DBB` | read pad: `$C806` held, `$C807` newly pressed (bits 0 up, 1 down, 2 left, 3 right, 4 button 1, 5 button 2) |
