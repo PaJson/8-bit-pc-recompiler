@@ -4,32 +4,17 @@ One section per release, newest first. The section `## v<version>` becomes the t
 Release for the tag `v<version>` (`.github/workflows/release.yml`); a release branch is checked for it
 (`.github/workflows/check.yml`).
 
-## Unreleased
+## v0.9.1
 
-- Phantasy Star (all versions), the dungeon map of the F1 menu, the side panel and the save slot preview: a cave now looks on the map like the cave you walk through.
-  - Bricks and floor have the colors of that cave, and doors, stairs and treasure chests are small copies of the game's own pictures, made from your ROM while you play.
-  - Everything has a sign of its own, so no color has to be told apart: a padlock or a lion's head on doors, an arrow up or down on stairs, an "E" on ways out, a yellow X on a pit,
-    open and closed chests, and only the outlines of the bricks for a secret wall.
-  - Whoever you met in a cave is shown there with their head, people and monsters. Before you meet them there is only a "!". A check mark means it is done.
-  - The map is about twice as big in the menu, and EXPLORED can reach 100 %: it counts the cells one can walk to, not the walls.
-  - The preview of a save slot shows the name of the cave instead of a number.
-  - The look follows the maps Will Mallia made for SMS Power! (<https://www.smspower.org/Maps/PhantasyStar-SMS>); nothing of them is copied.
-- Export: a game you export with E (pad Start) gets a program icon of its own, cut from its title screen on your PC; our Plus versions have a "+" in the corner. The icon also shows
-  in the taskbar while you play. A picture of your own, `<title> (icon).png` in `Images\sms`, is used instead.
-- Export: Shift+E exports every game that is built, each into its own folder, ready to copy anywhere or to make a shortcut to.
-- Export: our Plus versions get short names (`Phantasy Star Plus` instead of the ROM's whole name). If you already played in an exported folder of a Plus version, go on there, or copy its save files
-  into the new folder and rename them like the ones there.
-- Fixed: exporting a game with a long name failed when the launcher was in a folder with a long path. Now the game gets a short name there (`Miracle Warriors`).
-- Phantasy Star Plus (our ROM patch): MAP and MINI MAP show a cave in its own colors, with walls of bricks.
-  - New signs, so no color has to be told apart: a padlock on a locked door, a gem on a magic door, an X on a pit, and only the outlines of the bricks for a secret wall.
-  - MINI MAP also works in the Credits Dungeon when you go there with TELEPORT (not in the ending itself).
-- Our four ROM patches (Phantasy Star Plus, Golvellius Plus, Miracle Warriors Plus, Golden Axe Warrior Plus): the last page of OPTIONS, OTHER, shows the VERSION of the patch. To make room,
-  FULL WORDS of Phantasy Star Plus moved from there to the page FIXES. Saves and settings stay as they are.
-- The release page now also has each of our four ROM patches as a small zip of its own, with its readme, for playing in another emulator or on a console. The launcher does
-  not need them.
-- The readme of each ROM patch (`ROMs\sms\Patches\`) now also says how to apply it, and has the checksums of the ROM, the history of the patch and full credits, and says that the patches were made with the help of AI.
-- Fixed (Phantasy Star Plus): on the page SOUND TEST the cursor could not go back to `<PAGE>`.
-- The maps of all games, EXPLORED: 100 % now means that you missed nothing, and it can be reached everywhere by playing.
+Better maps in all games, every game as a program of its own with its own icon, and our four ROM patches as small downloads. Your saves, maps and
+settings from earlier versions keep working.
+
+The five games that came with v0.9.0 are still young: nobody has played them from start to end yet. If something looks odd, please open an issue on
+GitHub.
+
+### Maps
+
+- All games, EXPLORED: 100 % now means that you missed nothing, and it can be reached everywhere by playing.
   - At 100 % the whole map opens by itself, also walls, rock and corners nobody can see or get to (Ultima IV, Ys, Wonder Boy in Monster World, Phantasy Star's caves). The page says MAP COMPLETE.
   - From 90 % on the page says how much is left (squares or rooms) in Ultima IV, Ys, Phantasy Star, Miracle Warriors and Golden Axe Warrior.
   - Ultima IV: solid rock and corners behind walls no longer count. Fixed: when the party moved, a few squares beside its view could be marked as seen although they were not. A map already kept with a save slot
@@ -39,10 +24,47 @@ Release for the tag `v<version>` (`.github/workflows/release.yml`); a release br
   - Miracle Warriors, Golden Axe Warrior: 100 % could be shown although something was missing.
 - Ultima IV, the map of Britannia: a town, castle or dungeon you have explored completely gets a check mark, on the map and behind its name when you zoom in. Beside the map you see how
   many are complete, like TOWNS 2 OF 12. Move the cursor to a place and the title says how much of it is explored. A place with several floors is complete when all of them are.
+- Phantasy Star (all versions), the dungeon map of the F1 menu, the side panel and the save slot preview: a cave now looks on the map like the cave you walk through.
+  - Bricks and floor have the colors of that cave, and doors, stairs and treasure chests are small copies of the game's own pictures, made from your ROM while you play.
+  - Everything has a sign of its own, so no color has to be told apart: a padlock or a lion's head on doors, an arrow up or down on stairs, an "E" on ways out, a yellow X on a pit,
+    open and closed chests, and only the outlines of the bricks for a secret wall.
+  - Whoever you met in a cave is shown there with their head, people and monsters. Before you meet them there is only a "!". A check mark means it is done.
+  - The map is about twice as big in the menu, and EXPLORED can reach 100 %: it counts the cells one can walk to, not the walls.
+  - The preview of a save slot shows the name of the cave instead of a number.
+  - The look follows the maps Will Mallia made for SMS Power! (<https://www.smspower.org/Maps/PhantasyStar-SMS>); nothing of them is copied.
+
+### Export: a game as a program of its own
+
+- A game you export with E (pad Start) gets a program icon of its own, cut from its title screen on your PC; our Plus versions have a "+" in the corner. The icon also shows
+  in the taskbar while you play. A picture of your own, `<title> (icon).png` in `Images\sms`, is used instead.
+- Shift+E exports every game that is built, each into its own folder, ready to copy anywhere or to make a shortcut to.
+- Our Plus versions get short names (`Phantasy Star Plus` instead of the ROM's whole name). If you already played in an exported folder of a Plus version, go on there, or copy its save files
+  into the new folder and rename them like the ones there.
+- Fixed: exporting a game with a long name failed when the launcher was in a folder with a long path. Now the game gets a short name there (`Miracle Warriors`).
+
+### Our ROM patches
+
+- The release page on GitHub now also has each of our four ROM patches as a small zip of its own, with its readme, for playing in another emulator or on a console. The launcher does
+  not need them.
+- Phantasy Star Plus: MAP and MINI MAP show a cave in its own colors, with walls of bricks.
+  - New signs, so no color has to be told apart: a padlock on a locked door, a gem on a magic door, an X on a pit, and only the outlines of the bricks for a secret wall.
+  - MINI MAP also works in the Credits Dungeon when you go there with TELEPORT (not in the ending itself).
+- All four (Phantasy Star Plus, Golvellius Plus, Miracle Warriors Plus, Golden Axe Warrior Plus): the last page of OPTIONS, OTHER, shows the VERSION of the patch. To make room,
+  FULL WORDS of Phantasy Star Plus moved from there to the page FIXES. Saves and settings stay as they are.
+- The readme of each ROM patch (`ROMs\sms\Patches\`) now also says how to apply it, and has the checksums of the ROM, the history of the patch and full credits, and says that the patches were made with the help of AI.
+- Fixed (Phantasy Star Plus): on the page SOUND TEST the cursor could not go back to `<PAGE>`.
+
+### Small things
+
 - Ultima IV, the page SPELLS: Up and Down now say that they take the party to a random spot. That can also be a part of a dungeon no way leads to.
 - Fixed (Golvellius): the text of MAP FIXES in the F1 menu named screen H5; our map calls that screen H4.
 - Launcher: Golden Axe Warrior shows its real title screen, and the Phantasy Star retranslations show theirs in the right colors. Pictures already taken stay: to get the new ones, delete the
   `(title).png` files of these games in `Images\sms`.
+
+### Upgrading from an earlier version
+
+Unzip over your old folder; ROMs, saves and settings stay. The Plus games are built again by themselves the next time you play them, because their ROM
+patches are new. Press R (pad Y) on your other games to build them again with these changes.
 
 ## v0.9.0
 
