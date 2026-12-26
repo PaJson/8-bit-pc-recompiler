@@ -98,8 +98,8 @@ slot preview; the headers repeat the ROM facts they use). Game folder `Games/sms
 ### Maps (bank 2 byte arrays)
 
 - Overworld (`$C440` = 1) `$8000`, 98 x 76 (playable x 2..95, y 2..73; up / down = -/+98), party `$C441`
-  (16-bit cell index), cell under it `$C443`, tile table `$7340`. Cell types: 1-6 water etc. (blocked on
-  foot), 7 = the start castle (94, 13), 11-19 = the 9 towns (handlers `$3565..$35DF`), 59 = a cavern
+  (16-bit cell index), cell under it `$C443`, tile table `$7340`. Cell types: 1-6 water (where one can go:
+  `$2F87`: 0 never, 1, 3 and 4 with `$C405` = 1, the rough 2, 5 and 6 only with `$C406` = 1, too), 7 = the start castle (94, 13), 11-19 = the 9 towns (handlers `$3565..$35DF`), 59 = a cavern
   entrance (needs item `$C5C0` + a menu choice, `$3A87` -> `$3AC6`), 32+ land; handlers = table
   `$3C37[type]` (`$3362`), run only when button 2 is pressed while standing on it (`$20A8`).
 - Towns (mode 2): 9 maps of 364 bytes = 18 x 20 (inside x 2..17, y 2..17) from `$9D1C`, map `$C44D`, party
@@ -165,6 +165,8 @@ Star Plus); button 1 or 2 takes over: the menu is back in the next round. The ru
 - MAP page first (full screen inside): Left / Right or X / Y = maps seen; confirm or R2 = 2.5x zoom on the
   party (arrows move, back / L2 / confirm = whole map). Side panel (F2 / pad R1) = the current map, the party box
   and the WORLD overview. MAP REVEAL = explored / whole map.
+- **EXPLORED can reach 100 %** (checked 2026-12-26 with a flood fill and the 5 x 5 window): with both water items every cell of the world can be entered, and in every town
+  and cavern all 256 cells come into the window.
 - Explored = cells whose name-table entries match the map data (blank 256 allowed in the dark). Kept per
   save slot: hooks `mw_map_saved` (the five save routines `$31D3 / $3200 / $322D / $325A / $3287`),
   `mw_map_loaded` (`$6F8C`), `mw_map_new_game` (`$02AE`); file `<save>.mwmap` ("MWM1", 6 sets of 13928 bits).
