@@ -109,7 +109,7 @@ the rules, decisions and pitfalls.
   on an error box), `README.txt`, `LICENSE.txt`, `CREDITS.md`, `launcher.ini.sample`, `Images/*.png|ico`
   (app art only; no covers, no captured titles),
   `release_info.txt` (version, commit, "with local changes" when `git status` lists anything but the script's own
-  output folder: the workflows write `out/` inside the checkout; only a folder with it is ever deleted by the script).
+  output folder: the workflows write `out/` inside the checkout, everything else to `$env:RUNNER_TEMP`; only a folder with it is ever deleted by the script).
 - `ROMs/README.txt` (one folder per console) + `ROMs/sms/Patches/`: our Golvellius Plus
   (`Patches/sms/Golvellius/dist/`, committed) and the 7 PSRP 2.6.1 zips byte-identical
   (`ThirdParty/sms/Patches/...`; their README's disclaimer allows passing them on unchanged, free of

@@ -4,7 +4,13 @@ One section per release, newest first. The section `## v<version>` becomes the t
 Release for the tag `v<version>` (`.github/workflows/release.yml`); a release branch is checked for it
 (`.github/workflows/check.yml`).
 
-## Unreleased
+## v0.9.0
+
+Five new games: Ultima IV, Wonder Boy III, Ys, Wonder Boy in Monster Land and Wonder Boy in Monster World. Each has a map that fills in while you
+play, a side panel and the options you know from the other games. Your saves and settings from earlier versions keep working.
+
+The new games were tested by program: their rooms, shops, fights and endings, with every picture compared to an emulation of the console. Nobody has
+played them from start to end yet. If something looks odd, please open an issue on GitHub.
 
 - New game: **Ultima IV - Quest of the Avatar** (the European / Brazilian version). The F1 menu has:
   - MAP: Britannia, every town and castle and every dungeon floor, drawn with the game's own pictures. It shows what your

@@ -145,9 +145,9 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
 
 ## Current state (replace, don't append)
 
-- Latest release v0.8.0 (2026-12-24: Miracle Warriors' AUTO BATTLE, Phantasy Star Plus' MINI MAP; v0.7.1 before it: faster
-  builds, one option table per game, the shared game script and the test tools). What is on `main` since then:
-  `CHANGELOG.md` "Unreleased". No release or tag until the user says so.
+- Latest release v0.9.0 (2026-12-26: five new games, the ones below; released before the user played them, on their word; v0.8.0 before it: Miracle
+  Warriors' AUTO BATTLE, Phantasy Star Plus' MINI MAP). What is on `main` since then: `CHANGELOG.md` "Unreleased" (none yet). No release or tag
+  until the user says so.
 - **Ultima IV**, PC build (user, 2026-12-25; a Plus patch later): the game (70 scenarios exact), FM sound, MAP, NOTEBOOK, SPELLS,
   MOONGATES, VIRTUES (hidden unless switched on), SOUND TEST, AUTO BATTLE (FIGHT ALL / SPARE HARMLESS), the common options, the side panel.
   The user has not played it yet.
