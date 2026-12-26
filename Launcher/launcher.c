@@ -1670,23 +1670,53 @@ static void export_icon(const Game *g, const char *exe)
     SHChangeNotify(SHCNE_UPDATEITEM, SHCNF_PATHA, exe, NULL);              /* Explorer looks at the file again */
 }
 
-/* writes the export; `out` receives the folder. The name is the ROM's, for a ROM of ours ("<ROM> [<X> Plus]") just
-   "<X> Plus": shorter (the path has it twice, with the folder's and the file's name), and nicer on a desktop. */
+/* The name of a game's export is the ROM's, for a ROM of ours ("<ROM> [<X> Plus]") just "<X> Plus": shorter (the path
+   has it twice, with the folder's and the file's name), and nicer on a desktop. */
+static void export_stem(const char *romfile, char *stem, size_t n, char ext[8])
+{
+    snprintf(stem, n, "%s", romfile);
+    snprintf(ext, 8, ".sms");
+    char *dot = strrchr(stem, '.');
+    if (dot) { snprintf(ext, 8, "%s", dot); *dot = 0; }
+    size_t sl = strlen(stem); char *tag = strrchr(stem, '[');
+    if (tag && sl > 6 && !strcmp(stem + sl - 6, " Plus]")) { stem[sl - 1] = 0; memmove(stem, tag + 1, strlen(tag + 1) + 1); }
+}
+static void first_part(char *s)                  /* "Miracle Warriors - Seal of ... (USA, Europe, Brazil) (En)" -> "Miracle Warriors" */
+{
+    static const char *const cut[3] = { " - ", " (", " [" };
+    for (int i = 0; i < 3; i++) { char *p = strstr(s, cut[i]); if (p) *p = 0; }
+}
+/* the name when the path would be too long for Windows (260 characters): the ROM's name up to its first " - ", " (" or
+   " [", or, when another game has the same ("Phantasy Star"), the name of the game's folder ("ps-japan") */
+static void export_short(const Game *g, char *stem, size_t n)
+{
+    char other[MAX_PATH], e[8];
+    first_part(stem);
+    for (int i = 0; i < g_ngames; i++) {
+        const Game *o = &g_games[i];
+        if (o == g || !o->slug[0]) continue;     /* (no slug = a ROM without a profile: only shown) */
+        export_stem(o->rom[0] ? base_name(o->rom) : o->romfile, other, sizeof other, e); first_part(other);
+        if (!_stricmp(stem, other)) { snprintf(stem, n, "%s", g->slug); return; }
+    }
+}
+
+/* writes the export; `out` receives the folder */
 static const char *g_x_why;                      /* why it failed, NULL = files could not be written */
 static bool export_game(const Game *g, char *out, size_t outn)
 {
-    char stem[MAX_PATH], ext[8] = ".sms", path[MAX_PATH], src[MAX_PATH];
-    const char *romfile = base_name(g->rom);
+    char stem[MAX_PATH], ext[8], path[MAX_PATH], src[MAX_PATH];
+    const char *romfile = base_name(g->rom), *lim = getenv("LAUNCHER_EXPORT_MAX");
+    size_t most = lim ? (size_t)atoi(lim) : MAX_PATH;                     /* (test: a smaller limit) */
     g_x_why = NULL;
-    snprintf(stem, sizeof stem, "%s", romfile);
-    char *dot = strrchr(stem, '.');
-    if (dot) { snprintf(ext, sizeof ext, "%s", dot); *dot = 0; }
-    size_t sl = strlen(stem); char *tag = strrchr(stem, '[');
-    if (tag && sl > 6 && !strcmp(stem + sl - 6, " Plus]")) { stem[sl - 1] = 0; memmove(stem, tag + 1, strlen(tag + 1) + 1); }
-    char romname[MAX_PATH]; snprintf(romname, sizeof romname, "%s%s", stem, ext);
     snprintf(path, sizeof path, "%s\\Export", g_root); CreateDirectoryA(path, NULL);
+    export_stem(romfile, stem, sizeof stem, ext);
     snprintf(out, outn, "%s\\Export\\%s", g_root, stem);
-    if (strlen(out) + strlen(stem) + 24 >= MAX_PATH) { g_x_why = "Export: the path is too long. Move this folder to a shorter one."; return false; }   /* no room for the save files */
+    for (int again = 0; strlen(out) + strlen(stem) + 24 >= most; again++) {       /* no room for the save files */
+        if (again) { g_x_why = "Export: the path is too long. Move this folder to a shorter one."; return false; }
+        export_short(g, stem, sizeof stem);
+        snprintf(out, outn, "%s\\Export\\%s", g_root, stem);
+    }
+    char romname[MAX_PATH]; snprintf(romname, sizeof romname, "%s%s", stem, ext);
     CreateDirectoryA(out, NULL);
     snprintf(path, sizeof path, "%s\\%s.exe", out, stem);
     if (!CopyFileA(g->exe, path, FALSE) || !exe_make_windowed(path)) { g_x_why = "Export failed (is the exported game still running?)"; return false; }

@@ -19,7 +19,7 @@ Release for the tag `v<version>` (`.github/workflows/release.yml`); a release br
 - Export: Shift+E exports every game that is built, each into its own folder, ready to copy anywhere or to make a shortcut to.
 - Export: our Plus versions get short names (`Phantasy Star Plus` instead of the ROM's whole name). If you already played in an exported folder of a Plus version, go on there, or copy its save files
   into the new folder and rename them like the ones there.
-- Fixed: exporting Miracle Warriors Plus failed when the launcher was in a folder with a long path.
+- Fixed: exporting a game with a long name failed when the launcher was in a folder with a long path. Now the game gets a short name there (`Miracle Warriors`).
 - Phantasy Star Plus (our ROM patch): MAP and MINI MAP show a cave in its own colors, with walls of bricks.
   - New signs, so no color has to be told apart: a padlock on a locked door, a gem on a magic door, an X on a pit, and only the outlines of the bricks for a secret wall.
   - MINI MAP also works in the Credits Dungeon when you go there with TELEPORT (not in the ending itself).

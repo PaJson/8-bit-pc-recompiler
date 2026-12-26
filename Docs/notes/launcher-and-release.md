@@ -58,8 +58,10 @@ the rules, decisions and pitfalls.
   `--export-all`): `Export/<name>/` (git-ignored) gets `<name>.exe` (a copy switched to the Windows GUI subsystem, so a
   double-click opens no console), `<name>.sms`, the game's `saves/<rom file>.*` (renamed to `<name>.sms.*`) and `*.ini`,
   `ps_item_names.txt`, the title logo as `Images/<name> (logo).*` and, for Phantasy Star, a ROM with the other sound driver in
-  `sound/`. `<name>` = the ROM's name; a ROM of ours, `<ROM> [<X> Plus]`, is just `<X> Plus` (since 2026-12-26: the path has the
-  name twice, and Miracle Warriors Plus went over Windows' 260 characters in the user's own folder; too long now has its own message).
+  `sound/`. `<name>` = the ROM's name; a ROM of ours, `<ROM> [<X> Plus]`, is just `<X> Plus` (`export_stem`). The path has the name twice, so
+  Windows' 260 characters are reached soon (the user's own folder is 60 long): then `<name>` is the ROM's name up to its first " - ", " (" or " ["
+  (`Miracle Warriors`), or the game's folder name when another game has the same (`ps-japan`; `export_short`; ROMs without a profile do not count).
+  A message only when that is too long, too. Test: `LAUNCHER_EXPORT_MAX=<n>` = a smaller limit (33 different names, all programs start).
   The exe and ROM are overwritten on a new export; every other file already there is kept (the player's progress).
   An exe that is not built, or still imports `SDL2.dll`, is built first. The runner does the rest (engine
   note "Command line"). A renamed exe + ROM still start, but the saves keep the old ROM's name.
