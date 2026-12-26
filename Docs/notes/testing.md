@@ -63,6 +63,7 @@ Besides the ones above (each script's first lines say how to run it):
 | `Tools/time_release_builds.sh <release dir> <slug>...` | the release launcher's build steps timed (recompile, compile, link) |
 | `Tools/sms/dumpdiff.py <a.png> <b.png>` | two runner dumps: tiles, name table, sprites, colors, registers, RAM ranges |
 | `Tools/ppm2png.py` | a window picture (`SMS_WINDOW_SHOT`, PPM) as PNG |
+| `Tools/lint_md.py` (+ `lint_md.js`) | Markdown files against the rules of VS Code's markdownlint extension; runs its code with `Code.exe` as a plain Node, opens no window |
 | `Tools/sms/option_check.sh` | F1 pages and saved ini, old exe vs new (above) |
 | `Tools/sms/gen_c.py sizes\|func\|dups` | a game's generated C: largest functions, one function's Z80 code, duplicated code |
 | `Tools/sms/left_out.py ran\|lost\|kept` | a recompiler change that leaves functions out: none of them ran (coverage), the rest unchanged |
