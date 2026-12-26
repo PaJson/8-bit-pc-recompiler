@@ -1,7 +1,7 @@
 # Wonder Boy in Monster Land
 
-ROM facts, the PC build's options, tests and plans. Code: `Common/sms/MonsterLand/` (`ml_qol.c` options + hooks, `ml_cont.c` CONTINUE; the headers
-repeat the ROM facts they use). Game folder `Games/sms/wonder-boy-monster-land`.
+ROM facts, the PC build's options, map, tests and plans. Code: `Common/sms/MonsterLand/` (`ml_qol.c` options + hooks, `ml_map.c` MAP page and side
+panel, `ml_cont.c` CONTINUE; the headers repeat the ROM facts they use). Game folder `Games/sms/wonder-boy-monster-land`.
 
 ## ROM and recompiling
 
@@ -73,33 +73,70 @@ repeat the ROM facts they use). Game folder `Games/sms/wonder-boy-monster-land`.
 
 ## Areas
 
-66 records, their addresses at `$41A2` by area; bank 11 for the areas 1-`$13` (rounds 1-6), 12 for `$14`-`$25` (7-11), 9 for `$27`-`$43` (the castle). `$3FFA` reads one:
+67 records, their addresses at `$41A2` by area; bank 11 for the areas 1-`$13` (rounds 1-6), 12 for `$14`-`$26` (7-11), 9 for `$27`-`$43` (the castle).
+
+| Round | Areas | Remarks |
+| --- | --- | --- |
+| 1, 2, 3 | 1; 2-4; 5-7 | 3 ends with its boss (`$C118` = 6), not with a gate |
+| 4 | 8-`$B` | 9 -> gate, or through the water: `$A`, `$B` -> its gate |
+| 5 | `$C`-`$10` | the way into `$D` is the well (UP); the pyramid's gate in `$E` has no key: one falls into the quicksand, `$F` has it, `$10` is the same gate |
+| 6 | `$11`-`$13` | ends with the sphinx: his question, then the fight |
+| 7 | `$14`-`$18` | a whirlwind lifts him to `$15`; `$16` -> gate, or with the flute to `$17`, `$18` |
+| 8 | `$19`-`$1C` | `$19` -> `$1A` (falls) or `$1B` (right edge), both -> `$1C` |
+| 9, 10, 11 | `$1D`-`$1F`; `$20`-`$21`; `$22`-`$26` | 10 ends with its boss; `$26` is the last town |
+| 12 | `$27`-`$43` | the castle: 28 rooms (`$3D` is never used), `$38` and `$42` lead to the dragon in `$43` |
+
+- ROUND CLEAR (step 4) adds 1 to round and area; 9 jumps to `$C`, `$16` to `$19` (`$2353`), `$1A` to `$1C` (`$43E6`). Ways out in the castle: 29 routines at `$45C0`; many lead back to
+  the first room. All 93 ways are in `ml_map.c` (`k_way`), each checked in the running game.
+- **Floors** of an area stand side by side in its blocks; step 6 (`$372E`) moves the camera: area 4 (48 columns each, the second above the first), 6 (32 each, top to
+  bottom), `$32` (the lift: 16 each, five floors, the next one above).
+- Only the columns least / 2 to (most + 32) / 2 are ever shown; what stands behind them is garbage.
+
+`$3FFA` reads a record:
 
 - hero y, x; blocks (word); first column, least, most, goal; way out (`$C118`), text; then lists, each with its count first:
 - **doors** (two lists: high and low ones), 5 bytes: type, number, column, how often it opens, 2 x the block row (0 = the round's locked door). Low 4 bits of the type: 1, 6-9
   shops and taverns, 2 boss (number = which), 3 hospital, 4 somebody to talk to, 5 = on to the next area; `$FF` = the round's end, needs the key.
 - **things** (enemies), 4 bytes: kind, y, x (word); **platforms**, 4 bytes: y, x (word), way it moves; **hidden things**, 3 bytes: what, column, how often;
   graphics, 7 bytes; then the tile set and two palettes.
+- Shops by type: 1 magic, 6 armor, 7 shields, 8 boots, 9 tavern. Somebody to talk to (type 4), by the low 3 bits of the number: 1 the sword, 2 the letter, 3 Catherine (the flute), 4
+  a hint, 5 the charm, 7 bell or ruby. A gate's record does not say where the gate is (its column is that of the screen's middle at the area's end).
+- What a boss leaves: `$A6A7` + 4 x number (bank 6): thing 7, `$16` = the key, `$15` = a sword.
+- Hidden things stand on blocks with the attribute `$C0`; low 3 bits of `what`: 1, 2 gold, 3 heart, 4 whirlwind, 5 hourglass, 6 an arrow. `$CF80` = what is still there.
 - **Blocks** (16 x 16 pixels): packed (`$06F3`: n + a byte = n times, `$80` + n = n bytes as they are, 0 = end), 11 a column; tall areas: 16 a row. A block =
   4 name table words in bank 13: `$88A3` + 8 n below `$14`, else from the tile set's table (`$416A` + 4 x set, `$FF60` + 8 n). Bits of the attribute: `$20` solid, `$40` door,
   `$80` ladder.
+- **Tiles**: `$95E8` (bank 4) from tile `$100`, `$8000` (bank 14) from `$120`, the area's set (`$4168` + 4 x set; bank 14, sets 6-11 bank 15, 13 bank 13) from `$148`; packed
+  like the blocks, one of the four planes after the other (`$0660`). Colors: bank 13 `$B513` + 16 x the first palette.
 - Area `$13` has a few blocks whose tiles nobody loads: one sees parts of the ROUND CLEAR picture there, in the original, too.
+
+## MAP page and side panel
+
+- A page a round: its areas under each other in the order of play, floors above each other, tall areas beside them; the castle: corridors in two columns, shafts below (`k_castle`). Every
+  area has a number, every way out used says where it leads ("TO 3").
+- **Seen** = the columns (tall areas: rows) that were on the screen, doors gone through (`$C12F` = the door's entry in the list at `$CFA0` / `$CFD0`), ways taken, hidden things
+  found. MAP REVEAL shows all of it: G, H, W, T (gold, heart, wind, time), words when zoomed in. Every game begins at round 1, so there is one map for all games, `<save>.mlmap`.
+- The area he is in is drawn from RAM (`$D000`: doors nailed up), the others from the ROM (`$43` always: its RAM is used for pictures).
+- Checked 2026-12-26: 133,980 cells of the running game's video memory against the ROM drawing, 57,247 blocks of the page against the same drawing: 0 differ.
+- **Side panel**: hearts, gold, seconds until the hourglass costs a heart, what he wears, magic (`<` = the next one), things, the map around him and the round.
+- Test env: `ML_MAP_LOG`, `ML_MAP_AT=<round>`, `ML_MAP_KEYS` (keys for the page: L R U D A X Y), `ML_MAP_DUMP=<file>` (the page's picture: a line with its size and place, then ARGB).
 
 ## Options
 
-Pages CONTINUE (only with its option), MULTIPLIERS, HELPERS, CHEATS, DISPLAY, SOUND; `ml_qol.ini`.
+Pages MAP, CONTINUE (only with its option), MULTIPLIERS, HELPERS, CHEATS, DISPLAY, SOUND; `ml_qol.ini`.
 
 - **MULTIPLIERS**: GOLD (what one finds; 8999 at most), DAMAGE DEALT, DAMAGE RECEIVED.
 - **CONTINUE** (HELPERS): each time an area begins the RAM `$C080`-`$DDFF` is kept, one copy a round (the newest), in `<save>.mlcont`. After Game Over he starts again
   there with full hearts; the title screen offers "1 NEW GAME   2 CONTINUE" in its own letters (the newest); the page lists the rounds and starts any of them.
   The way in is the game's own: state 5 loads the shared pictures, then the kept RAM replaces the new game's (`$0E3D`), then step 5 loads the area.
 - **CHEATS**: INFINITE LIFE, INFINITE TIME (hourglass), INFINITE MAGIC, INFINITE ITEMS (gauntlet, helmet, wing boots, potion), FREE SHOPS.
+- **SIDE PANEL** (DISPLAY, F2 / pad R1), **MAP REVEAL** (above).
 - **LANGUAGE** (DISPLAY): JAPANESE = the runner answers the region test like a Japanese console, from the next start on.
 - **SOUND CHIP**: FM = the unit is plugged in before the game looks for it; switched while playing: everything off, `$DE00`, the last song again (`chip_switch`).
 
 ## Tests
 
-- `sh Tools/sms/ml_suite.sh <outdir>`: 50 scenarios from `ml_scenario.py` (every area and its ways out, ladders, lifts, every door, everything bought, the people with
+- `sh Tools/sms/ml_suite.sh <outdir>`: 53 scenarios from `ml_scenario.py` (every area and its ways out, ladders, lifts, every door, everything bought, the people with
   every special thing, all bosses, every enemy, round ends, pick-ups, magic, STATUS, Game Over, demo, the last fight and the ending, sounds), about 22 s, "differ 0"
   everywhere, also with FM and in Japanese (`ML_QOL_INI`); 96 % of the functions run, the rest are sound commands no song uses.
 - CONTINUE: the area after it against the same area entered normally (video memory, RAM), from 48 moments (shop, boss, STATUS, demo, dying, ending ...).
@@ -108,4 +145,4 @@ Pages CONTINUE (only with its option), MULTIPLIERS, HELPERS, CHEATS, DISPLAY, SO
 
 ## Plans
 
-- MAP page and side panel, as for Wonder Boy III and Ys.
+- A Monster Land Plus patch (options and CONTINUE in the game), as for the other games: not decided.

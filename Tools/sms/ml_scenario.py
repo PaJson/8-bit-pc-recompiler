@@ -10,8 +10,8 @@ area"), so the game itself does it. Inside an area he is moved by the end of the
 camera's place. Areas, doors and bosses are read from the ROM (Docs/notes/monster-land.md "Areas").
 The point is code coverage with the same input for two builds, not a sensible game: odd states are fine.
 
-Scenarios: areas_<0-10> (all 66 areas, at the start, in the middle and at the end), exits_<0-6> (out of each on all sides, ladders), lifts,
-doors_<0-4> (every shop, tavern, hospital and person, rich and poor), shops_<0-3> (everything bought), hospital, people (with every special thing), ocarina,
+Scenarios: areas_<0-11> (all 67 areas, at the start, in the middle and at the end), exits_<0-6> (out of each on all sides, ladders), lifts,
+doors_<0-5> (every shop, tavern, hospital and person, rich and poor), shops_<0-4> (everything bought), hospital, people (with every special thing), ocarina,
 bosses_<0-5> (every boss door, the fight won), lost (a boss fight lost), kills_<0-1> (every enemy), ends (every round's locked door with the key),
 items (everything that can be picked up), charm (it shows the way in the castle), magic (all four kinds, in the open and against a boss), status
 (the equipment screen, every thing owned; its present after 37 looks), over (death with medicine, by the hourglass, Game Over), title (nobody
@@ -24,15 +24,15 @@ LOAD = 90                                                       # frames an area
 
 
 def bank(area):
-    return 11 if area < 0x14 else 12 if area < 0x26 else 9
+    return 11 if area < 0x14 else 12 if area < 0x27 else 9
 
 
 def round_of(area):
-    ends = (0x02, 0x05, 0x0C, 0x0F, 0x11, 0x14, 0x19, 0x1D, 0x20, 0x22, 0x27)
-    return 1 + sum(area >= e for e in ends)
+    """areas $0A, $0B / $17, $18 / $1B = other ways through a round; $0E-$10: the pyramid's key lies in $0F, under the sand"""
+    return 1 + sum(area >= first for first in (0x02, 0x05, 0x08, 0x0C, 0x11, 0x14, 0x19, 0x1D, 0x20, 0x22, 0x27))
 
 
-AREAS = list(range(0x01, 0x26)) + list(range(0x27, 0x44))
+AREAS = list(range(0x01, 0x44))
 
 
 class Area:
@@ -71,9 +71,12 @@ class Area:
     def spot(self, d):
         """(camera, y, x) of the hero in front of door d. Its column is that of the screen's middle; at the area's ends the camera
         stands still and he is somewhere else on the screen."""
-        cam = min(max(d[2] - 14, self.left), self.right)
+        floors = {0x04: ((0, 0x40), (0x60, 0xA0)), 0x06: ((0, 0x20), (0x40, 0x60), (0x80, 0xA0))}.get(self.n, ((self.left, self.right),))
+        left, right = [f for f in floors if d[2] - 16 >= f[0]][-1] if len(floors) > 1 else floors[0]              # (floors stand side by side)
+        cam = min(max(d[2] - 14, left), right)
         on = lambda c, r: 0 <= (r - cam if self.tall else 2 * c - cam) < (10 if self.tall else 30)
-        at = [(c, r) for c, r in self.is_door if on(c, r)]
+        others = [e[2] for e in self.doors if e[0] != 0xFF] if d[0] == 0xFF else []                       # the round's gate: not one of these
+        at = [(c, r) for c, r in self.is_door if on(c, r) and not any(abs(2 * c - o) < 5 for o in others)]
         if not at:
             sys.exit("area %02X: no door blocks near %02X" % (self.n, d[2]))
         if self.tall:
@@ -154,6 +157,7 @@ class Run:
         """in front of door d of area n, UP; the door as it is on the first visit"""
         self.area(n)
         cam, y, x = self.rom.areas[n].spot(d)
+        self.put(0xC10F, cam, cam)                              # (the limits of the floor he is on)
         self.at(cam, y, x)
         self.f += 14
         self.put(0xC0BC, life, 10)
@@ -398,7 +402,9 @@ def ends(rom, n):
         s.put(0xC0BC, 40 if i % 2 else 13)                      # with all hearts the round's end gives a bonus
         s.put(0xC1BF, i > 0)                                    # the first time without the key
         s.area(a)
-        s.at(*rom.areas[a].spot(d))
+        cam, y, x = rom.areas[a].spot(d)
+        s.put(0xC10F, cam, cam)
+        s.at(cam, y, x)
         s.put(0xC1BF, i > 0)
         s.f += 20
         s.key("U", 6, 40)
@@ -569,13 +575,13 @@ def sounds(rom, n):
 
 
 SCEN = {}
-for i in range(11):
+for i in range(12):
     SCEN["areas_%d" % i] = (areas, i)
 for i in range(7):
     SCEN["exits_%d" % i] = (exits, i)
-for i in range(5):
+for i in range(6):
     SCEN["doors_%d" % i] = (doors, i)
-for i in range(4):
+for i in range(5):
     SCEN["shops_%d" % i] = (shops, i)
 for i in range(2):
     SCEN["kills_%d" % i] = (kills, i)

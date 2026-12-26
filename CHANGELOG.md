@@ -51,6 +51,10 @@ Release for the tag `v<version>` (`.github/workflows/release.yml`); a release br
     game falls back to the title screen and everything since your last save is lost. With this option on it cannot happen.
   - MUSIC and SOUND EFFECTS have their own volume. (This version of the game has no FM music.)
 - New game: **Wonder Boy in Monster Land** (the American / European version). The F1 menu has:
+  - MAP: every round in one picture, drawn with the game's own pictures. It shows what you have seen: shops and taverns you went into carry their names, and
+    every way out says to which part it leads, also in the castle of round 12, a maze of 28 rooms that look alike. MAP REVEAL (page DISPLAY) shows everything,
+    even the hidden gold. The map stays when you start a new game.
+  - SIDE PANEL (F2 / R1, off at first): your hearts, gold, how many seconds are left in the hourglass, what you wear, your magic and the map around you.
   - CONTINUE (page HELPERS): the original has no saves, no passwords and no continue; Game Over means the title screen. With this option on, what you
     have is kept each time a part of a round begins. After Game Over you start again there with full hearts, the title screen offers "2 CONTINUE", and the
     page CONTINUE lists every round you have reached and lets you start any of them.
