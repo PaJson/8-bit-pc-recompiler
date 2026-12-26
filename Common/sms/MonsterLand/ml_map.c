@@ -259,6 +259,7 @@ static bool mlog(void) { static int on = -1; if (on < 0) on = getenv("ML_MAP_LOG
 static int s_at, s_hx, s_hy;                        /* the area he is in, 0 = not playing; his block in the round's picture */
 static int s_last;                                  /* the last area (the panel keeps showing it) */
 static bool bit(const uint8_t *m, int i) { return m[i >> 3] >> (i & 7) & 1; }
+static int pct(int n);
 static unsigned mark(uint8_t *m, int i) { if (bit(m, i)) return 0; m[i >> 3] |= (uint8_t)(1u << (i & 7)); return 1; }
 void ml_map_frame(uint64_t frame)
 {
@@ -304,7 +305,7 @@ void ml_map_frame(uint64_t frame)
     }
     if (fresh) {
         s_ver++; s_dirty = true;
-        if (mlog()) fprintf(stderr, "[ml_map] %llu round %d part %d at %d,%d: %u new\n", (unsigned long long)frame, q->round + 1, part_no(a), s_hx, s_hy, fresh);
+        if (mlog()) fprintf(stderr, "[ml_map] %llu round %d part %d at %d,%d: %u new, %d%%\n", (unsigned long long)frame, q->round + 1, part_no(a), s_hx, s_hy, fresh, pct(q->round));
     }
     if (s_dirty && frame % 300 == 0) seen_save();
 }
@@ -464,17 +465,19 @@ static bool round_ok(int n)
     for (int a = s_dim[n].first; a <= s_dim[n].last; a++) for (int i = 0; i < 14; i++) if (s_seen.line[a][i]) return true;
     return false;
 }
-static int pct(int n)
+/* the columns (tall: rows) of a round not seen yet; everything on the page counts, so at 100 % nothing is dark */
+static int left_in(int n, int *all)
 {
-    int k = 0, t = 0;
+    int left = 0; *all = 0;
     for (int a = s_dim[n].first; a <= s_dim[n].last; a++) {
         const Area *q = &s_area[a];
         if (!q->nfl) continue;
-        if (q->tall) for (int i = 0; i < q->rows; i++) { t++; k += bit(s_seen.line[a], i); }
-        else for (int f = 0; f < q->nfl; f++) for (int i = 0; i < q->fl[f].w; i++) { t++; k += bit(s_seen.line[a], q->fl[f].c0 + i); }
+        if (q->tall) for (int i = 0; i < q->rows; i++) { ++*all; left += !bit(s_seen.line[a], i); }
+        else for (int f = 0; f < q->nfl; f++) for (int i = 0; i < q->fl[f].w; i++) { ++*all; left += !bit(s_seen.line[a], q->fl[f].c0 + i); }
     }
-    return t ? k * 100 / t : 0;
+    return left;
 }
+static int pct(int n) { int all, left = left_in(n, &all); return qol_percent(left, all); }
 static void cursor_home(void)
 {
     if (s_at && s_area[s_at].round == s_view) { s_cx = s_hx; s_cy = s_hy; return; }
@@ -516,7 +519,8 @@ static void map_draw(uint32_t *fb, int w, int h, int x0, int y0, int x1, int y1)
     char t[64];
     snprintf(t, sizeof t, n == CASTLE ? "ROUND %d  THE CASTLE" : "ROUND %d", n + 1);
     hud_text(fb, w, h, x0 + 4, y0, t, CYAN);
-    snprintf(t, sizeof t, "%d%% EXPLORED", pct(n));
+    int all, left = left_in(n, &all);
+    qol_explored(t, sizeof t, left, all, NULL, (x1 - x0 - 8) / 6 - (int)strlen(t) - 2);
     hud_text(fb, w, h, x1 - 4 - 6 * (int)strlen(t), y0, t, GREY);
     if (!hud_preview()) hud_text(fb, w, h, x0 + 4, ly, "ARROWS MOVE  A ZOOM  X/Y OTHER ROUNDS", GREY);
     float bx = (float)x0 + 4, by = (float)y0 + 11, bw = (float)(x1 - x0 - 8), bh = (float)(ly - 2 - by);

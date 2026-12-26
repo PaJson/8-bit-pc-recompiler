@@ -43,18 +43,19 @@ int mw5_map_reveal;                                  /* option MAP REVEAL: 0 wha
 static const char *const k_region[] = { "ALSEDO", "PURAPRIL", "LILYPAD", "MAUGHAM DESERT", "THE PYRAMID", "BEGONIA", "THE SEA", "CHILDAM", "NIGHTMARE CASTLE" };
 #define NREG ((int)(sizeof k_region / sizeof k_region[0]))
 #define PYRAMID 4
+#define SEA 6
 static const struct { uint8_t reg, room; int16_t x, y; uint8_t c0, n, r0, rows; } k_at[] = {      /* in the order of their numbers */
     { 0, 0x00, 0, -7, 0, 0, 0, 0 }, { 0, 0x1B, 16, -7, 0, 0, 0, 0 }, { 0, 0x1C, 64, -7, 0, 0, 0, 0 }, { 0, 0x01, 0, 6, 0, 0, 0, 0 }, { 0, 0x0B, 0, 19, 0, 0, 0, 0 },
     { 0, 0x02, 64, 19, 0, 0, 0, 0 }, { 0, 0x0C, 72, 32, 0, 0, 0, 0 }, { 0, 0x04, 0, 31, 0, 0, 0, 0 }, { 0, 0x29, 96, 44, 0, 0, 0, 0 }, { 0, 0x31, 72, 45, 0, 0, 0, 0 },
-    { 1, 0x0D, 0, 14, 0, 0, 0, 0 }, { 1, 0x26, 64, 14, 0, 0, 0, 0 }, { 1, 0x23, 32, -7, 0, 0, 0, 0 }, { 1, 0x24, 96, -7, 0, 0, 0, 0 }, { 1, 0x03, 0, -7, 0, 0, 0, 0 },
-    { 2, 0x08, 0, -7, 0, 128, 0, 0 }, { 2, 0x08, -128, 6, 128, 128, 0, 0 }, { 2, 0x09, 0, 19, 0, 128, 0, 0 }, { 2, 0x09, -128, 32, 128, 128, 0, 0 }, { 2, 0x07, 16, 53, 0, 0, 0, 0 },
-    { 2, 0x37, 64, 53, 0, 0, 0, 0 }, { 2, 0x39, 0, 83, 0, 0, 0, 0 }, { 2, 0x38, 64, 93, 0, 0, 0, 0 }, { 2, 0x30, 150, 93, 0, 0, 0, 0 },
-    { 3, 0x06, 0, -7, 0, 0, 0, 0 }, { 3, 0x1D, 0, 6, 0, 0, 0, 0 }, { 3, 0x1E, 112, 6, 0, 0, 0, 0 }, { 3, 0x1F, 47, 27, 0, 0, 0, 0 }, { 3, 0x20, 128, 27, 0, 0, 0, 0 }, { 3, 0x21, 20, 27, 0, 0, 0, 0 },
+    { 1, 0x0D, 0, 6, 0, 0, 0, 0 }, { 1, 0x26, 64, 6, 0, 0, 0, 0 }, { 1, 0x23, 32, -7, 0, 0, 0, 0 }, { 1, 0x24, 96, -7, 0, 0, 0, 0 }, { 1, 0x03, 0, -7, 0, 0, 0, 0 },
+    { 2, 0x08, 0, -7, 0, 128, 0, 0 }, { 2, 0x08, -128, 6, 128, 128, 0, 0 }, { 2, 0x09, 0, 19, 0, 128, 0, 0 }, { 2, 0x09, -128, 32, 128, 128, 0, 0 }, { 2, 0x07, 16, 45, 0, 0, 0, 0 },
+    { 2, 0x37, 64, 45, 0, 0, 0, 0 }, { 2, 0x39, 0, 75, 0, 0, 0, 0 }, { 2, 0x38, 64, 85, 0, 0, 0, 0 }, { 2, 0x30, 150, 85, 0, 0, 0, 0 },
+    { 3, 0x06, 0, -7, 0, 0, 0, 0 }, { 3, 0x1D, 0, 6, 0, 0, 0, 0 }, { 3, 0x1E, 112, 6, 0, 0, 0, 0 }, { 3, 0x1F, 47, 19, 0, 0, 0, 0 }, { 3, 0x20, 128, 19, 0, 0, 0, 0 }, { 3, 0x21, 20, 19, 0, 0, 0, 0 },
     { 4, 0x43, 0, 63, 0, 0, 0, 0 }, { 4, 0x42, 0, 53, 0, 0, 0, 0 }, { 4, 0x41, 0, 23, 0, 0, 0, 0 }, { 4, 0x40, 32, 3, 0, 0, 0, 0 }, { 4, 0x05, 32, -7, 0, 0, 0, 0 }, { 4, 0x2D, 96, -7, 0, 0, 0, 0 },
-    { 5, 0x0F, 0, 72, 0, 0, 12, 28 }, { 5, 0x0E, 0, 31, 0, 104, 28, 22 }, { 5, 0x0E, -104, 18, 104, 104, 16, 22 }, { 5, 0x10, 0, 1, 0, 0, 0, 0 }, { 5, 0x3E, 40, -7, 0, 0, 0, 0 }, { 5, 0x3F, 64, -7, 0, 0, 0, 0 },
+    { 5, 0x0F, 0, 64, 0, 0, 12, 28 }, { 5, 0x0E, 0, 23, 0, 104, 28, 22 }, { 5, 0x0E, -104, 10, 104, 104, 16, 22 }, { 5, 0x10, 0, -7, 0, 0, 0, 0 }, { 5, 0x3E, 40, -7, 0, 0, 0, 0 }, { 5, 0x3F, 64, -7, 0, 0, 0, 0 },
     { 6, 0x0A, 0, -6, 0, 0, 0, 0 }, { 6, 0x3B, 32, -6, 0, 0, 0, 0 }, { 6, 0x3C, 96, -6, 0, 0, 0, 0 }, { 6, 0x3D, 0, 16, 0, 0, 0, 0 }, { 6, 0x22, 0, 29, 0, 0, 0, 0 }, { 6, 0x25, 0, 39, 0, 0, 0, 0 }, { 6, 0x44, 128, 49, 0, 0, 0, 0 },
     { 7, 0x11, 0, -7, 0, 128, 0, 0 }, { 7, 0x11, -128, 6, 128, 128, 0, 0 }, { 7, 0x12, 0, 19, 0, 0, 0, 0 }, { 7, 0x13, 64, 19, 0, 0, 0, 0 }, { 7, 0x2A, 0, 32, 0, 0, 0, 0 }, { 7, 0x2B, 64, 32, 0, 0, 0, 0 }, { 7, 0x2C, 112, 32, 0, 0, 0, 0 },
-    { 8, 0x32, 0, 132, 0, 0, 0, 0 }, { 8, 0x33, 96, 122, 0, 0, 0, 0 }, { 8, 0x34, 64, 92, 0, 0, 0, 0 }, { 8, 0x35, 64, 42, 0, 0, 0, 0 }, { 8, 0x36, 144, -8, 0, 0, 0, 0 }, { 8, 0x2E, 208, 18, 0, 0, 0, 0 }, { 8, 0x27, 176, -8, 0, 0, 0, 0 },
+    { 8, 0x32, 0, 102, 0, 0, 0, 0 }, { 8, 0x33, 96, 92, 0, 0, 0, 0 }, { 8, 0x34, 64, 72, 0, 0, 0, 0 }, { 8, 0x35, 64, 32, 0, 0, 0, 0 }, { 8, 0x36, 144, -8, 0, 0, 0, 0 }, { 8, 0x2E, 208, 18, 0, 0, 0, 0 }, { 8, 0x27, 176, -8, 0, 0, 0, 0 },
     { 8, 0x28, 184, 2, 0, 0, 0, 0 }, { 8, 0x3A, 176, 37, 0, 0, 0, 0 }, { 8, 0x2F, 208, 4, 0, 0, 0, 0 } };
 #define NAT ((int)(sizeof k_at / sizeof k_at[0]))
 /* all names, the regions' too, as the game's signs and people say them (texts 6-12, 53, 72, 95, 115, 125, 130 "NIGHTMEAR CASTLE", 145, 148) */
@@ -70,7 +71,7 @@ static const struct { uint8_t room, row, col; } k_pair[] = {
 typedef struct { int16_t x, y; uint8_t num; } Chest;                                  /* x, y = blocks in the room */
 typedef struct {
     int8_t reg; uint8_t no, w, h, r0, rows, set, nchest; int16_t cols; uint16_t map; uint8_t bank; int first;            /* first = its first byte in Seen.cell */
-    uint8_t *reach;                                  /* one bit a cell like Seen.cell: a place he can get to */
+    uint8_t *reach;                                  /* one bit a cell like Seen.cell: what counts for EXPLORED */
     Chest chest[4];
 } Room;
 static Room s_room[NROOM];
@@ -136,10 +137,12 @@ static int seg_of(int room, int c, int r, int *X, int *Y)
 static unsigned mark(uint8_t *m, int i) { if (bit(m, i)) return 0; m[i >> 3] |= (uint8_t)(1u << (i & 7)); return 1; }
 static void place_of(int room, int side, int *c, int *r) { int p = rw(22, 0xA0C4 + 2 * room) + 4 * side; *c = rw(22, p + 2) >> 4; *r = rb(22, p + 1) * 10 + (rb(22, p) >> 4); }
 
-/* the part of a room he can get to, from every entrance and door through everything that is not solid */
+/* The part of a room he can get to, from every entrance and door through everything that is not solid. EXPLORED counts of it what he is sure to see:
+   the camera never goes above row 10, and in a room higher than two screens it only follows him (its top is 2 to 8 rows above his), so there a cell
+   counts beside a spot where he stands, climbs or swims, not the open sky far above him (a jump lifts him two blocks) */
 static void flood(Room *q, int n, int attr)
 {
-    int W = 16 * q->w, H = 10 * q->h, top = 0, lo = H, hi = 0; static int st[8000]; uint8_t *been = calloc((size_t)W * H, 1);
+    int W = 16 * q->w, H = 10 * q->h, top = 0, lo = H, hi = 0; static int st[8000]; bool sea = false; uint8_t *been = calloc((size_t)W * H, 1);
     q->reach = calloc((size_t)q->w * q->h, 1);
     if (!been || !q->reach) { free(been); return; }
     #define AT(c, r) rb(q->bank, attr + blk(q, c, r))
@@ -148,8 +151,17 @@ static void flood(Room *q, int n, int attr)
     for (int r = q->r0; r < H; r++) for (int c = 0; c < W; c++) { int a = AT(c, r) >> 4; if (a == 1 || a == 2 || a == 5) PUSH(c, r); }
     while (top) {
         int at = st[--top], c = at % W, r = at / W; if (r < lo) lo = r; if (r > hi) hi = r;
-        int i = cell_of(q, c, r) - q->first * 8; q->reach[i >> 3] |= (uint8_t)(1u << (i & 7));
         PUSH(c + 1, r); PUSH(c - 1, r); PUSH(c, r + 1); PUSH(c, r - 1);
+    }
+    for (int i = 0; i < NAT; i++) sea |= k_at[i].room == n && k_at[i].reg == SEA;
+    for (int y = 0; y < 2 * q->h; y++) for (int x = 0; x < 4 * q->w; x++) {
+        bool in = false, spot = q->h == 2;
+        for (int i = 0; i < 20; i++) in |= been[(5 * y + i / 4) * W + 4 * x + i % 4];
+        for (int r = 5 * y + 1; r <= 5 * y + 4 && in && !spot; r++) for (int c = 4 * x - 4; c <= 4 * x + 8; c++)
+            if (c >= 0 && c < W && been[r * W + c]) { int under = r + 1 < H ? AT(c, r + 1) & 15 : 0; spot |= sea || (AT(c, r) & 15) == 8 || (under >= 1 && under <= 8); }
+        static const struct { uint8_t room, x, y; } k_never[] = { { 0x10, 7, 2 }, { 0x24, 7, 2 }, { 0x24, 7, 3 }, { 0x32, 0, 3 } };        /* behind a wall he cannot pass, on one he cannot climb */
+        for (int i = 0; i < (int)(sizeof k_never / sizeof k_never[0]); i++) in &= k_never[i].room != n || k_never[i].x != x || k_never[i].y != y;
+        if (in && spot) { int i = cell_of(q, 4 * x, 5 * y) - q->first * 8; q->reach[i >> 3] |= (uint8_t)(1u << (i & 7)); }
     }
     #undef PUSH
     #undef AT
@@ -166,7 +178,7 @@ static void read_rom(void)
     for (int n = 0, first = 0; n < NROOM; n++) {
         Room *q = &s_room[n]; int a = 0x9CDB + 16 * n;
         q->reg = -1; q->bank = rb(21, a); q->map = (uint16_t)rw(21, a + 8); q->w = rb(21, a + 10); q->h = rb(21, a + 11);
-        q->r0 = q->h ? 2 : 10; if (!q->h) q->h = 2;
+        q->r0 = 10; if (!q->h) q->h = 2;
         q->rows = (uint8_t)(10 * q->h - q->r0); q->cols = (int16_t)(16 * q->w); q->first = first; first += q->w * q->h;
         if (first > NCELL) { q->first = q->w = q->h = q->cols = 0; continue; }             /* (never: the ROM is checked) */
         flood(q, n, rw(21, a + 4));
@@ -221,6 +233,7 @@ static void seen_load(void)
 
 /* ---- every frame: what the hero sees ---- */
 static bool mlog(void) { static int on = -1; if (on < 0) on = getenv("MW5_MAP_LOG") != NULL; return on; }
+static int pct(int n), left_in(int n, int *all);
 static int s_at = -1, s_hx, s_hy, s_part_of;         /* the room he is in (in a house: the one its door is in), -1 = not playing; his block in the region's picture, the part */
 static int s_last = -1;                              /* the last room (the panel keeps showing it) */
 /* [insn_hooks] $A343 (bank 5): he goes through a door; HL = its byte 5, the new room */
@@ -238,6 +251,7 @@ void mw5_map_frame(uint64_t frame)
         s_rom = glue_rom_image(&s_rom_n);
         if (!s_rom || s_rom_n < 0x80000) { s_rom = NULL; return; }
         read_rom();
+        for (int i = 0, all; i < NREG && mlog(); i++) { int left = left_in(i, &all); fprintf(stderr, "[mw5_map] %s: %d of %d cells to see\n", k_region[i], left, all); }
     }
     static int there = -1;                            /* the room on the screen */
     int st = sms_read8(0xC010), n = sms_read8(0xC600); unsigned fresh = 0;
@@ -259,13 +273,26 @@ void mw5_map_frame(uint64_t frame)
     }
     if (fresh) {
         s_ver++; s_dirty = true;
-        if (mlog()) fprintf(stderr, "[mw5_map] %llu room %02X at %d,%d: %u new\n", (unsigned long long)frame, n, c, r, fresh);
+        if (mlog()) fprintf(stderr, "[mw5_map] %llu room %02X at %d,%d: %u new, %d%% of %s\n", (unsigned long long)frame, n, c, r, fresh, pct(q->reg), k_region[q->reg]);
     }
     if (s_dirty && frame % 300 == 0) seen_save();
 }
 
+/* what is still missing of a region, and of how much */
+static int left_in(int n, int *all)
+{
+    int left = 0; *all = 0;
+    for (int i = 0; i < NAT; i++) if (k_at[i].reg == n && !s_seg[i].c) {
+        const Room *q = &s_room[k_at[i].room];
+        for (int j = 0; q->reach && j < 8 * q->w * q->h; j++) if (bit(q->reach, j)) { ++*all; left += !bit(s_seen.cell, 8 * q->first + j); }
+    }
+    return left;
+}
+/* nothing is missing: the region's whole map opens */
+static bool opened(int n) { static uint32_t ver[NREG]; static bool on[NREG]; int all; if (ver[n] != s_ver) { ver[n] = s_ver; on[n] = !left_in(n, &all); } return on[n]; }
+
 /* ---- pictures ---- */
-static bool seen_at(const Room *q, int c, int r) { return mw5_map_reveal || bit(s_seen.cell, cell_of(q, c, r)); }
+static bool seen_at(const Room *q, int c, int r) { return mw5_map_reveal || bit(s_seen.cell, cell_of(q, c, r)) || opened(q->reg); }
 static bool been_in(const Room *q) { if (mw5_map_reveal) return true; for (int i = 0; i < q->w * q->h; i++) if (s_seen.cell[q->first + i]) return true; return false; }
 typedef struct { int x, y, x1, y1; } Rect;
 static void name_tag(uint32_t *pic, int w, int h, int cx, int y, const char *t, int k, uint32_t col, Rect *used, int *n, int most)
@@ -420,15 +447,7 @@ static bool region_ok(int n)
     for (int i = 0; i < NAT; i++) if (k_at[i].reg == n && been_in(&s_room[k_at[i].room])) return true;
     return false;
 }
-static int pct(int n)
-{
-    int k = 0, t = 0;
-    for (int i = 0; i < NAT; i++) if (k_at[i].reg == n && !s_seg[i].c) {
-        const Room *q = &s_room[k_at[i].room];
-        for (int j = 0; q->reach && j < 8 * q->w * q->h; j++) if (bit(q->reach, j)) { t++; k += bit(s_seen.cell, 8 * q->first + j); }
-    }
-    return t ? k * 100 / t : 0;
-}
+static int pct(int n) { int all, left = left_in(n, &all); return qol_percent(left, all); }
 static void cursor_home(void)
 {
     if (s_at >= 0 && s_room[s_at].reg == s_view) { s_cx = s_hx; s_cy = s_hy; return; }
@@ -468,7 +487,8 @@ static void map_draw(uint32_t *fb, int w, int h, int x0, int y0, int x1, int y1)
     int n = s_view, ly = y1 - 9;
     char t[64];
     hud_text(fb, w, h, x0 + 4, y0, k_region[n], CYAN);
-    snprintf(t, sizeof t, "%d%% EXPLORED", pct(n));
+    int all, left = left_in(n, &all);
+    qol_explored(t, sizeof t, left, all, NULL, (x1 - x0 - 8) / 6 - (int)strlen(k_region[n]) - 2);
     hud_text(fb, w, h, x1 - 4 - 6 * (int)strlen(t), y0, t, GREY);
     if (!hud_preview()) hud_text(fb, w, h, x0 + 4, ly, "ARROWS MOVE  A ZOOM  X/Y OTHER MAPS", GREY);
     float bx = (float)x0 + 4, by = (float)y0 + 11, bw = (float)(x1 - x0 - 8), bh = (float)(ly - 2 - by);

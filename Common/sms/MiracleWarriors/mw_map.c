@@ -188,12 +188,14 @@ static void redraw(int a)
 }
 static void redraw_all(void) { for (int a = 0; a < NAREA; a++) if (s_pic[a] || a == 0) redraw(a); }
 void mw_map_reveal_changed(void) { s_set_ver++; redraw_all(); }
-static int explored_pct_in(const uint8_t *set, int a)
+/* the cells of a map not seen yet, of all of them (every one can come into the window: Docs/notes/miracle-warriors.md) */
+static int left_in(const uint8_t *set, int a, int *all)
 {
-    int n = 0, t = iw(a) * ih(a);
-    for (int r = 0; r < ih(a); r++) for (int c = 0; c < iw(a); c++) n += seen_in(set, a, c, r);
-    return t ? (n * 100 + t - 1) / t : 0;
+    int left = 0; *all = iw(a) * ih(a);
+    for (int r = 0; r < ih(a); r++) for (int c = 0; c < iw(a); c++) left += !seen_in(set, a, c, r);
+    return left;
 }
+static int explored_pct_in(const uint8_t *set, int a) { int all, left = left_in(set, a, &all); return qol_percent(left, all); }
 static int explored_pct(int a) { return explored_pct_in(s_set[0], a); }
 static bool any_seen(int a)
 {
@@ -409,7 +411,8 @@ static void map_draw(uint32_t *fb, int w, int h, int x0, int y0, int x1, int y1)
     char t[48], n[24];
     area_name(a, n, sizeof n);
     hud_text(fb, w, h, x0 + 4, y0, n, CYAN);
-    snprintf(t, sizeof t, "%d%% EXPLORED", explored_pct(a));
+    int all, left = left_in(s_set[0], a, &all);
+    qol_explored(t, sizeof t, left, all, "SQUARE", (x1 - x0 - 8) / 6 - (int)strlen(n) - 2);
     hud_text(fb, w, h, x1 - 4 - 6 * (int)strlen(t), y0, t, GREY);
     int ly = y1 - 9;
     if (!hud_preview())

@@ -761,7 +761,7 @@ static QolOpt k_opts[] = {
       "automap", QOL_BOOL, "extra auto-map side window (the map is always on the HUD's MAP page)", QO_PLUS },
     { "DISPLAY", { "FAST FORWARD", qol_ff_names, 4, &qol_ff_i, qol_on_ff, "Speed while R2 (Tab) is held." },
       "fast_forward", QOL_FF, "speed while TAB / pad R2 is held (L2 = x0.5): 0.5, 1, 2 or 4 (default 4)", QO_PLUS },
-    { "DISPLAY", { "MAP REVEAL", k_reveal_names, 2, &s_reveal_i, on_view_changed, "Dungeon maps: explored cells or the whole floor." },
+    { "DISPLAY", { "MAP REVEAL", k_reveal_names, 2, &s_reveal_i, on_view_changed, "Dungeon maps: explored cells or the whole floor. At 100% a floor opens whole by itself." },
       "map_reveal", QOL_BOOL, "dungeon map: 0 = explored cells only, 1 = the whole floor", QO_PLUS },
     { "DISPLAY", { "MAP SECRETS", k_secrets_names, 2, &s_secrets_i, on_view_changed, "Mark secret walls, pits, chests and events." },
       "map_secrets", QOL_BOOL, "dungeon map: 1 = mark secret walls, pits, chests, events; 0 = only where you have stood", QO_PLUS },

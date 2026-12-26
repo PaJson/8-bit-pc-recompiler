@@ -357,16 +357,14 @@ static Ov *overview(int which, int m, const Set *s)
     memcpy(o->rv, s_rver, sizeof o->rv);
     return o;
 }
-static int pct(const Set *s, int m)
+/* the rooms of a map the hero was not in yet, and all of them (he can get into every one, some only with the boat or by a secret) */
+static int left_in(const Set *s, int m, int *all)
 {
-    int n = 0, t = 0;
-    for (int r = 0; r < NROOM; r++) {
-        bool in = m == 0 ? on_world(r) : r >= 256 && lab_of(r) == m;
-        if (!in) continue;
-        t++; n += s->seen[r] != 0;
-    }
-    return t ? (n * 100 + t - 1) / t : 0;
+    int left = 0; *all = 0;
+    for (int r = 0; r < NROOM; r++) if (m == 0 ? on_world(r) : r >= 256 && lab_of(r) == m) { ++*all; left += !s->seen[r]; }
+    return left;
 }
+static int pct(const Set *s, int m) { int all, left = left_in(s, m, &all); return qol_percent(left, all); }
 
 /* ---- the file: "GWM1", then per set: present byte, 512 seen bytes, count, (room u16 + 160 cells) ... ---- */
 static void map_path(char *out, size_t n) { qol_save_file(out, n, ".gawmap"); }
@@ -693,7 +691,8 @@ static void map_draw(uint32_t *fb, int w, int h, int x0, int y0, int x1, int y1)
         else snprintf(n, sizeof n, "%s", t);
     }
     hud_text(fb, w, h, x0 + 4, y0, n, CYAN);
-    snprintf(t, sizeof t, "%d%% EXPLORED", pct(&s_set[0], m));
+    int all, left = left_in(&s_set[0], m, &all);
+    qol_explored(t, sizeof t, left, all, "ROOM", (x1 - x0 - 8) / 6 - (int)strlen(n) - 2);
     hud_text(fb, w, h, x1 - 4 - 6 * (int)strlen(t), y0, t, GREY);
     int ly = y1 - 9;
     if (s_tp_ask) {

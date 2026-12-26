@@ -9,6 +9,9 @@ and `PAGE` row for the rows it had before; what each game does today is in its o
   Golvellius Plus and Phantasy Star Plus exist; Miracle Warriors and Golden Axe Warrior need research.
 - The PC overlay is mainly for maps and stats. PC builds without a patch (the other 16 Phantasy Star
   builds) keep the options in the overlay.
+- **EXPLORED is the same in every game's PC map** (user, 2026-12-26: "a bonus and a verification that nothing has been missed"): it counts what can be seen or reached by playing, never more; 100 % only for all
+  of it; then the whole map opens by itself, also what nobody can see, and the page says MAP COMPLETE. From 90 % on it says what is left where the thing counted has a name (squares, rooms).
+  `qol_percent` / `qol_explored` in `Common/sms/Shared/`. A new map needs the proof that 100 % can be reached (`testing.md` "Maps").
 - PC and ROM use the same row names, values and order.
 - No raised level or money maximums (MAX LEVEL, MAX MESETA and MAX GUILDERS were removed before any
   release).

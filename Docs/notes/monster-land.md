@@ -120,6 +120,7 @@ panel, `ml_cont.c` CONTINUE; the headers repeat the ROM facts they use). Game fo
 - The area he is in is drawn from RAM (`$D000`: doors nailed up), the others from the ROM (`$43` always: its RAM is used for pictures).
 - Checked 2026-12-26: 133,980 cells of the running game's video memory against the ROM drawing, 57,247 blocks of the page against the same drawing: 0 differ. And 9,558 columns and rows marked in
   all scenarios: all were on the screen but 30 in four areas of the castle a test jump enters in a way the game never does (`testing.md` "Maps").
+- **EXPLORED** counts all of it, and all of it can be seen (checked 2026-12-26 with the camera at every place of all 66 areas, the ends of three on foot), so nothing is dark at 100 %.
 - **Side panel**: hearts, gold, seconds until the hourglass costs a heart, what he wears, magic (`<` = the next one), things, the map around him and the round.
 - Test env: `ML_MAP_LOG`, `ML_MAP_AT=<round>`, `ML_MAP_KEYS` (keys for the page: L R U D A X Y), `ML_MAP_DUMP=<file>` (the page's picture: a line with its size and place, then ARGB).
 

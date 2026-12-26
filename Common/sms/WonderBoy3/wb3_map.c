@@ -303,6 +303,17 @@ int wb3_map_continue(void)
     return 0;
 }
 
+/* the columns of an area's rooms not seen yet, and all of them (he can get along every one of them) */
+static int left_in(int a, int *all)
+{
+    int left = 0; *all = 0;
+    for (int k = 0; k < NROOM; k++) if (s_room[k].area == a) for (int x = 0; x < cols(&s_room[k]); x++) { ++*all; left += !bit(s_seen.col[k], x); }
+    return left;
+}
+static int pct(int a) { int all, left = left_in(a, &all); return qol_percent(left, all); }
+/* where there is no picture: fog, for not seen and for no room there alike; once nothing is missing it is plain black: there is nothing */
+static uint32_t nothing(int a) { static uint32_t ver[NAREA]; static bool on[NAREA]; int all; if (ver[a] != s_ver) { ver[a] = s_ver; on[a] = !left_in(a, &all); } return on[a] ? BLACK : FOG; }
+
 /* ---- pictures ---- */
 static bool seen_col(int n, int x) { return wb3_map_reveal || bit(s_seen.col[n], x); }
 /* a block of a room: as it is now in the room he is in (opened doors), else as in the ROM */
@@ -342,7 +353,8 @@ static const Part *part(int which, int a, int x0, int y0, int c, int r)
     int now[7] = { a, x0, y0, c, r, wb3_map_reveal, (int)tick_ver() };
     if (p->ver == s_ver && !memcmp(p->k, now, sizeof now)) return p;
     memcpy(p->k, now, sizeof now); p->ver = s_ver; p->gen += 7919; p->w = c * SQ; p->h = r * SQ;
-    for (int i = 0; i < p->w * p->h; i++) p->px[i] = FOG;
+    const uint32_t none = nothing(a);
+    for (int i = 0; i < p->w * p->h; i++) p->px[i] = none;
     for (int pass = 0; pass < 2; pass++)              /* the room he is in last: it stands over others that share its place */
         for (int n = 0; n < NROOM; n++) {
             const Room *q = &s_room[n]; const uint32_t *b;
@@ -393,7 +405,7 @@ static float strip(int space, uint32_t *b, int bw, int bh, int which, int a, flo
     if (W > 1100 || H > 90) return 0;
     if (st[which].a != a || st[which].ver != s_ver || st[which].rev != wb3_map_reveal) {
         st[which].a = a; st[which].ver = s_ver; st[which].rev = wb3_map_reveal; st[which].gen++;
-        for (int i = 0; i < W * H; i++) st[which].px[i] = FOG;
+        for (int i = 0; i < W * H; i++) st[which].px[i] = nothing(a);
         for (int n = 0; n < NROOM; n++) {
             const Room *q = &s_room[n]; if (q->area != a || !blocks(q->set)) continue;
             for (int i = 0; i < ROWS * cols(q); i++) {
@@ -418,12 +430,6 @@ static bool area_ok(int a)
     if (a == s_ha || wb3_map_reveal) return true;
     for (int n = 0; n < NROOM; n++) if (s_room[n].area == a) for (int i = 0; i < 12; i++) if (s_seen.col[n][i]) return true;
     return false;
-}
-static int pct(int a)
-{
-    int n = 0, t = 0;
-    for (int k = 0; k < NROOM; k++) if (s_room[k].area == a) for (int x = 0; x < cols(&s_room[k]); x++) { t++; n += bit(s_seen.col[k], x); }
-    return t ? n * 100 / t : 0;
 }
 static void cursor_home(void)
 {
@@ -474,7 +480,8 @@ static void map_draw(uint32_t *fb, int w, int h, int x0, int y0, int x1, int y1)
     int a = s_view, ly = y1 - 9;
     char t[64];
     hud_text(fb, w, h, x0 + 4, y0, k_area[a].name, CYAN);
-    snprintf(t, sizeof t, "%d%% EXPLORED", pct(a));
+    int total, left = left_in(a, &total);
+    qol_explored(t, sizeof t, left, total, NULL, (x1 - x0 - 8) / 6 - (int)strlen(k_area[a].name) - 2);
     hud_text(fb, w, h, x1 - 4 - 6 * (int)strlen(t), y0, t, GREY);
     if (!hud_preview()) hud_text(fb, w, h, x0 + 4, ly, "ARROWS MOVE  A ZOOM  X/Y OTHER MAPS", GREY);
     float bx = (float)x0 + 4, by = (float)y0 + 11, bw = (float)(x1 - x0 - 8), bh = (float)(ly - 2 - by);
