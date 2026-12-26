@@ -3,7 +3,7 @@
 Native PC builds of 8-bit Sega games (Master System; Game Gear later) by static recompilation of the
 Z80 ROM to C (engine `Recomp/smsggrecomp`, fork of mstan/smsggrecomp), plus optional QoL features in
 C/SDL2. Main games: Phantasy Star (base = Rev A; 16 more builds incl. PSRP 2.6.1), Golvellius (+ our
-ROM patch Golvellius Plus), Miracle Warriors, Golden Axe Warrior, Ultima IV, Wonder Boy III, Wonder Boy in Monster Land, Ys; Sonic 1/2/Chaos only as
+ROM patch Golvellius Plus), Miracle Warriors, Golden Axe Warrior, Ultima IV, Wonder Boy III, Wonder Boy in Monster Land, Wonder Boy in Monster World, Ys; Sonic 1/2/Chaos only as
 engine regression tests.
 The engine has its own `Recomp/smsggrecomp/CLAUDE.md` + `PRINCIPLES.md`: read them before touching
 the recompiler or runner.
@@ -27,6 +27,7 @@ This file holds what applies to any task; details are in `Docs/notes/`. Those fi
 | `ultima-iv.md` | Ultima IV ROM / RAM facts (tasks, texts in the code, maps, people, spells, moongates, virtues, saves), options, menu pages, tests |
 | `wonder-boy-3.md` | Wonder Boy III ROM / RAM facts (rooms, exits, passwords, sound), MAP page, side panel, options, PASSWORD MEMORY, tests, plans |
 | `monster-land.md` | Wonder Boy in Monster Land ROM / RAM facts (steps, areas and rounds, doors, sound), MAP page, side panel, options, CONTINUE, tests, plans |
+| `monster-world.md` | Wonder Boy in Monster World ROM / RAM facts (rooms, doors, chests, shops, passwords, bosses, story), options, PASSWORD MEMORY, tests, plans |
 | `ys.md` | Ys ROM / RAM facts (states, items, saves, maps and exits, the market's bug), MAP page, side panel, options, tests, plans |
 | `engine.md` | Recompiler (game.toml keys, insn hooks, idioms, misses), runner (CLI, saves, Pause, HUD, art, video, sound), Sonic, upstream changes |
 | `options-spec.md` | The agreed common options menu for all four games (pages, values, rules); before any option work |
@@ -76,7 +77,7 @@ Python scripts: `python -I`.
 | --- | --- |
 | `Games/<platform>/<slug>/` | one folder per ROM (made by `Tools/mkgame.py`): game.toml, CMakeLists, build/check/play.ps1 (wrappers of `Tools/game.ps1`) |
 | `ROMs/<platform>/` (+ `Patches/`, `Patched/`) | the user's ROMs and patch downloads (git-ignored) |
-| `Common/<platform>/<Game>/` | our per-game hook code (PS, Golvellius, MW, GAW, Ultima IV, Wonder Boy III, Monster Land, Ys) |
+| `Common/<platform>/<Game>/` | our per-game hook code (PS, Golvellius, MW, GAW, Ultima IV, Wonder Boy III, Monster Land, Monster World, Ys) |
 | `Common/<platform>/Shared/`, `hooks.cmake` | code all our games share (option table: F1 pages + ini, volume, panel box); `sms_add_hooks` |
 | `Patches/<platform>/<Game>/` | our own ROM patches (the four Plus patches; PS Plus's source in parts: `src/`; built files in `dist/`) |
 | `Recomp/smsggrecomp/` | engine submodule (recompiler + runner); `External/wla-dx` assembler submodule |
@@ -103,6 +104,7 @@ sh Tools/sms/u4_suite.sh <outdir> [scenario...]                            # 70 
 sh Tools/sms/wb3_suite.sh <outdir> [scenario...]                           # 35 Wonder Boy III scenarios
 sh Tools/sms/ys_suite.sh <outdir> [scenario...]                            # 59 Ys scenarios
 sh Tools/sms/ml_suite.sh <outdir> [scenario...]                            # 53 Wonder Boy in Monster Land scenarios
+sh Tools/sms/mw5_suite.sh <outdir> [scenario...]                           # 59 Wonder Boy in Monster World scenarios
 sh Tools/verify_game.sh <slug>
 python -I Tools/make_release.py [--zip]                                     # release zip (no ROMs needed)
 Tools/sandbox_test.ps1 [-Zip <zip>]                                        # test a release zip in Windows Sandbox
@@ -110,8 +112,8 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
 
 ## Testing essentials (details: `testing.md`)
 
-- Lockstep (recomp vs `--interp`, `SMS_FIXED_R=1`) is the correctness metric: "differ 0", every byte, the stack too (both
-  sides are exact since 2026-12-25; no difference is "timing"). AGES En: lockstep with `PS_SOUND_CHIP=fm`.
+- Lockstep (recomp vs `--interp`) is the correctness metric: "differ 0", every byte of every frame, the stack too (both
+  sides are exact since 2026-12-26, random numbers from R too; no difference is "timing"). AGES En: lockstep with `PS_SOUND_CHIP=fm`.
 - `SMS_NO_SAVE=1` for reproducible runs; for scripted tests run the exe directly (`check.ps1` filters the output).
 - More test tools (smoke runs, all games old vs new, F1 options old vs new, the PS Plus MAP tests): `testing.md`
   "Test tools".
@@ -152,6 +154,7 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
   crash of the original in the village market; off = original, ask the user whether it should be on). No FM sound (not in this ROM). Not played yet.
 - **Wonder Boy in Monster Land**, PC build (2026-12-26): the game (53 scenarios exact), MAP (all rounds, the castle's ways), side panel, the common options, FM sound, its
   Japanese texts, CONTINUE (after Game Over, from the title screen, a page with every round reached). Not played yet.
+- **Wonder Boy in Monster World**, PC build (2026-12-26): the game (59 scenarios exact), the common options, PASSWORD MEMORY. MAP and side panel to come. Not played yet.
 - Decided: common options pages for all four games, patched into the ROMs (`Docs/notes/options-spec.md`); the PC
   overlay is for maps / stats; no raised level / money maximums; vehicle quick-mount (X / Y) stays PC-only.
   Original-game saves must always load in our patched ROMs; with every option off a patched game looks and plays
@@ -175,4 +178,4 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
   spawned heart).
 - The 2026-12-23 review is done (v0.7.1: #150-#161, PaJson/smsggrecomp#6-#10). Kept for later: a shared options
   include with the next Plus patch (plan in `options-spec.md` "The OPTIONS code in the four Plus patches").
-- Later: in-ROM maps for MW; Wonder Boy in Monster World (its ROM is in `ROMs/sms/`).
+- Later: in-ROM maps for MW; Wonder Boy in Monster World's MAP page.

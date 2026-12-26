@@ -63,8 +63,16 @@ Release for the tag `v<version>` (`.github/workflows/release.yml`); a release br
     shops.
   - LANGUAGE (page DISPLAY): the game has all its Japanese texts in it, too. JAPANESE shows them, with the title Japanese players saw.
   - SOUND CHIP: FM plays the second version of the music for the FM sound unit. MUSIC and SOUND EFFECTS have their own volume.
-- All games: interrupts now come at exactly the same moment as on the console. Golvellius' frame counters were one step
-  off before; you will not notice it, but our tests can now compare every byte.
+- New game: **Wonder Boy in Monster World** (the European version). The F1 menu has:
+  - PASSWORD MEMORY (page HELPERS): the original saves with passwords of 45 letters. With this option on, the last eight that the inns give you are kept.
+    The title screen's PASSWORD has the newest one filled in already: one more press and you go on. The page PASSWORDS lists them with village, gold, hearts
+    and equipment, and lets you go on from an older one.
+  - MULTIPLIERS: gold, damage you do and damage you take.
+  - CHEATS: infinite life, infinite magic, infinite items (potion and elixir) and free shops.
+  - MUSIC and SOUND EFFECTS have their own volume. (This game has no FM music.)
+- All games: interrupts now come at exactly the same moment as on the console, and the counter from which many games take their random numbers runs
+  exactly as there, too. Golvellius' frame counters were one step off before; you will not notice it, but our tests can now compare every byte of
+  every picture.
 
 ## v0.8.0
 

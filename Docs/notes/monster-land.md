@@ -67,6 +67,7 @@ panel, `ml_cont.c` CONTINUE; the headers repeat the ROM facts they use). Game fo
 - Gold: `$0A5F` adds entry C of the table `$9A2E` (bank 6; 9980 = 20 less). Prices: compared at `$3045` (shop), `$2CEB` / `$2E1D` (tavern), `$3294`
   (hospital); paid at `$3056`, `$2DAF` / `$2E35`, `$338E`.
 - Used up: magic `$4AB0`, gauntlet `$0D91`, helmet `$0DC8`, wing boots `$187F`, potion `$38DA`.
+- Coins (object kind 2) and bags (3): how much depends on chance (R) and their value +1 = 1, 2, 3 when they appear (tables `$3EE4`, `$3EF4`).
 - Every 37th look at the STATUS screen gives 45 gold (`$C21B`, `$4DAB`).
 - Sound (bank 10): `$96CC` everything off, `$DE04` / `$DE05` = play this (`$81`-`$90` songs, `$91`-`$B8` effects), `$DDFF` = the area's song. Tracks of 32 bytes, bit 7 of the
   first byte = playing, the second byte = the output: music from `$DE4D` (PSG) or `$DE0D` (FM), effects `$DECD`, `$DEED`, `$DF0D`.

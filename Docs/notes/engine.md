@@ -224,6 +224,10 @@ subsystem) stderr / stdout go to `<exe name>.log`. SDL is linked statically into
   the instruction during which /INT was raised. `sms_tick` samples before each instruction; a write to VDP register
   0 / 1 that enables an interrupt already waiting syncs at once; a repeating block op (LDIR ...) samples before its first
   iteration and after each one; when a handler returns with the next interrupt waiting, that one is taken first.
+- What an interrupt pushes is `g_dbg_pc`, the address of the instruction it came before. `take_irq` / `take_nmi` put it back after the handler (its code leaves the
+  address of its own `RET` there): needed for a second interrupt right away (Wonder Boy in Monster World's boss rooms). Out of a HALT it is the address behind it.
+- **R** counts like the console's (2026-12-26): after `sms_tick` (an interrupt there comes before the instruction is fetched), +2 for every round of a repeating block op, +1 for every
+  4 cycles of a HALT, +1 for an interrupt. Games take their random numbers from it.
 - `glue_extra_cpu_time(cyc)` (`glue.h`, for game hooks): the program's next `cyc` cycles pass without the VDP and the sound chips moving on.
   For work that takes a game several frames (Ultima IV's WALK SPEED, called from `on_frame_post`); interrupts and music keep their time.
 - `sms_sp_reset` (called at the entry of functions that begin with `ld sp,nn`): the C frames of a Z80 stack the game threw
@@ -350,8 +354,8 @@ subsystem) stderr / stdout go to `<exe name>.log`. SDL is linked statically into
 ### superzazu Z80
 
 `runner/external/superzazu/z80.c` (MIT) is linked into every exe for `--interp` and the hybrid fallback.
-`VENDORED.txt` lists our two local changes: block-I/O flags (`71f869a`, mstan's) and the `LD A,R` test hook
-(`sms_test_r`).
+`VENDORED.txt` lists our local changes: block-I/O flags (`71f869a`, mstan's), the test hooks for `LD A,R` and `BIT n,(HL)`, the undocumented flags of
+`LD A,I` / `LD A,R` / `IN r,(C)`, `OTDR`'s cycles. `tests/opcode_diff_selftest.c` holds it against the recompiler's code, instruction by instruction.
 
 ## Sonic (regression only)
 

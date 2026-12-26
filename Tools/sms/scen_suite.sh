@@ -1,12 +1,13 @@
 #!/bin/sh
-# Tools/sms/scen_suite.sh <u4|wb3|ys|ml> <outdir> [scenario...]: a game's lockstep scenarios (recompiled vs --interp), 7 at a time.
+# Tools/sms/scen_suite.sh <u4|wb3|ys|ml|mw5> <outdir> [scenario...]: a game's lockstep scenarios (recompiled vs --interp), 7 at a time.
 # The scenarios are made by Tools/sms/<game>_scenario.py from the user's ROM (default: all of its `list`; its first lines say
 # what they cover). Every byte of RAM / VRAM / CRAM is compared, the stack too: expect "misses 0, stack 0, differ 0, final SAME"
-# everywhere. (u4_suite.sh, wb3_suite.sh, ys_suite.sh, ml_suite.sh = this with the first argument.)
+# everywhere. (u4_suite.sh, wb3_suite.sh, ys_suite.sh, ml_suite.sh, mw5_suite.sh = this with the first argument.)
 #   sh Tools/sms/scen_suite.sh <game> compare <outdir> <old exe> [ini] [slug] [scenario...]
 # The same scenarios with two builds (an exe kept before a change, the current one), state for state
 # (Tools/compare_builds.sh), with the options of ini (a file or a name in Tools/sms/test_ini/; "-" = none): for a
 # change that must not change what the game does, expect "differ 0".
+# Every frame is compared (EVERY=<n>: every n-th): what differs for a moment only is a mistake too.
 # For a new game add it to the list below and to Tools/sms/option_check.sh.
 P="$(cd "$(dirname "$0")/../.." && pwd)"
 . "$P/Tools/game_paths.sh"
@@ -16,9 +17,10 @@ case "$game" in
   wb3) g=wonder-boy-3; pre=WB3;;
   ys) g=ys; pre=YS;;
   ml) g=wonder-boy-monster-land; pre=ML;;
-  *) sed -n '2,12p' "$0"; exit 2;;
+  mw5) g=wonder-boy-monster-world; pre=MW5;;
+  *) sed -n '2,13p' "$0"; exit 2;;
 esac
-base=$g; mode=lockstep; ini=-
+base=$g; mode=lockstep; ini=-; every=${EVERY:-1}
 if [ "$1" = compare ]; then
   mode=compare; out="$2"; old="$3"; ini="${4:--}"; g="${5:-$base}"
   [ $# -ge 5 ] && shift 5 || shift $#
@@ -26,7 +28,7 @@ if [ "$1" = compare ]; then
   [ -f "$old" ] || { echo "compare: no old exe $old"; exit 2; }
   case "$ini" in -|*/*|*.ini) ;; *) ini="$P/Tools/sms/test_ini/$ini.ini";; esac
 else out="$1"; [ $# -ge 1 ] && shift; fi
-[ -n "$out" ] || { sed -n '2,12p' "$0"; exit 2; }
+[ -n "$out" ] || { sed -n '2,13p' "$0"; exit 2; }
 mkdir -p "$out"; out="$(cd "$out" && pwd)"
 rom="$(game_rom $base)"; scen="$P/Tools/sms/${game}_scenario.py"
 names="$*"; [ -n "$names" ] || names=$(python -I "$scen" "$(cygpath -m "$rom")" list | tr -d '\r')
@@ -37,10 +39,10 @@ one() {
   if [ $mode = compare ]; then
     i="$ini"; [ "$i" = - ] && i="$d/none.ini"
     r=$(env ${pre}_QOL_INI="$i" sh "$P/Tools/compare_builds.sh" "$old" "$(game_exe "$g")" "$(game_rom "$g")" "$d/cmp" "$n" \
-        "$d/in.press.txt" 60 "$d/in.poke.txt" 2>&1 | tail -1)
+        "$d/in.press.txt" $every "$d/in.poke.txt" 2>&1 | tail -1)
     echo "$s: $r" > "$d/result.txt"
   else
-    sh "$P/Tools/lockstep.sh" "$g" "$d/ls" "$n" "$d/in.press.txt" "$d/in.poke.txt" 60 2>&1 | tail -1 | sed "s/ ls:/ $s:/" > "$d/result.txt"
+    sh "$P/Tools/lockstep.sh" "$g" "$d/ls" "$n" "$d/in.press.txt" "$d/in.poke.txt" $every 2>&1 | tail -1 | sed "s/ ls:/ $s:/" > "$d/result.txt"
   fi
   cat "$d/result.txt"
 }

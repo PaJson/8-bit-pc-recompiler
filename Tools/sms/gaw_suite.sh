@@ -3,7 +3,7 @@
 # Each scenario: New Game (name "A", intro skipped), then at frame 2400 a jump into one room through the game's own
 # continue path (pokes: $C0C0/$C0C1 = the room, $C037 = the labyrinth, $C01D = 6), then random input
 # (Tools/test_input/rand1-3.txt, shifted) until the end. Rooms: the 10 labyrinth start rooms + 10 overworld rooms.
-# Prints one lockstep line per scenario (Tools/lockstep.sh, every byte compared): expect "differ 0" everywhere.
+# Prints one lockstep line per scenario (Tools/lockstep.sh, every byte of every frame compared): expect "differ 0" everywhere.
 #   sh Tools/sms/gaw_suite.sh compare <outdir> <old exe> [frames=8500] [ini] [slug=golden-axe-warrior]
 # The same scenarios with two builds (an exe kept before a change, the current one), state for state
 # (Tools/compare_builds.sh), with the options of ini (a file or a name in Tools/sms/test_ini/, e.g. gaw_a; default
@@ -39,7 +39,7 @@ for sc in $SC; do
     ( r=$(GAW_QOL_INI="${ini:-$d/none.ini}" sh "$P/Tools/compare_builds.sh" "$old" "$(game_exe "$g")" "$(game_rom "$g")" \
           "$d/cmp" "$frames" "$d/press.txt" 60 "$d/poke.txt" 2>&1 | tail -1); echo "s_$room: $r" > "$d/result.txt" ) &
   else
-  ( sh "$P/Tools/lockstep.sh" golden-axe-warrior "$d/ls" "$frames" "$d/press.txt" "$d/poke.txt" 60 \
+  ( sh "$P/Tools/lockstep.sh" golden-axe-warrior "$d/ls" "$frames" "$d/press.txt" "$d/poke.txt" 1 \
       | sed "s/ ls:/ s_$room:/" > "$d/result.txt" 2>&1 ) &
   fi
   while [ $(jobs -r | wc -l) -ge 6 ]; do sleep 1; done
