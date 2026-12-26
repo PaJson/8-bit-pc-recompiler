@@ -25,6 +25,8 @@ Release for the tag `v<version>` (`.github/workflows/release.yml`); a release br
   - MINI MAP also works in the Credits Dungeon when you go there with TELEPORT (not in the ending itself).
 - Our four ROM patches (Phantasy Star Plus, Golvellius Plus, Miracle Warriors Plus, Golden Axe Warrior Plus): the last page of OPTIONS, OTHER, shows the VERSION of the patch. To make room,
   FULL WORDS of Phantasy Star Plus moved from there to the page FIXES. Saves and settings stay as they are.
+- The release page now also has each of our four ROM patches as a small zip of its own, with its readme, for playing in another emulator or on a console. The launcher does
+  not need them.
 - The readme of each ROM patch (`ROMs\sms\Patches\`) now also says how to apply it, and has the checksums of the ROM, the history of the patch and full credits.
 - Fixed (Phantasy Star Plus): on the page SOUND TEST the cursor could not go back to `<PAGE>`.
 - Ultima IV, the map: every town, castle and dungeon floor can reach 100 % EXPLORED now. It counts what can be seen there: no solid rock, and no corners behind walls.

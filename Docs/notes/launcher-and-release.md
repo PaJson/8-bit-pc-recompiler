@@ -175,6 +175,9 @@ The texts come from `Patches/sms/<Game>/package.toml` (title, description, credi
 writes (`player_readme` in `gv_build_patch.py`: the build script's own text, checksums, how to apply, HISTORY, CREDITS). A new version of a patch needs
 an entry on top of the history; `check_patch_versions.py` compares it with `app_info.toml`. Pictures of the game stay in `Dist/` (git-ignored).
 
+**On GitHub** (user's wish, 2026-12-26): from the release after v0.9.0 on, the four zips are downloads of their own beside the release zip, labeled
+"... (ROM patch only).zip"; `release.yml` packs them with `--no-shots`. The same bytes as in `Dist/ROM patches/`.
+
 What the sites want (their own help pages, 2026-12-26): Romhack Plaza: only patches; a `readme.txt` uploaded **next to** the zip is shown on the
 page; at least one screenshot, native size, three or more are better; no checksums in the description (its form makes them from the original
 ROM); no rule against hacks made with AI. SMS Power!: a post in the Development forum, the staff adds hacks to their list. romhacking.net takes no new
@@ -206,7 +209,9 @@ Japan ROM (CRC32 `6605D36A`), not Japan Rev 1.
 - `.github/workflows/release.yml`: on a tag `v<version>`; release text = `Tools/release_notes.py` (the
   CHANGELOG section with wrapped lines joined: GitHub shows every line break, + the "unzip, put your ROMs
   ..." line); fails without the section. The zip is uploaded as `8-bit-PC-Recompiler-v<version>.zip`
-  (GitHub turns spaces into dots) with the label `8-bit PC Recompiler v<version>.zip` (`"file#label"`).
+  (GitHub turns spaces into dots) with the label `8-bit PC Recompiler v<version>.zip` (`"file#label"`), the four ROM patches the
+  same way. Everything but the last command also runs when the workflow is started by hand ("Run workflow", or
+  `gh workflow run release.yml --ref <branch>`): the five zips as an artifact, no release. So test a change of this file that way.
 - Both use `msys2/setup-msys2` (UCRT64, with `release: false` for Check), checkout with submodules, Python
   3.12, actions at v7. MSYS2 deprecated MINGW64 (2026) and dropped mesa / SDL2 from it, so
   everything uses UCRT64 (`mingw-w64-ucrt-x86_64-*`, `C:\msys64\ucrt64`).
@@ -226,7 +231,7 @@ Claude does steps 1-3 and 6 only when the user says so.
    play-test.
 5. The user merges the PR on GitHub.
 6. `git switch main && git pull`, `git tag v<version> && git push origin v<version>` -> Release workflow ->
-   GitHub Release with the zip. Tags are not covered by the ruleset.
+   GitHub Release with the zip and the zips of the four ROM patches. Tags are not covered by the ruleset.
 
 Between releases every player-visible change adds a line under `## Unreleased` in `CHANGELOG.md` (the first
 change after a release adds that heading). With several PRs open at once, only one of them may add the heading

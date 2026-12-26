@@ -4,14 +4,16 @@
 
 GitHub shows every line break in a release text, so the wrapped lines of each paragraph / list item are
 joined into one line (blank lines, headings, list items, tables, quotes and code blocks are kept). A fixed
-"how to start" line is added at the end. Exit code 1 if CHANGELOG.md has no section for the version.
+"how to start" text is added at the end. Exit code 1 if CHANGELOG.md has no section for the version.
 Used by .github/workflows/release.yml (the release text) and check.yml (shown on release branches).
 """
 import os, re, sys
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 FOOTER = ("Unzip, put your own ROMs into `ROMs\\sms\\` (see `ROMs\\README.txt`), start `Launcher.exe`. No games "
-          "or ROMs are included; each game is built on your PC from your ROM. See `README.txt`.")
+          "or ROMs are included; each game is built on your PC from your ROM. See `README.txt`.\n\n"
+          "The four small zips are our ROM patches alone, each with its readme, for playing in another emulator or on a "
+          "console. The launcher does not need them: they are in the big zip, too.")
 
 
 def app_version():

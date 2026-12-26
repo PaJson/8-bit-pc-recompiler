@@ -82,8 +82,9 @@ come with the project:
 - **Golden Axe Warrior Plus** (our own patch: maps, travel, options):
   [`Patches/sms/GoldenAxeWarrior/dist/`](Patches/sms/GoldenAxeWarrior/dist). Needs the original "Golden Axe Warrior" ROM.
 
-Our four patches can be used on their own: each `dist` folder has the patch (`.bps`, for three of them also `.ips`) and a
-readme with the ROM's checksums, how to apply it, and everything the patch does. Their source is in the folder above.
+Our four patches can be used on their own, in another emulator or on a console: each `dist` folder has the patch (`.bps`, for
+three of them also `.ips`) and a readme with the ROM's checksums, how to apply it, and everything the patch does. Newer releases also
+have each patch as a small zip of its own. Their source is in the folder above.
 
 Put the patch files into `ROMs/sms/Patches/` (the zips as they are, any subfolder) and the original ROM into
 `ROMs/sms/`. The launcher then lists the patched game; the first time you play it, the launcher finds the
