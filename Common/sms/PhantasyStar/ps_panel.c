@@ -280,7 +280,10 @@ void ps_panel_draw(uint32_t *b, int w, int h)
     if (slot) {                                        /* the slot's save position */
         bool ok;
         if (rd(0xC316) == 0x0B) {                      /* saved in a dungeon (LABEL_678: -> LoadDungeon) */
-            snprintf(buf, sizeof buf, "SLOT %d FLOOR %02X", slot, rd(0xC30D));
+            const char *nm = ps_fly_area_name(rd(0xC30D), rd(0xC30C));
+            if (!nm) nm = ps_automap_floor_name(rd(0xC30D));
+            if (nm) snprintf(buf, sizeof buf, "%d %.*s", slot, (int)strcspn(nm, "|"), nm);
+            else snprintf(buf, sizeof buf, "SLOT %d FLOOR %02X", slot, rd(0xC30D));
             ok = ps_automap_draw_slot(b, w, h, mx0 + (mx1 - mx0 - 16 * cs) / 2, my0 + (my1 - my0 - 16 * cs) / 2, cs, slot, blk);
         } else {                                       /* planet / town: camera + the party's cell (128, 96) */
             const char *name = "MAP";
@@ -289,7 +292,8 @@ void ps_panel_draw(uint32_t *b, int w, int h)
             ok = ps_worldmap_draw_at(b, w, h, mx0, my0, mx1 - mx0, my1 - my0, HUD_SPACE_PANEL, ps_worldmap_map_tileset(rd(0xC309), rd(0xC308)), rd(0xC309), px, py, &name);
             snprintf(buf, sizeof buf, "SLOT %d %s", slot, name);
         }
-        hud_text_scaled(b, w, h, 16, y + 6, buf, CYAN, 2);
+        if ((int)strlen(buf) * 12 <= w - 24) hud_text_scaled(b, w, h, 16, y + 6, buf, CYAN, 2);
+        else hud_text(b, w, h, 16, y + 10, buf, CYAN);
         if (!ok) hud_text(b, w, h, 16, my0 + 4, "NO MAP SAVED FOR THIS SLOT", GREY);
         g_blk = NULL;
         return;

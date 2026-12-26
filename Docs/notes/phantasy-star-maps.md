@@ -1,7 +1,7 @@
 # Phantasy Star: maps and side panel
 
-Dungeon map (`ps_automap.c`), overworld / town map (`ps_worldmap.c`), the menu's MAP page (`map_page_*` in
-`ps_qol.c`) and the side panel (`ps_panel.c`), all in `Common/sms/PhantasyStar/`. RAM / ROM facts shared
+Dungeon map (`ps_automap.c`, its pictures `ps_mapart.c`), overworld / town map (`ps_worldmap.c`), the menu's MAP page
+(`map_page_*` in `ps_qol.c`) and the side panel (`ps_panel.c`), all in `Common/sms/PhantasyStar/`. RAM / ROM facts shared
 with other features are in `phantasy-star.md`.
 
 Phantasy Star Plus also has a map inside the ROM (MAP in its Pause menu: dungeon floors and planets): its own Z80 code
@@ -72,8 +72,13 @@ the scripted entries (every `ld (Dungeon_position),hl` in ps1.asm), stairs (same
 
 ## Dungeon map (`ps_automap.c`)
 
-- Keyed by floor number. Cell symbols: stairs up / down, door, locked, magic, secret wall, pit, chest /
-  opened chest, event / done, an "exit / warp" corner on stairs and doors with an event.
+- Keyed by floor number. Cells: stairs up / down, door, locked, magic, secret wall, pit, chest /
+  opened chest, event / done, an "E" in the corner of stairs and doors that lead out (exit / warp).
+- **Events:** the party never steps onto a person or monster: the battle / talk starts when it stands right in front
+  (LABEL_6963 with b = 1, also after a turn). The cell then gets the flag MET and shows the head of whoever was there
+  instead of "!" (`ps_mapart_who`); a finished event the dimmed head and a check mark. So the map never tells who waits.
+- **EXPLORED** counts the cells one can walk to (a flood from the visited cells through everything but walls, secret walls
+  included), not walls and not another place's part of a shared layout: 100 % can be reached.
 - **Seen cells = exactly what the 3D view draws** (above), plus the 3 x 3 around the party.
 - Recording waits for a settled state: after a floor change until the position moves or 90 frames;
   the layout must be non-zero and stable for 2 frames, and **>= 224 of 256 cells** of `$CB00` (low
@@ -90,13 +95,34 @@ the scripted entries (every `ld (Dungeon_position),hl` in ps1.asm), stairs (same
 - Options (DISPLAY page): MAP REVEAL = explored / whole floor (ini `map_reveal`), MAP SECRETS = shown / only
   where you stood (ini `map_secrets`, default shown).
 - Drawn into a 780 x 780 picture (48-px cells, `map_image`) shown through the engine's hi-res `hud_image`
-  (sharp at any window size), for the HUD page, the panel and the save-slot preview (one buffer each);
-  redrawn only when the hash of the small map's draw calls changes. `draw_glyph` scales with the cell size
-  (gap = cell / 8 for cells >= 16 px; smaller cells keep pixel shapes). Legend rows in pairs: STAIRS UP / DN,
-  CHEST / OPEN (gold / gray), EVENT / DONE (red / gray "!"). Without hi-res (GPU `--internal-scale`,
-  headless) the software path draws it.
+  (sharp at any window size), for the HUD page (as high as the page), the panel and the save-slot preview (one buffer
+  each); redrawn only when what it shows changes (a hash over `art_cell` of the 256 cells, floor, party). Without hi-res
+  (GPU `--internal-scale`, headless) and in a ROM without the picture tables `draw_glyph` draws plain signs.
 - Legacy: MAP SIDE WINDOW (ini `automap`, default off) = a separate SDL window with 20-px cells; to be
   removed once nobody needs it.
+
+### The pictures (`ps_mapart.c`)
+
+The look comes from Will Mallia's maps (<https://www.smspower.org/Maps/PhantasyStar-SMS>, also on Sega Retro; user, 2026-12-26):
+bricks and floor in the floor's own colors, small copies of the game's doors, stairs and chest, X = pit, heads of the people and
+monsters. Nothing is copied from them and no picture is in our code: everything is decoded from the player's ROM.
+
+- Tables and formats: header comment of `ps_mapart.c`. Each table is found through the code that uses it; the patterns match
+  exactly once in all 18 ROMs (17 builds + Plus).
+- 11 color sets for 61 floors (`$B5B9`, chosen by byte 2 of the floor's record `$B619`). The floor is drawn darker than in the 3D view:
+  in some sets it has the walls' own color (yellow on yellow), and brightness, not color, must tell the way from the walls. Cells only
+  seen are darker, never as dark as unknown ones (`at_least`). A black floor (ice caves) takes the walls' color.
+- Signs work without colors: black rims, padlock / lion's head on doors, arrow up / down on stairs, a secret wall shows only the
+  outlines of its bricks.
+- Doors lie along the way (their two sides), stairs have their foot towards the party's side (`foot()`).
+- **Versions differ in the data, not only in addresses:** the retranslations 2.6.1 pack the tiles of figures and chest in
+  Phantasy Star Gaiden's format (`tiles_gaiden`; walls and doors as in the original); Korea packs the door pictures (bank `$1B`), has its
+  open chest at frame `$3B` and draws four figures smaller or differently (both dragons, Titan, Medusa: own rows in `k_head`).
+- Who stands where: battles name the monster in `B03_ObjectData`; the 12 persons are named by the scripts only (`k_people`, found by
+  stepping up to each in the game). Monsters = background tiles (bank `$18`) + body sprites + arm; the scene table's address in the
+  code already includes "- one record".
+- Test: `Tools/sms/ps_mapart_test.c` (header comment): one line per ROM, the same in 17 of 18 (Korea: the same cells, own figures).
+  Checked once against the running game: walls, doors, stairs, chest and all 24 figures, every pixel equal.
 
 ### Saved per slot (`<save>.automap`)
 

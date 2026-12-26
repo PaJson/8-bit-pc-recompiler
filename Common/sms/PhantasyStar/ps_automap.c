@@ -10,6 +10,8 @@
  *  - View options (HUD / ps_qol.ini): REVEAL = explored cells only | the whole floor; SECRETS =
  *    shown (secret walls, pits, chests and events are marked wherever the map is drawn, like the
  *    SEGA AGES map) | hidden (they only appear once you have stood on the cell).
+ *  - The cells are pictures made from the ROM, in the floor's own colors (ps_mapart.c); whoever waits on a cell is a
+ *    "!" until the party has met them, then their head (flag MET).
  *  - Explored cells are kept PER SAVE SLOT: when the game saves into slot N (RAM $C300-$C6FF is
  *    copied to battery RAM $8000+N*$400, N = 1..5, used flag $8200+N; ps1.asm PlayerMenu_Save) the
  *    current memory becomes slot N's and is written to "<save>.automap" next to the .sav; when the
@@ -39,6 +41,7 @@
 #include <stdlib.h>
 #include "hud.h"
 #include "../Shared/qol.h"
+#include "ps_mapart.h"
 #include "safe_file.h"
 
 extern uint8_t        sms_read8(uint16_t addr);
@@ -55,7 +58,7 @@ extern const uint8_t *glue_sram_image(size_t *size);
 #define MODE_DUNGEON  0x0B
 #define N_SLOTS       6                 /* index 1..5 = the game's save slots (0 unused) */
 
-enum { SEEN = 1, VISITED = 2, AVAIL = 4 };   /* AVAIL: a hidden-at-start chest was seen available here */
+enum { SEEN = 1, VISITED = 2, AVAIL = 4, MET = 8 };   /* AVAIL: a hidden-at-start chest was seen available here; MET: a battle / talk took place */
 #define MAX_DUNGEONS 96
 
 /* key = floor number (Dungeon_index); `index` kept for the file format */
@@ -95,7 +98,7 @@ static void reveal(DungeonMemory *m, int x, int y, uint8_t f)
 }
 
 /* ---- object table (chests / events) from ROM ---- */
-typedef struct { uint8_t floor, pos, kind; bool hidden; uint16_t flag; } MapObject;
+typedef struct { uint8_t floor, pos, kind, data; bool hidden; uint16_t flag; } MapObject;
 static MapObject g_obj[320];
 static int       g_nobj;
 
@@ -115,7 +118,7 @@ static void load_objects(void)
     if (tbl < 0) { fprintf(stderr, "[automap] object table not found: chests/pits not marked\n"); return; }
     for (long o = tbl; o + 7 <= (long)n && rom[o] != 0xFF && g_nobj < (int)(sizeof g_obj / sizeof g_obj[0]); o += 7) {
         MapObject *m = &g_obj[g_nobj++];
-        m->floor = rom[o]; m->pos = rom[o + 1]; m->flag = (uint16_t)(rom[o + 2] | (rom[o + 3] << 8)); m->kind = rom[o + 4];
+        m->floor = rom[o]; m->pos = rom[o + 1]; m->flag = (uint16_t)(rom[o + 2] | (rom[o + 3] << 8)); m->kind = rom[o + 4]; m->data = rom[o + 5];
         m->hidden = false;
     }
     /* Chests that only appear after a script enables them: the new-game routine (LABEL_5E8) clears the
@@ -177,9 +180,7 @@ static const MapObject *object_at(uint8_t floor, int pos)
     return NULL;
 }
 
-/* ---- cell classification ---- */
-enum { K_FLOOR, K_WALL, K_UP, K_DOWN, K_DOOR, K_LOCKED, K_MAGIC, K_SECRET, K_PIT, K_CHEST, K_CHEST_OPEN,
-       K_EVENT, K_EVENT_DONE, K_N };
+/* ---- cell classification (K_...: ps_mapart.h) ---- */
 /* where object flags are read: live RAM, or a save slot's copy of $C300-$C6FF (slot preview) */
 static const uint8_t *g_flag_blk;
 static uint8_t flag_read(uint16_t a)
@@ -296,25 +297,47 @@ static void draw_glyph(FillFn f, int k, bool visited, int sx, int sy, int cs)
     }
 }
 
-/* Draws the 16x16 map at (mx,my) with cell size cs; returns the number of explored cells. */
-static int draw_map(FillFn f, int mx, int my, int cs)
+/* what the map shows on cell p of g_cur: K_..., -1 = nothing (not seen yet) */
+static int shown(int p, bool *walked, bool *exit)
+{
+    uint8_t fl = g_cur->flags[p];
+    *walked = (fl & VISITED) != 0; *exit = false;
+    if (!(fl & (SEEN | VISITED)) && !g_reveal_all) return -1;
+    bool ev; int k = classify(g_cur->index, p, g_cur->cells[p], fl, &ev);
+    if (is_secret(k) && !g_show_secrets && !*walked) return k == K_SECRET ? K_WALL : K_FLOOR;    /* looks like what it pretends to be */
+    *exit = ev && (g_show_secrets || *walked);
+    return k;
+}
+/* how much of the floor is seen, in percent of the cells one can walk to from where the party has been: walls
+   do not count (most are never seen), nor another place's part of a shared layout, so 100 % can be reached */
+static int explored_pct(void)
+{
+    uint8_t in[256] = { 0 }, todo[256]; int n = 0, all = 0, seen = 0;
+    for (int p = 0; p < 256; p++) if ((g_cur->flags[p] & VISITED) && (g_cur->cells[p] & 7) != 1) { in[p] = 1; todo[n++] = (uint8_t)p; }
+    while (n) {
+        int p = todo[--n];
+        all++; seen += (g_cur->flags[p] & (SEEN | VISITED)) != 0;
+        for (int d = 0; d < 4; d++) {
+            int x = (p & 15) + DX[d], y = (p >> 4) + DY[d], q = y * 16 + x;
+            if (x < 0 || x > 15 || y < 0 || y > 15 || in[q] || (g_cur->cells[q] & 7) == 1) continue;
+            in[q] = 1; todo[n++] = (uint8_t)q;
+        }
+    }
+    return all ? seen * 100 / all : 0;
+}
+
+/* Draws the 16x16 map at (mx,my) with cell size cs, plain signs. */
+static void draw_map(FillFn f, int mx, int my, int cs)
 {
     g_u = cs >= 16 ? cs / 8 : 1;
     int u = g_u;
     f(mx - u, my - u, mx + 16 * cs + u, my + 16 * cs + u, C_BG);
-    int seen = 0;
     for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) {
-        int p = y * 16 + x;
-        uint8_t fl = g_cur->flags[p];
-        if (fl & (SEEN | VISITED)) seen++;
-        if (!(fl & (SEEN | VISITED)) && !g_reveal_all) continue;
-        bool ev; int k = classify(g_cur->index, p, g_cur->cells[p], fl, &ev);
-        if (is_secret(k) && !g_show_secrets && !(fl & VISITED)) {   /* looks like what it pretends to be */
-            k = (k == K_SECRET) ? K_WALL : K_FLOOR; ev = false;
-        }
+        bool walked, exit; int k = shown(y * 16 + x, &walked, &exit);
+        if (k < 0) continue;
         int sx = mx + x * cs, sy = my + y * cs;
-        draw_glyph(f, k, (fl & VISITED) != 0, sx, sy, cs);
-        if (ev && (g_show_secrets || (fl & VISITED))) f(sx, sy, sx + 2 * u, sy + 2 * u, C_EXIT);    /* exit / warp corner */
+        draw_glyph(f, k, walked, sx, sy, cs);
+        if (exit) f(sx, sy, sx + 2 * u, sy + 2 * u, C_EXIT);    /* exit / warp corner */
     }
     if (g_in_dungeon) {                                  /* player: arrow (head + shaft) pointing the facing way */
         int sx = mx + g_cur_px * cs, sy = my + g_cur_py * cs, e = cs - u, head = (e + 1) / 2;
@@ -331,41 +354,65 @@ static int draw_map(FillFn f, int mx, int my, int cs)
             }
         }
     }
-    return seen;
 }
 
 /* ---- the map as a big picture for the engine's hi-res layer (sharp at any window size) ----
    48 px cells (+ a 6 px border) = 780 x 780; the host shrinks it (area average) or enlarges it to
-   the real window pixels. Redrawn only when what the small map would draw changes (signature =
-   hash of the draw calls at 8 px cells). One MapImg per place it is shown in the same frame. */
-#define HI_CS 48
+   the real window pixels. The cells are pictures from the ROM (ps_mapart.c), in a ROM without its
+   tables the plain signs. Redrawn only when what it shows changes (signature = hash of that). One
+   MapImg per place it is shown in the same frame. */
+#define HI_CS ART_CS
 #define HI_U  (HI_CS / 8)
 #define HI_SZ (16 * HI_CS + 2 * HI_U)
 typedef struct { uint32_t *img; uint32_t sig, gen; } MapImg;
-static uint32_t g_sig, *g_ifb;
-static void sig_fill(int x0, int y0, int x1, int y1, uint32_t rgb)
-{
-    uint32_t v[5] = { (uint32_t)x0, (uint32_t)y0, (uint32_t)x1, (uint32_t)y1, rgb };
-    const uint8_t *p = (const uint8_t *)v;
-    for (size_t i = 0; i < sizeof v; i++) { g_sig ^= p[i]; g_sig *= 16777619u; }
-}
+static uint32_t *g_ifb;
 static void img_fill(int x0, int y0, int x1, int y1, uint32_t rgb)
 {
     if (x0 < 0) x0 = 0; if (y0 < 0) y0 = 0; if (x1 > HI_SZ) x1 = HI_SZ; if (y1 > HI_SZ) y1 = HI_SZ;
     for (int y = y0; y < y1; y++) for (int x = x0; x < x1; x++) g_ifb[y * HI_SZ + x] = 0xFF000000u | rgb;
 }
-/* draws the current map state (g_cur ...) into m when it changed; returns the explored cell count */
-static int map_image(MapImg *m)
+/* where one stands in front of the stairs / door on cell p (0 south, 1 west, 2 north, 3 east): next to it is floor */
+static int foot(int p)
 {
-    g_sig = 2166136261u;
-    int seen = draw_map(sig_fill, 1, 1, 8);
-    if (!m->img && !(m->img = malloc((size_t)HI_SZ * HI_SZ * 4))) return seen;
-    if (m->gen == 0 || g_sig != m->sig) {
-        g_ifb = m->img;
-        draw_map(img_fill, HI_U, HI_U, HI_CS);
-        m->sig = g_sig; m->gen++;
+    static const int order[4] = { 2, 0, 1, 3 }, turn[4] = { 2, 3, 0, 1 };     /* south, north, east, west; by DX / DY's direction */
+    int x = p & 15, y = p >> 4;
+    for (int i = 0; i < 4; i++) {
+        int d = order[i], a = x + DX[d], b = y + DY[d];
+        if (a >= 0 && a < 16 && b >= 0 && b < 16) { int t = g_cur->cells[b * 16 + a] & 7; if (t == 0 || t == 7) return turn[d]; }
     }
-    return seen;
+    return 0;
+}
+/* everything the picture shows, one number per cell */
+static uint32_t art_cell(int p, ArtCell *c)
+{
+    bool walked, exit; int k = shown(p, &walked, &exit);
+    *c = (ArtCell){ k, 0, walked, exit, 0 };
+    if (c->k >= K_UP && c->k <= K_MAGIC) c->turn = foot(p);
+    if (c->k == K_EVENT_DONE || (c->k == K_EVENT && (walked || (g_cur->flags[p] & MET)))) {     /* met there: a head instead of the "!" */
+        const MapObject *o = object_at(g_cur->index, p);
+        c->who = ps_mapart_who(g_cur->index, p, o && o->kind == 2 ? o->data : 0);
+    }
+    return (uint32_t)(c->k + 1) | (uint32_t)c->turn << 8 | (uint32_t)c->walked << 10 | (uint32_t)c->exit << 11 | (uint32_t)c->who << 16;
+}
+/* draws the current map state (g_cur ...) into m when it changed */
+static void map_image(MapImg *m)
+{
+    uint32_t v[256 + 1], sig = 2166136261u;
+    ArtCell c;
+    for (int p = 0; p < 256; p++) v[p] = art_cell(p, &c);
+    v[256] = (uint32_t)g_cur->index | (g_in_dungeon ? 0x100u | (uint32_t)g_cur_dir << 9 | (uint32_t)(g_cur_py * 16 + g_cur_px) << 12 : 0);
+    for (int i = 0; i < 257; i++) { sig = (sig ^ v[i]) * 16777619u; sig ^= sig >> 15; }
+    if (!m->img && !(m->img = malloc((size_t)HI_SZ * HI_SZ * 4))) return;
+    if (m->gen && sig == m->sig) return;
+    m->sig = sig; m->gen++;
+    g_ifb = m->img;
+    if (!ps_mapart_ready()) { draw_map(img_fill, HI_U, HI_U, HI_CS); return; }
+    img_fill(0, 0, HI_SZ, HI_SZ, 0x06060Au);             /* not seen yet: darker than any floor */
+    for (int p = 0; p < 256; p++) {
+        art_cell(p, &c);
+        if (c.k >= 0) ps_mapart_cell(m->img, HI_SZ, HI_U + (p & 15) * HI_CS, HI_U + (p >> 4) * HI_CS, g_cur->index, &c);
+    }
+    if (g_in_dungeon) ps_mapart_party(m->img, HI_SZ, HI_U + g_cur_px * HI_CS, HI_U + g_cur_py * HI_CS, g_cur_dir);
 }
 /* shows it in `space` with the 16 x 16 cells at (x, y), cs units per cell (border around it) */
 static void map_image_show(MapImg *m, int space, float x, float y, float cs)
@@ -420,6 +467,7 @@ static int text_wrap(uint32_t *fb, int w, int h, int x, int y, const char *s, si
     return nl;
 }
 
+#define TEXT_W 121                       /* the column beside the map: 20 letters ("Baya Malay Tower B3F"); legend: pictures + 12 letters */
 /* HUD MAP page: floor `floor` (-1 = the current / last one) with its name(s), position (when the
    party is on it), explored %, the caller's `lines` (nav hints) and the legend while it fits */
 void ps_automap_hud_draw_floor(uint32_t *fb, int w, int h, int x0, int y0, int x1, int y1, int floor,
@@ -439,18 +487,20 @@ void ps_automap_hud_draw_floor(uint32_t *fb, int w, int h, int x0, int y0, int x
     bool here = g_in_dungeon && d == g_cur;
     g_cur = d; g_in_dungeon = here;
     g_hfb = fb; g_hw = w; g_hh = h;
-    int avail = (y1 - y0) < (x1 - x0) ? (y1 - y0) : (x1 - x0);
-    int cs = avail / 16; if (cs > 8) cs = 8; if (cs < 3) cs = 3;
-    int mx = x0 + 2, my = y0 + 1, seen;
+    int mx = x0 + 2, my = y0 + 2, size = y1 - my - 2;    /* as high as the page, with room for the text beside it */
+    if (size > x1 - mx - 7 - TEXT_W) size = x1 - mx - 7 - TEXT_W;
+    if (!hud_hires()) { size &= ~15; if (size > 128) size = 128; }    /* the plain signs for the frame itself: up to 8 px a cell */
+    if (size < 48) size = 48;
+    int cs = size / 16;
     if (hud_hires()) {                                   /* sharp at the window's resolution */
         static MapImg hud_img;
-        seen = map_image(&hud_img);
-        hud_fill_rgb(mx - 1, my - 1, mx + 16 * cs + 1, my + 16 * cs + 1, C_BG);
-        map_image_show(&hud_img, HUD_SPACE_GAME, (float)mx, (float)my, (float)cs);
-    } else seen = draw_map(hud_fill_rgb, mx, my, cs);
+        map_image(&hud_img);
+        map_image_show(&hud_img, HUD_SPACE_GAME, (float)mx, (float)my, (float)size / 16);
+    } else draw_map(hud_fill_rgb, mx, my, cs);
+    int pct = explored_pct();
     g_cur = cur; g_in_dungeon = in;
     /* info + legend to the right of the map */
-    int tx = mx + 16 * cs + 7, ty = my, maxc = (x1 - tx) / 6;
+    int tx = mx + size + 7, ty = my, maxc = (x1 - tx) / 6;
     char buf[48];
     /* the place's name: where the party is, its own part's name (a shared layout has several places);
        else every name of the layout */
@@ -467,7 +517,7 @@ void ps_automap_hud_draw_floor(uint32_t *fb, int w, int h, int x0, int y0, int x
     ty += 3;
     if (here) { snprintf(buf, sizeof buf, "X%d Y%d %s", g_cur_px, g_cur_py, k_face[g_cur_dir]); hud_text(fb, w, h, tx, ty, buf, WHITE); ty += 9; }
     else if (d == g_cur) { hud_text(fb, w, h, tx, ty, "LAST FLOOR", GREY); ty += 9; }
-    snprintf(buf, sizeof buf, "EXPLORED %d%%", seen * 100 / 256); hud_text(fb, w, h, tx, ty, buf, GREY); ty += 9;
+    snprintf(buf, sizeof buf, "EXPLORED %d%%", pct); hud_text(fb, w, h, tx, ty, buf, GREY); ty += 9;
     for (int i = 0; i < nlines; i++, ty += 9) hud_text(fb, w, h, tx, ty, lines[i], WHITE);
     ty += 4;
     /* legend: a second glyph = the other state (stairs down, opened chest, event done) */
@@ -475,12 +525,30 @@ void ps_automap_hud_draw_floor(uint32_t *fb, int w, int h, int x0, int y0, int x
         { K_UP, K_DOWN, "STAIRS UP/DN" }, { K_DOOR, -1, "DOOR" }, { K_LOCKED, -1, "LOCKED DOOR" },
         { K_MAGIC, -1, "MAGIC DOOR" }, { K_SECRET, -1, "SECRET WALL" }, { K_PIT, -1, "PIT" },
         { K_CHEST, K_CHEST_OPEN, "CHEST/OPEN" }, { K_EVENT, K_EVENT_DONE, "EVENT/DONE" }, { K_UP, -1, "EXIT/WARP" } };
+    enum { NLEG = sizeof leg / sizeof leg[0] };
+    if (hud_hires() && ps_mapart_ready()) {              /* the map's own pictures, in this floor's colors */
+        static uint32_t img[2 * ART_CS * NLEG * ART_CS]; static int set = -1; static uint32_t gen;
+        if (set != ps_mapart_colors(d->index)) {
+            set = ps_mapart_colors(d->index); gen++;
+            for (int i = 0; i < NLEG; i++) for (int j = 0; j < 2; j++)
+                ps_mapart_cell(img, 2 * ART_CS, j * ART_CS, i * ART_CS, d->index, &(ArtCell){ j && leg[i].k2 >= 0 ? leg[i].k2 : leg[i].k, 0, true, i == NLEG - 1, 0 });
+        }
+        int step = (y1 - ty) / NLEG; if (step > 16) step = 16;
+        if (step < 8) return;
+        int ic = step - 2;
+        for (int i = 0; i < NLEG; i++, ty += step) {
+            for (int j = 0; j < (leg[i].k2 >= 0 ? 2 : 1); j++)
+                hud_image(HUD_SPACE_GAME, (float)(tx + j * (ic + 2)), (float)ty, (float)ic, (float)ic, img, 2 * ART_CS, NLEG * ART_CS, j * ART_CS, i * ART_CS, ART_CS, ART_CS, false, gen);
+            hud_text(fb, w, h, tx + 2 * ic + 6, ty + (ic - 7) / 2, leg[i].t, GREY);
+        }
+        return;
+    }
     int ls = cs < 8 ? cs : 8;                            /* legend glyphs = the map's cell size */
     g_u = 1;
-    for (unsigned i = 0; i < sizeof leg / sizeof leg[0] && ty + 7 <= y1; i++, ty += 8) {
+    for (int i = 0; i < NLEG && ty + 7 <= y1; i++, ty += 8) {
         draw_glyph(hud_fill_rgb, leg[i].k, true, tx, ty, ls);
         if (leg[i].k2 >= 0) draw_glyph(hud_fill_rgb, leg[i].k2, true, tx + ls + 1, ty, ls);
-        if (i == sizeof leg / sizeof leg[0] - 1) hud_fill_rgb(tx, ty, tx + 2, ty + 2, C_EXIT);
+        if (i == NLEG - 1) hud_fill_rgb(tx, ty, tx + 2, ty + 2, C_EXIT);
         hud_text(fb, w, h, tx + 2 * ls + 5, ty, leg[i].t, GREY);
     }
 }
@@ -748,6 +816,7 @@ void ps_automap_init(void)
     load_file();
     load_objects();
     load_layouts();
+    ps_mapart_init();
     memset(&g_work, 0, sizeof g_work); g_cur = NULL;
     g_prev_mode = -1; g_load_window = 0;
 }
@@ -927,6 +996,11 @@ void ps_automap_frame(uint64_t frame)
             if ((arrived == 1 && is_exit(b)) || (arrived == 2 && is_stairs(b)) || (jumped && is_passage(b)))
                 mark_used(g_cur, bx, by);
         }
+    }
+    {   /* someone on the cell right ahead: the battle / talk starts from here (LABEL_6963) */
+        int x = px + DX[dir], y = py + DY[dir], q = y * 16 + x;
+        const MapObject *o = x >= 0 && x < 16 && y >= 0 && y < 16 && (map[q] & 0x0F) == 8 ? object_at(floor, q) : NULL;
+        if (o && o->kind >= 2) g_cur->flags[q] |= MET;
     }
     g_last_pos = pos;
     {   /* what the 3D view shows (LABEL_6AED / LABEL_6C46, cell offsets LABEL_6C06): cells 1..3 ahead,
