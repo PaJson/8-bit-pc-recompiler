@@ -159,6 +159,32 @@ then the captured title screens and every game as a folder of its own in `Export
 `Dist/` is git-ignored: ROMs and game exes, never shared.
 **The user plays in it**: a folder with saves, settings or ROMs is only deleted with `--replace` (both scripts, `players_files`); ask first.
 
+## Packages for hack sites (`Tools/make_patch_packages.py`)
+
+The user wants to publish the four ROM patches on hack sites (2026-12-26). `python -I Tools/make_patch_packages.py [<out>] [--no-shots]
+[ps] [gv] [mw] [gaw]` writes `Dist/ROM patches/` (6 seconds): "HOW TO PUBLISH.txt" and a folder `<name> v<version>/` for each patch with
+
+- `<name> v<version>.zip`: the patch (`.bps`, and `.ips` where there is one) and `README.txt`; Phantasy Star Plus also its ROM maker (FM
+  sound). Always the same bytes for the same version. The packed patch is applied once more and the result's CRC32 compared;
+- `readme.txt`: the same text beside the zip, `description.md` (the entry's Description), `entry.txt` (all other fields, checksums, credits);
+- `Screenshots/`: made by the PC builds of the patched ROMs (`Tools/sms/patch_shots.py`: key presses and pokes for each picture), 256 x 192.
+
+The texts come from `Patches/sms/<Game>/package.toml` (title, description, credits, history) and from the player's readme that the patch build
+writes (`player_readme` in `gv_build_patch.py`: the build script's own text, checksums, how to apply, HISTORY, CREDITS). A new version of a patch needs
+an entry on top of the history; `check_patch_versions.py` compares it with `app_info.toml`. Pictures of the game stay in `Dist/` (git-ignored).
+
+What the sites want (their own help pages, 2026-12-26): Romhack Plaza: only patches; a `readme.txt` uploaded **next to** the zip is shown on the
+page; at least one screenshot, native size, three or more are better; no checksums in the description (its form makes them from the original
+ROM); no rule against hacks made with AI. SMS Power!: a post in the Development forum, the staff adds hacks to their list. romhacking.net takes no new
+hacks since August 2024. romhack.ing could not be read by a program.
+
+Credits belong into the patch's own readme, not only into `CREDITS.md`: until 2026-12-26 Golvellius Plus' readme did not name the three
+hacks its fixes and ideas come from.
+
+**In another emulator** (2026-12-26): 21 pictures of Phantasy Star Plus, Miracle Warriors Plus and Golden Axe Warrior Plus were made in Cega (cycle-accurate,
+nothing in common with our code) with the same ROMs, keys and pokes: 16 equal to the pixel, 5 differ only in what moves by chance (a title's
+color cycling, enemies, a name typed by random keys). Golvellius Plus was not compared: its route needs the PC build's password hook.
+
 ## Windows Sandbox test
 
 `Tools/sandbox_test.ps1 [-Zip <file>] [-MemoryMB 8192]` (default: the newest `Release/*.zip`) writes
@@ -191,7 +217,7 @@ Claude does steps 1-3 and 6 only when the user says so.
    `CHANGELOG.md` (written for players). Engine changes: committed + pushed in the engine first.
    The ROM patches: `python -I Tools/check_patch_versions.py --release`. A patch that changed since the last release carries a number
    (`app_info.toml` `[patches]`) that is not above the app's; if the release gets another number than planned, set the patches' numbers to it and
-   build them again (`sh Tools/sms/plus_rebuild.sh ps|gv|mw|gaw`).
+   build them again (`sh Tools/sms/plus_rebuild.sh ps|gv|mw|gaw`). After the release: `python -I Tools/make_patch_packages.py`.
 2. Locally: engine self-tests, lockstep / soaks of what changed, `python -I Tools/make_release.py --zip`.
 3. Commit, push the branch, `gh pr create --base main` (title `"Release v<version>"`).
 4. Check passes -> `gh run download <run id> -D Release/_gh` -> `Tools/sandbox_test.ps1 -Zip <zip>`,

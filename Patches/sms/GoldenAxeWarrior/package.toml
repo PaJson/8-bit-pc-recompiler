@@ -1,0 +1,48 @@
+# Golden Axe Warrior Plus: what the end of its readme (HISTORY, CREDITS: Tools/sms/gaw_build_patch.py) and its package
+# for hack sites (Tools/make_patch_packages.py) say. A new version of the patch (app_info.toml [patches]) needs an entry
+# on top of the history. The description is Markdown and goes into a site's "Description" field: no checksums in it.
+title       = "Golden Axe Warrior Plus"
+game        = "Golden Axe Warrior"
+platform    = "Sega Master System"
+genre       = "Action adventure"
+language    = "English"
+kind        = "Improvement (maps, menus, optional helpers, multipliers and cheats)"
+status      = "Complete"
+authors     = ["PaJson"]
+summary     = "Maps of the world and the labyrinths, travel to known places, optional helpers, multipliers and cheats for Golden Axe Warrior. Every option starts at the original game's behavior."
+
+description = """
+**Golden Axe Warrior Plus** adds maps, travel and a menu with options to *Golden Axe Warrior*.
+With GAME = NORMAL (the default) it is the game as released. Your saves from the original game load.
+
+### New in the game (the title menu has OPTIONS: choose GAME = PLUS)
+
+- PAUSE stops the game as before, and its box also shows MAP and OPTIONS, and TELEPORT when it is switched on.
+- **MAP:** the rooms you have been in. The world is colored by its terrain and shows the towns and the labyrinths you have been inside;
+  a labyrinth's map shows its rooms and doors. The map is kept with each saved game.
+- **TELEPORT:** go to the towns and to the entrances of the labyrinths: the ones you have been to, or all of them.
+
+### Options, each one on its own
+
+- Multipliers for horns, damage dealt and damage received
+- Walking at a higher speed
+- A torch that lights dark rooms by itself, a sword swing that is 4 or 8 pixels wider on each side, and a way back to the labyrinth's start when you take its crystal
+- Infinite life and magic, no knockback, free shops, money that stays when you die, armor that never rusts
+- A sound test on the title screen
+
+Every saved game keeps its own settings.
+
+**Needs:** a ROM size of 512 KB and battery-backed cartridge RAM (the 8 KB of the original cartridge are enough), as emulators and flash carts have.
+"""
+
+credits = ["All code in this patch is our own."]
+
+[[history]]
+version = "0.9.1"
+date    = "2026-12-26"
+text = ["OPTIONS shows the VERSION of the patch (page OTHER)."]
+
+[[history]]
+version = "0.7.0"
+date    = "2026-12-23"
+text = ["First version."]

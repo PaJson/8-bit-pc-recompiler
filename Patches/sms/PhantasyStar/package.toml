@@ -1,0 +1,71 @@
+# Phantasy Star Plus: what the end of its readme (HISTORY, CREDITS: Tools/sms/ps_build_patch.py) and its package for
+# hack sites (Tools/make_patch_packages.py) say. A new version of the patch (app_info.toml [patches]) needs an entry on
+# top of the history. The description is Markdown and goes into a site's "Description" field: no checksums in it.
+title       = "Phantasy Star Plus"
+game        = "Phantasy Star"
+platform    = "Sega Master System"
+genre       = "Role-playing game"
+language    = "English"
+kind        = "Improvement (menus, maps, optional helpers, cheats and fixes)"
+status      = "Complete"
+authors     = ["PaJson"]
+rom_maker   = true                       # the package holds the ROM maker, too (FM sound; Tools/make_patch_packages.py)
+summary     = "Maps, a menu with optional helpers, multipliers, cheats and fixes, and sound choices for Phantasy Star. Everything is off until you switch it on."
+
+description = """
+**Phantasy Star Plus** gives the English *Phantasy Star* maps, a menu with options and many optional helpers.
+Everything is off until you switch it on: with GAME = NORMAL (the default) it is the game as released. Your saves from
+the original game load.
+
+### New in the game (GAME = PLUS on the title screen's OPTIONS)
+
+- **MAP:** press PAUSE to see the planets, towns and dungeon floors you have explored. The console draws them from the game's own graphics.
+  Dungeon floors have the colors of the cave and show stairs, doors, chests, events, pits and fake walls.
+- **MINI MAP:** a small map in the corner of the dungeon view, with north up or with the way you look up.
+- **STATS:** level, HP, MP and experience of the whole party, and what is missing to the next level.
+- **TELEPORT:** fly to the towns, caves and dungeons you have visited, or to all of them, without a spell or an item.
+- Items can be sorted by type or by name.
+- A character gets every level earned in a battle, not only one.
+
+### Options, each one on its own
+
+- Multipliers for experience, money, damage dealt and damage received
+- Walking at double or four times the speed; more, fewer or no random battles
+- Auto battle, running away that always works, diagonal walking, the hovercraft on land, locked doors that open with the key you carry
+- Infinite life and magic, free shops, the whole map, a list to add any item
+- Fixes for two places where the original game can get stuck, and names spelled out (LACONIAN SHIELD, GREAT SCORPION)
+- Two other fonts, one of them with small letters
+- FM sound, with the sound driver from your own Japanese ROM (a small tool for this is in the zip)
+- A sound test on the title screen
+
+Every save slot keeps its own settings.
+
+**Needs:** a ROM size of 1 MB and battery-backed cartridge RAM. The maps need 32 KB of it, as emulators and flash carts
+have; with the 8 KB of the original cartridge everything else works.
+"""
+
+credits = [
+  "Pristine and Polaris fonts by DamienG https://damieng.com/zx-origins",
+  "The look of the cave maps (bricks, each cave in its own colors) follows Will Mallia's maps on SMS Power!, https://www.smspower.org/Maps/PhantasyStar-SMS. Nothing of them is copied.",
+  "ps1disasm, the Phantasy Star disassembly (research by Veo and Isotarge), helped to find the way in the game's code.",
+]
+
+[[history]]
+version = "0.9.1"
+date    = "2026-12-26"
+text = [
+  "MAP and MINI MAP show a cave in its own colors, with walls of bricks. New signs: a padlock on a locked door, a gem on a magic door, an X on a pit, only the outlines of the bricks for a fake wall.",
+  "MINI MAP also works in the Credits Dungeon when you go there with TELEPORT.",
+  "OPTIONS shows the VERSION of the patch (page OTHER). FULL WORDS moved to the page FIXES.",
+  "Fixed: on the page SOUND TEST the cursor could not go back to <PAGE>.",
+]
+
+[[history]]
+version = "0.8.0"
+date    = "2026-12-24"
+text = ["MINI MAP."]
+
+[[history]]
+version = "0.7.0"
+date    = "2026-12-23"
+text = ["First version."]

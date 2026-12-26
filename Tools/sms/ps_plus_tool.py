@@ -4,7 +4,7 @@
 
 Choose your Phantasy Star (USA, Europe) (Rev A) ROM and, for FM sound, a ROM that has the Japanese sound
 driver (Phantasy Star Japan, Japan Rev 1, SEGA AGES English or Japanese, Korea: the tool finds the driver by
-its checksum). "Make" applies Phantasy Star Plus.bps (beside this file, or choose it) and writes the Plus ROM.
+its checksum). "Make" applies Phantasy Star Plus.bps (beside this file, in the folder above, or choose it) and writes the Plus ROM.
 It is the same ROM the launcher makes (the launcher adds the FM sound the same way when it finds both ROMs).
 Without the second ROM the Plus ROM plays the PSG; SOUND = FM in its OPTIONS needs the driver.
 No game data is in the patch or in this tool: the ROM is made from the ones you choose.
@@ -29,7 +29,7 @@ def crc(b): return zlib.crc32(b) & 0xFFFFFFFF
 
 
 def find_patch():
-    for d in (HERE, os.path.join(HERE, '..', 'ROMs', 'sms', 'Patches'), os.path.join(HERE, '..', 'Patches', 'sms', 'PhantasyStar', 'dist'),
+    for d in (HERE, os.path.join(HERE, '..'), os.path.join(HERE, '..', 'ROMs', 'sms', 'Patches'), os.path.join(HERE, '..', 'Patches', 'sms', 'PhantasyStar', 'dist'),
               os.path.join(HERE, '..', '..', 'Patches', 'sms', 'PhantasyStar', 'dist')):
         p = os.path.join(d, PATCH_NAME)
         if os.path.isfile(p): return os.path.normpath(p)

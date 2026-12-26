@@ -19,7 +19,7 @@ patched ROM (header + checksum by .SMSHEADER). Then:
 WLA-DX is the git submodule External/wla-dx (the user's fork); it is built on first use into
 External/build/wla-dx with the MSYS2 tool chain (C:/msys64/ucrt64).
 """
-import sys, os, re, shutil, subprocess, tomllib, zlib
+import sys, os, hashlib, re, shutil, subprocess, textwrap, tomllib, zlib
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE); sys.path.insert(0, os.path.dirname(HERE))   # Tools/sms (sms_checksum), Tools (apply_patch)
 import apply_patch, sms_checksum
@@ -42,14 +42,14 @@ README = """GOLVELLIUS PLUS
 A patch for "Golvellius - Valley of Doom" (Sega Master System): save slots, a title menu and an
 OPTIONS page. Every option starts at the original game's behavior, and passwords still work.
 
-Version:    %(version)s (also in the game: OPTIONS, page OTHER)
+Version:    %(version)s, %(date)s (the number is also in the game: OPTIONS, page OTHER)
 Base ROM:   Golvellius - Valley of Doom (USA, Europe, Brazil) (En).sms
             256 KB, CRC32 %(crc_src)08X (No-Intro). Use the original, unpatched ROM.
+            MD5   %(md5_src)s
+            SHA-1 %(sha1_src)s
 Result:     512 KB, CRC32 %(crc_dst)08X, header checksum $%(sum)04X (valid for the real BIOS).
 
-Apply "Golvellius Plus.bps" (it refuses a wrong base ROM) or "Golvellius Plus.ips" with any
-IPS / BPS patcher (for example Flips). Only one patch, nothing else to apply first.
-
+%(how_to_apply)s
 Needs battery-backed cartridge RAM (every emulator has it; on hardware a flash cart or board
 with 512 KB ROM, the Sega mapper and battery RAM).
 
@@ -133,6 +133,32 @@ def patch_version(key):
     if not re.fullmatch(r'\d+\.\d+\.\d+', v) or len(v) > 6:
         raise SystemExit('app_info.toml [patches] %s: "%s" is not MAJOR.MINOR.PATCH in at most 6 characters (the menus\' room)' % (key, v))
     return v
+
+
+HOW_TO_APPLY = ('You need your own ROM file of the game. Choose it and %s in a patch program, for example Rom Patcher JS, which '
+                'runs in your browser (https://www.marcrobledo.com/RomPatcher.js/), or Flips (https://github.com/Sir-Walrus/Flips). %s'
+                'Only this one patch, nothing else to apply first.')
+
+
+def player_readme(text, folder, name, version, src, dst, checksum, ips=True):
+    """the readme that goes with a patch (dist/, the release, the packages for hack sites): the build script's own text
+    with the numbers filled in, then HISTORY and CREDITS from Patches/sms/<folder>/package.toml"""
+    with open(os.path.join(ROOT, 'Patches', 'sms', folder, 'package.toml'), 'rb') as f: info = tomllib.load(f)
+    news = info['history']
+    if news[0]['version'] != version:
+        raise SystemExit('Patches/sms/%s/package.toml: the newest history entry is %s, the patch is %s (app_info.toml)' % (folder, news[0]['version'], version))
+    fill = lambda t, **k: textwrap.fill(t, 108, break_long_words=False, break_on_hyphens=False, **k) + '\n'
+    bullet = lambda t: fill(t, initial_indent='  - ', subsequent_indent='    ')
+    apply_text = 'HOW TO APPLY\n------------\n' + fill(HOW_TO_APPLY % (
+        ('"%s.bps" (or the .ips)' if ips else '"%s.bps"') % name,
+        'The .bps refuses a wrong ROM, the .ips does not check it. ' if ips else 'The .bps refuses a wrong ROM. '))
+    out = text % {'crc_src': crc(src), 'md5_src': hashlib.md5(src).hexdigest(), 'sha1_src': hashlib.sha1(src).hexdigest(), 'crc_dst': crc(dst),
+                  'sum': checksum, 'version': version, 'date': news[0]['date'], 'how_to_apply': apply_text}
+    out += '\nHISTORY\n-------\n'
+    for h in news: out += '%s (%s)\n' % (h['version'], h['date']) + ''.join(bullet(t) for t in h['text'])
+    out += '\nCREDITS\n-------\n%s by %s. The newest version, the source code and a PC version of the patched game:\n' % (info['title'], ', '.join(info['authors']))
+    out += 'https://github.com/PaJson/8-bit-pc-recompiler\n' + ''.join(bullet(t) for t in info['credits'])
+    return out + '\nThe patch holds our own code, not the game. Pass on the patch, never a patched ROM.\n'
 
 
 def write_version_inc(out_dir, v):
@@ -310,7 +336,7 @@ def main(argv):
     os.makedirs(rel, exist_ok=True)
     shutil.copyfile(pi, os.path.join(rel, NAME + '.ips')); shutil.copyfile(pb, os.path.join(rel, NAME + '.bps'))
     with open(os.path.join(rel, NAME + '.txt'), 'w', encoding='utf-8', newline='\r\n') as f:
-        f.write(README % {'crc_src': CRC_ORIG, 'crc_dst': crc(dst), 'sum': c, 'version': version})
+        f.write(player_readme(README, 'Golvellius', NAME, version, src, dst, c))
     print('wrote %s (.ips, .bps, .txt)' % os.path.relpath(rel, ROOT))
 
     # committed copy (Patches/sms/Golvellius/dist/): the release ships it (Tools/make_release.py, also on

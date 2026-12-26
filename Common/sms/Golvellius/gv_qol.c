@@ -7,7 +7,7 @@
  *    7-byte room table in bank 5, read from the ROM at every screen change, so they are patched
  *    in the in-memory ROM image and can be switched live:
  *      $15CB9 $8E -> $7E  screen C5 used room 142 (a duplicate of E1) instead of its own room 126
- *      $15E16 $94 -> $2B  wrong cave graphic on screen H5
+ *      $15E16 $94 -> $2B  wrong cave graphic on screen H4 (H5 in the bug fix's own counting)
  *  SWORD HIT FIX (the same fix as Golvellius Plus, ContactH): the sword contact routine $33BC deals damage
  *    only when the enemy's +$1F is 0, then sets 11 and counts it down only while the sword touches; a
  *    swing touches a few frames, so a leftover count swallowed the next swing ("every other hit only
@@ -253,8 +253,8 @@ static QolOpt k_opts[] = {
       "keep_gold", QOL_BOOL, "1 = a continue keeps all the gold (original: halved)", 0 },
     { "FIXES", { "TEXT FIXES", k_onoff, 2, &s_tfix_i, on_typo, "Fixes five typos in the game's texts." },   /* k_notfound on another ROM */
       "text_fixes", QOL_BOOL, "1 = the 5 typos fixed: PASSWARD, 3 x GOLD for FIND, DESGINED (credits)", 0 },
-    { "FIXES", { "MAP FIXES", k_onoff, 2, &s_mapfix_i, on_map_fix, "Own room for screen C5, right cave picture on H5." },
-      "map_fixes", QOL_BOOL, "1 = screen C5 gets its own room, screen H5 the right cave graphic (SMS Power bug fix)", 0 },
+    { "FIXES", { "MAP FIXES", k_onoff, 2, &s_mapfix_i, on_map_fix, "Own room for screen C5, right cave picture on H4." },
+      "map_fixes", QOL_BOOL, "1 = screen C5 gets its own room, screen H4 the right cave graphic (SMS Power bug fix)", 0 },
     { "FIXES", { "SWORD HIT FIX", k_onoff, 2, &s_hitfix_i, NULL, "Every swing can hit (original: every other stuns)." },
       "sword_hit_fix", QOL_BOOL, "1 = every sword swing can hit (original: every other swing only stuns)", 0 },
     { "DISPLAY", { "SIDE PANEL", k_onoff, 2, &s_panel_i, on_panel, "Surroundings, gold and power. Also R1." },

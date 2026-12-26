@@ -32,7 +32,7 @@ This file holds what applies to any task; details are in `Docs/notes/`. Those fi
 | `engine.md` | Recompiler (game.toml keys, insn hooks, idioms, misses), runner (CLI, saves, Pause, HUD, art, video, sound), Sonic, upstream changes |
 | `options-spec.md` | The agreed common options menu for all four games (pages, values, rules); before any option work |
 | `testing.md` | Lockstep, soaks, what to do when the two sides differ, coverage, diagnostic build, debug env vars, gotchas |
-| `launcher-and-release.md` | Launcher, patched ROMs, art / titles, Export and the games' icons, release zip, Sandbox test, workflows, release flow |
+| `launcher-and-release.md` | Launcher, patched ROMs, art / titles, Export and the games' icons, release zip, packages for hack sites, Sandbox test, workflows, release flow |
 | `history.md` | Names, layout decisions, repos, licenses, public repo + `main` ruleset, new PC / moving the project |
 | `references.md` | Links (tools, disassemblies, audio references) |
 
@@ -109,6 +109,7 @@ sh Tools/sms/scen_suite.sh <u4|wb3|ys|ml|mw5> jumps <outdir>                # af
 sh Tools/verify_game.sh <slug>
 python -I Tools/sms/ps_menu_test.py <outdir> [old exe dir] [new exe dir]    # every row of Phantasy Star Plus' own OPTIONS menu
 python -I Tools/check_patch_versions.py                                     # our ROM patches: numbers (app_info.toml), readmes, built files
+python -I Tools/make_patch_packages.py                                      # Dist/ROM patches: the four patches packed for hack sites, with pictures
 python -I Tools/make_release.py [--zip]                                     # release zip (no ROMs needed)
 Tools/sandbox_test.ps1 [-Zip <zip>]                                        # test a release zip in Windows Sandbox
 ```

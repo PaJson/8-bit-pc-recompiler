@@ -1,0 +1,79 @@
+# Golvellius Plus: what the end of its readme (HISTORY, CREDITS: Tools/sms/gv_build_patch.py) and its package for hack
+# sites (Tools/make_patch_packages.py) say. A new version of the patch (app_info.toml [patches]) needs an entry on top
+# of the history. The description is Markdown and goes into a site's "Description" field: no checksums in it.
+title       = "Golvellius Plus"
+game        = "Golvellius: Valley of Doom"
+platform    = "Sega Master System"
+genre       = "Action adventure"
+language    = "English"
+kind        = "Improvement (saving, maps, menus, optional helpers, cheats and fixes)"
+status      = "Complete"
+authors     = ["PaJson"]
+summary     = "Save slots, a map of the valley, a Pause menu and optional helpers, multipliers, cheats and fixes for Golvellius. Every option starts at the original game's behavior, and passwords still work."
+
+description = """
+**Golvellius Plus** gives *Golvellius: Valley of Doom* save slots, a map, a Pause menu and a menu with options.
+With GAME = NORMAL (the default) it is the game as released. Passwords still work, also those from the original game.
+
+### New in the game (GAME = PLUS on the title screen's OPTIONS)
+
+- **Save slots:** five of your own and one that is written whenever Winkle tells you the password. Save from the Pause menu or after a Game Over.
+  Each slot shows its screen, play time, gold, power and crystals, and a loaded game starts where you saved it.
+- **Pause menu** on the overworld: STATS, SAVE, MAP and OPTIONS.
+- **MAP:** every screen you have seen, by area. Pick one to see its picture, drawn by the console from the game's own graphics, and who lives
+  in its cave: the person, the item, the price and the advice, once you have been inside. One more press shows the screen at full size.
+
+### Options, each one on its own
+
+- Multipliers for gold, damage dealt and damage received; Dina can pay more
+- Walking at double or four times the speed on the overworld, and faster down in caves
+- A sword that reaches 4 or 8 pixels further, and caves you can enter without standing exactly in front of them
+- Infinite life, no knockback, free shops, gold that stays when you die
+- Fixes: spelling mistakes, two wrong rooms, and a sword whose every swing can hurt
+- The overworld music of your choice (of the themes your equipment has unlocked), and a sound test on the title screen
+
+Every save slot keeps its own settings.
+
+**Needs:** a ROM size of 512 KB and battery-backed cartridge RAM (8 KB are enough), as emulators and flash carts have.
+"""
+
+credits = [
+  "MAP FIXES: the two wrong rooms were found and first fixed by Eric R. Quinn (Golvellius SMS Bugfix, SMS Power!), https://www.smspower.org/Hacks/Golvellius-SMS-Bugfix",
+  "SWORD HIT FIX, DINA'S PAYOUT and CAVE DOWN SPEED are ideas from Alianger's Golvellius Improvement Hack, which also pointed us to most of the TEXT FIXES, https://www.romhacking.net/hacks/10309/",
+  "The idea of saving in Golvellius comes from Ichigobankai's SRAM save hack, https://www.romhacking.net/hacks/3631/",
+  "All code in this patch is our own.",
+]
+
+[[history]]
+version = "0.9.1"
+date    = "2026-12-26"
+text = ["OPTIONS shows the VERSION of the patch (page OTHER)."]
+
+[[history]]
+version = "0.7.0"
+date    = "2026-12-23"
+text = [
+  "GAME = NORMAL / PLUS on the title screen's OPTIONS. Every save slot keeps its own settings.",
+  "The Pause menu (STATS, SAVE, MAP, OPTIONS), and screens at full size in MAP.",
+  "New options: INFINITE LIFE, NO KNOCKBACK, FREE SHOPS, DINA'S PAYOUT, WALK SPEED X4, MONEY from X0.5 to X100, OVERWORLD MUSIC, SOUND TEST.",
+]
+
+[[history]]
+version = "0.6.1"
+date    = "2026-12-12"
+text = ["Fixed: a game saved in the middle of a sideways step could hang after loading, when you then walked north to the next screen."]
+
+[[history]]
+version = "0.4.0"
+date    = "2026-11-25"
+text = ["OPTIONS can be opened while you play."]
+
+[[history]]
+version = "0.3.0"
+date    = "2026-11-25"
+text = ["Fixed: after a Game Over the SAVE GAME page was shifted up."]
+
+[[history]]
+version = "0.1.0"
+date    = "2026-11-24"
+text = ["First version."]

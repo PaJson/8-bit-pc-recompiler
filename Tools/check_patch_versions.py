@@ -5,7 +5,8 @@ usage: python -I Tools/check_patch_versions.py [--since <tag>]      (default: th
 app_info.toml [patches] holds each patch's version: the app version in which it last changed. The patch builds
 (Tools/sms/<x>_build_patch.py) write it into the ROM (OPTIONS, page OTHER: VERSION) and into the readme next to the
 built patch (Patches/sms/<Game>/dist/). No ROM is needed here, so the Check workflow can run it on every pull request:
-  - the readme names the version of app_info.toml (else the patch was not built again after a change of the number);
+  - the readme names the version of app_info.toml (else the patch was not built again after a change of the number), and
+    so does the newest entry of its history (Patches/sms/<Game>/package.toml);
   - the .bps makes the ROM whose CRC32 the readme and the PC build's game.toml name, from the ROM the readme names;
   - no patch is newer than the app on a release (branch release/v... or --release);
   - a patch that differs from the one in the last release has a higher number than that release, and one that does not
@@ -75,9 +76,12 @@ def main(argv):
         txt = open(os.path.join(ROOT, dist + name + ".txt"), encoding="utf-8").read()
         toml = open(os.path.join(ROOT, "Games", "sms", slug, "game.toml"), encoding="utf-8").read()
         src, dst = bps_crcs(bps)
-        m = re.search(r"^Version:\s+(\S+)", txt, re.M)
+        m = re.search(r"^Version:\s+(\d+\.\d+\.\d+)", txt, re.M)
         if not m or m.group(1) != v:
             wrong.append("the readme says version %s: build it again (sh Tools/sms/plus_rebuild.sh)" % (m.group(1) if m else "-"))
+        news = tomllib.load(open(os.path.join(ROOT, "Patches", "sms", folder, "package.toml"), "rb"))["history"][0]["version"]
+        if news != v:
+            wrong.append("Patches/sms/%s/package.toml: the newest entry of the history is %s" % (folder, news))
         crcs = [int(x, 16) for x in re.findall(r"^(?:Base ROM:.*\n.*?|Result:.*?)CRC32 ([0-9A-F]{8})", txt, re.M)]
         if crcs != [src, dst]:
             wrong.append("the readme's CRC32s are not the .bps file's (%08X -> %08X)" % (src, dst))
