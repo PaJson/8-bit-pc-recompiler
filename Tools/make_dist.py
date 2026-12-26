@@ -180,7 +180,8 @@ def main():
     # 4. build every game with the release's launcher (Build all), then capture the title screens
     exe = os.path.join(dist, "Launcher.exe")
     env = dict(os.environ, PATH=os.environ.get("SystemRoot", r"C:\Windows") + r"\System32;" + os.environ.get("SystemRoot", r"C:\Windows"),
-               LAUNCHER_AUTO="buildall", LAUNCHER_EXIT_AFTER="1", LAUNCHER_NO_TITLES="1")
+               LAUNCHER_AUTO="buildall", LAUNCHER_EXIT_AFTER="1", LAUNCHER_NO_TITLES="1",
+               SDL_VIDEODRIVER="dummy")                      # no window: somebody may be working on this PC
     print("> Launcher.exe (Build all)", flush=True)
     r = subprocess.run([exe], cwd=dist, env=env)
     if "--no-titles" not in argv:
