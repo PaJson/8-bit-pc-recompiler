@@ -27,6 +27,7 @@ Release for the tag `v<version>` (`.github/workflows/release.yml`); a release br
   FULL WORDS of Phantasy Star Plus moved from there to the page FIXES. Saves and settings stay as they are.
 - The readme of each ROM patch (`ROMs\sms\Patches\`) now also says how to apply it, and has the checksums of the ROM, the history of the patch and full credits.
 - Fixed (Phantasy Star Plus): on the page SOUND TEST the cursor could not go back to `<PAGE>`.
+- Ultima IV, the map: EXPLORED of a dungeon's floor can reach 100 % now. It counts what can be seen there, not the solid rock.
 - Fixed (Golvellius): the text of MAP FIXES in the F1 menu named screen H5; our map calls that screen H4.
 - Launcher: Golden Axe Warrior shows its real title screen, and the Phantasy Star retranslations show theirs in the right colors. Pictures already taken stay: to get the new ones, delete the
   `(title).png` files of these games in `Images\sms`.

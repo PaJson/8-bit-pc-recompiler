@@ -122,6 +122,11 @@ a loss takes the eighth away ("Thou hast lost an Eighth!", 99 again).
 - **World** (256 x 256, the computer original's, every town, dungeon and shrine at the same square), **places** (32 x
   32), **dungeon floors** (8 x 16 x 16, seen from above), **tiles** (12 x 12 pixels, the original's numbers): formats
   in the header of `u4_map.c`.
+- **Sight**: `$C98F` = 0 (in the balloon) = everything. World (`$190D`, `$16DB`): eight rays of 5 squares, from every open square of a ray two more,
+  45 degrees to its sides, for what is left of the five; stopped by tiles 6, 8, `$49`, `$7E`, `$7F`. Dungeons (`$27E7`): the same rays, stopped by picture 0
+  and 12-15 (door, room, secret door, wall); no torch (`$C95B` = 0) = nothing; the light is a table at bank 15 `$8000`. Towns (`$1931`): everything
+  connected with the party inside the 11 x 11 window, and its walls (stopped also by the doors `$3A` / `$3B` and `$70`, which is open from the square
+  beside it); outside the town's edge is grass. Tested with `U4_MAP_CHECK=1` in 14 scenarios: 24,930 looks into dungeons, wrong only while the game redraws.
 - **People**: 16 places x 16: format in the header of `u4_notes.c`. Lord British and Hawkwind have their own code.
 - **Topics**: behind the first 4 bytes of a person's record stand pairs (flag, what it opens) up to `$FF` (`$3578`). Flag `$81`-`$86` = name,
   look, job, health, first, second topic told in this talk, `$89` / `$8A` = the question answered with yes / no (`$6EE2`); below `$80` = a flag
@@ -140,7 +145,10 @@ Pages MAP, NOTEBOOK, SPELLS, MOONGATES, VIRTUES (only with its option), MULTIPLI
 `u4_qol.ini`.
 
 - **MAP** (`u4_map.c`): Britannia, every place and dungeon floor with the game's own tiles. Explored = what the game's
-  11 x 11 view has shown (`$D900`, tile `$7E` = out of sight). Names and letters (T C D S, not colors) of the known places are
+  11 x 11 view has shown (`$D900`, tile `$7E` = out of sight; `$80` = the dim ring around the torch's light, still seen). EXPLORED of a dungeon's
+  floor counts only what can be seen from its open cells (`d_look`, the rule below): 28 of the 64 floors have rock that never comes into sight, and before
+  2026-12-26 26 of them stopped at 84-99 %. Britannia can be seen whole (from the balloon), a town but for a few squares of rock (99 % and more).
+  Names and letters (T C D S, not colors) of the known places are
   drawn into the pictures: the window lays those over the menu's text. The coordinates of the cursor in the
   game's notation (LAT I'H") appear once the party has a sextant.
 - **NOTEBOOK** (`u4_notes.c`): the people met, by place, and everything they have said, read from the player's ROM; a name
@@ -195,7 +203,7 @@ Pages MAP, NOTEBOOK, SPELLS, MOONGATES, VIRTUES (only with its option), MULTIPLI
 - AUTO BATTLE: `sh Tools/sms/u4_auto_test.sh <outdir>`: 128 fights without a key (random enemies, weapons, party sizes): none
   may be lost or stuck, and every missile hits the enemy `u4_auto.c` says (its `flight()` follows `$2BFE` / `$A190` exactly).
 - Test env: `U4_AUTO=1` (every battle starts by itself), `U4_AUTO_LOG`, `U4_LOG`, `U4_MAP_LOG`, `U4_NOTES_LOG`, `U4_HUD_OPEN` / `_PAGE`,
-  `U4_MAP_KEYS`, `U4_NOTES_KEYS`, `U4_BOOK_KEYS` (SPELLS), `U4_MAP_WALK` (explored squares along a route), `U4_SET=<frame>:fm=1`,
+  `U4_MAP_KEYS`, `U4_NOTES_KEYS`, `U4_BOOK_KEYS` (SPELLS), `U4_MAP_WALK` (explored squares along a route), `U4_MAP_CHECK=1` (our rule of sight against the game's, in dungeons), `U4_SET=<frame>:fm=1`,
   `U4_QOL_INI`.
 
 ## Plans
