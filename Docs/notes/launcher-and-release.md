@@ -177,7 +177,7 @@ an entry on top of the history; `check_patch_versions.py` compares it with `app_
 
 **Made with AI** (user, 2026-12-26: "Yes, of course"): the last line of every patch's readme and the field "AI" of `entry.txt` say so (`AI_NOTE` in `gv_build_patch.py`).
 
-**On GitHub** (user's wish, 2026-12-26): from the release after v0.9.0 on, the four zips are downloads of their own beside the release zip, labeled
+**On GitHub** (user's wish, 2026-12-26): from v0.9.1 on, the four zips are downloads of their own beside the release zip, labeled
 "... (ROM patch only).zip"; `release.yml` packs them with `--no-shots`. The same
 contents as in `Dist/ROM patches/`.
 

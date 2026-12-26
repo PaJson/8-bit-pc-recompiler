@@ -4,7 +4,7 @@
 #   Launcher/CMakeLists.txt       compiled into Launcher.exe (shown on its screens, Windows file properties)
 # Version = semantic versioning MAJOR.MINOR.PATCH (0.x = before the first "finished" release).
 name       = "8-bit PC Recompiler"
-version    = "0.9.0"
+version    = "0.9.1"
 repository = "https://github.com/PaJson/8-bit-pc-recompiler"
 
 # Our own ROM patches (Patches/sms/): the app version in which each one last changed. The patch builds
