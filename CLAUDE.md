@@ -108,6 +108,7 @@ sh Tools/sms/mw5_suite.sh <outdir> [scenario...]                           # 59 
 sh Tools/sms/scen_suite.sh <u4|wb3|ys|ml|mw5> jumps <outdir>                # after a change of a scenario file: does every jump arrive?
 sh Tools/verify_game.sh <slug>
 python -I Tools/sms/ps_menu_test.py <outdir> [old exe dir] [new exe dir]    # every row of Phantasy Star Plus' own OPTIONS menu
+python -I Tools/lint_md.py [file.md...]                                     # Markdown: the rules of VS Code's markdownlint, before every commit
 python -I Tools/check_patch_versions.py                                     # our ROM patches: numbers (app_info.toml), readmes, built files
 python -I Tools/make_patch_packages.py                                      # Dist/ROM patches: the four patches packed for hack sites, with pictures
 python -I Tools/make_release.py [--zip]                                     # release zip (no ROMs needed)
@@ -144,7 +145,9 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
 - A change that must not change behavior (cleanup, refactor, host code): prove it with
   `Tools/compare_builds.sh` (old exe vs new, state for state), not only with "0 misses".
 - A VS Code tab holding a file's old text can be saved back over Claude's change (autosave; `CHANGELOG.md`
-  lost two lines that way): run `git diff --stat` before every commit; lint Markdown through a copy.
+  lost two lines that way): run `git diff --stat` before every commit.
+- **Open nothing in VS Code** (`code <file>` takes the focus away from the user, whatever they are doing; no setting stops it). Markdown: `python -I Tools/lint_md.py`
+  checks every new or changed `.md` with the editor's own extension, without a window.
 
 ## Current state (replace, don't append)
 
