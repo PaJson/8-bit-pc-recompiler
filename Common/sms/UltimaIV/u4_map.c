@@ -27,7 +27,8 @@
  * onward": state $C600 = $85, its task waits at bank 3 $8CE3; Camp, Save: bank 2 $93BA; the slot = $C31A) it shows that slot
  * from the cartridge RAM: 1196 bytes at $9000 + $500 * slot = $C500 (256 bytes), $C651 (876), $C1C0 (64); empty = 0 at $8040 + $40 * slot.
  * EXPLORED: of a place and of a dungeon's floor counts what can be seen at all (find_can): the game's rules of sight (p_look, d_look) from
- * every square the party can get to. At 100 % the whole map opens, also what nobody can see (corners behind walls).
+ * every square the party can get to. At 100 % the whole map opens, also what nobody can see (corners behind walls). A place with all its floors
+ * at 100 % is complete: a check mark at its letter and its name, and one more in the count beside the map of Britannia.
  * Test env: U4_MAP_LOG=1, U4_MAP_KEYS (keys for the page), U4_MAP_WALK (explored squares along a route), U4_MAP_CHECK=1 (at the start:
  * how much of each map can be seen; p_look and d_look against what the game shows, at every redraw), U4_MAP_DUMP=<file> (the explored
  * squares, struct Seen, written anew with every new one).
@@ -217,7 +218,7 @@ static void p_look(uint8_t *m, int n, int x, int y)
    Dungeons: every cell but walls and battle rooms (it goes in from the doorway and comes out beside the room); all of them can be reached,
    some only by the spells Up and Down, but for a ring of corridors on the Abyss' floor 3 that nothing leads to. */
 static Seen s_can;
-static int pct(int v, int fl), unseen(int v, int fl, int *all);
+static int pct(int v, int fl), unseen(int v, int fl, int *all), kind_count(char badge, int *done);
 static void find_can(void)
 {
     for (int n = 0; n < NDUN; n++) for (int fl = 0; fl < 8; fl++)
@@ -412,7 +413,10 @@ int u4_loaded(void)
     if (s_slot[n].used) { s_seen = s_slot[n].seen; memcpy(u4_heard, s_slot[n].heard, sizeof u4_heard); }
     else { memset(&s_seen, 0, sizeof s_seen); memset(u4_heard, 0, sizeof u4_heard); }        /* a save from elsewhere */
     s_ver++;
-    if (mlog()) fprintf(stderr, "[u4_map] loaded slot %d%s\n", n + 1, s_slot[n].used ? "" : " (no map yet)");
+    if (mlog()) {
+        int t, c, d, nt = kind_count('T', &t), nc = kind_count('C', &c), nd = kind_count('D', &d);
+        fprintf(stderr, "[u4_map] loaded slot %d%s, complete: %d of %d towns, %d of %d castles, %d of %d dungeons\n", n + 1, s_slot[n].used ? "" : " (no map yet)", t, nt, c, nc, d, nd);
+    }
     return 0;
 }
 /* [insn_hooks] bank 3 $9724: a new party is made */
@@ -445,6 +449,20 @@ static int unseen(int v, int fl, int *all)
     return left;
 }
 static int pct(int v, int fl) { int all, left = unseen(v, fl, &all); return qol_percent(left, all); }
+/* the same for a whole place, number p in k_place: Lord British's castle has two floors (views 1 and 2), a dungeon eight */
+static int place_left(int p, int *all)
+{
+    int left = 0; *all = 0;
+    for (int fl = 0, n; fl < (p >= V_DUN ? NDUN : p == 1 ? 2 : 1); fl++) { left += unseen(p < V_DUN ? p + fl : p, fl, &n); *all += n; }
+    return left;
+}
+static bool complete(int p) { int all; return p > 0 && !place_left(p, &all); }      /* (0 = a shrine: no map of its own) */
+static int kind_count(char badge, int *done)        /* how many places have this letter, and how many of them are complete */
+{
+    int n = 0; *done = 0;
+    for (int p = 1; p < NVIEW; p++) if (k_place[p].badge == badge) { n++; *done += complete(p); }
+    return n;
+}
 static void cursor_home(void)
 {
     s_fl = s_view == s_at ? s_floor : 0;
@@ -495,15 +513,15 @@ static void box(float x, float y, float w, float h, float t, uint32_t c)
     hud_rect(s_space, x, y, w, t, c); hud_rect(s_space, x, y + h - t, w, t, c);
     hud_rect(s_space, x, y, t, h, c); hud_rect(s_space, x + w - t, y, t, h, c);
 }
-/* a place on the world map: n = 0 ..; false = no more */
-static bool spot(int n, const char **name, int *x, int *y, char *b)
+/* a place on the world map: n = 0 ..; false = no more; p = its number in k_place, 0 = a shrine */
+static bool spot(int n, const char **name, int *x, int *y, char *b, int *p)
 {
     if (n < NVIEW - 2) {
-        int p = n ? n + 2 : 1;                        /* (2 = the castle's upper floor) */
-        *name = k_place[p].name; *x = k_place[p].x; *y = k_place[p].y; *b = k_place[p].badge;
+        int i = *p = n ? n + 2 : 1;                   /* (2 = the castle's upper floor) */
+        *name = k_place[i].name; *x = k_place[i].x; *y = k_place[i].y; *b = k_place[i].badge;
         return true;
     }
-    n -= NVIEW - 2;
+    n -= NVIEW - 2; *p = 0;
     if (n < 8) { *name = k_shrine[n].name; *x = k_shrine[n].x; *y = k_shrine[n].y; *b = 'S'; return true; }
     return false;
 }
@@ -517,16 +535,25 @@ static void badge(uint32_t *pic, int w, int h, int cx, int cy, char c, int k)
     hud_fill(pic, w, h, x, y, x + 7 * k, y + 9 * k, BLACK, false);
     hud_text_scaled(pic, w, h, x + k, y + k, t, WHITE, k);
 }
-typedef struct { int x, y, x1, y1; } Rect;
-static void name_tag(uint32_t *pic, int w, int h, int cx, int y, const char *t, int k, Rect *used, int *n)
+/* the check mark of a place that is complete: 8 x 7 dots of k pixels on a dark plate (a sign, not a color) */
+static void tick(uint32_t *pic, int w, int h, int x, int y, int k)
 {
-    int tw = 6 * k * (int)strlen(t), x = cx - tw / 2;
+    static const uint8_t k_tick[7] = { 0x01, 0x03, 0x06, 0x8C, 0xD8, 0x70, 0x20 };
+    hud_fill(pic, w, h, x - k, y - k, x + 9 * k, y + 8 * k, BLACK, false);
+    for (int r = 0; r < 7; r++) for (int c = 0; c < 8; c++)
+        if (k_tick[r] >> (7 - c) & 1) hud_fill(pic, w, h, x + c * k, y + r * k, x + (c + 1) * k, y + (r + 1) * k, 0xFF7CF07Cu, false);
+}
+typedef struct { int x, y, x1, y1; } Rect;
+static void name_tag(uint32_t *pic, int w, int h, int cx, int y, const char *t, int k, Rect *used, int *n, bool done)
+{
+    int tw = 6 * k * (int)strlen(t) + (done ? 10 * k : 0), x = cx - tw / 2;
     if (x < 2 * k) x = 2 * k; if (x + tw > w - 2 * k) x = w - 2 * k - tw;
     if (y > h - 10 * k) y = h - 10 * k;
     for (int i = 0; i < *n; i++)                      /* below another name, not over it */
         if (x - 2 * k < used[i].x1 && x + tw + k > used[i].x && y - k < used[i].y1 && y + 9 * k > used[i].y) { y = used[i].y1 + k; i = -1; }
     used[*n] = (Rect){ x - 2 * k, y - k, x + tw + k, y + 9 * k }; ++*n;
     hud_fill(pic, w, h, x - 2 * k, y - k, x + tw + k, y + 9 * k, BLACK, false);
+    if (done) tick(pic, w, h, x + tw - 9 * k, y, k);
     hud_text_scaled(pic, w, h, x, y, t, WHITE, k);
 }
 typedef struct { uint32_t *pic, ver, gen; int rev, who; } World;                    /* one for the game, one for a save slot */
@@ -544,14 +571,15 @@ static uint32_t *overview(World *o, uint32_t *gen)  /* the world, 4 x 4 pixels p
                 bool on = seen_sq(V_WORLD, 0, x, y);
                 for (int j = 0; j < 16; j++) pic[(size_t)(y * 4 + j / 4) * 1024 + x * 4 + j % 4] = on ? m[j] : FOG;
             }
-        int bx[NVIEW + 8], by[NVIEW + 8], n = 0, x, y; const char *nm; char b;
-        for (int i = 0; spot(i, &nm, &x, &y, &b); i++) {
+        int bx[NVIEW + 8], by[NVIEW + 8], n = 0, x, y, p; const char *nm; char b;
+        for (int i = 0; spot(i, &nm, &x, &y, &b, &p); i++) {
             if (!seen_sq(V_WORLD, 0, x, y)) continue;
             int cx = x * 4 + 2, cy = y * 4 + 2;
             for (int k = 0; k < n; k++)               /* beside, not on top of another one (Britain and the castle) */
                 if (abs(cx - bx[k]) < 28 && abs(cy - by[k]) < 34) { cx = bx[k] + (cx >= bx[k] ? 28 : -28); k = -1; if (cx < 0 || cx > 1023) break; }
             bx[n] = cx; by[n++] = cy;
             badge(pic, 1024, 1024, cx, cy, b, 3);
+            if (complete(p)) tick(pic, 1024, 1024, cx - 12, cy + 20, 3);
         }
         o->ver = s_ver; o->rev = u4_map_reveal; o->who = s_who; o->gen++;
     }
@@ -587,14 +615,14 @@ static uint32_t part(Part *p, int v, int fl, int x0, int y0, int cols, int rows,
             }
         }
     if (v == V_WORLD) {                               /* the names of the known places */
-        int x, y, nr = 0; const char *nm; char b; Rect used[NVIEW + 9];
+        int x, y, pl, nr = 0; const char *nm; char b; Rect used[NVIEW + 9];
         if (mx >= 0) {                                /* no name over the party's marker */
             int px = ((mx - x0) & 255) * SQ + SQ / 2, py = ((my - y0) & 255) * SQ + SQ / 2;
             used[nr++] = (Rect){ px - SQ, py - SQ, px + SQ, py + SQ };
         }
-        for (int i = 0; spot(i, &nm, &x, &y, &b); i++) {
+        for (int i = 0; spot(i, &nm, &x, &y, &b, &pl); i++) {
             int c = (x - x0) & 255, r = (y - y0) & 255;
-            if (c < cols && r < rows && seen_sq(V_WORLD, 0, x, y)) name_tag(s_part, cols * SQ, rows * SQ, c * SQ + SQ / 2, (r + 1) * SQ + 6, nm, rows > 30 ? 3 : 1, used, &nr);
+            if (c < cols && r < rows && seen_sq(V_WORLD, 0, x, y)) name_tag(s_part, cols * SQ, rows * SQ, c * SQ + SQ / 2, (r + 1) * SQ + 6, nm, rows > 30 ? 3 : 1, used, &nr, complete(pl));
         }
     }
     return p->gen;
@@ -610,12 +638,17 @@ static void map_draw(uint32_t *fb, int w, int h, int x0, int y0, int x1, int y1)
     char t[64];
     if (v >= V_DUN) snprintf(t, sizeof t, "%s, FLOOR %d", k_place[v].name, s_fl + 1);
     else {
-        const char *n, *near = NULL; int x, y, best = s_zoom ? 4 : 30; char b;     /* the known place at the cursor */
-        for (int i = 0; v == V_WORLD && spot(i, &n, &x, &y, &b); i++) {
+        const char *n, *near = NULL; int x, y, p, at = 0, best = s_zoom ? 4 : 30; char b;    /* the known place at the cursor */
+        for (int i = 0; v == V_WORLD && spot(i, &n, &x, &y, &b, &p); i++) {
             int d = (x - s_cx) * (x - s_cx) + (y - s_cy) * (y - s_cy);
-            if (d < best && seen_sq(V_WORLD, 0, x, y)) { best = d; near = n; }
+            if (d < best && seen_sq(V_WORLD, 0, x, y)) { best = d; near = n; at = p; }
         }
         snprintf(t, sizeof t, near ? "%s: %s" : "%s", k_place[v].name, near);
+        if (at) {                                     /* ... and how much of it is explored, if "99% EXPLORED" still fits beside it */
+            char q[16]; int all, left = place_left(at, &all);
+            snprintf(q, sizeof q, left ? ", %d%%" : ", COMPLETE", qol_percent(left, all));
+            if ((int)(strlen(t) + strlen(q)) + 14 <= (x1 - x0 - 8) / 6) strcat(t, q);
+        }
     }
     hud_text(fb, w, h, x0 + 4, y0, t, CYAN);
     int all, left = unseen(v, s_fl, &all);
@@ -641,6 +674,16 @@ static void map_draw(uint32_t *fb, int w, int h, int x0, int y0, int x1, int y1)
         for (int i = 0; i < 4 && ox - bx > 50; i++) {
             badge(fb, w, h, (int)bx + 5, (int)by + 8 + 14 * i, legend[i][0][0], 1);
             hud_text(fb, w, h, (int)bx + 13, (int)by + 4 + 14 * i, legend[i][1], GREY);
+        }
+        if (ox - bx > 50) {                           /* the check mark, and on the other side how many places have one */
+            int lx = (int)bx + 13, rx = (int)(ox + 256 * s) + 6, cy = (int)by + 4;
+            tick(fb, w, h, lx - 12, cy + 14 * 4, 1); hud_text(fb, w, h, lx, cy + 14 * 4, "DONE", GREY);
+            hud_text(fb, w, h, rx, cy, "COMPLETE", CYAN);
+            for (int i = 0; i < 3; i++) {
+                int done, n = kind_count(legend[i][0][0], &done);
+                snprintf(t, sizeof t, "%sS", legend[i][1]); hud_text(fb, w, h, rx, cy + 14 + 22 * i, t, GREY);
+                snprintf(t, sizeof t, "%d OF %d", done, n); hud_text(fb, w, h, rx, cy + 24 + 22 * i, t, WHITE);
+            }
         }
         if (s_at == V_WORLD && on && hud_hires()) hud_marker(HUD_SPACE_GAME, ox + (s_px + 0.5f) * s, oy + (s_py + 0.5f) * s, 2.f, 1.f, YEL, BLACK);
         box(ox + (s_cx + 0.5f) * s - 5, oy + (s_cy + 0.5f) * s - 5, 10, 10, 1.f, CYAN);

@@ -37,6 +37,8 @@ Release for the tag `v<version>` (`.github/workflows/release.yml`); a release br
   - Wonder Boy in Monster World: most regions could not reach 100 %, because parts counted that are never on the screen. The rooms of the castle, the desert and the volcano stand closer together now.
   - Phantasy Star: on some floors a cave has parts that only stairs elsewhere lead to. They count now; before, the map said 100 % after the first part.
   - Miracle Warriors, Golden Axe Warrior: 100 % could be shown although something was missing.
+- Ultima IV, the map of Britannia: a town, castle or dungeon you have explored completely gets a check mark, on the map and behind its name when you zoom in. Beside the map you see how
+  many are complete, like TOWNS 2 OF 12. Move the cursor to a place and the title says how much of it is explored. A place with several floors is complete when all of them are.
 - Ultima IV, the page SPELLS: Up and Down now say that they take the party to a random spot. That can also be a part of a dungeon no way leads to.
 - Fixed (Golvellius): the text of MAP FIXES in the F1 menu named screen H5; our map calls that screen H4.
 - Launcher: Golden Axe Warrior shows its real title screen, and the Phantasy Star retranslations show theirs in the right colors. Pictures already taken stay: to get the new ones, delete the
