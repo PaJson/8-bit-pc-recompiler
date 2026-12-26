@@ -1,6 +1,6 @@
 """make_dist.py - a release folder with your ROMs and every game already built, to copy to another PC.
 
-    python -I Tools/make_dist.py [<out dir>] [--saves] [--no-titles] [--msys C:/msys64] [--replace]
+    python -I Tools/make_dist.py [<out dir>] [--saves] [--no-titles] [--no-export] [--msys C:/msys64] [--replace]
 
 <out dir> (default Dist/, git-ignored) gets "<name> v<version>/": the release folder that
 Tools/make_release.py makes, plus
@@ -10,6 +10,8 @@ Tools/make_release.py makes, plus
   Games/.../build/   every game built by the release's own Launcher.exe (Build all, the same path as on a
                      player's PC: it also makes the patched ROMs in ROMs/<platform>/Patched/)
   Images/<platform>/ the title screens the launcher captures (unless --no-titles)
+  Export/<game>/     every game on its own: program with its own icon, ROM, saves, to copy anywhere (the
+                     launcher's Export all, unless --no-export; about 10 MB per game)
   with --saves:      each game's saves/ and *.ini (settings) from your Games/<platform>/<slug>/
 
 The folder holds ROMs and programs made from them: it is for your own PCs only, never for git or a
@@ -31,7 +33,7 @@ def crc_file(p):
 
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
-    unknown = {a for a in sys.argv[1:] if a.startswith("--")} - {"--saves", "--no-titles", "--msys", "--replace"}
+    unknown = {a for a in sys.argv[1:] if a.startswith("--")} - {"--saves", "--no-titles", "--no-export", "--msys", "--replace"}
     if unknown:
         sys.exit("%s\nunknown option: %s" % (__doc__, " ".join(sorted(unknown))))
     msys = None
@@ -105,7 +107,14 @@ def main():
         print("> Launcher.exe (title screens)", flush=True)
         subprocess.run([exe], cwd=dist, env=env)
 
-    # 5. report: every game folder with or without its program
+    # 5. every game as a folder of its own
+    exported = 0
+    if "--no-export" not in sys.argv:
+        env = {k: v for k, v in env.items() if not k.startswith("LAUNCHER_")}
+        print("> Launcher.exe --export-all", flush=True)
+        exported = subprocess.run([exe, "--export-all"], cwd=dist, env=env).returncode
+
+    # 6. report: every game folder with or without its program
     missing = []
     for plat in sorted(os.listdir(games)):
         for slug in sorted(os.listdir(os.path.join(games, plat))):
@@ -115,7 +124,9 @@ def main():
             if not built:
                 missing.append(slug)
     print("%s\n%d game(s) not built%s" % (dist, len(missing), (": " + ", ".join(missing)) if missing else ""))
-    return 1 if r.returncode else 0
+    if exported:
+        print("Export all: at least one game failed (see above)")
+    return 1 if r.returncode or exported else 0
 
 
 if __name__ == "__main__":

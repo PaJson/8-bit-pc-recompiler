@@ -16,7 +16,7 @@ This file holds what applies to any task; details are in `Docs/notes/`. Those fi
 | File (in `Docs/notes/`) | Read before working on |
 | --- | --- |
 | `phantasy-star.md` | PS builds, PSRP, shared RAM / ROM facts, PS testing, PS plans |
-| `phantasy-star-maps.md` | PS dungeon / overworld map, MAP page, side panel, save-slot preview |
+| `phantasy-star-maps.md` | PS dungeon map and its pictures from the ROM, overworld map, MAP page, side panel, save-slot preview |
 | `phantasy-star-options.md` | PS menu pages and every option with its hooks, sound chip / volume |
 | `golvellius.md` | Golvellius ROM, recompiling, RAM / ROM facts, sound, plans |
 | `golvellius-options.md` | Golvellius PC options and their hooks, password save slots, test routes |
@@ -32,7 +32,7 @@ This file holds what applies to any task; details are in `Docs/notes/`. Those fi
 | `engine.md` | Recompiler (game.toml keys, insn hooks, idioms, misses), runner (CLI, saves, Pause, HUD, art, video, sound), Sonic, upstream changes |
 | `options-spec.md` | The agreed common options menu for all four games (pages, values, rules); before any option work |
 | `testing.md` | Lockstep, soaks, what to do when the two sides differ, coverage, diagnostic build, debug env vars, gotchas |
-| `launcher-and-release.md` | Launcher, patched ROMs, art / titles, release zip, Sandbox test, workflows, release flow |
+| `launcher-and-release.md` | Launcher, patched ROMs, art / titles, Export and the games' icons, release zip, Sandbox test, workflows, release flow |
 | `history.md` | Names, layout decisions, repos, licenses, public repo + `main` ruleset, new PC / moving the project |
 | `references.md` | Links (tools, disassemblies, audio references) |
 
@@ -98,7 +98,7 @@ Games/sms/<slug>/build.ps1        # recompile + build (cmake --build alone does 
 Games/sms/<slug>/check.ps1        # headless soak: misses, [stack] lines (all three = Tools/game.ps1)
 Games/sms/<slug>/play.ps1         # or Launcher.cmd
 sh Tools/lockstep.sh <slug> <outdir> <frames> Tools/test_input/rand1.txt   # recomp vs --interp
-sh Tools/sms/ps_suite.sh lockstep|qol <outdir> [slug] [ini]                # 56 PS scenarios
+sh Tools/sms/ps_suite.sh lockstep|qol <outdir> [slug] [ini]                # 56 PS scenarios (dungeon map pictures: Tools/sms/ps_mapart_test.c)
 sh Tools/sms/gaw_suite.sh <outdir> [frames]                                # 20 GAW scenarios
 sh Tools/sms/u4_suite.sh <outdir> [scenario...]                            # 70 Ultima IV scenarios
 sh Tools/sms/wb3_suite.sh <outdir> [scenario...]                           # 56 Wonder Boy III scenarios
@@ -146,8 +146,9 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
 ## Current state (replace, don't append)
 
 - Latest release v0.9.0 (2026-12-26: five new games, the ones below; released before the user played them, on their word; v0.8.0 before it: Miracle
-  Warriors' AUTO BATTLE, Phantasy Star Plus' MINI MAP). What is on `main` since then: `CHANGELOG.md` "Unreleased" (none yet). No release or tag
-  until the user says so.
+  Warriors' AUTO BATTLE, Phantasy Star Plus' MINI MAP). What is on `main` since then: `CHANGELOG.md` "Unreleased" (Phantasy Star's dungeon map in the look
+  of the caves, Export with an icon per game and Export all). No release or tag until the user says so.
+- Next, decided by the user (2026-12-26): the MAP inside Phantasy Star Plus gets the caves' own colors and a brick pattern (own 8 x 8 tiles; no pictures of the game in the patch).
 - **Ultima IV**, PC build (user, 2026-12-25; a Plus patch later): the game (70 scenarios exact), FM sound, MAP, NOTEBOOK, SPELLS,
   MOONGATES, VIRTUES (hidden unless switched on), SOUND TEST, AUTO BATTLE (FIGHT ALL / SPARE HARMLESS), the common options, the side panel.
   The user has not played it yet.

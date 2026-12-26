@@ -6,6 +6,8 @@
 [game]
 output_prefix = "psplus"
 display_name  = "Phantasy Star (USA, Europe, Rev A) [Phantasy Star Plus]"
+icon          = "166 4 64, 180 8 40"   # an exported game's icon: x y size in the title screen, then the one for small sizes (launcher-and-release.md)
+icon_plus     = 1   # ... with a "+"
 platform      = "sms"
 rom           = "../../../ROMs/sms/Patched/Phantasy Star (USA, Europe) (Rev A) [Phantasy Star Plus].sms"
 crc_mask_bank = 44   # the Japanese sound driver bank (FM): the ROM with or without it runs (the other ROM supplies it)

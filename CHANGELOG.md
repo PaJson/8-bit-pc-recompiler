@@ -4,6 +4,25 @@ One section per release, newest first. The section `## v<version>` becomes the t
 Release for the tag `v<version>` (`.github/workflows/release.yml`); a release branch is checked for it
 (`.github/workflows/check.yml`).
 
+## Unreleased
+
+- Phantasy Star (all versions), the dungeon map of the F1 menu, the side panel and the save slot preview: a cave now looks on the map like the cave you walk through.
+  - Bricks and floor have the colors of that cave, and doors, stairs and treasure chests are small copies of the game's own pictures, made from your ROM while you play.
+  - Everything has a sign of its own, so no color has to be told apart: a padlock or a lion's head on doors, an arrow up or down on stairs, an "E" on ways out, a yellow X on a pit,
+    open and closed chests, and only the outlines of the bricks for a secret wall.
+  - Whoever you met in a cave is shown there with their head, people and monsters. Before you meet them there is only a "!". A check mark means it is done.
+  - The map is about twice as big in the menu, and EXPLORED can reach 100 %: it counts the cells one can walk to, not the walls.
+  - The preview of a save slot shows the name of the cave instead of a number.
+  - The look follows the maps Will Mallia made for SMS Power! (<https://www.smspower.org/Maps/PhantasyStar-SMS>); nothing of them is copied.
+- Export: a game you export with E (pad Start) gets a program icon of its own, cut from its title screen on your PC; our Plus versions have a "+" in the corner. The icon also shows
+  in the taskbar while you play. A picture of your own, `<title> (icon).png` in `Images\sms`, is used instead.
+- Export: Shift+E exports every game that is built, each into its own folder, ready to copy anywhere or to make a shortcut to.
+- Export: our Plus versions get short names (`Phantasy Star Plus` instead of the ROM's whole name). If you already played in an exported folder of a Plus version, go on there, or copy its save files
+  into the new folder and rename them like the ones there.
+- Fixed: exporting Miracle Warriors Plus failed when the launcher was in a folder with a long path.
+- Launcher: Golden Axe Warrior shows its real title screen, and the Phantasy Star retranslations show theirs in the right colors. Pictures already taken stay: to get the new ones, delete the
+  `(title).png` files of these games in `Images\sms`.
+
 ## v0.9.0
 
 Five new games: Ultima IV, Wonder Boy III, Ys, Wonder Boy in Monster Land and Wonder Boy in Monster World. Each has a map that fills in while you

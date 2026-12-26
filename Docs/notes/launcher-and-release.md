@@ -54,13 +54,21 @@ the rules, decisions and pitfalls.
   NOT BUILT or PATCH entry; failures do not stop it; the first failed game is selected at the end. Esc / pad
   B during Build all: first press = stop after this game, second = cancel it too. Not tested yet: a PATCH game
   in the queue, the release `--build` path in a queue.
-- **Export** (key E / pad Start; `Launcher.exe --export <slug>` for tests): `Export/<ROM name>/` (git-ignored)
-  gets `<ROM name>.exe` (a copy switched to the Windows GUI subsystem, so a double-click opens no console),
-  `<ROM name>.sms`, the game's `saves/<rom file>.*` and `*.ini`, `ps_item_names.txt`, the title logo as
-  `Images/<ROM name> (logo).*` and, for Phantasy Star, a ROM with the other sound driver in `sound/`. The exe
-  and ROM are overwritten on a new export; every other file already there is kept (the player's progress).
+- **Export** (key E / pad Start; Shift+E: every built game, one per round of the main loop, Esc stops; `Launcher.exe --export <slug>`,
+  `--export-all`): `Export/<name>/` (git-ignored) gets `<name>.exe` (a copy switched to the Windows GUI subsystem, so a
+  double-click opens no console), `<name>.sms`, the game's `saves/<rom file>.*` (renamed to `<name>.sms.*`) and `*.ini`,
+  `ps_item_names.txt`, the title logo as `Images/<name> (logo).*` and, for Phantasy Star, a ROM with the other sound driver in
+  `sound/`. `<name>` = the ROM's name; a ROM of ours, `<ROM> [<X> Plus]`, is just `<X> Plus` (since 2026-12-26: the path has the
+  name twice, and Miracle Warriors Plus went over Windows' 260 characters in the user's own folder; too long now has its own message).
+  The exe and ROM are overwritten on a new export; every other file already there is kept (the player's progress).
   An exe that is not built, or still imports `SDL2.dll`, is built first. The runner does the rest (engine
   note "Command line"). A renamed exe + ROM still start, but the saves keep the old ROM's name.
+- **Icon of an exported game** (`game_icon.c`, `export_icon`; user, 2026-12-26: "use something from each ROM"): cut from the game's title screen on the
+  player's PC, so nothing of it is in the project. `game.toml` `[game]`: `icon = "x y size"` or `"x y size, x y size"` (the second, closer cut for 40
+  pixels and less), `icon_frame = N` (that frame of the opening instead: Wonder Boy III's and Monster Land's hero in the demo), `icon_plus = 1` (a
+  "+" sign: our Plus versions); without `icon` the middle of the picture. The player's own `Images/<platform>/<title> (icon).png` wins. Ten sizes,
+  each drawn from the picture itself; put in with `UpdateResource` (the old icons out, the rest of the program stays byte for byte). SDL
+  takes a window's icon from its program, so the taskbar has it, too.
 - Keys (help shows only the device used last, `g_pad_ui`): PRESS START screen (Enter / click / pad Start;
   Esc quits; `splash = 0` skips it); list: Enter / pad A / double click play, R / pad Y rebuild, A / pad X
   build all, E / pad Start export, Esc / pad B / Back = back to PRESS START, Left / Right / LB / RB = one page; during a build Esc
@@ -80,7 +88,8 @@ the rules, decisions and pitfalls.
 - **Title screens** (no SEGA art shipped): for every built game without a cover and without `Images/<platform>/<display
   name> (title).png`, the launcher runs `<exe> --title-shot` in the background (one at a time, never during
   a game / build, failures not retried per session); a game not built yet uses `Engine\<platform>\SmsInterp.exe`
-  in a release. game.toml `title_frame = N` overrides. Delete a file to capture it again. Shown
+  in a release. game.toml `title_frame = N` overrides (Golden Axe Warrior: its title comes after the story, at frame 6200, and
+  the launcher showed the story's first picture until 2026-12-26). Delete a file to capture it again. Shown
   pixel-sharp.
 - App art: `python -I Tools/make_icon.py [<Images dir>]` -> `Images/Icon.ico` (16-96 px from `Icon.png`, 128 +
   256 from `IconLarge.png`). The pictures are real-alpha PNGs (the edge pixels were un-blended from an old
@@ -90,7 +99,7 @@ the rules, decisions and pitfalls.
 - Test env: `LAUNCHER_SHOT=<ppm>` (+ `LAUNCHER_SEL=n`, `LAUNCHER_SPLASH=1`, `LAUNCHER_SIZE=<w>x<h>`),
   `LAUNCHER_SHOT_MS=<ms>[,<ms>]` + `LAUNCHER_SHOT_OUT=<file with %d>` (pictures while running),
   `LAUNCHER_AUTO=play:<slug>|build:<slug>|buildall` (+ `LAUNCHER_AUTO_MS`), `LAUNCHER_KEYS=<ms>:<input>,...`
-  (esc, enter, a, r, d, pada, padb, padx, padd, quit), `LAUNCHER_EXIT_AFTER=1`, `LAUNCHER_GAME_EXTRA="--hidden
+  (esc, enter, a, r, d, pada, padb, padx, padd, quit; a capital letter = with Shift), `LAUNCHER_EXIT_AFTER=1`, `LAUNCHER_GAME_EXTRA="--hidden
   --frames 300"`, `LAUNCHER_NO_IMAGE=1`, `LAUNCHER_NO_TITLES=1`, `LAUNCHER_CAPTURE_ONLY=1` (every missing
   title, no window, then quit). The launcher logs focus hand-overs on stderr.
 - Ideas (not done): the PS side panel's pre-game screen could show the captured title; unknown ROMs could
@@ -142,10 +151,11 @@ the rules, decisions and pitfalls.
 
 ## Dist folder for the user's other PCs (`Tools/make_dist.py`)
 
-`python -I Tools/make_dist.py [<out>] [--saves] [--no-titles] [--replace]` = `make_release.py Dist` (no zip) + the user's
+`python -I Tools/make_dist.py [<out>] [--saves] [--no-titles] [--no-export] [--replace]` = `make_release.py Dist` (no zip) + the user's
 ROMs a profile is for (CRC32, incl. patch bases) + every game built by the release's `Launcher.exe` (Build all via
 `LAUNCHER_AUTO=buildall`, PATH = Windows only, so it also tests the release build path and makes the patched ROMs),
-then the captured title screens; `--saves` copies each game's `saves/` and `*.ini`. Ends with a built / not built list.
+then the captured title screens and every game as a folder of its own in `Export/` (`--export-all`; `--no-export` leaves it out, about 10 MB per game);
+`--saves` copies each game's `saves/` and `*.ini`. Ends with a built / not built list.
 `Dist/` is git-ignored: ROMs and game exes, never shared.
 **The user plays in it**: a folder with saves, settings or ROMs is only deleted with `--replace` (both scripts, `players_files`); ask first.
 

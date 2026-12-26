@@ -15,6 +15,7 @@
 # Boot frame 4500 = Rev A / USA / Brazil / AGES En (the scenarios poke the party in at Camineet). The AGES
 # En lockstep needs PS_SOUND_CHIP=fm (its own mode): in the default PSG mode the sound driver uses less CPU
 # time, so the game paces differently from the interpreter (not a bug). Prints one line per scenario and a total.
+# JOBS=<n> scenarios at a time (default 8).
 P="$(cd "$(dirname "$0")/../.." && pwd)"
 mode="$1"; out="$2"; g="${3:-ps-reva}"; ini="$4"
 if [ "$mode" = compare ]; then old="$3"; g="${4:-ps-reva}"; ini="$5"
@@ -58,7 +59,7 @@ else
   echo "\$n: \$(grep -E 'stopped' out.txt | sed 's/.*after //') stack=\$(grep -c '\[stack\]' out.txt)"
 fi
 EOF
-xargs -P 4 -L 1 sh "$out/one.sh" < "$J" | sort -V | tee "$out/results.txt"
+xargs -P "${JOBS:-8}" -L 1 sh "$out/one.sh" < "$J" | sort -V | tee "$out/results.txt"
 if [ "$mode" = lockstep ]; then echo "total $(wc -l < "$out/results.txt"), final SAME $(grep -c 'final SAME' "$out/results.txt"), misses / stack $(grep -v 'misses 0, stack 0' "$out/results.txt" | wc -l)"
 elif [ "$mode" = compare ]; then echo "total $(wc -l < "$out/results.txt"), differ 0: $(grep -c 'differ 0$' "$out/results.txt")"
 else echo "total $(wc -l < "$out/results.txt"), clean $(grep -c "frames; dispatch misses: 0 stack=0" "$out/results.txt")"; fi

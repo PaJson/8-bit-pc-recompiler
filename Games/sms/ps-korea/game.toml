@@ -6,6 +6,7 @@
 [game]
 output_prefix = "pskorea"
 display_name  = "Phantasy Star (Korea)"
+icon          = "25 14 58"   # an exported game's icon: x y size in the title screen, then the one for small sizes (launcher-and-release.md)
 platform      = "sms"
 rom           = "../../../ROMs/sms/Phantasy Star (Korea) (Unl).sms"
 

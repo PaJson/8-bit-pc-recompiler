@@ -6,6 +6,7 @@
 [game]
 output_prefix = "sonic1"
 display_name  = "Sonic The Hedgehog (USA, Europe, Brazil) (En)"
+icon          = "88 4 72, 94 10 52"   # an exported game's icon: x y size in the title screen, then the one for small sizes (launcher-and-release.md)
 platform      = "sms"
 rom           = "../../../ROMs/sms/Sonic The Hedgehog (USA, Europe, Brazil) (En).sms"
 

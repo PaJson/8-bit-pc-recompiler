@@ -154,8 +154,10 @@ R2) = fast forward, F11 = fullscreen, Esc asks before quitting.
 
 A game on its own (Export)
   Choose a game and press E (pad Start): the folder Export\\<ROM name>\\ gets the game's program, your ROM,
-  and copies of your saves and options. Start the .exe there; it needs nothing else, and the folder can be
-  moved anywhere. It holds your ROM: it is for your own use, do not pass it on. Saves made there stay there
+  and copies of your saves and options (our Plus versions: Export\\Phantasy Star Plus\\ and so on). Shift+E does
+  that for every game that is built. Start the .exe there, or make a shortcut to it; it needs nothing else, and
+  the folder can be moved or copied anywhere. The program has an icon of its own, cut from the game's title
+  screen on your PC. It holds your ROM: it is for your own use, do not pass it on. Saves made there stay there
   (exporting again replaces the program and the ROM, never saves or options already in the folder).
 
 Patched games (translations and our Plus patches)
@@ -178,11 +180,12 @@ Saves and settings
 Pictures
   Your own pictures go into Images\\sms\\: "<title> (front).jpg" = a cover, "<title> (logo).png" = a
   title logo (e.g. "Phantasy Star (front).jpg"); they win over the captured title screens
-  ("<game> (title).png", delete one to capture it again). launcher.ini.sample (copy it to
+  ("<game> (title).png", delete one to capture it again). "<title> (icon).png" = the icon of the exported
+  game instead of the one from its title screen. launcher.ini.sample (copy it to
   launcher.ini) lists the launcher settings.
 
 Keys in the launcher: Up / Down select, Enter / pad A play, R / pad Y rebuild, A / pad X build all,
-E / pad Start export, Esc / pad B back (during a build: cancel it), F11 fullscreen.
+E / pad Start export (Shift+E: every game), Esc / pad B back (during a build: cancel it), F11 fullscreen.
 
 Not affiliated with or endorsed by Sega. All game names are trademarks of their owners and are used
 only to say which game a profile is for. Use ROMs you own.

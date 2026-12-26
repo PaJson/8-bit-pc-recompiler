@@ -6,6 +6,7 @@
 [game]
 output_prefix = "ys"
 display_name  = "Ys - The Vanished Omens"
+icon          = "76 92 80, 78 96 72"   # an exported game's icon: x y size in the title screen, then the one for small sizes (launcher-and-release.md)
 platform      = "sms"
 rom           = "../../../ROMs/sms/Ys - The Vanished Omens (USA, Europe, Brazil) (En).sms"
 

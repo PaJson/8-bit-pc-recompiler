@@ -6,6 +6,7 @@
 [game]
 output_prefix = "sonicchaos"
 display_name  = "Sonic Chaos (Europe, Brazil) (En)"
+icon          = "56 8 116, 62 18 64"   # an exported game's icon: x y size in the title screen, then the one for small sizes (launcher-and-release.md)
 platform      = "sms"
 rom           = "../../../ROMs/sms/Sonic Chaos (Europe, Brazil) (En).sms"
 

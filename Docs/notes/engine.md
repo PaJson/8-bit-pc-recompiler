@@ -319,7 +319,8 @@ subsystem) stderr / stdout go to `<exe name>.log`. SDL is linked statically into
   `SMS_ART_LOG=1`. stb_image v2.30 vendored (`runner/external/stb/`, PNG + JPEG).
 - `--title-shot`: headless, forces `SMS_NO_SAVE` / `SMS_NO_ART`, picks the longest near-still (< 10 % of
   pixels changed) non-blank (>= 5 % lit, >= 4 colors) stretch in the first 3600 frames and in it the frame
-  with the most pixels outside the main background color. ~2 s per game.
+  with the most pixels outside the main background color; of equal ones the brightest (a title fading in has all its pixels
+  before its colors: the retranslations' Alis had a green face). ~2 s per game.
 - Program icon: `cmake/SmsGame.cmake` embeds `SMSGG_ICON` or `Images/Icon.ico` found in the game folder or
   up to 4 parents.
 
