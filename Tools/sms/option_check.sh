@@ -23,6 +23,7 @@ case $g in
   wonder-boy-3*) pre=WB3; file=wb3_qol.ini;;
   ys*) pre=YS; file=ys_qol.ini;;
   wonder-boy-monster-land*) pre=ML; file=ml_qol.ini;;
+  wonder-boy-monster-world*) pre=MW5; file=mw5_qol.ini;;
   *) echo "$g: no F1 options"; exit 2;;
 esac
 pages="$PAGES"
@@ -38,6 +39,7 @@ pages="$PAGES"
   wonder-boy-3) pages="MAP PASSWORDS MULTIPLIERS HELPERS CHEATS DISPLAY SOUND";;
   ys) pages="MAP MULTIPLIERS CHEATS FIXES DISPLAY SOUND";;
   wonder-boy-monster-land) pages="MAP CONTINUE MULTIPLIERS HELPERS CHEATS DISPLAY SOUND";;
+  wonder-boy-monster-world) pages="MAP PASSWORDS MULTIPLIERS HELPERS CHEATS DISPLAY SOUND";;
 esac
 case "$ini" in
   none) src=""; tag=none;;

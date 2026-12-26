@@ -1,0 +1,138 @@
+# Wonder Boy in Monster World
+
+ROM facts, the PC build's options, tests and plans. Code: `Common/sms/MonsterWorld/` (`mw5_qol.c` options + hooks, `mw5_pass.c` PASSWORD MEMORY; the
+headers repeat the ROM facts they use; `mw5_` = Wonder Boy V, `mw_` is Miracle Warriors). Game folder `Games/sms/wonder-boy-monster-world`.
+
+## ROM and recompiling
+
+- No-Intro "Wonder Boy in Monster World (Europe)", CRC32 `7D7CE80B`, 512 KB, 1993. Code: banks 0 and 1 (fixed), 5 (doors, damage), 7, 8 (panel, fades), 10, 14 (sound), 16, 21
+  (panel, passwords), 22 (rooms, enemies), 25 (pictures of the hero); the rest is data.
+- 538 functions, 0 dispatch misses, 100 % static. `$0028` jumps to entry A of the table at HL (`hl_table`); four tables need their length (`[jump_tables]`): `$0B1E`, `$1EC6`,
+  `$4988`, `$813B`. `$59CB` jumps to one of two routines (`extra`).
+- No FM sound: the driver knows only the PSG. No battery: passwords.
+- **Two interrupts in a row** (2026-12-26): in a boss' room a line interrupt is often waiting when the picture's handler ends (`$026D` `ei ; ret`). The engine then pushed the address of that
+  `ret` for the second one; found because the suite compares the unused stack bytes too (`engine.md` "Interrupts and the stack").
+
+## The program
+
+- Main loop `$00E0`: jumps by `$C010` through the table `$00E9`: 0 new values, 1 logo, 2 / 3 title (after 2400 pictures the demo), 4 a room is loaded (`$2C35`), 5 play
+  (`$3209`), 6 / 7 play in a boss' room (`$3A0C`), 8 / 9 a picture with a text, `$A` / `$B` the ending, `$C` demo (`$C0E0` = which, input from the ROM), `$D` / `$E` the password screen,
+  `$F` / `$10` NEW GAME / PASSWORD (`$CC0B`), `$11` room `$45`: nothing leads there and nothing out of it.
+- States 5 to 7 never return to the main loop by themselves: doors (`$A29C`), death and the inn do it. `$C6E5` = 1 leads from any of them to the room `$C688` (the tests use it).
+- `$002C` = wait for A kinds of pictures (`$C011`). Reset = port `$DD` bit 4: jump to 0; `$CE00`-`$CEFF` (the password) survives it.
+- Text: bank 9, addresses by number at `$B871`; `$C697` = number, `$C662` = 1 shows it (`$27E6`). Letters = ASCII - `$20`, with `$3F` = `.`, `$3D` = `,`, `$3B` = `'`, `$20` = `!`,
+  2 = space. `$FF` new line, `$FE` page, `$FB` yes / no, `$FC` price, `$FA` / `$F9` on / end.
+
+## RAM
+
+| Address | What |
+| --- | --- |
+| `$C004` / `$C005` | buttons held / just pressed (up, down, left, right, 1, 2) |
+| `$C300` | the hero, 32 bytes: +0 what he does, +4 / +5 y and screen (160 lines each), +6 / +7 x and screen, `$D` / `$E` speed; 15 more objects from `$C320` |
+| `$C583` / `$C584` / `$C582` | potion 1-5 / elixir / ocarina |
+| `$C585`-`$C58A` | magic: fire storm, quake, thunder, power, shield, return; low digit = left, high digit = most |
+| `$C58B`, `$C58C` | hearts (8 most), life as a word: 1/256 of a quarter heart, quarters. `$C68E` = 1 draws it again |
+| `$C58E` / `$C590` | the magic (1-6) / thing (7 potion, 8 ocarina) chosen for UP + button 1 / 2 |
+| `$C598`, `$C59E`, `$C5A4`, `$C5AA` | sword 0-4, armor 0-5, shield 0-5, boots 0-4 in use; the 5 bytes behind each: which he has |
+| `$C600`, `$C672`, `$C6E1`, `$C6E2` | room, side he comes in, number of the door he took, room he came from |
+| `$C67D` | gold (word) |
+| `$C6F9` / `$C6FA` | attack / defense (word), worked out when a room is loaded (`$B2B2`, bank 21); with the trident (sword 2) the shield does not count |
+| `$C6C3`-`$C6C8` | how often each boss is beaten (0-2) |
+| `$C6C9`, `$C6F6`-`$C6F8`, `$C6FD`-`$C6FF` | how far the story is: princess, queen, Shiela, Sonia, the dragon, the smith, the dwarfs' child |
+| `$CB00`-`$CB2F` | doors by number: 0 = open; `$D000` + number = the text of a shut one |
+| `$CD00`-`$CD0F` | chests opened |
+| `$C0E3` | not 0: nothing hurts him (the demo) |
+
+## One place each (for hooks)
+
+- A hit: `$5382` (HL = strength `$C5C3` - defense, at least `$0040`), the only place that takes life. Your hit: `$9C8A` (bank 5; B off +`$1B`), bosses too.
+- Gold: `$5B21` adds BC, `$5B77` takes BC off or says "too little" (`$C680` = 0): shops `$2A72`, inns `$2B0C`. One who cannot pay an inn sleeps there all the same.
+- Used up: magic `$0EEC`; potion `$0E98`, `$0EA6`; elixir `$53A8` (when he falls); the choice `$0F0E`.
+- Sound (bank 14): `$DE04` = song (`$81`-`$91`; `$B0`-`$B3` commands), `$DE05` = effect (`$92`-`$AE`). Tracks of 48 bytes, bit 7 of the first byte = playing, the second byte = the output: music from
+  `$DE40`, effects `$DF00`, `$DF30`, `$DF60`.
+
+## Rooms
+
+- 70 records of 16 bytes at `$9CDB` (bank 21): bank of the level, of the tiles, of the objects' pictures; attributes (one byte a block), blocks (8 bytes: four name table words, top left, top right,
+  bottom left, bottom right), screens; width, height in screens of 256 x 160 (height 0 = two rows, no scrolling up or down); palette and packed tiles; objects' pictures.
+- A screen = the address of 16 x 10 blocks (16 x 16 dots); high byte 0 = that one block everywhere. The attributes are copied to `$CA00`; `$2E32` changes some by room (open
+  gates, the shrine in the sea).
+- **Attributes**, low digit: 1 solid, 2 from above only, 3 / 4 moving belt, 5 / 6 slope, 8 ladder or rope. High digit: 1 a door to another place of the room (`$C60E` = the list of
+  places), 2 a door, `$22` a sealed door (room 4, ocarina), 3 hurts, 4 a sign (bank 7 `$A5B2`) or `$41` somebody one walks against, 5 a gate.
+- **Doors**: `$A29C` (bank 5), 7 bytes each at `$9D6B`: room, x screen (`$FF` / width = the left / right end), x / 16 (`$80` = any), y screen (0 / height = above / below), number,
+  new room, side. The first one that is open counts; behind one door can be a boss first and another room later.
+- **Places** he starts at: `$A0C4` (bank 22) by room, 4 bytes a side: y, x (words). `$C690` = 1 takes `$C691`-`$C694` instead.
+- **Lists** by room (bank 22), the number first: enemies `$88D1`, 12 bytes (x: screen and column; y: row, 10 a screen; kind, picture, ..., [7] gold, [10] hit points); later ones `$8A2B` and
+  things that are there from the start `$8D5E`, 10 bytes (x, y, + x, + y, kind, picture, ..., [9] number of the chest; here y = screen and row as two digits).
+- An enemy appears when its place is on the screen and he is at least three columns away. Room `$1F`'s list is one too long: its seventh entry is the start of the next list
+  (kind `$0F`, unseen).
+- **Chests** (kind `$1D`): `$A04E` (bank 8) by number, entries of 3 bytes: picture, sort, number; `$FF` = end. Sorts: 0 hearts full / 1 more heart, 1 a thing of the story, 2 magic, 3
+  sword, 4 armor, 5 shield, 6 boots.
+
+| Room | What | Room | What |
+| --- | --- | --- | --- |
+| 0, `$1B`, `$1C` | the start, the way to the first village | `$1D`-`$21` | the pyramid's cave, the shrine |
+| 1, `$22` | the coast | `$25`, `$3B`-`$3D`, `$44`, `$0A` | under water: the sea, the castle's canals, Poseidon |
+| 2, `$0B`, `$0C` | the forest, ALSEDO (fairies), the queen | `$27`, `$28`, `$3A` | the castle in space |
+| 3, `$23`, `$24`, `$26` | the castle's garden, its halls | `$2C`-`$31` | the bosses: ice bomber, tyrant dragon, demon king, the last one (Biomeka), sphinx, mushroom spirit |
+| 4, `$29` | the monsters' cave behind ALSEDO | `$30` | the prince |
+| 5, `$40`-`$43` | the pyramid | `$32`-`$36` | the tower to the castle in space |
+| 6 | the desert | `$11`-`$13`, `$2A`, `$2B` | the ice world, CHILDAM (`$13`) |
+| 7, `$37`-`$39` | the shrine under LILYPAD | `$14`-`$19` | insides of houses: shops, inn, people |
+| 8, 9 | the jungle, LILYPAD (dwarfs) | `$3E`, `$3F` | the elder dragon, the smith |
+| `$0D` | PURAPRIL (the castle's town) | `$45` | not used |
+| `$0E`, `$0F`, `$10` | the volcano, BEGONIA (dragons) | | |
+
+- **Shops** (`$8DEA`, bank 22, by the door's number; prices bank 21 `$89FA`):
+
+| Village | Sells |
+| --- | --- |
+| ALSEDO | leather armor 30, wood shield 50; healing potion 10, leather boots 30 |
+| PURAPRIL | knight sword 250; Excalibur 2500, flame shield 8000; healmore 200, healall 5000, elixir 3000 |
+| LILYPAD | steel armor 800; power 500, healmore 200 |
+| BEGONIA | flame armor 10000, steel shield 2000; healmore 200 |
+| CHILDAM | knight armor 5000, knight shield 3500; healall 5000, ceramic boots 4000 |
+
+- **Bosses**: object kind `$33` (`$2F`: `$30`, only hurt while his eye is open), hit points from `$8BFE` (bank 21); `$C6AD` = 1 when beaten. Then gold falls (4 each) and a chest: the old axe, thunder, the
+  legend armor, the trident, the fire storm; the second time a full set of hearts. The last one leads to the ending.
+- **Story**: the ocarina opens three doors of the cave (melodies `$0E41`), the queen is in room `$0C`, a knight holds princess Shiela in room `$0A` (beat him, then walk to her), the dwarfs'
+  child is inside an enemy of room 9, the mermaid's tears let the shrine of room 9 appear, Poseidon gives the desert boots, the dragon the bracelet that opens the volcano's wall (room `$11`), the smith makes the
+  legend sword, which opens the bell tower of room 3.
+
+## Passwords
+
+- 45 letters (2-7, A-Z) = the digits of a number to the base 32, the lowest first; the number = 28 bytes at `$CE80`, the first one the highest. Codes on the screen: `$12`-`$17`, `$21`-`$3A` at `$CEC0`.
+- Made at `$9692` (bank 21; `$96F0` = ready), read at `$96F4`, put into the RAM at `$99CD` and `$9B1B`. The game takes one when the sum fits and byte 0 is one of its five inns (`$B263`).
+
+| Byte | What | Byte | What |
+| --- | --- | --- | --- |
+| 0 | the inn: room `$0B`, `$0D`, 9, `$10`, `$13` | 14-17 | sword, armor, shield, boots: top 3 bits in use, then what he has |
+| 1-6 | `$CB00`-`$CB2F` (doors) | 18, 19 | chests |
+| 7, 8, 20 | how far the story is | 22, 23 | bosses beaten, 2 bits each |
+| 9-11 | most magic of each kind | 24 | potion (3 bits), elixir (8), ocarina (high digit) |
+| 12, 13 | gold | 25 / 27 | hearts / the sum of bytes 0-26 |
+
+- An empty screen starts from the beginning. The story's things (axe, bracelet ...) follow from the bosses' numbers.
+
+## Options
+
+Pages PASSWORDS (only with its option), MULTIPLIERS, HELPERS, CHEATS, DISPLAY, SOUND; `mw5_qol.ini`.
+
+- **MULTIPLIERS**: GOLD (what one finds), DAMAGE DEALT, DAMAGE RECEIVED.
+- **PASSWORD MEMORY** (HELPERS): every password an inn gives is kept (the last eight, `<save>.passwords`, a text file: a line may be added by hand); the title screen's PASSWORD has the newest one
+  filled in, one press of button 2 goes on there. The page shows the village, gold, hearts and equipment of each (read from the password) and puts any of them on the password screen.
+- **CHEATS**: INFINITE LIFE, INFINITE MAGIC, INFINITE ITEMS (potion, elixir), FREE SHOPS (inns too).
+- **FAST FORWARD** (DISPLAY), **MUSIC** and **SOUND EFFECTS** volume.
+
+## Tests
+
+- `sh Tools/sms/mw5_suite.sh <outdir>`: 59 scenarios from `mw5_scenario.py` (every room from every side, all 189 doors, signs, people, shops, inns, passwords, magic, ocarina, all bosses and
+  their chests, every enemy, chest and platform, the equipment screen, demos, the ending, sounds), about 40 s, "differ 0" at every frame.
+- 95 % of the functions run. The rest: kinds of objects nothing makes (`$27`, `$35`, `$44`, `$4E`), fades and sound commands no data uses, one direction of a fish.
+- PASSWORD MEMORY: a night at each of the five inns, then the page's list against the RAM; continue with the third one.
+- Options: `Tools/sms/option_check.sh` (test inis `mw5_a`, `mw5_b`). Test env: `MW5_LOG` (every changed number), `MW5_PASS_LOG`, `MW5_HUD_OPEN` / `_PAGE`, `MW5_QOL_INI`.
+
+## Plans
+
+- MAP page (all rooms, doors, chests) and side panel, as for the other Wonder Boy games.
+- A Plus patch: not decided.

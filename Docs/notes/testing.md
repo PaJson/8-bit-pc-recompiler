@@ -8,10 +8,13 @@ scenarios and test env vars are in each game's notes; engine features in `engine
 - **Lockstep = the correctness metric.** `sh Tools/lockstep.sh <slug> <outdir> <frames> <press> [poke]`
   runs the recompiled build and `--interp` on the same input and compares RAM / VRAM / CRAM hashes every N
   frames, every byte, the stack too. **Expected: "differ 0".** Both sides take interrupts at the same instruction
-  (since 2026-12-25), so there is no "timing noise" to explain a difference away: look into every one.
-- **`SMS_FIXED_R=1`** (default in `lockstep.sh`): `LD A,R` returns a hash of its own execution count in both
-  builds (`sms_test_r()`; also hooked in the vendored superzazu `z80.c`). Two undocumented flag bits of `BIT n,(HL)` are
-  taken from H in both (`sms_test_bit_hl`; the real source, MEMPTR, is not tracked by the recompiled code).
+  (since 2026-12-25), so there is no "timing noise" to explain a difference away: look into every one. **Compare every frame**
+  (6th argument 1; `scen_suite.sh` does): with every 60th only, mistakes that heal at once stay hidden (2026-12-26: five of them).
+- **The random numbers are the console's**: many games read them from R (`LD A,R`). The recompiled code counts R exactly since
+  2026-12-26, so `lockstep.sh` sets `SMS_FIXED_R=0` (the real R). `SMS_FIXED_R=1` = `LD A,R` returns a hash of its own execution count
+  (`sms_test_r()`): for comparing two builds of which one counts differently (`compare_builds.sh`: an older exe, changed code). With the variable
+  set, two undocumented flag bits of `BIT n,(HL)` are taken from H in the interpreter, too (`sms_test_bit_hl`; the real source, MEMPTR, is not
+  tracked by the recompiled code).
 - **Two builds, same behavior**: `sh Tools/compare_builds.sh <old exe> <new exe> <rom> <outdir> <frames>
   <press file>` runs both on the same input (`SMS_FIXED_R=1`, no save) and compares RAM / VRAM / CRAM hashes
   every 60 frames: "differ 0" = the change did not change what the game does. Copy the old exe away before
@@ -37,8 +40,9 @@ scenarios and test env vars are in each game's notes; engine features in `engine
   returned with SP below its pre-call value: always a stack-model bug to analyze. "reset routine returned"
   (the stack unwound too far) prints the last 48 function entries and the stack below SP: read those first.
 - Engine self-tests: `sh tests/run_selftests.sh [<out dir>]` (engine root; default `build_selftest/`): decoder,
-  Z80 ops, front end, PSG, VDP, bus, generator bank, native spans, native hooks, GPU jobs, reference
-  presenter. `SMS_SELFTEST_SKIP_GPU=1` skips only `gpu_jobs` (GitHub has no GPU).
+  Z80 ops, front end, PSG, VDP, bus, interrupts, generator bank, native spans, native hooks, GPU jobs, reference
+  presenter. `SMS_SELFTEST_SKIP_GPU=1` skips only `gpu_jobs` (GitHub has no GPU). `opcode_diff` runs every instruction that does not jump
+  (1289 forms, 200 random states each) as recompiled C and in the interpreter: registers, all flags, memory, ports, R and cycles must agree.
 - After engine changes: self-tests, `sh Tools/sms/regen_all.sh <dir>` + diff against the game folders,
   lockstep of the affected games.
 - `sh Tools/verify_game.sh <slug>`: build + recompiled vs `--interp` frames at 250 / 1500 / 2900 with
@@ -63,10 +67,11 @@ Besides the ones above (each script's first lines say how to run it):
 | `Tools/sms/left_out.py ran\|lost\|kept` | a recompiler change that leaves functions out: none of them ran (coverage), the rest unchanged |
 | `Tools/sms/plus_rebuild.sh ps\|gv\|mw\|gaw` | a Plus patch rebuilt, then its PC build (PS Plus: its `[insn_hooks]` too) |
 | `Tools/sms/mw_auto_test.sh`, `mw_battles.py` | Miracle Warriors' AUTO BATTLE: the ROM's decisions against the C version (random battles, a stand-alone Z80 run), and battles played in the PC build, Plus and Plus interpreted |
-| `Tools/sms/scen_suite.sh <game>` | the scenario runner behind `u4_suite.sh`, `wb3_suite.sh`, `ys_suite.sh`, `ml_suite.sh` (a new game: one line in it + `<game>_scenario.py`) |
+| `Tools/sms/scen_suite.sh <game>` | the scenario runner behind `u4_suite.sh`, `wb3_suite.sh`, `ys_suite.sh`, `ml_suite.sh`, `mw5_suite.sh` (a new game: one line in it + `<game>_scenario.py`); compares every frame (`EVERY=<n>`: every n-th) |
 | `Tools/sms/code_holes.py <slug>` | a new game: code the recompiler did not find (`engine.md` "Call contract") |
 | `Tools/sms/wb3_suite.sh`, `wb3_scenario.py` | Wonder Boy III: 35 scenarios (every room in all forms, every door, the dragons, status, title, Game Over), about 17 s |
 | `Tools/sms/ys_suite.sh`, `ys_scenario.py` | Ys: 59 scenarios (every place of all maps, houses, fights won and lost, menus, saves, ending), about 40 s |
+| `Tools/sms/mw5_suite.sh`, `mw5_scenario.py` | Wonder Boy in Monster World: 59 scenarios (every room and door, shop, inn, password, boss, enemy, chest, the ending), about 40 s |
 | `Tools/sms/ml_suite.sh`, `ml_scenario.py` | Wonder Boy in Monster Land: 53 scenarios (every area, door, boss, enemy, thing to buy or pick up, the ending), about 22 s |
 | `Tools/sms/u4_suite.sh`, `u4_scenario.py` | Ultima IV: 70 scenarios (the people of every town, shops, dungeons, battles, all spells, items, shrines, the ending ...), recompiled vs `--interp` or old build vs new; about 55 s |
 | `Tools/sms/ps_map/` | the Phantasy Star Plus MAP tests (55 cases, page / view / frame checks, exits, timing, interrupts, lockstep routes) and MINI MAP's (`mini.py`): its `README.md` |
@@ -83,6 +88,8 @@ interrupt was noticed up to a scanline late; a block copy let its first byte pas
 instruction of the main program ran between two waiting interrupts. **Lesson: a small, stable difference is a bug
 report, not noise.** How they were found:
 
+- **Not always our code is wrong**: the interpreter is a third-party core (`runner/external/superzazu`, our changes in `VENDORED.txt`). 2026-12-26: it left two undocumented
+  flag bits alone in `LD A,I`, `LD A,R` and `IN r,(C)` and counted `OTDR` too short; the recompiled code was right. Check such a case against documentation before changing either.
 - Dump both sides at the first differing checkpoint (`--dump-frame N --dump-out x.png`, once with `--interp`) and compare
   the `.ram` files byte by byte: a counter that is one off = one side lost a frame; one byte that heals at once = a
   write that is half done at the frame boundary.

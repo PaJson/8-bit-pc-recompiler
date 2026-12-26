@@ -427,7 +427,7 @@ def items(rom, n):
             s.f += 90
             s.play(40, ("L", "R", "B"))
         for kind in range(5):                                   # coins, bags
-            s.put(0xC500, 2 + kind % 2, kind // 2, 0, 0)
+            s.put(0xC500, 2 + kind % 2, 1 + kind // 2, 0, 0)    # (how much it is worth: 1 and more; 0 reads in front of the table)
             s.put(0xC507, 0x90, 0, 0, 0x80, 0)
             s.play(90, ("L", "R", "B"))
     return s
