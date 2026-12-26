@@ -1,9 +1,10 @@
-# Release: builds "<name> v<version>.zip" (Tools/make_release.py) on a clean Windows machine.
+# Release: builds "<name> v<version>.zip" (Tools/make_release.py) on a clean Windows machine, and packs our four ROM patches,
+# each into a zip of its own (Tools/make_patch_packages.py).
 #
-#   push a tag v<version> (= `version` in app_info.toml, e.g. v0.1.0)  -> a GitHub Release with the zip;
+#   push a tag v<version> (= `version` in app_info.toml, e.g. v0.1.0)  -> a GitHub Release with the five zips;
 #                                                                         notes = the "## v<version>" section
 #                                                                         of CHANGELOG.md (Tools/release_notes.py)
-#   Actions tab -> "Release" -> "Run workflow"                         -> the zip as a workflow artifact only
+#   Actions tab -> "Release" -> "Run workflow"                         -> the same files as a workflow artifact only
 # Release flow (release PR -> Check workflow -> merge -> tag): Docs/notes/launcher-and-release.md.
 #
 # No ROMs are involved: the zip holds the launcher, the recompiler, a C compiler (whole MSYS2 packages)
@@ -65,12 +66,36 @@ jobs:
         shell: pwsh
         run: python -I Tools/make_release.py out --zip --msys "${{ steps.msys2.outputs.msys2-location }}"
 
+      # without the ROMs (none here) the packed patches are not applied once more; Tools/check_patch_versions.py compares them with their readmes
+      - name: Pack our ROM patches
+        shell: pwsh
+        run: |
+          python -I Tools/make_patch_packages.py out/patches --no-shots
+          if ($LASTEXITCODE -ne 0) { throw "the ROM patches could not be packed" }
+
+      - name: Files of the release
+        shell: pwsh
+        run: |
+          # GitHub asset names cannot have spaces (it turns them into dots): the files are uploaded with
+          # hyphens ("8-bit-PC-Recompiler-v0.1.0.zip"), shown with their real names as the label (<file>#<label>)
+          $app = Get-Item "out/${{ steps.ver.outputs.title }}.zip"
+          $patches = @(Get-ChildItem out/patches -Recurse -Filter *.zip)
+          if ($patches.Count -ne 4) { throw "expected the zips of four ROM patches, found $($patches.Count)" }
+          New-Item -ItemType Directory out/upload | Out-Null
+          foreach ($z in @($app) + $patches) {
+            $file = "out/upload/" + ($z.Name -replace ' ', '-')
+            Copy-Item $z.FullName $file
+            $label = if ($z.Name -eq $app.Name) { $z.Name } else { "$($z.BaseName) (ROM patch only).zip" }
+            Add-Content out/upload.txt "$file#$label"
+          }
+          Get-Content out/upload.txt
+
       - name: Upload (workflow artifact)
         if: github.ref_type != 'tag'
         uses: actions/upload-artifact@v7
         with:
           name: ${{ steps.ver.outputs.title }}
-          path: out/${{ steps.ver.outputs.title }}.zip
+          path: out/upload/*.zip
           compression-level: 0
 
       - name: GitHub Release
@@ -79,11 +104,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # GitHub asset names cannot have spaces (it turns them into dots): the file is uploaded with
-          # hyphens ("8-bit-PC-Recompiler-v0.1.0.zip"), shown with its real name as the label
-          $title = "${{ steps.ver.outputs.title }}"
-          $file = "out/" + ($title -replace ' ', '-') + ".zip"
-          Copy-Item "out/$title.zip" $file
-          gh release create "${{ github.ref_name }}" "$file#$title.zip" `
+          gh release create "${{ github.ref_name }}" @(Get-Content out/upload.txt) `
             --title "${{ steps.ver.outputs.title }}" `
             --notes-file "$env:RUNNER_TEMP/release_notes.md"

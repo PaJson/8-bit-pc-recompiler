@@ -150,13 +150,13 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
 
 - Latest release v0.9.0 (2026-12-26: five new games, the ones below; released before the user played them, on their word; v0.8.0 before it: Miracle
   Warriors' AUTO BATTLE, Phantasy Star Plus' MINI MAP). What is on `main` since then: `CHANGELOG.md` "Unreleased" (Phantasy Star's dungeon map in the look
-  of the caves, also in Phantasy Star Plus' MAP and MINI MAP; Export with an icon per game and Export all; a VERSION line in our four ROM patches). No release or tag until the user says so.
+  of the caves, also in Phantasy Star Plus' MAP and MINI MAP; Export with an icon per game and Export all; a VERSION line in our four ROM patches; Ultima IV's map can reach 100 % everywhere and then opens whole). No release or tag until the user says so.
 - The four ROM patches are packed for hack sites (user's wish, 2026-12-26): `Dist/ROM patches/` with "HOW TO PUBLISH.txt" (`launcher-and-release.md` "Packages for hack
-  sites"). Where and when to publish is the user's decision; made with the next number, 0.9.1, so pack again if the release gets another one. In another emulator (Cega) three of
+  sites"). Where and when to publish is the user's decision; made with the next number, 0.9.1, so pack again if the release gets another one. The next GitHub release also carries them, each as a zip of its own (`release.yml`). In another emulator (Cega) three of
   the four were compared, Golvellius Plus not.
 - **Ultima IV**, PC build (user, 2026-12-25; a Plus patch later): the game (70 scenarios exact), FM sound, MAP, NOTEBOOK, SPELLS,
   MOONGATES, VIRTUES (hidden unless switched on), SOUND TEST, AUTO BATTLE (FIGHT ALL / SPARE HARMLESS), the common options, the side panel.
-  The user has not played it yet.
+  The user has begun to play it (2026-12-26; first finding: the map of Britain, fixed).
 - **Wonder Boy III**, PC build (2026-12-25): the game (56 scenarios exact, all rooms, enemies, the ending), MAP (the whole world), side panel, FM sound, the common
   options, PASSWORD MEMORY, the other title screen. The user has not played it yet.
 - **Ys**, PC build (2026-12-26): the game (59 scenarios exact), MAP (doors he used carry numbers), side panel with slot preview, the common options, HEAL ANYWHERE, BUG FIXES (a

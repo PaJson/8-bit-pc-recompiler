@@ -11,7 +11,8 @@ usage: python -I Tools/make_patch_packages.py [<out dir>] [--no-shots] [ps] [gv]
   Screenshots/            256 x 192 pictures, the title screen first (Tools/sms/patch_shots.py: needs the ROMs and the PC
                           builds of the patched games)
 Everything comes from the built patches (Patches/sms/<Game>/dist/), app_info.toml [patches] and Patches/sms/<Game>/package.toml:
-run Tools/sms/plus_rebuild.sh first if a patch changed. The zip holds no game data and is always the same for the same version.
+run Tools/sms/plus_rebuild.sh first if a patch changed. The zip holds no game data; the same version always gives the same files in it (its
+own bytes depend on the zlib of the Python that packs it).
 With the original ROM in ROMs/ the packed patch is applied once more and the result compared with the readme's CRC32.
 A second run writes the files again and removes pictures that are no longer made; anything else in the folders stays."""
 import hashlib
@@ -82,7 +83,7 @@ def find_rom(want):
 
 
 def make_zip(files, date):
-    """a zip in memory with (name, bytes) in this order; the same bytes every time (fixed date, fixed attributes)"""
+    """a zip in memory with (name, bytes) in this order; the same bytes every time with the same Python (fixed date, fixed attributes)"""
     out = io.BytesIO()
     y, m, d = (int(x) for x in date.split("-"))
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:

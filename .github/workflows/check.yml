@@ -2,7 +2,7 @@
 #
 #   1. a release branch (release/v<version>): name = app_info.toml version, CHANGELOG.md has a "## v<version>"
 #      section (the release text is printed in the log), the tag v<version> does not exist yet
-#   2. the version numbers of our four ROM patches (Tools/check_patch_versions.py)
+#   2. the version numbers of our four ROM patches (Tools/check_patch_versions.py), and that they can be packed as a release does it
 #   3. the engine self-tests (Recomp/smsggrecomp/tests/run_selftests.sh; gpu_jobs skipped: no GPU here)
 #   4. the whole release build (Tools/make_release.py --zip, ends with the smoke test: a tiny ROM of our own
 #      built and run with nothing but the release on PATH)
@@ -83,6 +83,8 @@ jobs:
           $a = @(); if ("${{ github.head_ref }}" -like "release/*") { $a = @("--release") }
           python -I Tools/check_patch_versions.py @a
           if ($LASTEXITCODE -ne 0) { throw "app_info.toml [patches], the patches' readmes and the built patches do not fit together" }
+          python -I Tools/make_patch_packages.py "$env:RUNNER_TEMP/patches" --no-shots
+          if ($LASTEXITCODE -ne 0) { throw "the ROM patches could not be packed" }
 
       - name: Engine self-tests
         shell: msys2 {0}
