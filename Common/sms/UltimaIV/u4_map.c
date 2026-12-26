@@ -15,18 +15,22 @@
  * Dungeons: place $12 + n; bank and list address at $2A81 + 3 * n -> its first word = 8 floors of 16 x 16 cells, packed the
  * same way ($2A5C), in RAM at $D000 while inside; cell -> picture 0-15 at bank 16 $8200, pictures in bank 14 (512 bytes
  * each: 4 animation steps).
- * What the game shows: the 11 x 11 squares around the party at $D900 (2 bytes each, tile $7E = out of sight). Those
- * become "explored". The game state $C600 is $91 / $92 / $93 in the world / a place / a dungeon ($C99F = 0 / 1 / 2); the
- * party is at $C953 / $C954, on floor $C970.
+ * What the game shows: the 11 x 11 squares around the party, the ground at $D800, what is in sight at $D900 (2 bytes each, tile
+ * $7E = out of sight). Those become "explored", at the moment the game has worked them out: [insn_hooks] $15FA (world, places) and
+ * $1311 (dungeons), once for each redraw ($129D). Not once a picture: the party's square changes first, and for some pictures the last
+ * view, or that of another map, still stands at $D900. The game state $C600 is $91 / $92 / $93 in the world / a place / a dungeon
+ * ($C99F = 0 / 1 / 2); the party is at $C953 / $C954, on floor $C970.
  * Kept per save slot, with the notebook (u4_notes.c), in "<save>.u4map": [insn_hooks] a new party (bank 3 $9724) starts
  * empty, saving (bank 2 $943F) writes the slot's copy, loading (bank 3 $8D9C) takes it back; the slot 0-2 = (IX+$1A).
  * Side panel (F2 / pad R1): the party (level, HP, experience and what the next level needs: 100, 200, 400 .. 6400, Lord
  * British raises it), torches / gems / keys ($C913), the map around the party, Britannia. While a slot is chosen ("Journey
  * onward": state $C600 = $85, its task waits at bank 3 $8CE3; Camp, Save: bank 2 $93BA; the slot = $C31A) it shows that slot
  * from the cartridge RAM: 1196 bytes at $9000 + $500 * slot = $C500 (256 bytes), $C651 (876), $C1C0 (64); empty = 0 at $8040 + $40 * slot.
- * EXPLORED: of a dungeon's floor only what can be seen from its open cells counts (the game's rule of sight, d_look): the rest is rock.
- * Test env: U4_MAP_LOG=1, U4_MAP_KEYS (keys for the page), U4_MAP_WALK (explored squares along a route), U4_MAP_CHECK=1 (in a dungeon:
- * d_look against what the game shows, every frame).
+ * EXPLORED: of a place and of a dungeon's floor counts what can be seen at all (find_can): the game's rules of sight (p_look, d_look) from
+ * every square the party can get to. At 100 % the whole map opens, also what nobody can see (corners behind walls).
+ * Test env: U4_MAP_LOG=1, U4_MAP_KEYS (keys for the page), U4_MAP_WALK (explored squares along a route), U4_MAP_CHECK=1 (at the start:
+ * how much of each map can be seen; p_look and d_look against what the game shows, at every redraw), U4_MAP_DUMP=<file> (the explored
+ * squares, struct Seen, written anew with every new one).
  */
 #include <stdint.h>
 #include <stdbool.h>
@@ -170,12 +174,85 @@ static void d_look(uint8_t *m, int n, int fl, int x, int y)
     set_bit(m, (unsigned)(y * 16 + x));
     for (int dir = 0; dir < 8; dir++) d_ray(m, n, fl, x, y, dir, 5, true);
 }
-static uint8_t s_can[NDUN][8][32];                  /* the squares of each floor that can be seen at all */
-static int pct(int v, int fl);
+/* ... and in a place ($1931): everything that hangs together with the party's square inside the 11 x 11 window, and what stops
+   the view around it. The game's own fill, line by line: standing in a forest or a doorway it does not go up and down from
+   the party's square if the left one is open. g: a border around the window; bit 0 = stops the view or done, bit 1 = seen. */
+static int p_at(int n, int x, int y) { return x >= 0 && y >= 0 && x < 32 && y < 32 ? p_tile[n][y][x] : 4; }        /* outside: grass */
+static int p_fill(uint8_t *g, int l, bool right, int c)       /* c: which lines beside this one are noted; the second fill goes on with the first one's */
+{
+    int todo[128], k = 0;
+    for (;; right = false, l = todo[--k]) {
+        if (!right) {                                /* $19EA: to the left end of the line */
+            c = 0;
+            do l--; while (!(g[l] & 1));
+            g[l] = 3; g[l + 13] |= 2; g[l - 13] |= 2; l++;
+        }
+        for (bool go = !right || !(g[l] & 1); go; go = !(g[l] & 1)) {            /* $1A00: to the right, noting the lines above and below */
+            g[l] = 3;
+            for (int s = 1, d = 13; s < 3; s++, d = -13) {
+                if (g[l + d] & 1) { c &= ~s; g[l + d] |= 2; }
+                else if (!(c & s)) { c |= s; if (k < 128) todo[k++] = l + d; }
+            }
+            l++;
+        }
+        g[l] |= 2; g[l + 13] |= 2; g[l - 13] |= 2;                                     /* $1A35 */
+        if (!k) return c;
+    }
+}
+static void p_look(uint8_t *m, int n, int x, int y)
+{
+    uint8_t g[13 * 13];
+    for (int i = 0; i < 169; i++) {
+        int c = i % 13, r = i / 13, t = p_at(n, x + c - 6, y + r - 6);
+        g[i] = c % 12 == 0 || r % 12 == 0 || t == 6 || t == 8 || t == 0x49 || t == 0x7E || t == 0x7F || t == 0x3A || t == 0x3B
+               || (t == 0x70 && abs(c - 6) + abs(r - 6) != 1);                         /* $70: open from the square beside it */
+    }
+    p_fill(g, 85, true, p_fill(g, 84, false, 0));
+    for (int i = 0; i < 169; i++) {
+        int c = i % 13, r = i / 13, X = x + c - 6, Y = y + r - 6;
+        if ((g[i] & 2) && c % 12 && r % 12 && X >= 0 && Y >= 0 && X < 32 && Y < 32 && p_tile[n][Y][X] != 0x7E) set_bit(m, (unsigned)(Y * 32 + X));       /* ($7E as ground: black, never "in sight") */
+    }
+}
+/* The squares that can be seen at all, from where the party can really stand (the world: not worked out, the balloon shows all of it).
+   Dungeons: every cell but walls and battle rooms (it goes in from the doorway and comes out beside the room); all of them can be reached,
+   some only by the spells Up and Down, but for a ring of corridors on the Abyss' floor 3 that nothing leads to. */
+static Seen s_can;
+static int pct(int v, int fl), unseen(int v, int fl, int *all);
 static void find_can(void)
 {
     for (int n = 0; n < NDUN; n++) for (int fl = 0; fl < 8; fl++)
-        for (int i = 0; i < 256; i++) if (d_cell[n][fl][i >> 4][i & 15] < 0xF0) d_look(s_can[n][fl], n, fl, i & 15, i >> 4);
+        for (int i = 0; i < 256; i++) {
+            int x = i & 15, y = i >> 4, c = d_cell[n][fl][y][x];
+            if (c >= 0xF0 || c >> 4 == 0xD || (n == 7 && fl == 2 && (x == 1 || x == 2 || y == 1 || y == 2))) continue;
+            d_look(s_can.d[n][fl], n, fl, x, y);
+        }
+    bool go[256] = { false };                        /* the tiles one can stand on ($3EC8), doors, the field a spell takes away */
+    for (int i = 0; i < 39; i++) go[rb(0, 0x3EC8 + i)] = true;
+    go[0x3A] = go[0x3B] = go[0x45] = true;
+    for (int n = 1; n < NPLACE; n++) {
+        static uint8_t in[1024]; static int todo[1024]; int k = 0;
+        memset(in, 0, sizeof in);
+        for (int i = 0, p = rw(15, 0x8077 + 2 * n); i < 32; i++, p += 8)            /* people who never move (bank 2 $B77E) are in the way */
+            if (rb(15, p + 3) && !rb(15, p + 6)) in[(rb(15, p + 2) & 31) * 32 + (rb(15, p + 1) & 31)] = 1;
+        int door = n == 2 ? -1 : n <= 5 ? 30 * 32 + 15 : 15 * 32 + 1;       /* the way in: a castle's gate (15, 30), a town's road (1, 15); the upper floor: ladders */
+        for (int i = 0; i < 1024; i++) {
+            int t = p_tile[n][i >> 5][i & 31];
+            if (!in[i] && (i == door || t == 0x1B || t == 0x1C)) { in[i] = 1; todo[k++] = i; }
+        }
+        while (k) {
+            int i = todo[--k], x = i & 31, y = i >> 5;
+            p_look(s_can.p[n], n, x, y);
+            for (int d = 0; d < 4; d++) {
+                int X = x + (d == 0) - (d == 1), Y = y + (d == 2) - (d == 3), j = Y * 32 + X;
+                if (X >= 0 && Y >= 0 && X < 32 && Y < 32 && !in[j] && go[p_tile[n][Y][X]]) { in[j] = 1; todo[k++] = j; }
+            }
+        }
+    }
+    for (int v = 1; v < NVIEW && getenv("U4_MAP_CHECK"); v++)
+        for (int fl = 0, all; fl < (v < V_DUN ? 1 : 8); fl++) {
+            unseen(v, fl, &all);
+            fprintf(stderr, "[u4_map] %s floor %d: %d squares can be seen\n", k_place[v].name, fl + 1, all);
+        }
 }
 /* the picture of a square: 144 color numbers */
 static const uint8_t *tile_px(int tile, int attr)
@@ -212,22 +289,15 @@ static void walk_test(void)
         lx = x; ly = y;
     }
 }
-void u4_map_frame(uint64_t frame)
+/* the map the party is on (V_...), its square and floor; -1 = none, or the window at $D800 is not (yet) this map around the party */
+static int party_at(int *px, int *py, int *pfl)
 {
-    if (!s_rom) {
-        s_rom = glue_rom_image(&s_rom_n);
-        if (!s_rom || s_rom_n < 0x80000) { s_rom = NULL; return; }
-        decode_rom();
-        find_can();
-        walk_test();
-    }
-    s_at = -1;
+    if (!s_rom) return -1;
     int mode = sms_read8(0xC99F), place = sms_read8(0xC9A0), x = sms_read8(0xC953), y = sms_read8(0xC954);
-    if (mode > 2 || sms_read8(0xC600) != 0x91 + mode) return;        /* not playing, a battle, a change of place */
+    if (mode > 2 || (sms_read8(0xC600) & 0x7F) != 0x11 + mode) return -1;       /* not playing, a battle, a change of place */
     int v = view_of(mode, place);
-    if (v < 0) return;
+    if (v < 0) return -1;
     int fl = v >= V_DUN ? sms_read8(0xC970) & 7 : 0;
-    /* the picture on screen must be this map around the party: not while the game changes from one to another */
     int same = 0, known = 0;
     for (int i = 0; i < 121; i++) {
         int t = sms_read8((uint16_t)(0xD800 + 2 * i)), sx = x + i % 11 - 5, sy = y + i / 11 - 5, want;
@@ -236,27 +306,64 @@ void u4_map_frame(uint64_t frame)
         else want = d_pic[sms_read8((uint16_t)(0xD000 + 256 * fl + (sy & 15) * 16 + (sx & 15)))];
         known++; same += t == want;
     }
-    if (same * 4 < known * 3) return;
-    s_at = v; s_floor = fl; s_px = x; s_py = y;
-    s_last = v; s_lfl = fl; s_lx = x; s_ly = y;
-    static int check = -1; static unsigned looks, bad; if (check < 0) check = getenv("U4_MAP_CHECK") != NULL;
-    if (check && v >= V_DUN && sms_read8(0xC95B) && sms_read8(0xC98F)) {        /* (a torch is lit) */
-        uint8_t m[32] = { 0 }; int d = 0; bool other = false;
-        for (int i = 0; i < 256; i++) other |= (sms_read8((uint16_t)(0xD000 + 256 * fl + i)) >= 0xC0) != (d_cell[v - V_DUN][fl][i >> 4][i & 15] >= 0xC0);
-        d_look(m, v - V_DUN, fl, x & 15, y & 15);
-        if (!other) for (int i = 0; i < 121; i++) d += (sms_read8((uint16_t)(0xD900 + 2 * i)) != 0x7E) != bit(m, (unsigned)(((y + i / 11 - 5) & 15) * 16 + ((x + i % 11 - 5) & 15)));
-        looks += !other; bad += d != 0;                              /* (other: a test changed the floor in RAM) */
-        if (d || (!other && looks % 100 == 0)) fprintf(stderr, "[u4_map] check %llu %s floor %d at %d,%d: %d squares wrong (%u of %u looks)\n", (unsigned long long)frame, k_place[v].name, fl + 1, x, y, d, bad, looks);
+    if (same * 4 < known * 3) return -1;
+    *px = x; *py = y; *pfl = fl;
+    return v;
+}
+void u4_map_frame(uint64_t frame)
+{
+    (void)frame;
+    if (!s_rom) {
+        s_rom = glue_rom_image(&s_rom_n);
+        if (!s_rom || s_rom_n < 0x80000) { s_rom = NULL; return; }
+        decode_rom();
+        find_can();
+        walk_test();
     }
+    int x, y, fl, v = sms_read8(0xC600) & 0x80 ? party_at(&x, &y, &fl) : -1;
+    s_at = v;
+    if (v < 0) return;
+    s_floor = fl; s_px = x; s_py = y;
+    s_last = v; s_lfl = fl; s_lx = x; s_ly = y;
+}
+/* test: our rules of sight against the game's */
+static void look_check(int v, int fl, int x, int y)
+{
+    static unsigned looks, bad;
+    if (v == V_WORLD || !sms_read8(0xC98F) || (v >= V_DUN && !sms_read8(0xC95B))) return;       /* (no torch is lit) */
+    uint8_t m[128] = { 0 }; int d = 0, w = v < V_DUN ? 32 : 16;
+    for (int i = 0; i < 121; i++) {                  /* a door that is open now, a moongate, a floor changed by a test: not the ROM's map */
+        int t = sms_read8((uint16_t)(0xD800 + 2 * i)), X = x + i % 11 - 5, Y = y + i / 11 - 5;
+        if (t != (v < V_DUN ? p_at(v, X, Y) : d_pic[d_cell[v - V_DUN][fl][Y & 15][X & 15]])) return;
+    }
+    if (v < V_DUN) p_look(m, v, x, y); else d_look(m, v - V_DUN, fl, x & 15, y & 15);
+    for (int i = 0; i < 121; i++) {
+        int X = x + i % 11 - 5, Y = y + i / 11 - 5;
+        if (i == 60 || (v < V_DUN && (X < 0 || Y < 0 || X > 31 || Y > 31))) continue;     /* (60 = the party's own square) */
+        d += (sms_read8((uint16_t)(0xD900 + 2 * i)) != 0x7E) != bit(m, (unsigned)((Y & (w - 1)) * w + (X & (w - 1))));
+    }
+    looks++; bad += d != 0;
+    if (d || looks % 100 == 0) fprintf(stderr, "[u4_map] check %s floor %d at %d,%d: %d squares wrong (%u of %u looks)\n", k_place[v].name, fl + 1, x, y, d, bad, looks);
+}
+/* [insn_hooks] $15FA, $1311: the game has just worked out what is in sight */
+int u4_view(void)
+{
+    int x, y, fl, v = party_at(&x, &y, &fl);
+    if (v < 0) return 0;
+    static int check = -1; if (check < 0) check = getenv("U4_MAP_CHECK") != NULL;
+    if (check) look_check(v, fl, x, y);
     unsigned n = 0;
     for (int i = 0; i < 121; i++) {
-        if (sms_read8((uint16_t)(0xD900 + 2 * i)) == 0x7E) continue;    /* out of sight */
+        if (i != 60 && sms_read8((uint16_t)(0xD900 + 2 * i)) == 0x7E) continue;       /* out of sight; 60 = the party's own square, in dungeons put there later */
         int sx = x + i % 11 - 5, sy = y + i / 11 - 5;
         if (v == V_WORLD) n += explore(s_seen.w, (unsigned)((sy & 255) * 256 + (sx & 255)));
         else if (v < V_DUN) { if (sx >= 0 && sy >= 0 && sx < 32 && sy < 32) n += explore(s_seen.p[v], (unsigned)(sy * 32 + sx)); }
         else n += explore(s_seen.d[v - V_DUN][fl], (unsigned)((sy & 15) * 16 + (sx & 15)));
     }
-    if (n) { s_ver++; if (mlog()) fprintf(stderr, "[u4_map] %llu %s floor %d at %d,%d: %u new squares, %d%%\n", (unsigned long long)frame, k_place[v].name, fl + 1, x, y, n, pct(v, fl)); }
+    const char *dump = n ? getenv("U4_MAP_DUMP") : NULL;
+    if (dump) { FILE *f = fopen(dump, "wb"); if (f) { fwrite(&s_seen, 1, sizeof s_seen, f); fclose(f); } }
+    if (n) { s_ver++; if (mlog()) fprintf(stderr, "[u4_map] %s floor %d at %d,%d: %u new squares, %d%%\n", k_place[v].name, fl + 1, x, y, n, pct(v, fl)); }
+    return 0;
 }
 
 /* ---- kept per save slot: "U4M1", then per slot a byte (1 = used), the explored squares, the notebook ---- */
@@ -320,28 +427,28 @@ int u4_new_game(void)
    Zoom 0 = the whole map; 1 / 2 (the world: 64 / 22 squares high; a place: 16) = a part around the cursor. Arrows move the
    cursor, confirm / L2 / R2 zoom, X / Y = the other maps seen; in a dungeon the arrows change the floor. */
 static int  s_view = -1, s_fl, s_cx, s_cy, s_zoom;
-static bool seen_sq(int v, int fl, int x, int y)
-{
-    if (u4_map_reveal) return true;
-    if (v == V_WORLD) return bit(s_show->w, (unsigned)((y & 255) * 256 + (x & 255)));
-    if (v < V_DUN) return bit(s_show->p[v], (unsigned)(y * 32 + x));
-    return bit(s_show->d[v - V_DUN][fl], (unsigned)(y * 16 + x));
-}
+static const uint8_t *map_of(const Seen *s, int v, int fl) { return v == V_WORLD ? s->w : v < V_DUN ? s->p[v] : s->d[v - V_DUN][fl]; }
+static int side_of(int v) { return v == V_WORLD ? 256 : v < V_DUN ? 32 : 16; }
+static bool seen_sq(int v, int fl, int x, int y) { int m = side_of(v); return u4_map_reveal || bit(map_of(s_show, v, fl), (unsigned)((y & (m - 1)) * m + (x & (m - 1)))); }
 static bool any(const uint8_t *m, size_t n) { for (size_t i = 0; i < n; i++) if (m[i]) return true; return false; }
 static bool view_ok(int v)
 {
     if (v == V_WORLD || v == s_at || u4_map_reveal) return true;
     return v < V_DUN ? any(s_seen.p[v], sizeof s_seen.p[v]) : any(s_seen.d[v - V_DUN][0], sizeof s_seen.d[0]);
 }
+/* how many squares that can be seen are still missing; 0 = the whole map opens (part) */
+static int unseen(int v, int fl, int *all)
+{
+    const uint8_t *m = map_of(s_show, v, fl), *can = map_of(&s_can, v, fl);
+    int left = 0, t = side_of(v) * side_of(v); *all = 0;
+    for (int i = 0; i < t; i++) if (v == V_WORLD || bit(can, (unsigned)i)) { ++*all; left += !bit(m, (unsigned)i); }
+    return left;
+}
 static int pct(int v, int fl)
 {
-    int n = 0, t = v == V_WORLD ? 65536 : v < V_DUN ? 1024 : 256, all = 0;
-    const uint8_t *m = v == V_WORLD ? s_show->w : v < V_DUN ? s_show->p[v] : s_show->d[v - V_DUN][fl];
-    for (int i = 0; i < t; i++) if (v < V_DUN || bit(s_can[v - V_DUN][fl], (unsigned)i)) { all++; n += bit(m, (unsigned)i); }
-    int p = all ? (n * 100 + all - 1) / all : 0;    /* rounded up: a place has a few squares of rock that nobody can see (99 % of it can) */
-    return v >= V_DUN && p == 100 && n < all ? 99 : p;
+    int all, left = unseen(v, fl, &all), p = ((all - left) * 100 + all - 1) / all;
+    return p == 100 && left ? 99 : p;                /* rounded up, but 100 only for all of it */
 }
-static int side_of(int v) { return v == V_WORLD ? 256 : v < V_DUN ? 32 : 16; }
 static void cursor_home(void)
 {
     s_fl = s_view == s_at ? s_floor : 0;
@@ -467,13 +574,13 @@ static uint32_t part(Part *p, int v, int fl, int x0, int y0, int cols, int rows,
     int now[10] = { v, fl, x0, y0, cols, rows, u4_map_reveal, mx, my, s_who };
     if (p->ver == s_ver && !memcmp(p->k, now, sizeof now)) return p->gen;
     memcpy(p->k, now, sizeof now); p->ver = s_ver; p->gen += 7919;
-    int m = side_of(v);
+    int m = side_of(v), all; bool open = v != V_WORLD && !unseen(v, fl, &all);
     for (int r = 0; r < rows; r++)
         for (int c = 0; c < cols; c++) {
             int x = x0 + c, y = y0 + r; const uint8_t *px = NULL; uint32_t fill = BLACK;
             if (v == V_WORLD) { x &= 255; y &= 255; }
             if (x >= 0 && y >= 0 && x < m && y < m) {
-                if (!seen_sq(v, fl, x, y)) fill = FOG;
+                if (!open && !seen_sq(v, fl, x, y)) fill = FOG;
                 else if (v == V_WORLD) px = tile_px(w_tile[y][x], w_attr[y][x]);
                 else if (v < V_DUN) px = tile_px(p_tile[v][y][x], p_attr[p_tile[v][y][x]]);
                 else px = s_dgfx[d_pic[d_cell[v - V_DUN][fl][y][x]]];
@@ -515,7 +622,12 @@ static void map_draw(uint32_t *fb, int w, int h, int x0, int y0, int x1, int y1)
         snprintf(t, sizeof t, near ? "%s: %s" : "%s", k_place[v].name, near);
     }
     hud_text(fb, w, h, x0 + 4, y0, t, CYAN);
-    snprintf(t, sizeof t, "%d%% EXPLORED", pct(v, s_fl));
+    int all, left = unseen(v, s_fl, &all), p = pct(v, s_fl), room = (x1 - x0 - 8) / 6 - (int)strlen(t) - 2;       /* letters beside the title */
+    char tail[24] = "";
+    if (!left) snprintf(tail, sizeof tail, ", MAP COMPLETE"); else if (p >= 90) snprintf(tail, sizeof tail, ", %d SQUARE%s LEFT", left, left == 1 ? "" : "S");
+    snprintf(t, sizeof t, "%d%% EXPLORED%s", p, tail);
+    if ((int)strlen(t) > room) snprintf(t, sizeof t, "%d%%%s", p, tail);
+    if ((int)strlen(t) > room) snprintf(t, sizeof t, "%d%%", p);
     hud_text(fb, w, h, x1 - 4 - 6 * (int)strlen(t), y0, t, GREY);
     if (!hud_preview())
         hud_text(fb, w, h, x0 + 4, ly, v >= V_DUN ? "ARROWS FLOOR  X/Y OTHER MAPS" : "ARROWS MOVE  A ZOOM  X/Y OTHER MAPS", GREY);

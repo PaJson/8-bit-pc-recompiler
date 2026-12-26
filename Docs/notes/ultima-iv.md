@@ -107,6 +107,9 @@ a loss takes the eighth away ("Thou hast lost an Eighth!", 99 again).
   dungeons `$5D9A`, battles `$5DB4`) and what is mixed. Magic points `$5DE1`, routines `$5DFB`, names `$7BB8`. Some offered spells
   fail: Dispell outdoors, Up and Down in the Abyss, Blink and Gate on a ship or in the balloon. Each class has its own most magic
   points (a mage 2 x INT, a fighter and a shepherd none).
+- **Spells that move the party**: Blink (`$5E5F`), outdoors only and not where x and y are both `$C0` or more (the Abyss' isle): as far as the 32 x 32 squares in memory go, then back to
+  the first one it can stand on. Up / Down (`$6283` / `$62B1`): 32 tries for a random cell of the next floor, the first empty one (value 0) is
+  taken, so they also lead into closed parts. In towns nothing of the kind works.
 - **Damage** (`$63F0`-`$6409`): Magic Msl rnd(64) or 16, Fireball rnd(128) or 24, Iceball rnd(224) or 32 ("or" = bits), Kill 232. Heal 75-99.
   Light +200 steps of torch. Tremmor: enemies below 192 HP, half of them die, a quarter keep 23 HP. Undead: half of them get 23 HP, and
   below 24 an enemy flees (bank 3 `$A687`).
@@ -126,8 +129,18 @@ a loss takes the eighth away ("Thou hast lost an Eighth!", 99 again).
   45 degrees to its sides, for what is left of the five; stopped by tiles 6, 8, `$49`, `$7E`, `$7F`. Dungeons (`$27E7`): the same rays, stopped by picture 0
   and 12-15 (door, room, secret door, wall); no torch (`$C95B` = 0) = nothing; the light is a table at bank 15 `$8000`. Towns (`$1931`): everything
   connected with the party inside the 11 x 11 window, and its walls (stopped also by the doors `$3A` / `$3B` and `$70`, which is open from the square
-  beside it); outside the town's edge is grass. Tested with `U4_MAP_CHECK=1` in 14 scenarios: 24,930 looks into dungeons, wrong only while the game redraws.
-- **People**: 16 places x 16: format in the header of `u4_notes.c`. Lord British and Hawkwind have their own code.
+  beside it); outside the town's edge is grass. The redraw `$129D` has it ready at `$15FA` (world, towns) and `$1311` (dungeons); only then does the
+  picture belong to the party's square. `U4_MAP_CHECK=1` in the 70 scenarios: 166,100 redraws of towns and dungeons, none different from `p_look` / `d_look`.
+- **Ways into a place**: a castle's gate (15, 30), a town's road (1, 15); Lord British's upper floor only by the ladders (3, 3) and (27, 3).
+- **Dungeon rooms**: 2 x 2 cells `$D0` + n. The party never stands on them: from the doorway straight into the battle (`$6C07`), and afterwards beside
+  the room on the side by which the first hero left (`$C9BA`; at the door, `$9E85`). Room n = word 1 + n of the dungeon's list (the Abyss: 16 for every two floors):
+  4 switches (tile, square, two squares that become the tile), 16 enemies (tile, square), 4 x 8 squares of the heroes (going in downward, to the left, upward, to the
+  right), then 11 x 11 tiles, packed (`$3D82`); a square = y * 16 + x. `$DF` on floor 8 = an altar room (Truth x < 3, Love x < 9, Courage); its four sides
+  lead to floor 8 of other dungeons (bank 3 `$A037`, 5 bytes: x, y, the world's square, the place).
+- **What can be reached**: every open cell of all 64 floors, but for a ring of corridors on the Abyss' floor 3. Two closed parts, on Despise's floor 8 and
+  Shame's floor 1, only with Down and Up; the way down from the Abyss' floor 5 needs Dispell (a lightning field in a room). The Abyss' altars lead down like ladders.
+- **People**: 16 places x 16: format in the header of `u4_notes.c`. Lord British and Hawkwind have their own code. Where they stand: 32 x 8 bytes in front of the
+  place's tiles: tile, x, y, tile, x, y, how they move (0 = never, 1 = around, `$80` = to the party, `$FF` = attacks; bank 2 `$B77E`), number.
 - **Topics**: behind the first 4 bytes of a person's record stand pairs (flag, what it opens) up to `$FF` (`$3578`). Flag `$81`-`$86` = name,
   look, job, health, first, second topic told in this talk, `$89` / `$8A` = the question answered with yes / no (`$6EE2`); below `$80` = a flag
   of `$C500` that another person has set. It opens `$85` / `$86`, the first / second topic, or sets a flag of `$C500`. So a topic is
@@ -145,12 +158,13 @@ Pages MAP, NOTEBOOK, SPELLS, MOONGATES, VIRTUES (only with its option), MULTIPLI
 `u4_qol.ini`.
 
 - **MAP** (`u4_map.c`): Britannia, every place and dungeon floor with the game's own tiles. Explored = what the game's
-  11 x 11 view has shown (`$D900`, tile `$7E` = out of sight; `$80` = the dim ring around the torch's light, still seen). EXPLORED of a dungeon's
-  floor counts only what can be seen from its open cells (`d_look`, the rule below): 28 of the 64 floors have rock that never comes into sight, and before
-  2026-12-26 26 of them stopped at 84-99 %. Britannia can be seen whole (from the balloon), a town but for a few squares of rock (99 % and more).
-  Names and letters (T C D S, not colors) of the known places are
+  11 x 11 view has shown (`$D900`, tile `$7E` = out of sight; `$80` = the dim ring around the torch's light, still seen), marked by the hook `u4_view` at the
+  moment the view is ready. Names and letters (T C D S, not colors) of the known places are
   drawn into the pictures: the window lays those over the menu's text. The coordinates of the cursor in the
   game's notation (LAT I'H") appear once the party has a sextant.
+- **EXPLORED** counts what can be seen at all (`find_can`: the rules of sight from every square the party can get to). 54 of the 81 maps have squares nobody
+  can see (corners behind walls, rock, rooms). **At 100 % the whole map opens**, these too (user's idea: a bonus, and the proof that nothing was missed); before that
+  they stay dark, and from 90 % on the page says how many squares are left. Britannia can be seen whole (from the balloon).
 - **NOTEBOOK** (`u4_notes.c`): the people met, by place, and everything they have said, read from the player's ROM; a name
   only after it was asked for.
 - Both are kept per save slot in `<save>.u4map` and follow saving, loading and a new party.
@@ -200,10 +214,13 @@ Pages MAP, NOTEBOOK, SPELLS, MOONGATES, VIRTUES (only with its option), MULTIPLI
   another person first).
   They start on the title and write the party a saved game would load (`Run.party`). `u4_suite.sh compare <outdir> <old exe>
   [ini]`: the same scenarios with two builds; `Tools/sms/option_check.sh` knows the pages (test inis `u4_a`, `u4_b`).
+- The map: `python -I Tools/sms/u4_map_test.py <outdir>` (10 s): works out from the ROM alone, with every way through the dungeons, what can be seen of each map, compares it
+  with the program's count, then puts the party on all those squares: 81 of 81 maps must end at 100 %.
 - AUTO BATTLE: `sh Tools/sms/u4_auto_test.sh <outdir>`: 128 fights without a key (random enemies, weapons, party sizes): none
   may be lost or stuck, and every missile hits the enemy `u4_auto.c` says (its `flight()` follows `$2BFE` / `$A190` exactly).
 - Test env: `U4_AUTO=1` (every battle starts by itself), `U4_AUTO_LOG`, `U4_LOG`, `U4_MAP_LOG`, `U4_NOTES_LOG`, `U4_HUD_OPEN` / `_PAGE`,
-  `U4_MAP_KEYS`, `U4_NOTES_KEYS`, `U4_BOOK_KEYS` (SPELLS), `U4_MAP_WALK` (explored squares along a route), `U4_MAP_CHECK=1` (our rule of sight against the game's, in dungeons), `U4_SET=<frame>:fm=1`,
+  `U4_MAP_KEYS`, `U4_NOTES_KEYS`, `U4_BOOK_KEYS` (SPELLS), `U4_MAP_WALK` (explored squares along a route), `U4_MAP_CHECK=1` (what can be seen of each map; our rules of sight against
+  the game's at every redraw), `U4_MAP_DUMP=<file>` (the explored squares), `U4_SET=<frame>:fm=1`,
   `U4_QOL_INI`.
 
 ## Plans

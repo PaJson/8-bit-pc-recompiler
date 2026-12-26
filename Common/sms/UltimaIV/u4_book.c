@@ -71,8 +71,8 @@ static const struct { uint8_t where; const char *what; } k_spell[26] = {
     { OUT | TOWN | DUN, "Shows the place from above, like a gem." },
     { OUT,             "Turns the wind to the direction you choose." },
     { DUN,             "Takes the party out of the dungeon." },
-    { DUN,             "Takes the party one floor up. Not in the Abyss." },
-    { DUN,             "Takes the party one floor down. Not in the Abyss." } };
+    { DUN,             "Takes the party one floor up, to a random spot. Not in the Abyss." },
+    { DUN,             "Takes the party one floor down, to a random spot. Not in the Abyss." } };
 static const char *const k_reagent[8] = { "Sulfur Ash", "Ginseng", "Garlic", "Spider Silk", "Blood Moss", "Black Pearl", "Nightshade", "Mandrake" };
 /* the two secret recipes and who tells them: a place and a person of u4_notes.c (Mentorian in Cove, Nigel in the Lycaeum), text 6 */
 static const struct { uint8_t spell, town, who; } k_secret[2] = { { 6, 15, 3 }, { 17, 1, 14 } };

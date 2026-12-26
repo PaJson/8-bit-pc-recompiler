@@ -27,7 +27,11 @@ Release for the tag `v<version>` (`.github/workflows/release.yml`); a release br
   FULL WORDS of Phantasy Star Plus moved from there to the page FIXES. Saves and settings stay as they are.
 - The readme of each ROM patch (`ROMs\sms\Patches\`) now also says how to apply it, and has the checksums of the ROM, the history of the patch and full credits.
 - Fixed (Phantasy Star Plus): on the page SOUND TEST the cursor could not go back to `<PAGE>`.
-- Ultima IV, the map: EXPLORED of a dungeon's floor can reach 100 % now. It counts what can be seen there, not the solid rock.
+- Ultima IV, the map: every town, castle and dungeon floor can reach 100 % EXPLORED now. It counts what can be seen there: no solid rock, and no corners behind walls.
+  - At 100 % the whole map opens, every square, also those nobody can see from anywhere. So a complete map means that you missed nothing.
+  - From 90 % on the MAP page says how many squares are left.
+  - Fixed: when the party moved, a few squares beside its view could be marked as seen although they were not. A map already kept with a save slot keeps such squares.
+- Ultima IV, the page SPELLS: Up and Down now say that they take the party to a random spot. That can also be a part of a dungeon no way leads to.
 - Fixed (Golvellius): the text of MAP FIXES in the F1 menu named screen H5; our map calls that screen H4.
 - Launcher: Golden Axe Warrior shows its real title screen, and the Phantasy Star retranslations show theirs in the right colors. Pictures already taken stay: to get the new ones, delete the
   `(title).png` files of these games in `Images\sms`.
