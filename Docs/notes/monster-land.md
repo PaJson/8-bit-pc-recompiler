@@ -66,8 +66,10 @@ panel, `ml_cont.c` CONTINUE; the headers repeat the ROM facts they use). Game fo
 - Your hit: `$0C37` takes C off iy+`$37` (`$0D79`: sword + 1, the sword of legend 8, doubled by the gauntlet), bosses too.
 - Gold: `$0A5F` adds entry C of the table `$9A2E` (bank 6; 9980 = 20 less). Prices: compared at `$3045` (shop), `$2CEB` / `$2E1D` (tavern), `$3294`
   (hospital); paid at `$3056`, `$2DAF` / `$2E35`, `$338E`.
-- **The round's key** (`$C1BF`): asked for at `$2344` when he goes through a gate (door type `$FF`, rounds 1, 2, 4, 5, 7, 8, 9, 11), then taken; without it nothing happens.
-- **Jump**: button 2 at `$1861`, only on the ground (called from the states 1-4); `$1228` begins it (speed `$C22F`, by the boots: bank 6 `$A703`). States 5 / 6 = up (`$1254`), 7 / 8 = falling (`$12C6`).
+- **The round's key** (`$C1BF`): asked for at `$2344` when he goes through a gate (door type `$FF`: 11 of them in the rounds 1, 2, 4, 5, 7, 8, 9, 11), then taken; without it nothing happens. Then the game adds 1 to the
+  area, so for the gates in 9 and `$16` it sets the area first (`$2353`), and `$C095` is no longer the area he is in. The gate in `$0E` has no key; opened all the same it would lead to `$0F` as round 6.
+- **Jump**: button 2 at `$1861`, only on the ground (called from the states 1-4); `$1228` begins it (speed `$C22F`, by the boots: bank 6 `$A703`). States 5 / 6 = the jump (`$1254`), 7 / 8 = falling off an edge
+  (`$12C6`). His height: 24 dots. **Everything solid can be passed from below**, ceilings too, and walls count only at his feet (`$17F5`): only the height of his jump keeps him out of closed places.
   Gravity `$16F5`: `$40` a picture, only 1 while he falls with the button held and wears wing boots or is in the water areas `$0A`, `$23`. Water does not slow him down (measured 2026-12-29).
 - Used up: magic `$4AB0`, gauntlet `$0D91`, helmet `$0DC8`, wing boots `$187F`, potion `$38DA`.
 - Coins (object kind 2) and bags (3): how much depends on chance (R) and their value +1 = 1, 2, 3 when they appear (tables `$3EE4`, `$3EF4`).
@@ -135,7 +137,11 @@ Pages MAP, CONTINUE (only with its option), MULTIPLIERS, HELPERS, CHEATS, DISPLA
 - **CONTINUE** (HELPERS): each time an area begins the RAM `$C080`-`$DDFF` is kept, one copy a round (the newest), in `<save>.mlcont`. After Game Over he starts again
   there with full hearts; the title screen offers "1 NEW GAME   2 CONTINUE" in its own letters (the newest); the page lists the rounds and starts any of them.
   The way in is the game's own: state 5 loads the shared pictures, then the kept RAM replaces the new game's (`$0E3D`), then step 5 loads the area.
-- **CHEATS**: INFINITE LIFE, INFINITE TIME (hourglass), INFINITE MAGIC, INFINITE ITEMS (gauntlet, helmet, wing boots, potion), FREE SHOPS.
+- **CHEATS** (seven rows, full): INFINITE LIFE, INFINITE TIME (hourglass), INFINITE MAGIC, INFINITE ITEMS (gauntlet, helmet, wing boots, potion), INFINITE KEYS, INFINITE JUMPS, FREE SHOPS.
+  - INFINITE KEYS (`ml_gate`, `$2348`): the gate at the end of a round opens without its key, so its boss can be left out. For the gate in `$0E` the area is set to `$10` first (the same gate, behind the quicksand).
+  - INFINITE JUMPS (`ml_jump`, `$1037`): one press, one jump, also in mid-air, the way the game begins one. A jump in mid-air needs room (nothing solid from his feet to his head) and ends at a ceiling and at the top of the
+    picture (y 24, so that the ways out at the top do not open anywhere); where a way out is right above him it leads there (`ml_map_way_up`). The first jump keeps the game's own rules. With the game's rule for every
+    jump he could have got stuck in 33 of the 66 areas, in closed places above the caves and corridors; now nowhere the original does not have it, too.
 - **SIDE PANEL** (DISPLAY, F2 / pad R1), **MAP REVEAL** (above).
 - **LANGUAGE** (DISPLAY): JAPANESE = the runner answers the region test like a Japanese console, from the next start on.
 - **SOUND CHIP**: FM = the unit is plugged in before the game looks for it; switched while playing: everything off, `$DE00`, the last song again (`chip_switch`).
@@ -147,13 +153,14 @@ Pages MAP, CONTINUE (only with its option), MULTIPLIERS, HELPERS, CHEATS, DISPLA
   everywhere, also with FM and in Japanese (`ML_QOL_INI`); 96 % of the functions run, the rest are sound commands no song uses.
 - CONTINUE: the area after it against the same area entered normally (video memory, RAM), from 48 moments (shop, boss, STATUS, demo, dying, ending ...).
   Test env: `ML_CONT_LOG`, `ML_CONT_GO=<frame>:<round>`.
+- `python -I Tools/sms/ml_cheat_test.py <outdir>` (9 s): all gates with and without the key, the jumps, from the ROM every place he can get to with INFINITE JUMPS and a way out of each, and all areas in the running game
+  with buttons at random (is he ever at a place the model does not know?). `ML_POS` writes where he is.
+- **Do not jump into an area twice in a row** in a test: the second jump can catch the game while it loads, and another room's blocks are on the screen.
 - Options: `Tools/sms/option_check.sh` (test inis `ml_a`, `ml_b`). Test env: `ML_LOG` (every changed number), `ML_HUD_OPEN` / `_PAGE`, `ML_SET=<frame>:fm=1`, `ML_QOL_INI`.
 
 ## Plans
 
 - A Monster Land Plus patch (options and CONTINUE in the game), as for the other games: not decided.
-- Wonder Boy III's cheats here (the user asked 2026-12-29 which would fit; not decided): INFINITE JUMPS (the button in the states 5-8: begin a jump again; look at the top of the screen first) and INFINITE KEYS (a gate opens
-  without the key, so the round's boss can be left out). No use for the others: water does not slow him, CONTINUE does what KEEP WEAPONS does, there are no charm points.
 - Idea for later, not decided (user, 2026-12-29: "Maybe the other Wonder Boy games could/should have use for it"): MAP REVEAL = WHOLE MAP that shows what is still missing, as
   in Wonder Boy III (dark = not seen yet, yellow = a door not used yet; `wb3_map.c` `part`, `dark`). Here WHOLE MAP counts as seen in `seen_at` and at
   the doors, ways and hidden things (`s_seen.door`, `.way`, `.hid`, which already know what he has found); the hidden things are what one misses most.

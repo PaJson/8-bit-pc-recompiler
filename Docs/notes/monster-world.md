@@ -48,7 +48,8 @@ MEMORY; the headers repeat the ROM facts they use; `mw5_` = Wonder Boy V, `mw_` 
 - A hit: `$5382` (HL = strength `$C5C3` - defense, at least `$0040`), the only place that takes life. Your hit: `$9C8A` (bank 5; B off +`$1B`), bosses too.
 - Gold: `$5B21` adds BC, `$5B77` takes BC off or says "too little" (`$C680` = 0): shops `$2A72`, inns `$2B0C`. One who cannot pay an inn sleeps there all the same.
 - **Jump**: button 2 at `$479C`, `$5171`: only with something under his feet (`$51BE` = in the air: nothing), `$51F8` begins it (4 dots a picture up; gravity `$5152`). **Water** (`$C695` = 1, rooms `$21`, `$25`, `$44`): sideways
-  1 dot a picture at most (`$4EA2`, `$4F75`), on land 1.3 to 2.3 (`$D100`, by the boots); he sinks slowly (`$6443`), every press is a stroke up (`$6404`).
+  1 dot a picture at most (`$4EA2`, `$4F75`), on land 1.3 to 2.3 (`$D100`, by the boots); he sinks slowly (`$6443`), every press is a stroke up (`$6404`); without left or right he drifts on for ever.
+- **Ground under his feet** (`$493E`, `$5171`): the whole attribute counts, not its low digit: 1, 3, 4 solid, 2 and 8 at their top, 5-7 slopes; `$41` (a person) is no wall for his feet. A solid block stops his head.
 - **He falls** (`$75C3`): back to the inn he slept in last, hearts and magic full (`$2D6D`); no gold and no thing is taken (played 2026-12-29).
 - Used up: magic `$0EEC`; potion `$0E98`, `$0EA6`; elixir `$53A8` (when he falls); the choice `$0F0E`.
 - Sound (bank 14): `$DE04` = song (`$81`-`$91`; `$B0`-`$B3` commands), `$DE05` = effect (`$92`-`$AE`). Tracks of 48 bytes, bit 7 of the first byte = playing, the second byte = the output: music from
@@ -150,7 +151,10 @@ Pages MAP, PASSWORDS (only with its option), MULTIPLIERS, HELPERS, CHEATS, DISPL
 - **MULTIPLIERS**: GOLD (what one finds), DAMAGE DEALT, DAMAGE RECEIVED.
 - **PASSWORD MEMORY** (HELPERS): every password an inn gives is kept (the last eight, `<save>.passwords`, a text file: a line may be added by hand); the title screen's PASSWORD has the newest one
   filled in, one press of button 2 goes on there. The page shows the village, gold, hearts and equipment of each (read from the password) and puts any of them on the password screen.
-- **CHEATS**: INFINITE LIFE, INFINITE MAGIC, INFINITE ITEMS (potion, elixir), FREE SHOPS (inns too).
+- **CHEATS**: INFINITE LIFE, INFINITE MAGIC, INFINITE ITEMS (potion, elixir), INFINITE JUMPS, FREE SHOPS (inns too), NO WATER SLOWDOWN.
+  - INFINITE JUMPS (`mw5_jump`, `$519A`): one press, one jump, also in mid-air. A jump begun there ends at the top of the picture (`mw5_top`, `$493E`; line 160 of the room: the screen above it is never shown, and walls end
+    there), unless an open way out is right above him (`mw5_map_way_up`).
+  - NO WATER SLOWDOWN: `mw5_water` takes away the limit of one dot a picture, `mw5_swim` (`$643C`) makes strokes, sinking and diving as much faster as his boots make him on land, and he stops as on land.
 - **SIDE PANEL**, **FAST FORWARD**, **MAP REVEAL** (DISPLAY), **MUSIC** and **SOUND EFFECTS** volume.
 
 ## Tests
@@ -163,13 +167,13 @@ Pages MAP, PASSWORDS (only with its option), MULTIPLIERS, HELPERS, CHEATS, DISPL
 - **Jumps that get lost**: an open text, a boss before he has said his piece and the picture of the way to the castle do not look at `$C6E5`.
 - 95 % of the functions run. The rest: kinds of objects nothing makes (`$27`, `$35`, `$44`, `$4E`), fades and sound commands no data uses, one direction of a fish.
 - PASSWORD MEMORY: a night at each of the five inns, then the page's list against the RAM; continue with the third one.
+- `python -I Tools/sms/mw5_cheat_test.py <outdir>` (9 s): the jumps, the speeds in the water with all boots, from the ROM every place he can get to with INFINITE JUMPS and a way out of each, and all rooms in the running game
+  with buttons at random. `MW5_POS` writes where he is.
 - Options: `Tools/sms/option_check.sh` (test inis `mw5_a`, `mw5_b`). Test env: `MW5_LOG` (every changed number), `MW5_PASS_LOG`, `MW5_HUD_OPEN` / `_PAGE`, `MW5_QOL_INI`.
 
 ## Plans
 
 - A Plus patch: not decided.
-- Wonder Boy III's cheats here (the user asked 2026-12-29 which would fit; not decided): INFINITE JUMPS (at `$51BE`; look at the top of the rooms first, the camera never goes above row 10) and NO WATER SLOWDOWN (`$4EA2`,
-  `$4F75`). No use for the others: the game has no keys (none of its texts has the word), no charm points, and he loses nothing when he falls.
 - Idea for later, not decided (user, 2026-12-29: "Maybe the other Wonder Boy games could/should have use for it"): MAP REVEAL = WHOLE MAP that shows what is still missing, as
   in Wonder Boy III (dark = not seen yet, yellow = a door not used yet; `wb3_map.c` `part`, `dark`). Here WHOLE MAP counts as seen in `seen_at`, `been_in` and at the
   doors (`s_seen.door`); chests not opened yet are known, too (`closed`).

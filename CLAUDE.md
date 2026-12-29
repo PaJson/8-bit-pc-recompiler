@@ -103,8 +103,8 @@ sh Tools/sms/gaw_suite.sh <outdir> [frames]                                # 20 
 sh Tools/sms/u4_suite.sh <outdir> [scenario...]                            # 70 Ultima IV scenarios (+ u4_map_test.py: can every map reach 100 %, check marks)
 sh Tools/sms/wb3_suite.sh <outdir> [scenario...]                           # 56 Wonder Boy III scenarios (+ wb3_map_test.py: every room on the map, 100 %; wb3_cheat_test.py: moves, shops)
 sh Tools/sms/ys_suite.sh <outdir> [scenario...]                            # 59 Ys scenarios (+ ys_test.py: doors on the map, BUG FIXES)
-sh Tools/sms/ml_suite.sh <outdir> [scenario...]                            # 53 Wonder Boy in Monster Land scenarios
-sh Tools/sms/mw5_suite.sh <outdir> [scenario...]                           # 59 Wonder Boy in Monster World scenarios (+ mw5_map_test.py: can every region reach 100 %)
+sh Tools/sms/ml_suite.sh <outdir> [scenario...]                            # 53 Wonder Boy in Monster Land scenarios (+ ml_cheat_test.py: gates, jumps, no traps)
+sh Tools/sms/mw5_suite.sh <outdir> [scenario...]                           # 59 Wonder Boy in Monster World scenarios (+ mw5_map_test.py: can every region reach 100 %; mw5_cheat_test.py: jumps, water, no traps)
 sh Tools/sms/scen_suite.sh <u4|wb3|ys|ml|mw5> jumps <outdir>                # after a change of a scenario file: does every jump arrive?
 sh Tools/verify_game.sh <slug>
 python -I Tools/sms/ps_menu_test.py <outdir> [old exe dir] [new exe dir]    # every row of Phantasy Star Plus' own OPTIONS menu
@@ -167,8 +167,9 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
 - **Ys**, PC build (2026-12-26): the game (59 scenarios exact), MAP (doors he used carry numbers), side panel with slot preview, the common options, HEAL ANYWHERE, BUG FIXES (a
   crash of the original in the village market; on by default). No FM sound (not in this ROM). Not played yet.
 - **Wonder Boy in Monster Land**, PC build (2026-12-26): the game (53 scenarios exact), MAP (all rounds, the castle's ways), side panel, the common options, FM sound, its
-  Japanese texts, CONTINUE (after Game Over, from the title screen, a page with every round reached). Not played yet.
-- **Wonder Boy in Monster World**, PC build (2026-12-26): the game (59 scenarios exact), MAP (the whole world), side panel, the common options, PASSWORD MEMORY. Not played yet.
+  Japanese texts, CONTINUE (after Game Over, from the title screen, a page with every round reached). After v0.9.1: INFINITE JUMPS, INFINITE KEYS (the user's wish). Not played yet.
+- **Wonder Boy in Monster World**, PC build (2026-12-26): the game (59 scenarios exact), MAP (the whole world), side panel, the common options, PASSWORD MEMORY.
+  After v0.9.1: INFINITE JUMPS, NO WATER SLOWDOWN (the user's wish). Not played yet.
 - Decided: common options pages for all four games, patched into the ROMs (`Docs/notes/options-spec.md`); the PC
   overlay is for maps / stats; no raised level / money maximums; vehicle quick-mount (X / Y) stays PC-only.
   Original-game saves must always load in our patched ROMs; with every option off a patched game looks and plays
