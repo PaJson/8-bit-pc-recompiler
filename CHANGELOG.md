@@ -18,7 +18,9 @@ Release for the tag `v<version>` (`.github/workflows/release.yml`); a release br
 - Three new cheats, all off by default:
   - NO WATER SLOWDOWN: you walk and jump in water and lava as fast as on land.
   - INFINITE JUMPS: jump again in mid-air, as often as you like.
-  - IGNORE CP: shops sell you everything, however few charm points you have. (Prices are the business of FREE SHOPS.)
+  - INFINITE KEYS: locked doors open without a key, and a key is not used up. (A few red doors want 99 charm stones instead of a key; those stay shut.)
+- FREE SHOPS: shops now also sell you what you have too few charm points for.
+- Fixed: on the map a shop, hospital or church already counted as visited when you only walked past its door. What was marked that way before stays marked.
 
 ## v0.9.1
 

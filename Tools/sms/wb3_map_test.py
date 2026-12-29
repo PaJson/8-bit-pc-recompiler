@@ -9,6 +9,8 @@
    a door has been entered through its door. (2026-12-29: the map had been laid out over the exits alone. After the first dragon he is put into the
    falling castle: five rooms no exit leads to, so the map stopped there. In the dragons' chambers it did, too.)
 3. All of it: one run in which he is moved through every room, so the camera passes over it: the program must say "0 left" for all 14 maps.
+4. Doors: the scenarios open every one of them, and a shop, hospital or church he only stands in front of does not count as used. (Until 2026-12-29 it did: the
+   game notes the door he is at, whether he goes in or not. And four doors never opened in the scenarios, "every door" was not true.)
 Facts: Docs/notes/wonder-boy-3.md "Rooms", "MAP page"."""
 import glob
 import os
@@ -151,6 +153,24 @@ def tour():
     return s
 
 
+def past():
+    """he stands in front of every shop, hospital and church, and goes on"""
+    s = W.Run(11)
+    s.new_game()
+    for i, (room, ex) in enumerate((room, ex) for room in ROM.rooms() for ex in ROM.exits(room) if ex[4] & 31 in (2, 3, 5, 10, 12)):
+        s.hero(i % 6)
+        s.go(room, ex[0] + 8, max(ex[1] - 16, 16), hover=True)
+        s.f += 60
+    return s
+
+
+def check_doors(logs, without_up):
+    every = {(room, i) for room in ROOMS for i, ex in enumerate(ROM.exits(room)) if ex[4] & 31 not in W.EDGE + (6, 7, 8, 16, 17, 29)}       # (water, lava, chests ...: not to be opened)
+    opened = {(int(m[2], 16), int(m[1])) for log in logs for m in (re.match(r"\[wb3_map\] exit (\d+) \(type \d+\) of room (\w{4}) opens", x) for x in log) if m}
+    bad = {"exit %d of room %04X never opened" % (i, room) for room, i in every - opened}
+    return bad | {"counts although he only stood there: " + x for x in without_up if x.endswith("opens")}, len(every)
+
+
 def main():
     if len(sys.argv) != 2:
         sys.exit(__doc__)
@@ -163,7 +183,7 @@ def main():
         wrong += len(bad)
         print("%s: %s" % (what, "; ".join(sorted(bad)[:12]) or good))
     with ThreadPoolExecutor(10) as pool:
-        all_of_it = pool.submit(play, out, "tour", tour())
+        all_of_it, stood = pool.submit(play, out, "tour", tour()), pool.submit(play, out, "past", past())
         runs = {name: pool.submit(play, out, name, fn(ROM, n)) for name, (fn, n) in W.SCEN.items()}
         log = all_of_it.result()
         at = places(log)
@@ -173,6 +193,7 @@ def main():
         for name, r in runs.items():
             for a, b in zip((bad, been, doors), check_played(r.result(), at)):
                 a |= b
+        shut, ndoors = check_doors([r.result() for r in runs.values()], stood.result())
     bad |= {"%04X (number %d of map %d) never entered through its door" % (r, v[4], v[0]) for r, v in at.items() if v[4] and r not in doors}
     say("2. played", bad, "%d scenarios, %d rooms, the marker always at his block, every room behind a door entered through it" % (len(runs), len(been)))
     left = {}
@@ -183,6 +204,7 @@ def main():
     areas = {v[0] for v in at.values() if v[0] >= 0}
     say("3. all of it", ["map %d: %s of %s columns left" % (a, *left.get(a, ("all", "?"))) for a in areas if left.get(a, (1,))[0]],
         "0 left on all %d maps (%d columns)" % (len(areas), sum(v[1] for v in left.values())))
+    say("4. doors", shut, "all %d opened, none counts when he only stands there" % ndoors)
     sys.exit(1 if wrong else 0)
 
 

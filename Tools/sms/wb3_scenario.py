@@ -146,12 +146,26 @@ class Run:
         self.put(0xCF54, 78)
         self.put(0xCF55, 0, 0, 0, 0, 5, 0)                      # 50000 gold
 
-    def go(self, room, x, y):
-        """into a room: the exit list that covers everything (type 0 = at once), our entry record"""
+    def go(self, room, x, y, hover=False):
+        """into a room: the exit list that covers everything (type 0 = at once), our entry record. hover: he does not fall while the room comes up"""
         self.put(REC, (x // 8) & 255, y, 0, 0xFA if y >= 0xD0 else 0, room & 255, room >> 8)      # (standing, from below: jumping; with $80, $80 = "as fast as he was" he can fly out of the world)
         self.put(BUF, 0, 0xFF, 0xFF, 0xFF, 0, REC & 255, REC >> 8, 0xFF)
         self.word(0xCF5E, BUF)
+        if hover:                                               # (a step = two pictures: his speed down is taken away in each)
+            self.poke += [(self.f + k, a, 0) for k in range(4, 170, 2) for a in (0xC24A, 0xC24B)]
         self.f += 170                                           # (fades out and in)
+
+    def door(self, x, y):
+        """UP at a door until it opens (ten steps of the game); held in place: one door hangs in the air, and at others he is pushed away"""
+        self.key("U", 50, 0)
+        self.put(0xC260, 0x83)
+        for _ in range(11):
+            self.word(0xC243, x)
+            self.put(0xC246, y)
+            self.put(0xC248, 0, 0, 0, 0)
+            self.alone()
+            self.f += 2
+        self.f += 128
 
     def alone(self):
         """no enemies for a moment: all objects but the hero and his shots are taken away"""
@@ -191,7 +205,8 @@ def doors(rom, n):
     doors (15): out of their rooms no jump leads (dragons())"""
     s = Run(300 + n)
     s.new_game()
-    every = [(room, ex) for room in rom.rooms() for ex in rom.exits(room) if ex[4] & 31 not in EDGE + (6, 7, 15)]
+    rooms = rom.rooms()
+    every = [(room, ex) for room in rooms for ex in rom.exits(room) if ex[4] & 31 not in EDGE + (6, 7, 15)]
     for i, (room, ex) in enumerate(every[21 * n:21 * n + 21]):
         x, y = ex[0] + min(ex[2] // 2, 8), ex[1]
         s.hero((n + i) % 6, n + i)
@@ -202,11 +217,10 @@ def doors(rom, n):
                 s.put(0xCF54, 13 * chest)
             elif chest < 12:
                 s.put((0xCF49, 0xCF25, 0xCF26, 0xCF20)[chest - 8], 0)
-        s.go(room, x, max(y - 16, 16))                          # (his y is 16 above the ground, inside the exit)
-        s.alone()
+        s.go(room, x, max(y - 16, 16), hover=True)              # (his y is 16 above the ground, inside the exit; some doors hang in the air: he would fall out of the room)
         if ex[4] & 31 in (9, 10):                               # a hidden door: it is there once a certain block is broken
             s.put(0xD000, 1)
-        s.key("U", 50, 150)                                     # (held for ten steps of the game: the door opens)
+        s.door(x, max(y - 8, 16))
         end = s.f + 400
         for k in ("L", "RB", "R", "LB", "L", "R") if ex[4] & 31 == 16 else ():     # a chest: what is in it flies out, he has to touch it
             s.key(k, 34, 40)
@@ -214,6 +228,9 @@ def doors(rom, n):
             s.key(s.r.choice("BBBBUDLRA"), 5, s.r.randint(14, 30))
         for k in "ABAB" if ex[4] & 31 in (2, 3, 5, 10, 12) else "":        # (out of the shop)
             s.key(k, 5, 50)
+        near = {room, rom.w(ex[5] + 4) if ex[5] >= 0x8000 else 0} & rooms.keys()
+        if any(e[4] & 31 == 17 for r in near for e in rom.exits(r)):       # he may have stepped on the place that changes his form: until that is over no jump works
+            s.f += 300
     return s
 
 
