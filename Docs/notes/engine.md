@@ -364,17 +364,24 @@ subsystem) stderr / stdout go to `<exe name>.log`. SDL is linked statically into
 
 Sonic 1, Sonic 2, Sonic 2 Rev 1 and Sonic Chaos are kept to catch engine regressions, not as goals.
 `sh Tools/verify_game.sh <slug>` compares recompiled vs `--interp` frames at 250 / 1500 / 2900 with
-`Tools/sms/templates/generic_press.txt`.
+`Tools/sms/templates/generic_press.txt`. All four have 0 misses (Sonic 2 and Chaos since 2026-12-29), so a miss in any of our games is a real alarm.
 
 - Sonic 1: 0 misses, 100 % static; hand-added tables `$2AF6` (86, object functions), `$58E5` (28), `$1201`
   (4), `$724B` (9: the object routine `$700C`'s script commands; entry 10 = `$0000` never used),
   `[functions] banked = [0x4545, 3]` (art decompressor); manifest seed `$AC96` kept (a real `call $AC96`
   from bank 1 into slot-2 bank 2).
-- Sonic 2 (both revs), Sonic Chaos: never table-analyzed; ~17-75 hybrid misses, fine for regression.
-  Sonic 2 Rev 1 dies at frame 522 with `SMS_FIXED_R=1` only (same on the old engine; not analyzed).
-- All four are exact since 2026-12-26 (3 x 15,000 random frames each against `--interp`, every frame, the real R): a difference there is an engine bug. Their
-  `generated/` C changes when soak runs append manifest seeds: an old and a new recompiler then still give
-  identical output.
+- Sonic 2 (both revs), Sonic Chaos: one engine (by Aspect). About 400 routines a game are named only by data, the **scripts of the objects**: an object (IX) has a type (`+0`) and a state (`+1`);
+  the type gives a bank and a table of states (Sonic 2 `$5F81`, Rev 1 `$5F7E`: bank 31, from type `$20` on 28, from `$50` on 30; Sonic Chaos `$65BA`: 12, from `$26` on 30), the state a script.
+  Its steps have 4 bytes (time, picture, `dw routine`, which runs every frame: Sonic 2 `$6139`, Sonic Chaos `$5E91`), its commands are `$FF`, number, parameters (tables of handlers: Sonic 2 `$668B`,
+  Sonic Chaos `$6696`). `python -I Tools/sms/object_scripts.py <slug>` reads all of them from the ROM and prints the `[functions]` / `[jump_tables]` lines for `game.toml`; `--check` compares the file with
+  the ROM, `--list` says where each routine is named. Types the game does not use have tables that point into the wrong bank: only a state whose whole script is valid counts.
+  Tests: `scen_suite.sh sonic2|sonic2-rev1|sonicchaos` (`testing.md`).
+- **How to get such a game to 0 misses:** not from the log. Random play had shown 80 of these 400 routines. Find the code that reads the addresses, then read all of its data. Then **account for every computed
+  jump**: list every `jp (hl)` / `jp (ix)` in the generated C (its comments hold address and instruction) and say for each where the targets come from. That showed what no log had: the sound driver's
+  commands, a table of tables (600 bytes of code behind it), six places that give an object a script themselves. Last `code_holes.py`.
+- The recompiler's own search for tables (`detect_jump_table`) does not know two spellings of these games: `ld l,a ; ld h,0` in this order (it wants H first), and `ld e,(hl) ; inc hl ; ld d,(hl) ; ex de,hl ;
+  jp (hl)`. Such tables must be listed.
+- All four are exact since 2026-12-26 (3 x 15,000 random frames each against `--interp`, every frame, the real R): a difference there is an engine bug.
 
 ## Upstream (mstan/smsggrecomp) changes not merged
 

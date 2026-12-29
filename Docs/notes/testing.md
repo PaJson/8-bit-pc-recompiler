@@ -72,6 +72,8 @@ Besides the ones above (each script's first lines say how to run it):
 | `Tools/sms/scen_suite.sh <game>` | (default options; `test_ini/<game>_<scenario>.ini` = others for one scenario) the scenario runner behind `u4_suite.sh`, `wb3_suite.sh`, `ys_suite.sh`, `ml_suite.sh`, `mw5_suite.sh` (a new game: one line in it + `<game>_scenario.py`); compares every frame (`EVERY=<n>`: every n-th) |
 | `Tools/sms/scen_suite.sh <game> jumps`, `jump_check.py` | do the scenarios' jumps arrive? After every change of a `<game>_scenario.py`: "0 did not arrive" (below, "Coverage") |
 | `Tools/sms/code_holes.py <slug>` | a new game: code the recompiler did not find (`engine.md` "Call contract") |
+| `Tools/sms/scen_suite.sh sonic2\|sonic2-rev1\|sonicchaos`, `sonic_scenario.py` | Sonic 2 and Chaos, for the engine: 45 / 45 / 58 scenarios (Sonic beside every object of every level, every type of object in each of its states, his own states, every sound, Game Over, demos, ending), about 30 s a game; over 90 % of the routines that only data names run |
+| `Tools/sms/object_scripts.py <slug>` | the same games: the routines and jump tables for `game.toml`, read from the ROM; `--check` = is the file complete? (`engine.md` "Sonic") |
 | `Tools/sms/wb3_suite.sh`, `wb3_scenario.py` | Wonder Boy III: 56 scenarios (every room in all forms, every door, chest and enemy, the dragons, prologue, ending, passwords), about 32 s |
 | `Tools/sms/wb3_map_test.py` | Wonder Boy III's map: every room has a place and none covers another, in all scenarios the marker stands where the hero is, every room behind a door was entered through it, all 14 maps reach 100 % in the running game, all 154 doors open in the scenarios; 10 s |
 | `Tools/sms/wb3_cheat_test.py` | Wonder Boy III: the cheats that change his moves (under water with the cheat = on land without it, step by step) the shops and the locked doors, AP / DP / CP in the panel against the status screen; 10 s |
@@ -131,6 +133,11 @@ report, not noise.** How they were found:
   173 of 697 of Ys never arrived (found 2026-12-26 by the maps check below). `scen_suite.sh <game> jumps` looks at the RAM after every jump.
   Doors are the same: four of Wonder Boy III's never opened (2026-12-29). Count them in the game's own routine that opens a door, not by where the hero stands.
   (Monster Land the same day: two of its 11 gates, he stood beside them.)
+- **A state that a test forces needs the values the game would give it** (Sonic, 2026-12-29): a boss with a made-up parameter asked for a state it does not have, and both sides jumped into data: a miss that was the
+  test's own. Take type, state and parameter from the game's lists, and leave out what the game cannot enter. The same for taking something away: an object whose type was just set to 0 left the rest of its
+  64 bytes to the next one, and that crashed; type `$FF` lets the game remove it.
+- **What the hero sets off can eat the next jumps** (Sonic): a death or the end of an act loads a level, a glider carries him along. Hold the byte that tells the main loop what to do at "play" in every frame, and clear the
+  place before he goes. Coverage rose from 60 to 92 % with it.
 - **The interpreter runs no `[insn_hooks]`** (it is the original game): an option that works through a hook makes the two sides differ from its
   first use on. Lockstep with FM needs the unit plugged in at reset, before the game looks for it (Wonder Boy in Monster Land, 2026-12-26).
 
