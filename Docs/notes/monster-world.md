@@ -165,3 +165,6 @@ Pages MAP, PASSWORDS (only with its option), MULTIPLIERS, HELPERS, CHEATS, DISPL
 ## Plans
 
 - A Plus patch: not decided.
+- Idea for later, not decided (user, 2026-12-29: "Maybe the other Wonder Boy games could/should have use for it"): MAP REVEAL = WHOLE MAP that shows what is still missing, as
+  in Wonder Boy III (dark = not seen yet, yellow = a door not used yet; `wb3_map.c` `part`, `dark`). Here WHOLE MAP counts as seen in `seen_at`, `been_in` and at the
+  doors (`s_seen.door`); chests not opened yet are known, too (`closed`).
