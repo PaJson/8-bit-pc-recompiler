@@ -152,9 +152,9 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
 
 ## Current state (replace, don't append)
 
-- Latest release v0.9.2 (2026-12-29, on the user's word): Wonder Boy III's map to the end of the game, cheats for the three Wonder Boy games. v0.9.1 (2026-12-26): every PC map can really reach
-  100 % EXPLORED and then opens whole, Phantasy Star's caves on the map, Export with an icon per game, the ROM patches' zips as downloads of their own. v0.9.0 the same day: five new games, the ones
-  below, released before the user played them. No release or tag until the user says so.
+- Latest release v0.9.3 (2026-12-29, on the user's word): Sonic 2 / Sonic Chaos without dispatch misses, all else as in v0.9.2 of the same day: Wonder Boy III's map to the end of the game, cheats for
+  the three Wonder Boy games. v0.9.1 (2026-12-26): every PC map can really reach 100 % EXPLORED and then opens whole, Phantasy Star's caves on the map, Export with an icon per game, the ROM patches'
+  zips as downloads of their own. v0.9.0 the same day: five new games, the ones below, released before the user played them. No release or tag until the user says so.
 - The four ROM patches are packed for hack sites (user's wish, 2026-12-26): `Dist/ROM patches/` with "HOW TO PUBLISH.txt" (`launcher-and-release.md` "Packages for hack
   sites"). Where and when to publish is the user's decision; they carry the number 0.9.1 (not changed since). The GitHub release has them, too, each as a zip of its own (`release.yml`). In another emulator (Cega) three of
   the four were compared, Golvellius Plus not.

@@ -4,6 +4,18 @@ One section per release, newest first. The section `## v<version>` becomes the t
 Release for the tag `v<version>` (`.github/workflows/release.yml`); a release branch is checked for it
 (`.github/workflows/check.yml`).
 
+## v0.9.3
+
+A small update for Sonic the Hedgehog 2 and Sonic Chaos. The launcher, all other games and our four ROM patches are the same as in v0.9.2, so there is no need to update if you do not play these two.
+
+- Sonic the Hedgehog 2 (both versions) and Sonic Chaos: about 400 small routines in each game, which control what Sonic, the enemies and the things in a level do, were not translated and ran in the built-in
+  interpreter instead. Now they are translated like the rest. The games play the same as before.
+- The files `dispatch_misses.log` and `dispatch_manifest.txt` no longer appear next to these games. You can delete old ones.
+
+### Upgrading to v0.9.3
+
+Unzip over your old folder; ROMs, saves and settings stay. Then press R (pad Y) on the Sonic games in the launcher to build them again.
+
 ## v0.9.2
 
 New cheats for the three Wonder Boy games, and a map of Wonder Boy III that goes on to the end of the game and shows every secret room. Your saves, maps and settings from earlier versions

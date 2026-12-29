@@ -242,8 +242,13 @@ Claude does steps 1-3 and 6 only when the user says so.
 7. The user's play folder: `gh release download v<version> -D Release -p "8-bit*"`, then `python -I Tools/make_dist.py --zip <that zip> --saves --saves-from "<the
    Dist folder they played in last>"`. And `python -I Tools/make_patch_packages.py` (`Dist/ROM patches`).
 
-GitHub's zip is not the one built here: its MSYS2 packages are newer (v0.9.1: another gcc package). So test the zip of the Check workflow in full, not only the local one: every game built
+GitHub's zip against the one built here: compare them file by file (CRC32) before anything else. GitHub takes the newest MSYS2 packages, so update this PC's first (`pacman -Syu`). With the same
+packages both are the same (2026-12-29: libraries, recompiler, compiler, `Launcher.exe` but for the version), except `release_info.txt` and the line ends of files that were written on this PC and
+never checked out again (three then; harmless). The tests of the local zip then count for GitHub's, too, and the play folder can be built from the local one while the check runs (at the end those
+few files from the published zip). With other packages (v0.9.1, v0.9.2: a newer gcc there) test the zip of the Check workflow in full, not only the local one: every game built
 from it (`make_dist.py <scratch folder> --zip <zip> --no-titles --no-export`) and compared with the developer builds (`Tools/compare_games.sh`).
+
+The same comparison with the zip of the last release shows what a small release really changes (v0.9.3: three profiles), so its text can say who needs it.
 
 Between releases every player-visible change adds a line under `## Unreleased` in `CHANGELOG.md` (the first
 change after a release adds that heading). With several PRs open at once, only one of them may add the heading
