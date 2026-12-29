@@ -114,8 +114,8 @@ and `PAGE` row for the rows it had before; what each game does today is in its o
 - Ultima IV has a PC build only so far (no column above). It has EXPERIENCE, GOLD, DAMAGE DEALT, DAMAGE RECEIVED, BATTLES; WALK SPEED; AUTO
   BATTLE; INFINITE LIFE, INFINITE MAGIC, FREE SHOPS, on the pages of the same names (`ultima-iv.md`). What the original keeps secret (the
   party's virtues) is a page of its own that is not listed until an option on DISPLAY is on.
-- Wonder Boy III, PC build only: GOLD, DAMAGE DEALT, DAMAGE RECEIVED; PASSWORD MEMORY (helper); INFINITE LIFE, INFINITE WEAPONS, INFINITE JUMPS, FREE
-  SHOPS, IGNORE CP (the charm points a shop asks for; apart from FREE SHOPS, which is about gold), KEEP WEAPONS (like KEEP MONEY ON DEATH), NO WATER SLOWDOWN (seven cheats: the page
+- Wonder Boy III, PC build only: GOLD, DAMAGE DEALT, DAMAGE RECEIVED; PASSWORD MEMORY (helper); INFINITE LIFE, INFINITE WEAPONS, INFINITE KEYS,
+  INFINITE JUMPS, FREE SHOPS (no gold and no charm points: the user joined IGNORE CP to it to make room, 2026-12-29), KEEP WEAPONS (like KEEP MONEY ON DEATH), NO WATER SLOWDOWN (seven cheats: the page
   is full); TITLE SCREEN on DISPLAY (`wonder-boy-3.md`). Its MAP REVEAL shows what is missing: dark = not seen yet, yellow = a door not used yet (the other games' WHOLE MAP does not
   tell them apart; user, 2026-12-29: "to see if I have missed a secret room").
 - Wonder Boy in Monster Land, PC build only: GOLD, DAMAGE DEALT, DAMAGE RECEIVED; CONTINUE (HELPERS); INFINITE LIFE, INFINITE TIME, INFINITE MAGIC, INFINITE

@@ -66,6 +66,9 @@ panel, `ml_cont.c` CONTINUE; the headers repeat the ROM facts they use). Game fo
 - Your hit: `$0C37` takes C off iy+`$37` (`$0D79`: sword + 1, the sword of legend 8, doubled by the gauntlet), bosses too.
 - Gold: `$0A5F` adds entry C of the table `$9A2E` (bank 6; 9980 = 20 less). Prices: compared at `$3045` (shop), `$2CEB` / `$2E1D` (tavern), `$3294`
   (hospital); paid at `$3056`, `$2DAF` / `$2E35`, `$338E`.
+- **The round's key** (`$C1BF`): asked for at `$2344` when he goes through a gate (door type `$FF`, rounds 1, 2, 4, 5, 7, 8, 9, 11), then taken; without it nothing happens.
+- **Jump**: button 2 at `$1861`, only on the ground (called from the states 1-4); `$1228` begins it (speed `$C22F`, by the boots: bank 6 `$A703`). States 5 / 6 = up (`$1254`), 7 / 8 = falling (`$12C6`).
+  Gravity `$16F5`: `$40` a picture, only 1 while he falls with the button held and wears wing boots or is in the water areas `$0A`, `$23`. Water does not slow him down (measured 2026-12-29).
 - Used up: magic `$4AB0`, gauntlet `$0D91`, helmet `$0DC8`, wing boots `$187F`, potion `$38DA`.
 - Coins (object kind 2) and bags (3): how much depends on chance (R) and their value +1 = 1, 2, 3 when they appear (tables `$3EE4`, `$3EF4`).
 - Every 37th look at the STATUS screen gives 45 gold (`$C21B`, `$4DAB`).
@@ -149,6 +152,8 @@ Pages MAP, CONTINUE (only with its option), MULTIPLIERS, HELPERS, CHEATS, DISPLA
 ## Plans
 
 - A Monster Land Plus patch (options and CONTINUE in the game), as for the other games: not decided.
+- Wonder Boy III's cheats here (the user asked 2026-12-29 which would fit; not decided): INFINITE JUMPS (the button in the states 5-8: begin a jump again; look at the top of the screen first) and INFINITE KEYS (a gate opens
+  without the key, so the round's boss can be left out). No use for the others: water does not slow him, CONTINUE does what KEEP WEAPONS does, there are no charm points.
 - Idea for later, not decided (user, 2026-12-29: "Maybe the other Wonder Boy games could/should have use for it"): MAP REVEAL = WHOLE MAP that shows what is still missing, as
   in Wonder Boy III (dark = not seen yet, yellow = a door not used yet; `wb3_map.c` `part`, `dark`). Here WHOLE MAP counts as seen in `seen_at` and at
   the doors, ways and hidden things (`s_seen.door`, `.way`, `.hid`, which already know what he has found); the hidden things are what one misses most.

@@ -13,7 +13,7 @@
  * $8000 + 8 * n (4 words for the name table: left top, left bottom, right top, right bottom); list of tiles: (count, first tile, its
  * number in the ROM / 32) .. 0, $FFFF = go on ($08FB), on top of the list all rooms share (bank 0 $2A55); colors: bank 7 $85B0 + 16 * n.
  * The room he is in = the record whose first 8 bytes are at $CF5E (no two are the same). Its blocks: $CB00, 96 a row. Scroll x $D00F, the
- * hero $C243 / $C246, the exit he used $C26E (type) / $C26C.
+ * hero $C243 / $C246. The door he stands at: $C26E (type) / $C26C; they are set when he only walks past it, too: it opens at $4C60 ([insn_hooks] wb3_map_door).
  * "Seen" = the columns of blocks that were on the screen. Two rooms that show the same screen at the same place (the pyramid from outside and
  * inside, the castle before and after the dragon) count once (twin). MAP REVEAL draws what was not seen yet darker, in yellow frames. The game saves with passwords, so a copy of the map is kept with every password
  * it shows (or PASSWORDS keeps): [insn_hooks] $041D a new game starts empty, $0452 CONTINUE takes the copy of the password typed ($D137);
@@ -31,6 +31,7 @@
 #include "sms_runtime.h"
 
 extern uint8_t *glue_rom_image(size_t *size);
+extern int wb3_key_i;                               /* INFINITE KEYS (wb3_qol.c) */
 
 #define SQ    16
 #define WHITE 0xFFFFFFFFu
@@ -291,12 +292,6 @@ void wb3_map_frame(uint64_t frame)
     unsigned fresh = 0;
     for (int x = (sx + 8) / SQ; qol_screen_on() && x * SQ + 8 < sx + 256 && x < cols(r); x++)            /* half of the column must be in the picture */
         if (!bit(s_seen.col[n], x)) { s_seen.col[n][x >> 3] |= (uint8_t)(1u << (x & 7)); fresh++; }
-    int t = sms_read8(0xC26E) & 0x1F, word = sms_read16(0xC26C);                      /* the exit he used, still in this room (a shop) */
-    for (int i = 0; i < r->nexit; i++) {
-        const Exit *e = &r->ex[i];
-        if (e->type != t || e->word != word || edge(t) || hx < e->x - 8 || hx > e->x + e->w + 8 || (s_seen.used[n] >> i & 1)) continue;
-        if (t == 2 || t == 3 || t == 5 || t == 10 || t == 12) { s_seen.used[n] |= 1u << i; fresh++; if (mlog()) fprintf(stderr, "[wb3_map] exit %d (type %d) of room %04X used\n", i, t, 0x8000 + 18 * n); }
-    }
     if (was >= 0 && was != n)                         /* a door from the room before: known from now on, on both sides */
         for (int side = 0; side < 2; side++) {
             const Room *a = &s_room[side ? n : was]; int b = side ? was : n;
@@ -308,6 +303,20 @@ void wb3_map_frame(uint64_t frame)
         s_ver++;
         if (mlog()) { int all, left = left_in(s_ha, &all); fprintf(stderr, "[wb3_map] %llu room %04X x %d y %d area %d at %d,%d scroll %d: %u new, %d of %d left\n", (unsigned long long)frame, 0x8000 + 18 * n, hx, hy, s_ha, s_hx, s_hy, sx, fresh, left, all); }
     }
+}
+
+/* [insn_hooks] $4C60: the door he stands at opens. A shop, hospital or church (no room of its own) counts as used now; what leads to another room does when he is there (above) */
+int wb3_map_door(void)
+{
+    int word = sms_read16(0xC26C), hx = sms_read16(0xC243);
+    for (int i = 0; s_at >= 0 && i < s_room[s_at].nexit; i++) {
+        const Exit *e = &s_room[s_at].ex[i]; int t = e->type;
+        if (e->word != word || edge(t) || hx < e->x - 8 || hx > e->x + e->w + 8) continue;
+        if (mlog()) fprintf(stderr, "[wb3_map] exit %d (type %d) of room %04X opens\n", i, t, 0x8000 + 18 * s_at);
+        if (t == 2 || t == 3 || t == 5 || t == 10 || t == 12) { s_seen.used[s_at] |= 1u << i; s_ver++; }
+        break;
+    }
+    return 0;
 }
 
 /* ---- kept with the passwords: "W3M1", then for each its 14 characters and the map ---- */
@@ -656,7 +665,7 @@ static int values_box(uint32_t *b, int w, int h, int y)
     }
     snprintf(t, sizeof t, "%u", sms_read8(0xCF48)); label(b, w, h, 16, y + 116, "CHARM STONES", t);
     snprintf(t, sizeof t, "%u", sms_read8(0xCF4A)); label(b, w, h, 122, y + 116, "MEDICINE", t);
-    if (sms_read8(0xCF49) & 1) hud_text(b, w, h, 196, y + 116, "KEY", YEL);
+    if (sms_read8(0xCF49) & 1 || wb3_key_i) hud_text(b, w, h, 196, y + 116, "KEY", YEL);          /* (INFINITE KEYS: always) */
     return 132;
 }
 void wb3_map_panel(uint32_t *b, int w, int h)

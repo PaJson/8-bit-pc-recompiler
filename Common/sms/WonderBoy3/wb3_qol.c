@@ -5,8 +5,8 @@
  *  MAP page    : wb3_map.c. PASSWORDS page: wb3_pass.c (with the option PASSWORD MEMORY).
  *  MULTIPLIERS page: GOLD (what enemies and chests give), DAMAGE DEALT / RECEIVED x0 ..
  *  HELPERS page: PASSWORD MEMORY.
- *  CHEATS page : INFINITE LIFE, INFINITE WEAPONS (fire balls, arrows ... and the medicine are not used up), INFINITE JUMPS (jump again in mid-air), FREE SHOPS,
- *                IGNORE CP (shops sell you everything), KEEP WEAPONS (Game Over takes them away), NO WATER SLOWDOWN (in water and lava he moves as on land).
+ *  CHEATS page : INFINITE LIFE, INFINITE WEAPONS (fire balls, arrows ... and the medicine are not used up), INFINITE KEYS (locked doors open without one), INFINITE JUMPS (jump again
+ *                in mid-air), FREE SHOPS (no gold, no charm points), KEEP WEAPONS (Game Over takes them away), NO WATER SLOWDOWN (in water and lava he moves as on land).
  *  DISPLAY page: SIDE PANEL (wb3_map.c), FAST FORWARD (speed while TAB / pad R2 is held), MAP REVEAL (what you have seen or the whole map), TITLE SCREEN (the game has two: it is "Monster World II" on a
  *                console sold in Japan; asked for at power-on, so it changes with the next start).
  *  SOUND page  : MUSIC / SOUND EFFECTS volume (host mixing only), SOUND CHIP PSG (original: the game looks for the FM unit only
@@ -23,6 +23,8 @@
  *    Piranha-Man (form 3) swims and is not slow there.
  *  - CP (charm points: the armor's for his form + the charm stones) is compared in one place only: a shop shows what asks for more ($347E) as "?" and does not
  *    sell it (bit 7 of the thing's code in the list $D133). Equipping never asks for it.
+ *  - The key: $CF49 bits 0-6 = how many he has (the game never gives him a second one). A locked door asks for it at $498D (exit types 11 and 12: every time) or $49BD (18-21: once,
+ *    then its bit in $CF5C is set and it is a door like any other); $4C89 takes the key when the door opens.
  *  - $CF95 = the buttons newly pressed in this step of the game (bit 5 = jump), $D279 = the ones held. State ($C260) 3 = jumping or falling: $51FB, Mouse-Man $54CB; bit 7
  *    clear = a jump begins (speed, sound). In the air only Hawk-Man (form 5) and Piranha-Man in water react to the jump button: state 8.
  *  - $0FEE / $1004 = wait for the next picture (the main program is there once a frame at least, whatever it does).
@@ -47,7 +49,8 @@ extern void wb3_pass_init(void), wb3_pass_on(void), wb3_pass_tick(void);
 extern int  wb3_map_reveal;                           /* MAP REVEAL (wb3_map.c): 0 what was seen, 1 the whole map */
 extern void wb3_map_init(void), wb3_map_frame(uint64_t frame), wb3_map_hud_closed(void), wb3_map_panel(uint32_t *b, int w, int h), wb3_points(unsigned *out);
 static int s_gold_i = 1, s_dealt_i = 1, s_recv_i = 1;                                /* multipliers x0 .. (= index) */
-static int s_life_i, s_weap_i, s_jump_i, s_free_i, s_cp_i, s_keep_i, s_water_i;      /* the cheats, 0 = off */
+static int s_life_i, s_weap_i, s_jump_i, s_free_i, s_keep_i, s_water_i;              /* the cheats, 0 = off */
+int wb3_key_i;                                        /* ... INFINITE KEYS (the side panel asks for it, too) */
 static int s_japan_i;                                 /* TITLE SCREEN: 0 Wonder Boy III, 1 Monster World II */
 static int s_fm_i;                                    /* SOUND CHIP: 0 PSG (original), 1 FM */
 static int s_panel_i;                                 /* SIDE PANEL: 0 off, 1 on */
@@ -89,12 +92,12 @@ static QolOpt k_opts[] = {
       "infinite_life", QOL_BOOL, "1 = hits cost no hearts", 0 },
     { "CHEATS", { "INFINITE WEAPONS", k_onoff, 2, &s_weap_i, NULL, "Special weapons and medicine are not used up." },
       "infinite_weapons", QOL_BOOL, "1 = special weapons and medicine are not used up", 0 },
+    { "CHEATS", { "INFINITE KEYS", k_onoff, 2, &wb3_key_i, NULL, "Locked doors open without a key, and a key is not used up. (A few doors want 99 charm stones instead.)" },
+      "infinite_keys", QOL_BOOL, "1 = locked doors open without a key, and a key is not used up", 0 },
     { "CHEATS", { "INFINITE JUMPS", k_onoff, 2, &s_jump_i, NULL, "Jump again in mid-air, as often as you like. (Hawk-Man flies anyway.)" },
       "infinite_jumps", QOL_BOOL, "1 = you can jump again in mid-air, as often as you like (Hawk-Man flies anyway)", 0 },
-    { "CHEATS", { "FREE SHOPS", k_onoff, 2, &s_free_i, NULL, "You need no gold and pay nothing." },
-      "free_shops", QOL_BOOL, "1 = no gold is needed and none is paid (shops, hospital)", 0 },
-    { "CHEATS", { "IGNORE CP", k_onoff, 2, &s_cp_i, NULL, "Shops sell you everything, however few charm points (CP) you have." },
-      "ignore_cp", QOL_BOOL, "1 = shops sell you everything, however few charm points (CP) you have", 0 },
+    { "CHEATS", { "FREE SHOPS", k_onoff, 2, &s_free_i, NULL, "Shops sell you everything: you need no gold and no charm points (CP), and pay nothing." },
+      "free_shops", QOL_BOOL, "1 = no gold and no charm points (CP) are needed and nothing is paid (shops, hospital)", 0 },
     { "CHEATS", { "KEEP WEAPONS", k_onoff, 2, &s_keep_i, NULL, "Game Over does not take your special weapons." },
       "keep_weapons", QOL_BOOL, "1 = Game Over does not take the special weapons away", 0 },
     { "CHEATS", { "NO WATER SLOWDOWN", k_onoff, 2, &s_water_i, NULL, "You walk and jump in water and lava as fast as on land." },
@@ -178,7 +181,10 @@ int wb3_weapon(void) { return s_weap_i; }
 int wb3_afford(void) { if (s_free_i) g_z80.f &= (uint8_t)~Z80_FLAG_C; return 0; }
 int wb3_pay(void) { return s_free_i; }
 /* [insn_hooks] $347F: a shop's thing, carry = it asks for more CP than you have: "?", not for sale */
-int wb3_charm(void) { if (s_cp_i) g_z80.f &= (uint8_t)~Z80_FLAG_C; return 0; }
+int wb3_charm(void) { if (s_free_i) g_z80.f &= (uint8_t)~Z80_FLAG_C; return 0; }
+/* [insn_hooks] $498D, $49BD `ret z`: a locked door, Z = he has no key; $4C89: the key is used up */
+int wb3_key(void) { if (wb3_key_i) g_z80.f &= (uint8_t)~Z80_FLAG_Z; return 0; }
+int wb3_key_used(void) { return wb3_key_i; }
 /* [insn_hooks] $2B1A `call $3ED6`: after Game Over the special weapons are gone */
 int wb3_keep(void) { return s_keep_i; }
 

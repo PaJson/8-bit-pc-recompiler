@@ -8,8 +8,9 @@ Reads where the hero is from the log of WB3_POS (wb3_qol.c), step by step of the
    high as one on land; Piranha-Man, who swims, moves as without the cheat.
 2. INFINITE JUMPS: the button pressed six times takes everybody to the top of the screen, Hawk-Man (he flies) as without it; pressed once or held
    down it is one jump, as in the original.
-3. IGNORE CP / FREE SHOPS: the village's Knight Shield (92 CP, 1140 gold) for a hero with 35 CP: bought only when nothing is missing any more.
-4. AP / DP / CP in the side panel = the status screen's, for all forms and all 30 pieces of equipment.
+3. FREE SHOPS: the village's Knight Shield (92 CP, 1140 gold), for a hero with and without the gold and the charm: without the cheat he needs both, with it neither.
+4. INFINITE KEYS: every locked door of the game, without and with a key: without the cheat it opens only with one and takes it; with it always, and the key count stays.
+5. AP / DP / CP in the side panel = the status screen's, for all forms and all 30 pieces of equipment.
 Facts: Docs/notes/wonder-boy-3.md "One place each"."""
 import glob
 import os
@@ -96,12 +97,12 @@ def spring(name, place, form, **options):
     return y - min(r[k][1] for k in ks if k >= land)
 
 
-def shop(name, gold, **options):
+def shop(name, gold, stones, **options):
     """does he own the Knight Shield afterwards, his gold"""
     def steps(s):
         s.hero(1, 1)
         s.put(0xCF2F, 0)
-        s.put(0xCF48, 0)
+        s.put(0xCF48, stones)
         s.put(0xCF55, 0, 0, 0, 0, gold, 0)
         s.go(0x80B4, 192, 176)
         s.alone()
@@ -111,6 +112,29 @@ def shop(name, gold, **options):
         return s.f
     _, ram = run(name, steps, 0, **options)
     return ram[0xF2F] & 1, sum(ram[0xF55 + i] * 10 ** i for i in range(6))
+
+
+def locked(rom):
+    """[(room, exit)]: the doors that ask for a key (types 11, 12 every time, 18-21 once: a bit of $CF5C). In all 178 rooms: no exit leads to the
+    falling castle ($806C), so rooms() does not have it"""
+    return [(room, ex) for room in range(0x8000, 0x8C84, 18) for ex in rom.exits(room) if ex[4] & 31 in (11, 12, 18, 19, 20, 21)]
+
+
+def door(name, rom, room, ex, keys, **options):
+    """he stands at the door and holds UP: (is he in the room behind it, his keys, the open locks)"""
+    def steps(s):
+        s.hero(1, 1)
+        s.put(0xCF49, 0x80 | keys)
+        s.put(0xCF5C, 0)
+        s.go(room, ex[0] + 8, ex[1] - 16)
+        s.door(ex[0] + 8, ex[1] - 8)
+        s.f += 110
+        return s.f
+    _, ram = run(name, steps, 0, **options)
+    to = rom.w(ex[5] + 4)
+    here = bytes(ram[0xF5E:0xF64])
+    where = [r for r in (room, to) if here == bytes(rom.b(r + i) for i in range(6))]
+    return (where == [to]) if where else None, ram[0xF49], ram[0xF5C]
 
 
 def points(form, gear, stones):
@@ -144,7 +168,9 @@ def main():
         thrown = {(f, w): go(spring, "s%d%d" % (f, w), SPRINGS[w < 2], f, no_water_slowdown=w % 2) for f in (0, 2, 3) for w in (0, 1, 2)}
         air = {(f, k, on): go(curve, "a%d%s%d" % (f, k, on), SKY, f, keys, infinite_jumps=on) for f in range(6) for k, keys in (("one", jump), ("held", held), ("six", six)) for on in (0, 1)}
         sea = {f: go(curve, "o%d" % f, OPEN_SEA, f, six + six, 260, infinite_jumps=1) for f in (0, 1, 2, 4)}
-        shops = {k: go(shop, "b%d%d%d" % k, 5 * k[0], ignore_cp=k[1], free_shops=k[2]) for k in [(g, c, f) for g in (0, 1) for c in (0, 1) for f in (0, 1)]}
+        shops = {k: go(shop, "b%d%d%d" % k, 5 * k[0], 99 * k[1], free_shops=k[2]) for k in [(g, c, f) for g in (0, 1) for c in (0, 1) for f in (0, 1)]}
+        rom = W.Rom(ROM_FILE)
+        doors = {(room, ex, k, on): go(door, "k%04X%d%d" % (room, k, on), rom, room, ex, k, infinite_keys=on) for room, ex in locked(rom) for k in (0, 1) for on in (0, 1)}
         rnd = random.Random(3)
         stats = {(f, g): go(points, f, g, rnd.choice((0, 1, 7, 40, 99))) for f in range(6) for g in range(10)}
         for f in range(5):
@@ -168,14 +194,19 @@ def main():
         for f, r in sea.items():
             check(top(r.result()) >= 150, "%s: jumps under water only reach %d pixels" % (FORM[f], top(r.result())))
         for (g, c, f), r in shops.items():
-            want = bool(c and (g or f))
-            check(r.result() == (int(want), 50000 * g - 1140 * (want and not f)), "shop: gold %d, IGNORE CP %d, FREE SHOPS %d: owned / gold %s" % (50000 * g, c, f, r.result()))
+            want = bool(f or (g and c))
+            check(r.result() == (int(want), 50000 * g - 1140 * (want and not f)), "shop: gold %d, %d charm stones, FREE SHOPS %d: owned / gold %s" % (50000 * g, 99 * c, f, r.result()))
+        check(len(doors) == 28, "%d runs at locked doors, not 7 x 4" % len(doors))
+        for (room, ex, k, on), r in doors.items():
+            opened, t = bool(k or on), ex[4] & 31
+            want = (opened, 0x80 | (k if on else 0), 1 << (t - 18) if opened and t >= 18 else 0)
+            check(r.result() == want, "door of room %04X (type %d), keys %d, INFINITE KEYS %d: open / keys / locks %s, not %s" % (room, t, k, on, r.result(), want))
         for (f, g), r in stats.items():
             game, panel = r.result()
             check(game == panel, "%s, equipment %d: the game says AP %d DP %d CP %d, the panel %d %d %d" % (FORM[f], g, *game, *panel))
         off, on = (water[0, "jump", w].result() for w in (0, 1))
         print("a jump under water: %d pixels high, %d steps; with NO WATER SLOWDOWN %d, %d" % (top(off), len(off), top(on), len(on)))
-        print("%d runs: %s" % (len(water) + len(thrown) + len(air) + len(sea) + len(shops) + len(stats), "; ".join(bad) or "all as it should be"))
+        print("%d runs: %s" % (len(water) + len(thrown) + len(air) + len(sea) + len(shops) + len(doors) + len(stats), "; ".join(bad) or "all as it should be"))
     sys.exit(1 if bad else 0)
 
 

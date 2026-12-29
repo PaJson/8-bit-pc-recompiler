@@ -47,6 +47,9 @@ MEMORY; the headers repeat the ROM facts they use; `mw5_` = Wonder Boy V, `mw_` 
 
 - A hit: `$5382` (HL = strength `$C5C3` - defense, at least `$0040`), the only place that takes life. Your hit: `$9C8A` (bank 5; B off +`$1B`), bosses too.
 - Gold: `$5B21` adds BC, `$5B77` takes BC off or says "too little" (`$C680` = 0): shops `$2A72`, inns `$2B0C`. One who cannot pay an inn sleeps there all the same.
+- **Jump**: button 2 at `$479C`, `$5171`: only with something under his feet (`$51BE` = in the air: nothing), `$51F8` begins it (4 dots a picture up; gravity `$5152`). **Water** (`$C695` = 1, rooms `$21`, `$25`, `$44`): sideways
+  1 dot a picture at most (`$4EA2`, `$4F75`), on land 1.3 to 2.3 (`$D100`, by the boots); he sinks slowly (`$6443`), every press is a stroke up (`$6404`).
+- **He falls** (`$75C3`): back to the inn he slept in last, hearts and magic full (`$2D6D`); no gold and no thing is taken (played 2026-12-29).
 - Used up: magic `$0EEC`; potion `$0E98`, `$0EA6`; elixir `$53A8` (when he falls); the choice `$0F0E`.
 - Sound (bank 14): `$DE04` = song (`$81`-`$91`; `$B0`-`$B3` commands), `$DE05` = effect (`$92`-`$AE`). Tracks of 48 bytes, bit 7 of the first byte = playing, the second byte = the output: music from
   `$DE40`, effects `$DF00`, `$DF30`, `$DF60`.
@@ -165,6 +168,8 @@ Pages MAP, PASSWORDS (only with its option), MULTIPLIERS, HELPERS, CHEATS, DISPL
 ## Plans
 
 - A Plus patch: not decided.
+- Wonder Boy III's cheats here (the user asked 2026-12-29 which would fit; not decided): INFINITE JUMPS (at `$51BE`; look at the top of the rooms first, the camera never goes above row 10) and NO WATER SLOWDOWN (`$4EA2`,
+  `$4F75`). No use for the others: the game has no keys (none of its texts has the word), no charm points, and he loses nothing when he falls.
 - Idea for later, not decided (user, 2026-12-29: "Maybe the other Wonder Boy games could/should have use for it"): MAP REVEAL = WHOLE MAP that shows what is still missing, as
   in Wonder Boy III (dark = not seen yet, yellow = a door not used yet; `wb3_map.c` `part`, `dark`). Here WHOLE MAP counts as seen in `seen_at`, `been_in` and at the
   doors (`s_seen.door`); chests not opened yet are known, too (`closed`).

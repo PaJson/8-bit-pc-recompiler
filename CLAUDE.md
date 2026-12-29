@@ -162,7 +162,8 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
   The user has begun to play it (2026-12-26; first finding: the map of Britain, fixed).
 - **Wonder Boy III**, PC build (2026-12-25): the game (56 scenarios exact, all rooms, enemies, the ending), MAP (the whole world), side panel, FM sound, the common
   options, PASSWORD MEMORY, the other title screen. The user plays it since 2026-12-29. After v0.9.1, from that: the map goes on after the first dragon, rooms behind doors are on it and
-  count, WHOLE MAP shows what is missing, AP / DP / CP in the panel, INFINITE JUMPS, IGNORE CP, NO WATER SLOWDOWN.
+  count, WHOLE MAP shows what is missing, AP / DP / CP in the panel, INFINITE JUMPS, INFINITE KEYS, NO WATER SLOWDOWN; FREE SHOPS
+  asks for no CP either.
 - **Ys**, PC build (2026-12-26): the game (59 scenarios exact), MAP (doors he used carry numbers), side panel with slot preview, the common options, HEAL ANYWHERE, BUG FIXES (a
   crash of the original in the village market; on by default). No FM sound (not in this ROM). Not played yet.
 - **Wonder Boy in Monster Land**, PC build (2026-12-26): the game (53 scenarios exact), MAP (all rounds, the castle's ways), side panel, the common options, FM sound, its
