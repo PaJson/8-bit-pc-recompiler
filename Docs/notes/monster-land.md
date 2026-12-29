@@ -149,3 +149,6 @@ Pages MAP, CONTINUE (only with its option), MULTIPLIERS, HELPERS, CHEATS, DISPLA
 ## Plans
 
 - A Monster Land Plus patch (options and CONTINUE in the game), as for the other games: not decided.
+- Idea for later, not decided (user, 2026-12-29: "Maybe the other Wonder Boy games could/should have use for it"): MAP REVEAL = WHOLE MAP that shows what is still missing, as
+  in Wonder Boy III (dark = not seen yet, yellow = a door not used yet; `wb3_map.c` `part`, `dark`). Here WHOLE MAP counts as seen in `seen_at` and at
+  the doors, ways and hidden things (`s_seen.door`, `.way`, `.hid`, which already know what he has found); the hidden things are what one misses most.
