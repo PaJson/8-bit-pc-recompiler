@@ -73,6 +73,8 @@ Besides the ones above (each script's first lines say how to run it):
 | `Tools/sms/scen_suite.sh <game> jumps`, `jump_check.py` | do the scenarios' jumps arrive? After every change of a `<game>_scenario.py`: "0 did not arrive" (below, "Coverage") |
 | `Tools/sms/code_holes.py <slug>` | a new game: code the recompiler did not find (`engine.md` "Call contract") |
 | `Tools/sms/wb3_suite.sh`, `wb3_scenario.py` | Wonder Boy III: 56 scenarios (every room in all forms, every door, chest and enemy, the dragons, prologue, ending, passwords), about 32 s |
+| `Tools/sms/wb3_map_test.py` | Wonder Boy III's map: every room has a place and none covers another, in all scenarios the marker stands where the hero is, every room behind a door was entered through it, all 14 maps reach 100 % in the running game; 4 s |
+| `Tools/sms/wb3_cheat_test.py` | Wonder Boy III: the cheats that change his moves (under water with the cheat = on land without it, step by step) and the shops, AP / DP / CP in the panel against the status screen; 10 s |
 | `Tools/sms/ys_suite.sh`, `ys_scenario.py` | Ys: 59 scenarios (every place of all maps, houses, fights won and lost, menus, saves, ending), about 60 s |
 | `Tools/sms/u4_map_test.py` | Ultima IV: what can be seen of every map (worked out from the ROM, with every way through the dungeons) against the program's count, then every map to 100 % in the running game, and the check marks of complete places with three save slots; 10 s |
 | `Tools/sms/mw5_map_test.py` | Monster World: every spot the hero can reach, from the ROM, then he is moved over all of them in the running game: does every cell that counts come onto the screen? 5 s |
@@ -114,6 +116,8 @@ report, not noise.** How they were found:
   [--list]`. Coverage files list "bank offset-in-bank", not the slot address.
 - Random soaks reach only ~35 % of PS Rev A's functions; the scripted scenarios (`ps_scenario.py`,
   `ps_suite.sh`) reach ~75 %. Never-run code is mostly location-specific item / spell branches.
+- **A cheat that switches off one rule of the game**: look for every place that asks for the rule, not only the obvious one. Water slowed Wonder Boy III's hero in seven places; with the
+  walk and the jump alone, springs under water would have been too weak and jumps out of the water far too high. Then compare the whole curve with the one it shall be like (`wb3_cheat_test.py`).
 - **A scenario that gets stuck is still "exact"** (Ys, 2026-12-26: the hero was dead, or a menu was open, for most of a run, and every line said
   "differ 0"). For new scenarios look at a sheet of pictures over the whole run and at the coverage list: code that should have run and
   did not shows where the script stands still. Usual reasons: a text waits for a button, a map is still loading (a poked state is
@@ -135,6 +139,9 @@ What a map page shows is checked against the running game in two steps (2026-12-
   black) keeps the loading out; a room number that changes before the fade needs a look at the game's state, too (`mw5_map_frame`).
   Two things read together must belong together: Ultima IV moves the party first and works out its view some frames later, so a look once per picture marked the old view
   around the new square. A hook where the game has just finished (`u4_view`) cannot be too early.
+- **Every room needs a place** (Wonder Boy III, found by the user 2026-12-29): a map laid out by following the exits lacks the rooms the game puts the hero into by itself (after a boss, in
+  the story), and whatever the layout calls "behind a door" is easily neither drawn nor counted, so 100 % came with secret rooms missing. Count the ROM's whole list of rooms: each has a place or
+  stands in a list of known exceptions; no room may cover another; and in all scenarios look at what the map says where the hero is (`wb3_map_test.py`).
 - **100 % must be possible**: count what the hero can get to, not every block. Ys' ROM has sealed rooms and cliffs nobody can enter, and in the dark only the light around him counts (`find_walk` in
   `ys_map.c`, `reach` in `mw5_map.c`: a flood from every door through what is not solid). In a view with a line of sight, what can be
   seen from there (Ultima IV: `find_can`). Then the proof in the running game: put the party on every such square and read the number. **Only on squares a player

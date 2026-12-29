@@ -204,6 +204,8 @@ def doors(rom, n):
                 s.put((0xCF49, 0xCF25, 0xCF26, 0xCF20)[chest - 8], 0)
         s.go(room, x, max(y - 16, 16))                          # (his y is 16 above the ground, inside the exit)
         s.alone()
+        if ex[4] & 31 in (9, 10):                               # a hidden door: it is there once a certain block is broken
+            s.put(0xD000, 1)
         s.key("U", 50, 150)                                     # (held for ten steps of the game: the door opens)
         end = s.f + 400
         for k in ("L", "RB", "R", "LB", "L", "R") if ex[4] & 31 == 16 else ():     # a chest: what is in it flies out, he has to touch it

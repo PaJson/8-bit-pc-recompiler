@@ -4,6 +4,22 @@ One section per release, newest first. The section `## v<version>` becomes the t
 Release for the tag `v<version>` (`.github/workflows/release.yml`); a release branch is checked for it
 (`.github/workflows/check.yml`).
 
+## Unreleased
+
+### Wonder Boy III - The Dragon's Trap
+
+- Fixed: after the first dragon the map stopped drawing and no longer showed where you are. Now it goes on through the falling castle, and through the chambers of all six dragons.
+  Rooms you have already been to appear on your map by themselves.
+- MAP: the rooms behind doors (treasure chests, hidden shops, the places where you change your form, the dragons) are on the map, each in a frame of its own. The door and its room carry the same number. They count for
+  EXPLORED, so 100 % now also means that no secret room is missing; your percentage may be a little lower than before.
+- MAP REVEAL (page DISPLAY), WHOLE MAP: what you have not seen yet is dark, and doors you have not been through are yellow. So you can see at a glance what you missed.
+- Fixed: a few places were hidden under others, like the last houses of the village and parts of the pyramid.
+- Side panel (F2): AP, DP and CP (attack, defense and charm points), as on the game's status screen. They follow at once when you equip something, change your form or find a charm stone.
+- Three new cheats, all off by default:
+  - NO WATER SLOWDOWN: you walk and jump in water and lava as fast as on land.
+  - INFINITE JUMPS: jump again in mid-air, as often as you like.
+  - IGNORE CP: shops sell you everything, however few charm points you have. (Prices are the business of FREE SHOPS.)
+
 ## v0.9.1
 
 Better maps in all games, every game as a program of its own with its own icon, and our four ROM patches as small downloads. Your saves, maps and

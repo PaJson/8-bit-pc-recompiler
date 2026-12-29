@@ -5,8 +5,8 @@
  *  MAP page    : wb3_map.c. PASSWORDS page: wb3_pass.c (with the option PASSWORD MEMORY).
  *  MULTIPLIERS page: GOLD (what enemies and chests give), DAMAGE DEALT / RECEIVED x0 ..
  *  HELPERS page: PASSWORD MEMORY.
- *  CHEATS page : INFINITE LIFE, INFINITE WEAPONS (fire balls, arrows ... and the medicine are not used up), FREE SHOPS,
- *                KEEP WEAPONS (Game Over takes them away).
+ *  CHEATS page : INFINITE LIFE, INFINITE WEAPONS (fire balls, arrows ... and the medicine are not used up), INFINITE JUMPS (jump again in mid-air), FREE SHOPS,
+ *                IGNORE CP (shops sell you everything), KEEP WEAPONS (Game Over takes them away), NO WATER SLOWDOWN (in water and lava he moves as on land).
  *  DISPLAY page: SIDE PANEL (wb3_map.c), FAST FORWARD (speed while TAB / pad R2 is held), MAP REVEAL (what you have seen or the whole map), TITLE SCREEN (the game has two: it is "Monster World II" on a
  *                console sold in Japan; asked for at power-on, so it changes with the next start).
  *  SOUND page  : MUSIC / SOUND EFFECTS volume (host mixing only), SOUND CHIP PSG (original: the game looks for the FM unit only
@@ -18,6 +18,13 @@
  *  - A hit: the damage waits in $C262, $4B49 `call $2506` takes DE off the HP (the only place). Enemies: HP ix+$1C, $6793 takes HL
  *    off; bosses: HP $D16A, $99CE.
  *  - Gold: $2441 shows and adds DE (4 BCD digits). Shop: $34C4 compares (carry = too expensive), $373F pays; hospital $3AB0 / $38A1.
+ *  - In water ($C241 bit 6) and lava (bit 5) he has half the acceleration, 3 instead of 4 pixels a step at most, half the speed at the start of a jump and
+ *    a quarter of the gravity (so he jumps as high, but it takes twice as long). Seven places ask for it (wb3_water);
+ *    Piranha-Man (form 3) swims and is not slow there.
+ *  - CP (charm points: the armor's for his form + the charm stones) is compared in one place only: a shop shows what asks for more ($347E) as "?" and does not
+ *    sell it (bit 7 of the thing's code in the list $D133). Equipping never asks for it.
+ *  - $CF95 = the buttons newly pressed in this step of the game (bit 5 = jump), $D279 = the ones held. State ($C260) 3 = jumping or falling: $51FB, Mouse-Man $54CB; bit 7
+ *    clear = a jump begins (speed, sound). In the air only Hawk-Man (form 5) and Piranha-Man in water react to the jump button: state 8.
  *  - $0FEE / $1004 = wait for the next picture (the main program is there once a frame at least, whatever it does).
  *  - Sound driver (bank 3): $8000 = all off, $8003 = play sound C, both through $105C / $104B; tracks of 32 bytes at $C100: 0-3
  *    music, 4-7 effects, bit 0 = playing; track n and n + 4 share output n (3 tones, noise). $C232 bit 0 = FM.
@@ -38,9 +45,9 @@
 extern int  wb3_pass_i;                               /* PASSWORD MEMORY (wb3_pass.c): 0 off, 1 on */
 extern void wb3_pass_init(void), wb3_pass_on(void), wb3_pass_tick(void);
 extern int  wb3_map_reveal;                           /* MAP REVEAL (wb3_map.c): 0 what was seen, 1 the whole map */
-extern void wb3_map_init(void), wb3_map_frame(uint64_t frame), wb3_map_hud_closed(void), wb3_map_panel(uint32_t *b, int w, int h);
+extern void wb3_map_init(void), wb3_map_frame(uint64_t frame), wb3_map_hud_closed(void), wb3_map_panel(uint32_t *b, int w, int h), wb3_points(unsigned *out);
 static int s_gold_i = 1, s_dealt_i = 1, s_recv_i = 1;                                /* multipliers x0 .. (= index) */
-static int s_life_i, s_weap_i, s_free_i, s_keep_i;    /* the cheats, 0 = off */
+static int s_life_i, s_weap_i, s_jump_i, s_free_i, s_cp_i, s_keep_i, s_water_i;      /* the cheats, 0 = off */
 static int s_japan_i;                                 /* TITLE SCREEN: 0 Wonder Boy III, 1 Monster World II */
 static int s_fm_i;                                    /* SOUND CHIP: 0 PSG (original), 1 FM */
 static int s_panel_i;                                 /* SIDE PANEL: 0 off, 1 on */
@@ -82,16 +89,22 @@ static QolOpt k_opts[] = {
       "infinite_life", QOL_BOOL, "1 = hits cost no hearts", 0 },
     { "CHEATS", { "INFINITE WEAPONS", k_onoff, 2, &s_weap_i, NULL, "Special weapons and medicine are not used up." },
       "infinite_weapons", QOL_BOOL, "1 = special weapons and medicine are not used up", 0 },
+    { "CHEATS", { "INFINITE JUMPS", k_onoff, 2, &s_jump_i, NULL, "Jump again in mid-air, as often as you like. (Hawk-Man flies anyway.)" },
+      "infinite_jumps", QOL_BOOL, "1 = you can jump again in mid-air, as often as you like (Hawk-Man flies anyway)", 0 },
     { "CHEATS", { "FREE SHOPS", k_onoff, 2, &s_free_i, NULL, "You need no gold and pay nothing." },
       "free_shops", QOL_BOOL, "1 = no gold is needed and none is paid (shops, hospital)", 0 },
+    { "CHEATS", { "IGNORE CP", k_onoff, 2, &s_cp_i, NULL, "Shops sell you everything, however few charm points (CP) you have." },
+      "ignore_cp", QOL_BOOL, "1 = shops sell you everything, however few charm points (CP) you have", 0 },
     { "CHEATS", { "KEEP WEAPONS", k_onoff, 2, &s_keep_i, NULL, "Game Over does not take your special weapons." },
       "keep_weapons", QOL_BOOL, "1 = Game Over does not take the special weapons away", 0 },
+    { "CHEATS", { "NO WATER SLOWDOWN", k_onoff, 2, &s_water_i, NULL, "You walk and jump in water and lava as fast as on land." },
+      "no_water_slowdown", QOL_BOOL, "1 = you walk and jump in water and lava as fast as on land", 0 },
     { "DISPLAY", { "SIDE PANEL", k_onoff, 2, &s_panel_i, on_panel, "Your values, what you wear and the map. Also R1." },
       "side_panel", QOL_BOOL, "widescreen window with a side panel: your values, what you wear, the map (F2 / pad R1)", QO_PLUS },
     { "DISPLAY", { "FAST FORWARD", qol_ff_names, 4, &qol_ff_i, qol_on_ff, "Speed while R2 (Tab) is held." },
       "fast_forward", QOL_FF, "speed while TAB / pad R2 is held: 0.5, 1, 2 or 4 (pad L2 = x0.5)", QO_PLUS },
-    { "DISPLAY", { "MAP REVEAL", k_reveal, 2, &wb3_map_reveal, NULL, "What you have seen, or the whole map." },
-      "map_reveal", QOL_BOOL, "MAP page and side panel: 0 = what you have seen, 1 = the whole map", QO_PLUS },
+    { "DISPLAY", { "MAP REVEAL", k_reveal, 2, &wb3_map_reveal, NULL, "What you have seen, or the whole map: dark or yellow = not been there yet." },
+      "map_reveal", QOL_BOOL, "MAP page and side panel: 0 = what you have seen, 1 = the whole map (dark or yellow = not been there yet)", QO_PLUS },
     { "DISPLAY", { "TITLE SCREEN", k_title, 2, &s_japan_i, NULL, "The game's name in Japan. From the next start on." },
       "japan_title", QOL_BOOL, "title screen: 0 = Wonder Boy III (original), 1 = Monster World II, the game's name in Japan (from the next start on)", QO_PLUS },
     { "SOUND", { "MUSIC", qol_pct, 101, &qol_music_i, on_volume_changed, "Volume of the music." },
@@ -164,8 +177,20 @@ int wb3_weapon(void) { return s_weap_i; }
 /* [insn_hooks] $34C7, $3AB3: carry = you cannot afford it; $373F, $38A1 `call $0BE7`: you pay */
 int wb3_afford(void) { if (s_free_i) g_z80.f &= (uint8_t)~Z80_FLAG_C; return 0; }
 int wb3_pay(void) { return s_free_i; }
+/* [insn_hooks] $347F: a shop's thing, carry = it asks for more CP than you have: "?", not for sale */
+int wb3_charm(void) { if (s_cp_i) g_z80.f &= (uint8_t)~Z80_FLAG_C; return 0; }
 /* [insn_hooks] $2B1A `call $3ED6`: after Game Over the special weapons are gone */
 int wb3_keep(void) { return s_keep_i; }
+
+/* [insn_hooks] his moves ask whether he is in water or lava: $19EC falling, $1A4F walking, $1ABF coming to a stop, $5216 a jump, $54E7 Mouse-Man's jump off a wall,
+   $573C a spring; $19CA = he comes up out of it, twice as fast (with the full speed of a jump that would be far too high). Yes = go on as on land */
+int wb3_water(void) { return s_water_i && sms_read8(0xC24F) != 3 && sms_read8(0xCF87); }      /* (the demo plays as it was recorded) */
+/* [insn_hooks] $5292, $557B (Mouse-Man): he is in the air, and the jump button does nothing there. Yes = go on where one jump follows the other on the ground (state 3 anew) */
+int wb3_air_jump(void)
+{
+    uint8_t form = sms_read8(0xC24F);
+    return s_jump_i && (sms_read8(0xCF95) & 0x20) && form != 5 && !(form == 3 && (sms_read8(0xC241) & 0x60)) && sms_read8(0xCF87);
+}
 
 /* [insn_hooks] $0FEE, $1004: the main program waits for the next picture. ($0FEE is its waiting loop: this runs many times.) */
 int wb3_tick(void)
@@ -209,6 +234,10 @@ void wb3_on_frame_post(uint64_t frame)
         if (ho == -2) { const char *e = getenv("WB3_HUD_OPEN"); ho = e ? atol(e) : -1; }
         if (ho >= 0 && frame == (uint64_t)ho && !hud_is_open()) hud_key(HUD_KEY_TOGGLE);
     }
+    {   /* test: WB3_POS=1 writes every frame where the hero is, his speed (both x, y), $C241 (bit 6 water, 5 lava), state, form, HP x 16; AP DP CP: the game's, the panel's */
+        static int on = -1; if (on < 0) on = getenv("WB3_POS") != NULL;
+        unsigned p[3]; if (on) { wb3_points(p); fprintf(stderr, "[wb3_pos] %llu %d %d %d %d %02X %02X %d %d %d %d %d %u %u %u\n", (unsigned long long)frame, sms_read16(0xC243), (int16_t)sms_read16(0xC246), (int16_t)sms_read16(0xC248),
+                        (int16_t)sms_read16(0xC24A), sms_read8(0xC241), sms_read8(0xC260), sms_read8(0xC24F), sms_read16(0xCF52), sms_read8(0xC258), sms_read8(0xC259), sms_read8(0xC25A), p[0], p[1], p[2]); } }
     {   /* test: WB3_SET=<frame>:fm=1,... changes an option at that frame (as the menu would) */
         for (const char *q = getenv("WB3_SET"); q && *q; ) {
             unsigned long at = strtoul(q, (char **)&q, 10); char key[32] = ""; int v = 0;
