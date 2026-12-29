@@ -119,8 +119,9 @@ and `PAGE` row for the rows it had before; what each game does today is in its o
   is full); TITLE SCREEN on DISPLAY (`wonder-boy-3.md`). Its MAP REVEAL shows what is missing: dark = not seen yet, yellow = a door not used yet (the other games' WHOLE MAP does not
   tell them apart; user, 2026-12-29: "to see if I have missed a secret room").
 - Wonder Boy in Monster Land, PC build only: GOLD, DAMAGE DEALT, DAMAGE RECEIVED; CONTINUE (HELPERS); INFINITE LIFE, INFINITE TIME, INFINITE MAGIC, INFINITE
-  ITEMS, FREE SHOPS; LANGUAGE (DISPLAY).
-- Wonder Boy in Monster World, PC build only: GOLD, DAMAGE DEALT, DAMAGE RECEIVED; PASSWORD MEMORY (HELPERS); INFINITE LIFE, INFINITE MAGIC, INFINITE ITEMS, FREE SHOPS.
+  ITEMS, INFINITE KEYS (a round's gate), INFINITE JUMPS, FREE SHOPS (seven: the page is full); LANGUAGE (DISPLAY).
+- Wonder Boy in Monster World, PC build only: GOLD, DAMAGE DEALT, DAMAGE RECEIVED; PASSWORD MEMORY (HELPERS); INFINITE LIFE, INFINITE MAGIC, INFINITE ITEMS, INFINITE
+  JUMPS, FREE SHOPS, NO WATER SLOWDOWN.
 - Ys, PC build only: EXPERIENCE, GOLD, DAMAGE DEALT, DAMAGE RECEIVED; INFINITE LIFE, INFINITE ITEMS, HEAL ANYWHERE, FREE SHOPS; BUG FIXES
   (on by default; `ys.md`).
 - A row that does not fit a page's definition cleanly stays where the user put it: TELEPORT (adds a function, but it is

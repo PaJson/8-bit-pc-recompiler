@@ -75,6 +75,7 @@ Besides the ones above (each script's first lines say how to run it):
 | `Tools/sms/wb3_suite.sh`, `wb3_scenario.py` | Wonder Boy III: 56 scenarios (every room in all forms, every door, chest and enemy, the dragons, prologue, ending, passwords), about 32 s |
 | `Tools/sms/wb3_map_test.py` | Wonder Boy III's map: every room has a place and none covers another, in all scenarios the marker stands where the hero is, every room behind a door was entered through it, all 14 maps reach 100 % in the running game, all 154 doors open in the scenarios; 10 s |
 | `Tools/sms/wb3_cheat_test.py` | Wonder Boy III: the cheats that change his moves (under water with the cheat = on land without it, step by step) the shops and the locked doors, AP / DP / CP in the panel against the status screen; 10 s |
+| `Tools/sms/ml_cheat_test.py`, `mw5_cheat_test.py` | Monster Land / Monster World: INFINITE JUMPS, INFINITE KEYS / NO WATER SLOWDOWN; and can the hero get stuck through them (every place, from the ROM and at random in the running game)? 9 s each |
 | `Tools/sms/ys_suite.sh`, `ys_scenario.py` | Ys: 59 scenarios (every place of all maps, houses, fights won and lost, menus, saves, ending), about 60 s |
 | `Tools/sms/u4_map_test.py` | Ultima IV: what can be seen of every map (worked out from the ROM, with every way through the dungeons) against the program's count, then every map to 100 % in the running game, and the check marks of complete places with three save slots; 10 s |
 | `Tools/sms/mw5_map_test.py` | Monster World: every spot the hero can reach, from the ROM, then he is moved over all of them in the running game: does every cell that counts come onto the screen? 5 s |
@@ -118,6 +119,10 @@ report, not noise.** How they were found:
   `ps_suite.sh`) reach ~75 %. Never-run code is mostly location-specific item / spell branches.
 - **A cheat that switches off one rule of the game**: look for every place that asks for the rule, not only the obvious one. Water slowed Wonder Boy III's hero in seven places; with the
   walk and the jump alone, springs under water would have been too weak and jumps out of the water far too high. Then compare the whole curve with the one it shall be like (`wb3_cheat_test.py`).
+- **A cheat that takes the hero where he could not get before** (INFINITE JUMPS, 2026-12-29): can he always get out again? How solid things work decides it: in Monster Land all of them can be passed from below. So work out
+  from the ROM every place he can reach with the cheat, look from each for a way out, and compare with the same for the original. The first design had traps in 33 of 66 areas, the second in 26, the third none. Then buttons at
+  random in the running game: he must never be at a place the model does not know. (In plain Python such a search took minutes: put what is asked again and again into tables first, then it takes seconds.)
+- **A cheat that skips a condition** (a key): try it at every place where the game asks. One of Monster Land's 11 gates has no key in the original; opened, it led into an area of the wrong round.
 - **A scenario that gets stuck is still "exact"** (Ys, 2026-12-26: the hero was dead, or a menu was open, for most of a run, and every line said
   "differ 0"). For new scenarios look at a sheet of pictures over the whole run and at the coverage list: code that should have run and
   did not shows where the script stands still. Usual reasons: a text waits for a button, a map is still loading (a poked state is
@@ -125,6 +130,7 @@ report, not noise.** How they were found:
 - **"Every room is tested" must be counted**: a jump that comes at such a moment is lost, and often all jumps after it. Two suites said "all rooms" and were wrong: 84 of 377 jumps of Wonder Boy III and
   173 of 697 of Ys never arrived (found 2026-12-26 by the maps check below). `scen_suite.sh <game> jumps` looks at the RAM after every jump.
   Doors are the same: four of Wonder Boy III's never opened (2026-12-29). Count them in the game's own routine that opens a door, not by where the hero stands.
+  (Monster Land the same day: two of its 11 gates, he stood beside them.)
 - **The interpreter runs no `[insn_hooks]`** (it is the original game): an option that works through a hook makes the two sides differ from its
   first use on. Lockstep with FM needs the unit plugged in at reset, before the game looks for it (Wonder Boy in Monster Land, 2026-12-26).
 

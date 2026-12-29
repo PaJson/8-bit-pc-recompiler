@@ -86,6 +86,8 @@ class Area:
         low = d[4] // 2 + 1                                     # its lower row: two doors can stand one above the other
         at = [e for e in at if d[4] and e[1] == low] or at
         c = min((c for c, r in at), key=lambda c: (abs(2 * c - d[2]), c))
+        if any(k == c - 1 for k, r in at):                      # (its left half; until 2026-12-29 he stood beside the gates of the areas 9 and $B)
+            c -= 1
         return cam, 16 + 16 * (max(r for k, r in at if k == c) + 1), (2 * c - cam) * 8 + 16
 
 

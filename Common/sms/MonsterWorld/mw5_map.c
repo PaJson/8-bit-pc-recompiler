@@ -245,6 +245,15 @@ int mw5_map_door(void)
     if (mlog()) fprintf(stderr, "[mw5_map] room %02X -> %02X: door %d\n", sms_read8(0xC600), g_z80.b, i);
     return 0;
 }
+/* an open door at the top of the room, at his column (INFINITE JUMPS) */
+bool mw5_map_way_up(void)
+{
+    int n = sms_read8(0xC600), xs = sms_read8(0xC307), col = sms_read8(0xC306) >> 4;
+    for (int i = 0; i < s_ndoor; i++)
+        if (s_door[i].from == n && !s_door[i].ys && (s_door[i].xs == xs || s_door[i].xs == 0x80) && (s_door[i].col == 0x80 || s_door[i].xs == 0x80 || (col >= s_door[i].col && col <= s_door[i].col + 2)) &&
+            !sms_read8((uint16_t)(0xCB00 + s_door[i].num))) return true;
+    return false;
+}
 void mw5_map_frame(uint64_t frame)
 {
     if (!s_rom) {

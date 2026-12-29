@@ -22,6 +22,19 @@ Release for the tag `v<version>` (`.github/workflows/release.yml`); a release br
 - FREE SHOPS: shops now also sell you what you have too few charm points for.
 - Fixed: on the map a shop, hospital or church already counted as visited when you only walked past its door. What was marked that way before stays marked.
 
+### Wonder Boy in Monster Land
+
+- Two new cheats, off by default:
+  - INFINITE JUMPS: jump again in mid-air, as often as you like. A ceiling or the top of the picture stops you.
+  - INFINITE KEYS: the gate at the end of a round opens without its key, so you can leave out the boss who has it.
+- Fixed: on the map the gates of two towns never got their name after you had gone through.
+
+### Wonder Boy in Monster World
+
+- Two new cheats, off by default:
+  - INFINITE JUMPS: jump again in mid-air, as often as you like, up to the top of the picture.
+  - NO WATER SLOWDOWN: you swim, dive and rise in the water as fast as your boots carry you on land, and you stop when you let go.
+
 ## v0.9.1
 
 Better maps in all games, every game as a program of its own with its own icon, and our four ROM patches as small downloads. Your saves, maps and

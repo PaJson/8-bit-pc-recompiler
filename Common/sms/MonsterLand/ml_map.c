@@ -23,6 +23,7 @@
 #include "sms_runtime.h"
 
 extern uint8_t *glue_rom_image(size_t *size);
+extern int ml_key_i;                                 /* INFINITE KEYS (ml_qol.c) */
 extern const char *ml_gear(int what, int i);         /* ml_cont.c: names of sword, shield, armor, boots */
 
 #define SQ    16
@@ -286,7 +287,8 @@ void ml_map_frame(uint64_t frame)
     was_step = step;
     if (step == 2 || step == 3 || step == 4 || step == 11 || step == 12) {            /* behind a door: $C12F = its entry in the list */
         int at = sms_read16(0xC12F), list = at >= 0xCFD0, idx = at >= 0xCFA0 ? (at - (list ? 0xCFD0 : 0xCFA0)) / 5 : 99;
-        for (int i = 0; i < q->ndoor && was == a; i++) if (q->door[i].list == list && q->door[i].idx == idx) fresh += mark(s_seen.door[a], i);
+        const Area *d = &s_area[was];                 /* (behind a gate, step 4, $C095 can be another area already: 9 -> $0B, $16 -> $18) */
+        for (int i = 0; was && i < d->ndoor && (was == a || step == 4); i++) if (d->door[i].list == list && d->door[i].idx == idx) fresh += mark(s_seen.door[was], i);
     }
     if (step == 0 || step == 7 || step == 14) {
         int cam = sms_read8(0xC106), x = sms_read8(0xC40A), y = sms_read8(0xC407), c, r, X, Y;
@@ -308,6 +310,16 @@ void ml_map_frame(uint64_t frame)
         if (mlog()) fprintf(stderr, "[ml_map] %llu round %d part %d at %d,%d: %u new, %d%%\n", (unsigned long long)frame, q->round + 1, part_no(a), s_hx, s_hy, fresh, pct(q->round));
     }
     if (s_dirty && frame % 300 == 0) seen_save();
+}
+
+/* a way out at the top of the area, at his column (INFINITE JUMPS) */
+bool ml_map_way_up(void)
+{
+    int a = sms_read8(0xC095), x = sms_read8(0xC40A);
+    if (!s_rom || a < 1 || a > NAREA) return false;
+    int c = s_area[a].tall ? x / SQ : (sms_read8(0xC106) * 8 + x) / SQ;
+    for (int i = 0; i < NWAY; i++) if (k_way[i].from == a && k_way[i].side == UP && c >= k_way[i].lo && c <= k_way[i].hi) return true;
+    return false;
 }
 
 /* ---- pictures ---- */
@@ -579,7 +591,7 @@ static int values_box(uint32_t *b, int w, int h, int y)
         snprintf(t, sizeof t, "%u%s", n[i], next == i + 1 ? " <" : ""); label(b, w, h, px[i] + (i & 1 ? 26 : 0), y + 102 + 11 * (i / 2), magic[i], t);
     }
     int x = 16; const char *s = NULL;
-    if (sms_read8(0xC1BF)) { hud_text(b, w, h, x, y + 125, "KEY", YEL); x += 26; }
+    if (sms_read8(0xC1BF) || ml_key_i) { hud_text(b, w, h, x, y + 125, "KEY", YEL); x += 26; }          /* (INFINITE KEYS: always) */
     if (sms_read8(0xC1AB)) { hud_text(b, w, h, x, y + 125, "POTION", YEL); x += 44; }
     if (sms_read8(0xC201) == 1) s = "LETTER TO BETTY";
     if (sms_read8(0xC1BE)) s = "FLUTE";

@@ -6,7 +6,7 @@
  *  MULTIPLIERS page: GOLD (what you find), DAMAGE DEALT / RECEIVED x0 ..
  *  HELPERS page: CONTINUE.
  *  CHEATS page : INFINITE LIFE, INFINITE TIME (the hourglass), INFINITE MAGIC, INFINITE ITEMS (gauntlet, helmet, wing boots and
- *                medicine are not used up), FREE SHOPS.
+ *                medicine are not used up), INFINITE KEYS (a round's gate opens without its key), INFINITE JUMPS (jump again in mid-air), FREE SHOPS.
  *  DISPLAY page: SIDE PANEL (ml_map.c), FAST FORWARD (speed while TAB / pad R2 is held), MAP REVEAL (what you have seen or the whole map), LANGUAGE (the game has its Japanese texts, too, and shows them on a
  *                console sold in Japan; asked for at power-on, so it changes with the next start).
  *  SOUND page  : MUSIC / SOUND EFFECTS volume (host mixing only), SOUND CHIP PSG (original: no console sold outside Japan has the FM
@@ -21,6 +21,11 @@
  *    $2CEB, $2E1D, $3294 (carry = too expensive).
  *  - Your hit: C at $0C37, the enemy's hit points iy+$37. Magic: pairs kind, count at $CF00, one less at $4AB0. Gauntlet $C1A3 / $C1A4,
  *    helmet $C1A5 / $C1A6, wing boots $C1A7 / $C1A8, medicine $C1AB: used up at $0D91, $0DC8, $187F, $38DA.
+ *  - The round's key $C1BF: a gate (door type $FF) asks for it at $2348 and takes it. The gate of area $0E has no key in the game (it lies in $0F, the way leads on to the same
+ *    gate in $10): ROUND CLEAR would add 1 to the area and go to $0F, so ml_gate puts him to $10 first, as the game does itself for its gates in the areas 9 and $16 ($2353).
+ *  - The hero's state $C401: 1 / 2 stands or walks (odd = to the left), 3 / 4 strikes, 5 / 6 jumps, 7 / 8 falls off an edge; $C402 0 = the state begins. Speed up / down $C410 (word),
+ *    $C422 = 1 a jump, $C429 = 1 a fall. The jump button ($C098 bit 5 = just pressed) is asked for on the ground only ($1861). y ($C407) = the line under his feet, he is 24 dots
+ *    tall. What is solid he passes from below, walls count only at his feet; the game reads it from the picture itself ($0DFD: bit 5 of the name table's second byte).
  *  - Sound driver (bank 10): $96CC = all off, $DE04 = play this ($81-$90 songs, $91-$B8 effects), $DE00 = FM. Tracks of 32 bytes, bit 7 of
  *    the first byte = playing, second byte = the output: music from $DE4D (PSG, 4) or $DE0D (FM, 6), effects $DECD, $DEED, $DF0D.
  */
@@ -33,6 +38,7 @@
 #include "sms_runtime.h"
 #include "z80_ops.h"
 #include "audio/ym2413.h"
+#include "video/sms_vdp.h"
 #include "glue.h"
 #include "../Shared/qol.h"
 
@@ -40,9 +46,11 @@ extern int  ml_cont_i;                                /* CONTINUE (ml_cont.c): 0
 extern void ml_cont_init(void), ml_cont_on(void), ml_cont_tick(void), ml_cont_frame(uint64_t frame);
 extern int  ml_map_reveal;                            /* MAP REVEAL (ml_map.c): 0 what was seen, 1 the whole map */
 extern void ml_map_init(void), ml_map_frame(uint64_t frame), ml_map_hud_closed(void), ml_map_panel(uint32_t *b, int w, int h);
+extern bool ml_map_way_up(void);                      /* there is a way out at the top, right above him */
 enum { GOLD = 0xC0B9, GOLD_MOST = 8999, FM = 0xDE00, PLAY = 0xDE04, ALL_OFF = 0x96CC };
 static int s_gold_i = 1, s_dealt_i = 1, s_recv_i = 1;                                /* multipliers x0 .. (= index) */
-static int s_life_i, s_time_i, s_magic_i, s_item_i, s_free_i;                        /* the cheats, 0 = off */
+static int s_life_i, s_time_i, s_magic_i, s_item_i, s_jump_i, s_free_i;              /* the cheats, 0 = off */
+int ml_key_i;                                         /* ... INFINITE KEYS (the side panel asks for it, too) */
 static int s_japan_i;                                 /* LANGUAGE: 0 English, 1 Japanese */
 static int s_fm_i;                                    /* SOUND CHIP: 0 PSG (original), 1 FM */
 static int s_panel_i;                                 /* SIDE PANEL: 0 off, 1 on */
@@ -94,6 +102,10 @@ static QolOpt k_opts[] = {
       "infinite_magic", QOL_BOOL, "1 = magic is not used up", 0 },
     { "CHEATS", { "INFINITE ITEMS", k_onoff, 2, &s_item_i, NULL, "Gauntlet, helmet, wing boots and medicine are not used up." },
       "infinite_items", QOL_BOOL, "1 = gauntlet, helmet, wing boots and medicine are not used up", 0 },
+    { "CHEATS", { "INFINITE KEYS", k_onoff, 2, &ml_key_i, NULL, "The gate at the end of a round opens without its key." },
+      "infinite_keys", QOL_BOOL, "1 = the gate at the end of a round opens without its key", 0 },
+    { "CHEATS", { "INFINITE JUMPS", k_onoff, 2, &s_jump_i, NULL, "Jump again in mid-air, as often as you like." },
+      "infinite_jumps", QOL_BOOL, "1 = you can jump again in mid-air, as often as you like", 0 },
     { "CHEATS", { "FREE SHOPS", k_onoff, 2, &s_free_i, NULL, "You need no gold and pay nothing." },
       "free_shops", QOL_BOOL, "1 = no gold is needed and none is paid (shops, taverns, hospitals)", 0 },
     { "DISPLAY", { "SIDE PANEL", k_onoff, 2, &s_panel_i, on_panel, "Your values, what you wear and the map. Also R1." },
@@ -184,6 +196,44 @@ int ml_item(void) { return s_item_i; }
 int ml_afford(void) { if (s_free_i) g_z80.f &= (uint8_t)~Z80_FLAG_C; return 0; }
 int ml_pay(void) { return s_free_i; }
 
+/* [insn_hooks] $2348 `jr z`: he goes through a round's gate, Z = he has no key */
+int ml_gate(void)
+{
+    if (!ml_key_i || !(g_z80.f & Z80_FLAG_Z)) return 0;
+    if (sms_read8(0xC095) == 0x0E) sms_write8(0xC095, 0x10);
+    g_z80.f &= (uint8_t)~Z80_FLAG_Z;
+    return 0;
+}
+
+/* a tile of the picture is solid; x, y as the hero's place */
+static bool solid(int x, int y) { return g_vdp.vram[(0x3801 + (y & 0xF8) * 8 + (((x - sms_read8(0xC10D)) & 0xF8) >> 2)) & 0x3FFF] & 0x20; }
+static bool wide(int x, int y) { return solid(x - 8, y) || solid(x + 7, y); }        /* as the game looks for the ground ($1738) */
+/* [insn_hooks] $1037: he has moved, now what he does. INFINITE JUMPS: the button in the air begins a new jump, the way the game begins one on the ground ($1861). But a new
+   one needs room (nothing solid from his feet to his head) and ends at a ceiling and at the top of the picture: from below he passes through everything, so he could get
+   into closed places and on top of the caves' ceilings (worked out for all areas: Tools/sms/ml_cheat_test.py) */
+int ml_jump(void)
+{
+    enum { HEAD = 24, TOP = 24 };
+    static bool again;                                /* this jump began in the air */
+    uint8_t does = sms_read8(0xC401); int x = sms_read8(0xC40A), y = sms_read8(0xC407);
+    bool air = does >= 5 && does <= 8;
+    if (!s_jump_i || sms_read8(0xC090) != 1) { again = false; return 0; }            /* (the demo plays as it was recorded) */
+    if (!air && !((does == 3 || does == 4) && (sms_read8(0xC422) || sms_read8(0xC429)))) again = false;
+    if (again && sms_read8(0xC411) & 0x80) {          /* up */
+        bool top = y <= TOP && !ml_map_way_up(), ceiling = y - HEAD > 16 && y < 0xC0 && wide(x, y - HEAD - 1);          /* ($C0 and more: above the picture) */
+        if (top || ceiling) {
+            sms_write8(0xC407, (uint8_t)(top ? TOP : ((y - HEAD - 1) & ~7) + 8 + HEAD)); sms_write8(0xC406, 0);
+            sms_write8(0xC410, 0); sms_write8(0xC411, 0);
+        }
+    }
+    if (air && sms_read8(0xC402) && sms_read8(0xC098) & 0x20 && y > TOP && y < 0xC0 && !wide(x, y - 4) && !wide(x, y - 12) && !wide(x, y - 20) && (y - HEAD < 16 || !wide(x, y - HEAD))) {
+        sms_write8(0xC401, does & 1 ? 5 : 6); sms_write8(0xC402, 0); sms_write8(0xC429, 0);
+        sms_write8(PLAY, 0x91);
+        again = true;
+    }
+    return 0;
+}
+
 /* [insn_hooks] $00D9: the main program waits for the next picture. (Its waiting loop: this runs many times.) */
 int ml_tick(void)
 {
@@ -226,6 +276,11 @@ void ml_on_frame_post(uint64_t frame)
         static long ho = -2;
         if (ho == -2) { const char *e = getenv("ML_HUD_OPEN"); ho = e ? atol(e) : -1; }
         if (ho >= 0 && frame == (uint64_t)ho && !hud_is_open()) hud_key(HUD_KEY_TOGGLE);
+    }
+    {   /* test: ML_POS=1 writes every frame the round, area, step, the camera, the hero's x, y on the screen, his speed (x, y), what he does, his key */
+        static int on = -1; if (on < 0) on = getenv("ML_POS") != NULL;
+        if (on) fprintf(stderr, "[ml_pos] %llu %d %02X %d %d %d %d %d %d %02X %d\n", (unsigned long long)frame, sms_read8(0xC094), sms_read8(0xC095), sms_read8(0xC091), sms_read8(0xC106), sms_read8(0xC40A),
+                        sms_read8(0xC407), (int16_t)sms_read16(0xC413), (int16_t)sms_read16(0xC410), sms_read8(0xC401), sms_read8(0xC1BF));
     }
     {   /* test: ML_SET=<frame>:fm=1,... changes an option at that frame (as the menu would) */
         for (const char *q = getenv("ML_SET"); q && *q; ) {
