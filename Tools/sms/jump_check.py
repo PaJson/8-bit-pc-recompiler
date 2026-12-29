@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Do the jumps of a game's test scenarios arrive? (sh Tools/sms/scen_suite.sh <game> jumps <outdir> [scenario...] calls this)
 
-  python -I Tools/sms/jump_check.py <wb3|ys|ml|mw5|u4> "<exe>" "<ROM>" <workdir> [scenario...]
+  python -I Tools/sms/jump_check.py <wb3|ys|ml|mw5|u4|sonic2|sonic2-rev1|sonicchaos> "<exe>" "<ROM>" <workdir> [scenario...]
 
 A scenario sends the hero to a place by pokes. When the game is busy at that moment (a text waits for a button, a room is being loaded, the
 hero has died or fallen out of the world) it does not see them or writes over them: the place is not tested, and often every place after it is
@@ -58,14 +58,27 @@ def u4(pokes, rom):
     return "state %02X" % n, (60, 110), lambda ram: ram[0x600] & 0x80 and ram[0x600] & 0x7F >= n
 
 
-GAMES = {"wb3": wb3, "ys": ys, "ml": ml, "mw5": mw5, "u4": u4}
+def sonic(pokes, rom):
+    """Sonic's place at $D511 / $D514, or zone and act with $D293 = load the level; there: he is near it, or that level plays.
+    (3 of the places in each game count as lost: something there, like a glider, takes him along in the very next picture)"""
+    if 0xD514 in pokes:
+        x, y = (pokes[a] | pokes[a + 1] << 8 for a in (0xD511, 0xD514))
+        return "%04X %04X" % (x, y), (1, 4), lambda ram: abs((ram[0x1511] | ram[0x1512] << 8) - x) < 80 and abs((ram[0x1514] | ram[0x1515] << 8) - y) < 80
+    level = next((a for a in (0xD295, 0xD297) if a in pokes and a + 1 in pokes), None)
+    if level is None or pokes.get(0xD293) not in (0x42, 0x44):
+        return None
+    return "zone %d act %d" % (pokes[level], pokes[level + 1]), (370, 430, 690), \
+        lambda ram: ram[0x1293] & 0xC6 == 0x40 and (ram[level - 0xC000], ram[level - 0xBFFF]) == (pokes[level], pokes[level + 1])
+
+
+GAMES = {"wb3": wb3, "ys": ys, "ml": ml, "mw5": mw5, "u4": u4, "sonic2": sonic, "sonic2-rev1": sonic, "sonicchaos": sonic}
 
 
 def main():
     if len(sys.argv) < 5 or sys.argv[1] not in GAMES:
         sys.exit(__doc__)
     game, exe, rom, out = sys.argv[1:5]
-    data, scen = open(rom, "rb").read(), os.path.join(os.path.dirname(os.path.abspath(__file__)), game + "_scenario.py")
+    data, scen = open(rom, "rb").read(), os.path.join(os.path.dirname(os.path.abspath(__file__)), ("sonic" if game.startswith("sonic") else game) + "_scenario.py")
     env = dict(os.environ, SMS_NO_SAVE="1", SMS_FIXED_R="0")
 
     def make(*args):

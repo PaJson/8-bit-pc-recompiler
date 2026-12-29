@@ -148,6 +148,7 @@ the rules, decisions and pitfalls.
   runtime call the generated C can hold: a new one in `code_generator.c` also goes into this ROM.
 - After an engine change build a real game in the release folder too (`Launcher.exe --build <game dir> <rom>`, PATH =
   Windows only) and compare it with the developer build (`Tools/compare_builds.sh`: "differ 0").
+  Both arguments are needed, else the launcher opens its menu and waits. A `game.toml` changed for such a test keeps the `[release]` section that `make_release.py` adds.
 - Unzipped ~553 MB, zip ~164 MB. Version = semver in `app_info.toml` (name, version, repository; read by
   make_release.py, the workflows and the Launcher CMake).
 

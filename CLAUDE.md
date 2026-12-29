@@ -105,7 +105,8 @@ sh Tools/sms/wb3_suite.sh <outdir> [scenario...]                           # 56 
 sh Tools/sms/ys_suite.sh <outdir> [scenario...]                            # 59 Ys scenarios (+ ys_test.py: doors on the map, BUG FIXES)
 sh Tools/sms/ml_suite.sh <outdir> [scenario...]                            # 53 Wonder Boy in Monster Land scenarios (+ ml_cheat_test.py: gates, jumps, no traps)
 sh Tools/sms/mw5_suite.sh <outdir> [scenario...]                           # 59 Wonder Boy in Monster World scenarios (+ mw5_map_test.py: can every region reach 100 %; mw5_cheat_test.py: jumps, water, no traps)
-sh Tools/sms/scen_suite.sh <u4|wb3|ys|ml|mw5> jumps <outdir>                # after a change of a scenario file: does every jump arrive?
+sh Tools/sms/scen_suite.sh <sonic2|sonic2-rev1|sonicchaos> <outdir>         # 45 / 45 / 58 Sonic scenarios, after an engine change (their routines: object_scripts.py <slug> --check)
+sh Tools/sms/scen_suite.sh <u4|wb3|ys|ml|mw5|sonic..> jumps <outdir>        # after a change of a scenario file: does every jump arrive?
 sh Tools/verify_game.sh <slug>
 python -I Tools/sms/ps_menu_test.py <outdir> [old exe dir] [new exe dir]    # every row of Phantasy Star Plus' own OPTIONS menu
 python -I Tools/lint_md.py [file.md...]                                     # Markdown: the rules of VS Code's markdownlint, before every commit
