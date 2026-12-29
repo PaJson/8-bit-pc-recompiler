@@ -4,7 +4,10 @@ One section per release, newest first. The section `## v<version>` becomes the t
 Release for the tag `v<version>` (`.github/workflows/release.yml`); a release branch is checked for it
 (`.github/workflows/check.yml`).
 
-## Unreleased
+## v0.9.2
+
+New cheats for the three Wonder Boy games, and a map of Wonder Boy III that goes on to the end of the game and shows every secret room. Your saves, maps and settings from earlier versions
+keep working.
 
 ### Wonder Boy III - The Dragon's Trap
 
@@ -34,6 +37,11 @@ Release for the tag `v<version>` (`.github/workflows/release.yml`); a release br
 - Two new cheats, off by default:
   - INFINITE JUMPS: jump again in mid-air, as often as you like, up to the top of the picture.
   - NO WATER SLOWDOWN: you swim, dive and rise in the water as fast as your boots carry you on land, and you stop when you let go.
+
+### Upgrading to v0.9.2
+
+Unzip over your old folder; ROMs, saves and settings stay. Then press R (pad Y) on the three Wonder Boy games in the launcher to build them again with these changes. The other games and
+our four ROM patches are the same as in v0.9.1.
 
 ## v0.9.1
 
