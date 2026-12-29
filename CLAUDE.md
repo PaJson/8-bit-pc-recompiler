@@ -151,25 +151,25 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
 
 ## Current state (replace, don't append)
 
-- Latest release v0.9.1 (2026-12-26, on the user's word): every PC map can really reach 100 % EXPLORED and then opens whole, Ultima IV's check marks and count of complete places, Phantasy
-  Star's dungeon map in the look of the caves (also in Phantasy Star Plus' MAP and MINI MAP), Export with an icon per game and Export all, a VERSION line in our four ROM patches, their zips as
-  downloads of their own. v0.9.0 the same day: five new games, the ones below, released before the user played them. No release or tag until the user says so.
+- Latest release v0.9.2 (2026-12-29, on the user's word): Wonder Boy III's map to the end of the game, cheats for the three Wonder Boy games. v0.9.1 (2026-12-26): every PC map can really reach
+  100 % EXPLORED and then opens whole, Phantasy Star's caves on the map, Export with an icon per game, the ROM patches' zips as downloads of their own. v0.9.0 the same day: five new games, the ones
+  below, released before the user played them. No release or tag until the user says so.
 - The four ROM patches are packed for hack sites (user's wish, 2026-12-26): `Dist/ROM patches/` with "HOW TO PUBLISH.txt" (`launcher-and-release.md` "Packages for hack
-  sites"). Where and when to publish is the user's decision; they carry the number 0.9.1. The GitHub release has them, too, each as a zip of its own (`release.yml`). In another emulator (Cega) three of
+  sites"). Where and when to publish is the user's decision; they carry the number 0.9.1 (not changed since). The GitHub release has them, too, each as a zip of its own (`release.yml`). In another emulator (Cega) three of
   the four were compared, Golvellius Plus not.
 - **Ultima IV**, PC build (user, 2026-12-25; a Plus patch later): the game (70 scenarios exact), FM sound, MAP, NOTEBOOK, SPELLS,
   MOONGATES, VIRTUES (hidden unless switched on), SOUND TEST, AUTO BATTLE (FIGHT ALL / SPARE HARMLESS), the common options, the side panel.
   The user has begun to play it (2026-12-26; first finding: the map of Britain, fixed).
 - **Wonder Boy III**, PC build (2026-12-25): the game (56 scenarios exact, all rooms, enemies, the ending), MAP (the whole world), side panel, FM sound, the common
-  options, PASSWORD MEMORY, the other title screen. The user plays it since 2026-12-29. After v0.9.1, from that: the map goes on after the first dragon, rooms behind doors are on it and
+  options, PASSWORD MEMORY, the other title screen. The user plays it since 2026-12-29. New in v0.9.2, from that: the map goes on after the first dragon, rooms behind doors are on it and
   count, WHOLE MAP shows what is missing, AP / DP / CP in the panel, INFINITE JUMPS, INFINITE KEYS, NO WATER SLOWDOWN; FREE SHOPS
   asks for no CP either.
 - **Ys**, PC build (2026-12-26): the game (59 scenarios exact), MAP (doors he used carry numbers), side panel with slot preview, the common options, HEAL ANYWHERE, BUG FIXES (a
   crash of the original in the village market; on by default). No FM sound (not in this ROM). Not played yet.
 - **Wonder Boy in Monster Land**, PC build (2026-12-26): the game (53 scenarios exact), MAP (all rounds, the castle's ways), side panel, the common options, FM sound, its
-  Japanese texts, CONTINUE (after Game Over, from the title screen, a page with every round reached). After v0.9.1: INFINITE JUMPS, INFINITE KEYS (the user's wish). Not played yet.
+  Japanese texts, CONTINUE (after Game Over, from the title screen, a page with every round reached). New in v0.9.2: INFINITE JUMPS, INFINITE KEYS (the user's wish). Not played yet.
 - **Wonder Boy in Monster World**, PC build (2026-12-26): the game (59 scenarios exact), MAP (the whole world), side panel, the common options, PASSWORD MEMORY.
-  After v0.9.1: INFINITE JUMPS, NO WATER SLOWDOWN (the user's wish). Not played yet.
+  New in v0.9.2: INFINITE JUMPS, NO WATER SLOWDOWN (the user's wish). Not played yet.
 - Decided: common options pages for all four games, patched into the ROMs (`Docs/notes/options-spec.md`); the PC
   overlay is for maps / stats; no raised level / money maximums; vehicle quick-mount (X / Y) stays PC-only.
   Original-game saves must always load in our patched ROMs; with every option off a patched game looks and plays
