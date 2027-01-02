@@ -80,7 +80,15 @@ def cmake_build(src, bdir, env, mingw, extra=()):
              "-DCMAKE_PREFIX_PATH=" + mingw.replace("\\", "/")] + list(extra), env)
     else:
         run([os.path.join(mingw, "bin", "cmake.exe"), bdir], env)
-    run([os.path.join(mingw, "bin", "cmake.exe"), "--build", bdir], env)
+    # ninja does not see that the compiler is another one (pacman -Syu): then everything anew, as on GitHub
+    gcc = subprocess.run([os.path.join(mingw, "bin", "gcc.exe"), "--version"], env=env, capture_output=True, text=True).stdout.split("\n")[0].strip()
+    stamp, was = os.path.join(bdir, "compiler.txt"), None
+    if os.path.isfile(stamp):
+        with open(stamp, encoding="utf-8") as f:
+            was = f.read().strip()
+    run([os.path.join(mingw, "bin", "cmake.exe"), "--build", bdir] + ([] if was == gcc else ["--clean-first"]), env)
+    with open(stamp, "w", encoding="utf-8") as f:
+        f.write(gcc + "\n")
 
 
 def copy_dlls(names, bindir, dst):

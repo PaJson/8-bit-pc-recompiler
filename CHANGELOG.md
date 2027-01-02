@@ -4,17 +4,22 @@ One section per release, newest first. The section `## v<version>` becomes the t
 Release for the tag `v<version>` (`.github/workflows/release.yml`); a release branch is checked for it
 (`.github/workflows/check.yml`).
 
-## Unreleased
+## v0.9.4
 
-### Wonder Boy III: all forms, and starting with a password
+A small update for Wonder Boy III - The Dragon's Trap: change your form whenever you like, and start the game with any of your passwords right from the menu. The launcher, all other games and our four ROM
+patches are the same as in v0.9.3.
 
 - New page FORMS in the F1 menu, with two cheats, both off by default:
   - ALL FORMS: the hidden rooms that change your form offer all six, also Hu-Man and those you do not have yet.
   - CHANGE ANYWHERE: X / Y on the gamepad (keys C / V) change your form wherever you are, also in mid-air and in fights. Without ALL FORMS you get the forms you have so far. Where the bigger body has no room, like in
     Mouse-Man's tunnels, you hear the game's "no" and stay as you are.
-- PASSWORDS: pick a password on the page and the game starts with it at once, no typing and no title screen. (The page is there with PASSWORD MEMORY on, page HELPERS.)
+- PASSWORDS: pick a password on the page, press A twice, and two seconds later the game goes on with it, without typing. (The page is there with PASSWORD MEMORY on, page HELPERS.)
 - PASSWORDS and CONTINUE also offer the game's own secret password, WE5T 0NE: Hu-Man with 8 hearts and everything there is, before the last dragon.
 - Fixed: with GOLD at X11 or more, a single digit could stay in the line at the top after you picked up 1000 gold or more at once.
+
+### Upgrading to v0.9.4
+
+Unzip over your old folder; ROMs, saves and settings stay. Then press R (pad Y) on Wonder Boy III in the launcher to build it again.
 
 ## v0.9.3
 

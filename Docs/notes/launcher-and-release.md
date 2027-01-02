@@ -244,7 +244,8 @@ Claude does steps 1-3 and 6 only when the user says so.
 
 GitHub's zip against the one built here: compare them file by file (CRC32) before anything else. GitHub takes the newest MSYS2 packages, so update this PC's first (`pacman -Syu`). With the same
 packages both are the same (2026-12-29: libraries, recompiler, compiler, `Launcher.exe` but for the version), except `release_info.txt` and the line ends of files that were written on this PC and
-never checked out again (three then; harmless). The tests of the local zip then count for GitHub's, too, and the play folder can be built from the local one while the check runs (at the end those
+never checked out again (three then; harmless). `make_release.py` builds all of it anew when the compiler is another one than last time (`compiler.txt` in its build folders): ninja does not notice that, and until
+2027-01-02 the libraries of this PC's zip kept objects of the compiler before `pacman -Syu`. The tests of the local zip then count for GitHub's, too, and the play folder can be built from the local one while the check runs (at the end those
 few files from the published zip). With other packages (v0.9.1, v0.9.2: a newer gcc there) test the zip of the Check workflow in full, not only the local one: every game built
 from it (`make_dist.py <scratch folder> --zip <zip> --no-titles --no-export`) and compared with the developer builds (`Tools/compare_games.sh`).
 
