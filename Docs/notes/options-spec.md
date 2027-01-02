@@ -116,7 +116,7 @@ and `PAGE` row for the rows it had before; what each game does today is in its o
   party's virtues) is a page of its own that is not listed until an option on DISPLAY is on.
 - Wonder Boy III, PC build only: GOLD, DAMAGE DEALT, DAMAGE RECEIVED; PASSWORD MEMORY (helper); INFINITE LIFE, INFINITE WEAPONS, INFINITE KEYS,
   INFINITE JUMPS, FREE SHOPS (no gold and no charm points: the user joined IGNORE CP to it to make room, 2026-12-29), KEEP WEAPONS (like KEEP MONEY ON DEATH), NO WATER SLOWDOWN (seven cheats: the page
-  is full); TITLE SCREEN on DISPLAY (`wonder-boy-3.md`). Its MAP REVEAL shows what is missing: dark = not seen yet, yellow = a door not used yet (the other games' WHOLE MAP does not
+  is full, so ALL FORMS and CHANGE ANYWHERE (X / Y) have a page of their own behind it: FORMS, 2027-01-02); TITLE SCREEN on DISPLAY (`wonder-boy-3.md`). Its MAP REVEAL shows what is missing: dark = not seen yet, yellow = a door not used yet (the other games' WHOLE MAP does not
   tell them apart; user, 2026-12-29: "to see if I have missed a secret room").
 - Wonder Boy in Monster Land, PC build only: GOLD, DAMAGE DEALT, DAMAGE RECEIVED; CONTINUE (HELPERS); INFINITE LIFE, INFINITE TIME, INFINITE MAGIC, INFINITE
   ITEMS, INFINITE KEYS (a round's gate), INFINITE JUMPS, FREE SHOPS (seven: the page is full); LANGUAGE (DISPLAY).

@@ -76,7 +76,8 @@ Besides the ones above (each script's first lines say how to run it):
 | `Tools/sms/object_scripts.py <slug>` | the same games: the routines and jump tables for `game.toml`, read from the ROM; `--check` = is the file complete? (`engine.md` "Sonic") |
 | `Tools/sms/wb3_suite.sh`, `wb3_scenario.py` | Wonder Boy III: 56 scenarios (every room in all forms, every door, chest and enemy, the dragons, prologue, ending, passwords), about 32 s |
 | `Tools/sms/wb3_map_test.py` | Wonder Boy III's map: every room has a place and none covers another, in all scenarios the marker stands where the hero is, every room behind a door was entered through it, all 14 maps reach 100 % in the running game, all 154 doors open in the scenarios; 10 s |
-| `Tools/sms/wb3_cheat_test.py` | Wonder Boy III: the cheats that change his moves (under water with the cheat = on land without it, step by step) the shops and the locked doors, AP / DP / CP in the panel against the status screen; 10 s |
+| `Tools/sms/wb3_cheat_test.py` | Wonder Boy III: the cheats that change his moves (under water with the cheat = on land without it, step by step) the shops and the locked doors, AP / DP / CP in the panel against the status screen, the header with GOLD X100; 10 s |
+| `Tools/sms/wb3_form_test.py`, `wb3_pass_test.py` | Wonder Boy III: the hero's form (rooms, X / Y, 2,600 tight places, random changes in all scenarios); the page PASSWORDS starts the game from everywhere; 15 s each |
 | `Tools/sms/ml_cheat_test.py`, `mw5_cheat_test.py` | Monster Land / Monster World: INFINITE JUMPS, INFINITE KEYS / NO WATER SLOWDOWN; and can the hero get stuck through them (every place, from the ROM and at random in the running game)? 9 s each |
 | `Tools/sms/ys_suite.sh`, `ys_scenario.py` | Ys: 59 scenarios (every place of all maps, houses, fights won and lost, menus, saves, ending), about 60 s |
 | `Tools/sms/u4_map_test.py` | Ultima IV: what can be seen of every map (worked out from the ROM, with every way through the dungeons) against the program's count, then every map to 100 % in the running game, and the check marks of complete places with three save slots; 10 s |
@@ -124,6 +125,13 @@ report, not noise.** How they were found:
 - **A cheat that takes the hero where he could not get before** (INFINITE JUMPS, 2026-12-29): can he always get out again? How solid things work decides it: in Monster Land all of them can be passed from below. So work out
   from the ROM every place he can reach with the cheat, look from each for a way out, and compare with the same for the original. The first design had traps in 33 of 66 areas, the second in 26, the third none. Then buttons at
   random in the running game: he must never be at a place the model does not know. (In plain Python such a search took minutes: put what is asked again and again into tables first, then it takes seconds.)
+- **A cheat that changes the hero's size** (Wonder Boy III, 2027-01-02): is there room for the new body? The test of it is the game's own: a hero inside a wall is moved without any speed. So nobody touches a button
+  after the change, and his x may only change while he has a speed.
+- **A multiplier gives numbers the game never had** (Wonder Boy III, the user's find 2027-01-02: GOLD X100 left a digit in the header): look at every place that shows or stores the number: how many digits are drawn, how many cleared, where does it
+  stop? Take a picture while the largest one is on the screen and one after it.
+- **Put the fault in on purpose** once a new test is green (2027-01-02: six one-line faults in a copy of the code, built beside the real one): a test that stays green then does not test it.
+- **Many runs at a time crawl when Python reads their output through pipes** (it wakes up for every line) or when the game writes a line in many pieces (`fprintf` to stderr: 150 us, `snprintf` + `fputs`: 8): log to a file,
+  one `fputs` a line. And one regular expression with `[^\n]*` on both sides of a word took 0.4 s a log, all threads waiting: `wb3_form_test.py` went from 100 s to 13.
 - **A cheat that skips a condition** (a key): try it at every place where the game asks. One of Monster Land's 11 gates has no key in the original; opened, it led into an area of the wrong round.
 - **A scenario that gets stuck is still "exact"** (Ys, 2026-12-26: the hero was dead, or a menu was open, for most of a run, and every line said
   "differ 0"). For new scenarios look at a sheet of pictures over the whole run and at the coverage list: code that should have run and

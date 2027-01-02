@@ -7,6 +7,7 @@
  *  HELPERS page: PASSWORD MEMORY.
  *  CHEATS page : INFINITE LIFE, INFINITE WEAPONS (fire balls, arrows ... and the medicine are not used up), INFINITE KEYS (locked doors open without one), INFINITE JUMPS (jump again
  *                in mid-air), FREE SHOPS (no gold, no charm points), KEEP WEAPONS (Game Over takes them away), NO WATER SLOWDOWN (in water and lava he moves as on land).
+ *  FORMS page  : wb3_form.c: ALL FORMS (the rooms that change his form offer all six), CHANGE ANYWHERE (pad X / Y). A page of its own: CHEATS has its seven rows.
  *  DISPLAY page: SIDE PANEL (wb3_map.c), FAST FORWARD (speed while TAB / pad R2 is held), MAP REVEAL (what you have seen or the whole map), TITLE SCREEN (the game has two: it is "Monster World II" on a
  *                console sold in Japan; asked for at power-on, so it changes with the next start).
  *  SOUND page  : MUSIC / SOUND EFFECTS volume (host mixing only), SOUND CHIP PSG (original: the game looks for the FM unit only
@@ -17,7 +18,7 @@
  *    $CF54 (13 a heart), gold = 6 digits $CF55-$CF5A, medicine $CF4A, special weapons $CF3E-$CF42.
  *  - A hit: the damage waits in $C262, $4B49 `call $2506` takes DE off the HP (the only place). Enemies: HP ix+$1C, $6793 takes HL
  *    off; bosses: HP $D16A, $99CE.
- *  - Gold: $2441 shows and adds DE (4 BCD digits). Shop: $34C4 compares (carry = too expensive), $373F pays; hospital $3AB0 / $38A1.
+ *  - Gold: $2441 shows and adds DE (4 BCD digits), 999999 at most; $46E5 takes the text away. Shop: $34C4 compares (carry = too expensive), $373F pays; hospital $3AB0 / $38A1.
  *  - In water ($C241 bit 6) and lava (bit 5) he has half the acceleration, 3 instead of 4 pixels a step at most, half the speed at the start of a jump and
  *    a quarter of the gravity (so he jumps as high, but it takes twice as long). Seven places ask for it (wb3_water);
  *    Piranha-Man (form 3) swims and is not slow there.
@@ -44,8 +45,10 @@
 #include "glue.h"
 #include "../Shared/qol.h"
 
+extern int  wb3_form_all_i, wb3_form_any_i;           /* ALL FORMS, CHANGE ANYWHERE (wb3_form.c): 0 off, 1 on */
+extern void wb3_form_init(void), wb3_form_frame(uint64_t frame);
 extern int  wb3_pass_i;                               /* PASSWORD MEMORY (wb3_pass.c): 0 off, 1 on */
-extern void wb3_pass_init(void), wb3_pass_on(void), wb3_pass_tick(void);
+extern void wb3_pass_init(void), wb3_pass_on(void), wb3_pass_tick(void), wb3_pass_go(void), wb3_pass_frame(uint64_t frame);
 extern int  wb3_map_reveal;                           /* MAP REVEAL (wb3_map.c): 0 what was seen, 1 the whole map */
 extern void wb3_map_init(void), wb3_map_frame(uint64_t frame), wb3_map_hud_closed(void), wb3_map_panel(uint32_t *b, int w, int h), wb3_points(unsigned *out);
 static int s_gold_i = 1, s_dealt_i = 1, s_recv_i = 1;                                /* multipliers x0 .. (= index) */
@@ -77,7 +80,14 @@ static const char *const k_onoff[] = { "OFF (ORIGINAL)", "ON" };
 static const char *const k_chip[] = { "PSG (ORIGINAL)", "FM" };
 static const char *const k_title[] = { "WONDER BOY III", "MONSTER WORLD II" };
 static const char *const k_reveal[] = { "WHAT YOU SAW", "WHOLE MAP" };
+static const char *const k_any[] = { "OFF (ORIGINAL)", "ON (X / Y)" };
 static void on_panel(void) { hud_set_panel_enabled(s_panel_i != 0); }
+/* the page CONTROLS: what X / Y do in this game (never an empty list: they would be buttons 1 / 2 then) */
+static void on_keys(void)
+{
+    static const HudShortcut keys[] = { { "X / Y", "OTHER PASSWORD", "C / V" }, { "X / Y", "CHANGE FORM", "C / V" } };
+    hud_set_shortcuts(keys, wb3_form_any_i ? 2 : 1);
+}
 /* the options: the F1 pages (Docs/notes/options-spec.md) and wb3_qol.ini (Common/sms/Shared/qol.h) */
 static QolOpt k_opts[] = {
     { "MULTIPLIERS", { "GOLD", qol_mult, 101, &s_gold_i, NULL, "Gold you find." },
@@ -86,7 +96,7 @@ static QolOpt k_opts[] = {
       "damage_dealt", QOL_INT(0, 10, 0), "damage you do x0 .. x10 (1 = original)", 0 },
     { "MULTIPLIERS", { "DAMAGE RECEIVED", qol_mult, 11, &s_recv_i, NULL, "Damage you take." },
       "damage_received", QOL_INT(0, 10, 0), "damage you take x0 .. x10 (1 = original)", 0 },
-    { "HELPERS", { "PASSWORD MEMORY", k_onoff, 2, &wb3_pass_i, wb3_pass_on, "The page PASSWORDS keeps them, and CONTINUE has the last one filled in." },
+    { "HELPERS", { "PASSWORD MEMORY", k_onoff, 2, &wb3_pass_i, wb3_pass_on, "The page PASSWORDS keeps them and starts the game with any of them. CONTINUE has the last one filled in." },
       "password_memory", QOL_BOOL, "1 = passwords are kept, the menu has a page for them and CONTINUE has the last one filled in", 0 },
     { "CHEATS", { "INFINITE LIFE", k_onoff, 2, &s_life_i, NULL, "Hits cost no hearts." },
       "infinite_life", QOL_BOOL, "1 = hits cost no hearts", 0 },
@@ -102,6 +112,10 @@ static QolOpt k_opts[] = {
       "keep_weapons", QOL_BOOL, "1 = Game Over does not take the special weapons away", 0 },
     { "CHEATS", { "NO WATER SLOWDOWN", k_onoff, 2, &s_water_i, NULL, "You walk and jump in water and lava as fast as on land." },
       "no_water_slowdown", QOL_BOOL, "1 = you walk and jump in water and lava as fast as on land", 0 },
+    { "FORMS", { "ALL FORMS", k_onoff, 2, &wb3_form_all_i, NULL, "The rooms that change your form offer all six, also Hu-Man and those you do not have yet." },
+      "all_forms", QOL_BOOL, "1 = the rooms that change your form offer all six, also Hu-Man and those you do not have yet", 0 },
+    { "FORMS", { "CHANGE ANYWHERE", k_any, 2, &wb3_form_any_i, on_keys, "X / Y (keys C / V) = previous / next form, wherever you are. With ALL FORMS off: only those you have so far." },
+      "change_anywhere", QOL_BOOL, "1 = pad X / Y (keys C / V) change your form wherever you are (all_forms = 1: all six, else those you have so far)", 0 },
     { "DISPLAY", { "SIDE PANEL", k_onoff, 2, &s_panel_i, on_panel, "Your values, what you wear and the map. Also R1." },
       "side_panel", QOL_BOOL, "widescreen window with a side panel: your values, what you wear, the map (F2 / pad R1)", QO_PLUS },
     { "DISPLAY", { "FAST FORWARD", qol_ff_names, 4, &qol_ff_i, qol_on_ff, "Speed while R2 (Tab) is held." },
@@ -153,13 +167,24 @@ static int scale(unsigned v, int mult, unsigned most, const char *what)
     if (wlog() && mult != 1) fprintf(stderr, "[wb3] %llu %s %u x%d -> %u\n", (unsigned long long)s_frame, what, v, mult, r);
     return (int)r;
 }
-/* [insn_hooks] $2441: DE = the gold found, 4 BCD digits */
+/* [insn_hooks] $2441: DE = the gold found, 4 BCD digits (the game itself gives 99 at most at a time) */
+static bool s_four;                                   /* the header says "GET 6400 GOLD" */
 int wb3_gold(void)
 {
     if (s_gold_i == 1) return 0;
     unsigned v = (g_z80.d >> 4) * 1000u + (g_z80.d & 15) * 100u + (g_z80.e >> 4) * 10u + (g_z80.e & 15);
     v = (unsigned)scale(v, s_gold_i, 9999, "gold");
     g_z80.d = (uint8_t)(v / 1000 << 4 | v / 100 % 10); g_z80.e = (uint8_t)(v / 10 % 10 << 4 | v % 10);
+    s_four |= v >= 1000;
+    return 0;
+}
+/* [insn_hooks] $46E5: this text is taken away again. Its four digits begin in column 23 of the header's second line, but the game clears from column 24 on: the first
+   digit would stay there alone */
+int wb3_gold_gone(void)
+{
+    if (!s_four) return 0;
+    s_four = false;
+    sms_io_out(0xBF, 0x6E); sms_io_out(0xBF, 0x78); sms_io_out(0xBE, ' '); sms_io_out(0xBE, 0x19);      /* ($19 = the header's letters) */
     return 0;
 }
 /* [insn_hooks] $4B49 `call $2506`: DE = HP x 16 the hit costs */
@@ -198,10 +223,13 @@ int wb3_air_jump(void)
     return s_jump_i && (sms_read8(0xCF95) & 0x20) && form != 5 && !(form == 3 && (sms_read8(0xC241) & 0x60)) && sms_read8(0xCF87);
 }
 
+/* [insn_hooks] $0FF9: the third place where it waits. Only for what must work everywhere: the pause of a dragon fight passes none of the other two */
+int wb3_wait(void) { wb3_pass_go(); return 0; }
 /* [insn_hooks] $0FEE, $1004: the main program waits for the next picture. ($0FEE is its waiting loop: this runs many times.) */
 int wb3_tick(void)
 {
     static uint64_t last = UINT64_MAX;
+    wb3_pass_go();
     if (last == s_frame) return 0;
     last = s_frame;
     Z80State keep = g_z80;
@@ -226,7 +254,9 @@ void wb3_on_post_reset(void)
     hud_set_on_panel_toggle(on_panel_toggled);
     wb3_pass_init();
     wb3_pass_on();
-    {   static const char *const order[] = { "MAP", "PASSWORDS", "MULTIPLIERS", "TRAVEL", "HELPERS", "CHEATS", "DISPLAY", "SOUND" };
+    wb3_form_init();
+    on_keys();
+    {   static const char *const order[] = { "MAP", "PASSWORDS", "MULTIPLIERS", "TRAVEL", "HELPERS", "CHEATS", "FORMS", "DISPLAY", "SOUND" };
         hud_set_page_order(order, (int)(sizeof order / sizeof order[0])); }
     hud_set_open_page(open_page);
 }
@@ -234,16 +264,18 @@ void wb3_on_frame_post(uint64_t frame)
 {
     s_frame = frame;
     sound_frame();
+    wb3_form_frame(frame);
+    wb3_pass_frame(frame);
     wb3_map_frame(frame);
     {   /* test: WB3_HUD_OPEN=<frame> opens the menu (window tests: SMS_WINDOW_SHOT + _EXIT; WB3_HUD_PAGE = the page) */
         static long ho = -2;
         if (ho == -2) { const char *e = getenv("WB3_HUD_OPEN"); ho = e ? atol(e) : -1; }
         if (ho >= 0 && frame == (uint64_t)ho && !hud_is_open()) hud_key(HUD_KEY_TOGGLE);
     }
-    {   /* test: WB3_POS=1 writes every frame where the hero is, his speed (both x, y), $C241 (bit 6 water, 5 lava), state, form, HP x 16; AP DP CP: the game's, the panel's */
+    {   /* test: WB3_POS=1 writes every frame where the hero is, his speed (both x, y), $C241 (bit 6 water, 5 lava), state, form, HP x 16; AP DP CP: the game's, the panel's; the room's list of exits; how Mouse-Man hangs */
         static int on = -1; if (on < 0) on = getenv("WB3_POS") != NULL;
-        unsigned p[3]; if (on) { wb3_points(p); fprintf(stderr, "[wb3_pos] %llu %d %d %d %d %02X %02X %d %d %d %d %d %u %u %u\n", (unsigned long long)frame, sms_read16(0xC243), (int16_t)sms_read16(0xC246), (int16_t)sms_read16(0xC248),
-                        (int16_t)sms_read16(0xC24A), sms_read8(0xC241), sms_read8(0xC260), sms_read8(0xC24F), sms_read16(0xCF52), sms_read8(0xC258), sms_read8(0xC259), sms_read8(0xC25A), p[0], p[1], p[2]); } }
+        unsigned p[3]; char t[160]; if (on) { wb3_points(p); snprintf(t, sizeof t, "[wb3_pos] %llu %d %d %d %d %02X %02X %d %d %d %d %d %u %u %u %u %d\n", (unsigned long long)frame, sms_read16(0xC243), (int16_t)sms_read16(0xC246), (int16_t)sms_read16(0xC248),
+                        (int16_t)sms_read16(0xC24A), sms_read8(0xC241), sms_read8(0xC260), sms_read8(0xC24F), sms_read16(0xCF52), sms_read8(0xC258), sms_read8(0xC259), sms_read8(0xC25A), p[0], p[1], p[2], sms_read16(0xCF5E), sms_read8(0xC271)); fputs(t, stderr); } }      /* (in one piece: many times as fast) */
     {   /* test: WB3_SET=<frame>:fm=1,... changes an option at that frame (as the menu would) */
         for (const char *q = getenv("WB3_SET"); q && *q; ) {
             unsigned long at = strtoul(q, (char **)&q, 10); char key[32] = ""; int v = 0;
