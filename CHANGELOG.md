@@ -4,6 +4,18 @@ One section per release, newest first. The section `## v<version>` becomes the t
 Release for the tag `v<version>` (`.github/workflows/release.yml`); a release branch is checked for it
 (`.github/workflows/check.yml`).
 
+## Unreleased
+
+### Wonder Boy III: all forms, and starting with a password
+
+- New page FORMS in the F1 menu, with two cheats, both off by default:
+  - ALL FORMS: the hidden rooms that change your form offer all six, also Hu-Man and those you do not have yet.
+  - CHANGE ANYWHERE: X / Y on the gamepad (keys C / V) change your form wherever you are, also in mid-air and in fights. Without ALL FORMS you get the forms you have so far. Where the bigger body has no room, like in
+    Mouse-Man's tunnels, you hear the game's "no" and stay as you are.
+- PASSWORDS: pick a password on the page and the game starts with it at once, no typing and no title screen. (The page is there with PASSWORD MEMORY on, page HELPERS.)
+- PASSWORDS and CONTINUE also offer the game's own secret password, WE5T 0NE: Hu-Man with 8 hearts and everything there is, before the last dragon.
+- Fixed: with GOLD at X11 or more, a single digit could stay in the line at the top after you picked up 1000 gold or more at once.
+
 ## v0.9.3
 
 A small update for Sonic the Hedgehog 2 and Sonic Chaos. The launcher, all other games and our four ROM patches are the same as in v0.9.2, so there is no need to update if you do not play these two.

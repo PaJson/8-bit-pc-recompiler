@@ -3,9 +3,14 @@
  *
  * The game saves with passwords: 14 characters, shown in the church and at Game Over. With the option on
  *  - every password the game shows is kept (hook $3BE1), the last ten in "<save>.passwords" (a text file);
- *  - the page PASSWORDS shows the one of this moment and keeps it on confirm, so nobody has to walk to the church;
+ *  - the page PASSWORDS shows the one of this moment and keeps it on confirm, so nobody has to walk to the church; it starts the game with any of those kept;
  *  - CONTINUE has the newest one filled in and the cursor on END (hooks $2B44, $3EE9); pad X / Y (keys C / V) step through the
- *    others (hook $3EEC).
+ *    others (hook $3EEC);
+ *  - both also offer the game's own secret password, WE5T 0NE (Westone made the game) and seven zeros: the only one the ROM knows ($3F26 compares it with $3F43 and takes the full one
+ *    at $3F51 for it): Hu-Man, 8 hearts, 99 charm stones, 983040 gold, all equipment, five of the six dragons beaten.
+ *
+ * Starting with one from the page = the way a player would go, without waiting: the game begins at $0000, as after power-on (from any place: the wait loops, wb3_tick), the logo and the
+ * title see a button pressed ($CF90), the menu CONTINUE / NEW GAME is left out (hook $2B30), and the password screen goes on by itself as if END was pressed (hook $3EEC -> $3F06).
  *
  * The password (made at $3B13, read at $3C1F) = 70 bits, first to last: for swords, shields, armors ($CF20, $CF2A, $CF34) bit 0 of
  * item 0 and of items 2-9 (item 1 is always owned); the five special weapons ($CF3E: at least 5, 5, 5, 1, 3 = that many again);
@@ -14,7 +19,7 @@
  * sum of all nine bytes. The random bits choose one of four 9 byte keys at $3E89 the whole is XORed with. 5 bits a character
  * from $3BC1.
  * No password in the prologue ($CF88) and the demo ($CF87 = 0): the game has none there.
- * Test env: WB3_PASS_LOG=1.
+ * Test env: WB3_PASS_LOG=1, WB3_PASS_GO=<frame>:<n>,... = starting with the n-th of the list there (1 = the newest, 0 = the secret one).
  */
 #include <stdint.h>
 #include <stdbool.h>
@@ -43,7 +48,10 @@ int wb3_pass_i;                                       /* PASSWORD MEMORY */
 #define KEEP  10
 typedef struct { char pw[LEN + 1], when[17], form[12]; int hearts; long gold; } Entry;
 static Entry s_list[KEEP]; static int s_n;            /* the newest first */
-static int  s_pick;                                   /* CONTINUE: the one filled in */
+static const Entry k_secret = { "WE5T0NE0000000", "", "HU-MAN", 8, 983040 };                 /* number s_n: behind those kept */
+static const Entry *entry(int i) { return i < s_n ? &s_list[i] : &k_secret; }
+static int  s_pick = -1;                              /* CONTINUE: the one filled in, -1 = none */
+static int  s_go = -1, s_run;                         /* chosen on the page to start with; 1 = the game begins anew, 2 = the title is over */
 static bool s_loaded; static int s_on_screen;         /* frames since the password screen was seen, counts down */
 static bool plog(void) { static int on = -1; if (on < 0) on = getenv("WB3_PASS_LOG") != NULL; return on; }
 
@@ -132,7 +140,7 @@ static void remember(const char *pw)
 }
 
 /* ---- in the game ---- */
-static void put(int i) { for (int k = 0; k < LEN; k++) sms_write8((uint16_t)(0xD137 + k), (uint8_t)s_list[i].pw[k]); }
+static void put(int i) { for (int k = 0; k < LEN; k++) sms_write8((uint16_t)(0xD137 + k), (uint8_t)entry(i)->pw[k]); }
 /* [insn_hooks] $3BE1: the game writes the password it made ($D137) on the screen */
 int wb3_pw_made(void)
 {
@@ -146,23 +154,39 @@ int wb3_pw_made(void)
 /* [insn_hooks] $2B44: CONTINUE, the 14 zeros are in $D137 */
 int wb3_pw_fill(void)
 {
+    s_pick = -1;
     if (!wb3_pass_i) return 0;
     if (!s_loaded) load();
-    s_pick = 0;
-    if (s_n) put(0);
+    s_pick = s_go >= 0 && s_go <= s_n ? s_go : s_n ? 0 : -1;
+    if (s_pick >= 0) put(s_pick);
     return 0;
+}
+/* [insn_hooks] $2B30: the menu CONTINUE / NEW GAME. Yes = it is left out, CONTINUE ($CF88 = 0) */
+int wb3_pw_menu(void)
+{
+    if (s_go < 0) return 0;
+    s_run = 2; sms_write8(0xCF88, 0);
+    return 1;
 }
 /* [insn_hooks] $3EE9: the password screen is drawn: the cursor goes to END ($41DA = redraw the old and the new place) */
 int wb3_pw_shown(void)
 {
-    if (!wb3_pass_i || !s_n) return 0;
+    if (!wb3_pass_i || s_pick < 0) return 0;
     Z80State keep = g_z80;
     sms_write8(0xD11D, 0); sms_write8(0xD11C, LEN);
     wb3_call(0x41DA);
     keep.cyc = g_z80.cyc; keep.r = g_z80.r; g_z80 = keep;
     return 0;
 }
-/* [insn_hooks] $3EEC: the password screen, once a frame while nothing is pressed */
+/* number i goes onto the password screen that is there ($4201 draws a character: color 1 = the cursor) */
+static void show(int i)
+{
+    s_pick = i; put(i);
+    Z80State keep = g_z80; int cur = sms_read8(0xD11C);
+    for (int k = 0; k < LEN; k++) { g_z80.a = (uint8_t)k; g_z80.b = k == cur ? 1 : 9; wb3_call(0x4201); }
+    keep.cyc = g_z80.cyc; keep.r = g_z80.r; g_z80 = keep;
+}
+/* [insn_hooks] $3EEC: the password screen, once a frame while nothing is pressed. Yes = END is pressed ($3F06) */
 int wb3_pw_loop(void)
 {
     static uint8_t last;
@@ -170,63 +194,116 @@ int wb3_pw_loop(void)
     {   static long at = -2; const char *e = getenv("WB3_PASS_KEYS");      /* test: Y pressed n times, one every 20 loops */
         if (at == -2) at = e ? atol(e) * 20 : 0;
         if (at > 0 && --at % 20 == 0) rise |= HUD_EXTRA_2; }
+    if (s_go >= 0) { show(s_go); s_go = -1; s_run = 0; return 1; }         /* chosen on the page (the screen may have been there already); a wrong one, typed into the file by hand, stays */
     s_on_screen = 4;
-    if (!wb3_pass_i || s_n < 2 || !rise) return 0;
-    s_pick = (s_pick + (rise & HUD_EXTRA_2 ? 1 : s_n - 1)) % s_n;
-    put(s_pick);
-    Z80State keep = g_z80; int cur = sms_read8(0xD11C);
-    for (int i = 0; i < LEN; i++) { g_z80.a = (uint8_t)i; g_z80.b = i == cur ? 1 : 9; wb3_call(0x4201); }      /* a character: color 1 = the cursor */
-    keep.cyc = g_z80.cyc; keep.r = g_z80.r; g_z80 = keep;
+    if (wb3_pass_i && rise) show(s_pick < 0 ? s_n : (s_pick + (rise & HUD_EXTRA_2 ? 1 : s_n)) % (s_n + 1));
     return 0;
 }
 void wb3_pass_tick(void) { if (s_on_screen > 0) s_on_screen--; }
+/* the program waits for the next picture, many times a frame: a password was chosen on the page */
+void wb3_pass_go(void)
+{
+    if (s_go < 0) return;
+    if (s_run == 1) sms_write8(0xCF90, 0x10);         /* the logo, the title: a button */
+    if (s_run) return;
+    s_run = 1;
+    if (plog()) fprintf(stderr, "[wb3_pass] start with %s\n", entry(s_go)->pw);
+    sms_sp_reset(0x0000);                             /* (what the game was doing is given up: nothing returns here) */
+    call_by_address(0x0000);
+}
+void wb3_pass_frame(uint64_t frame)
+{
+    static const char *test; static bool asked; if (!asked) { asked = true; test = getenv("WB3_PASS_GO"); }
+    for (const char *p = test; p && *p; ) {
+        unsigned long long at = strtoull(p, (char **)&p, 10); int n = *p == ':' ? atoi(p + 1) : 0;
+        if (at == frame) { if (!s_loaded) load(); if (n <= s_n) { s_go = n ? n - 1 : s_n; s_run = 0; } }
+        while (*p && *p != ',') p++;
+        if (*p) p++;
+    }
+}
 
 static void spaced(const char *pw, char *out) { snprintf(out, 24, "%.4s %.3s  %.4s %.3s", pw, pw + 4, pw + 7, pw + 11); }      /* as the game groups it */
-static void note(const Entry *e, char *t, size_t n) { snprintf(t, n, "%s  %s  %ld GOLD", strlen(e->when) > 5 ? e->when + 5 : "", e->form, e->gold); }
+static void note(const Entry *e, char *t, size_t n)
+{
+    if (e == &k_secret) snprintf(t, n, "%s  ALL EQUIPMENT  %ld GOLD", e->form, e->gold);
+    else snprintf(t, n, "%s  %s  %ld GOLD", strlen(e->when) > 5 ? e->when + 5 : "", e->form, e->gold);
+}
 static void overlay(uint32_t *fb, int w, int h)
 {
-    if (s_on_screen <= 0 || !wb3_pass_i || !s_n) return;
+    if (s_on_screen <= 0 || !wb3_pass_i) return;
     char t[80]; int y = h - 26;
     hud_fill(fb, w, h, 0, y - 3, w, h - 4, 0xFF10183Cu, false);
-    if (s_n > 1) snprintf(t, sizeof t, "X / Y  PASSWORD %d OF %d", s_pick + 1, s_n); else snprintf(t, sizeof t, "YOUR LAST PASSWORD");
+    if (s_pick < 0) snprintf(t, sizeof t, "X / Y  THE GAME'S SECRET PASSWORD");
+    else if (s_pick == s_n) snprintf(t, sizeof t, "X / Y  THE SECRET PASSWORD (%d OF %d)", s_n + 1, s_n + 1);
+    else snprintf(t, sizeof t, "X / Y  PASSWORD %d OF %d", s_pick + 1, s_n + 1);
     hud_text(fb, w, h, 12, y, t, YEL);
-    note(&s_list[s_pick], t, sizeof t);
+    note(entry(s_pick < 0 ? s_n : s_pick), t, sizeof t);
     hud_text(fb, w, h, 12, y + 10, t, LIGHT);
 }
 
-/* ---- the page ---- */
+/* ---- the page ----
+   Rows: 0 = the password of this moment, 1 .. s_n = those kept, s_n + 1 = the secret one. */
+static int s_row, s_top;                              /* the selected one; the first of those kept that is shown */
+static int s_ask;                                     /* A was pressed once */
 static int s_said;                                    /* drawings left for "KEPT" */
+static void line(uint32_t *fb, int w, int h, int x0, int x1, int y, int i, bool sel)
+{
+    const Entry *e = entry(i); char t[96];
+    if (sel) hud_fill(fb, w, h, x0, y - 2, x1, y + 17, SEL, false);
+    spaced(e->pw, t); hud_text(fb, w, h, x0 + 4, y, t, sel ? YEL : WHITE);
+    snprintf(t, sizeof t, "%d HEART%s", e->hearts, e->hearts == 1 ? "" : "S"); hud_text(fb, w, h, x1 - 4 - 6 * (int)strlen(t), y, t, sel ? LIGHT : GREY);
+    note(e, t, sizeof t); hud_text(fb, w, h, x0 + 10, y + 9, t, sel ? LIGHT : GREY);
+}
 static void draw(uint32_t *fb, int w, int h, int x0, int y0, int x1, int y1)
 {
-    char pw[LEN + 1], t[96]; int y = y0; bool pre = hud_preview();
+    enum { ROW = 20 };
+    char pw[LEN + 1], t[96]; int y = y0; bool pre = hud_preview(), now = compose(pw, 0);
     if (!s_loaded) load();
-    hud_text(fb, w, h, x0 + 4, y, "THE PASSWORD OF THIS MOMENT", GREY); y += 13;
-    if (compose(pw, 0)) {
-        spaced(pw, t); hud_text_scaled(fb, w, h, x0 + 4, y, t, WHITE, x1 - x0 >= 236 ? 2 : 1); y += 20;
-        if (s_said > 0) { s_said--; hud_text(fb, w, h, x0 + 4, y, "KEPT: CONTINUE HAS IT FILLED IN", YEL); }
-        else if (!pre) hud_text(fb, w, h, x0 + 4, y, "A  KEEP IT", YEL);
-    } else { hud_text(fb, w, h, x0 + 4, y, "There is none yet: the adventure begins", LIGHT); hud_text(fb, w, h, x0 + 4, y + 10, "behind the first castle.", LIGHT); y += 20; }
-    y += 14; hud_fill(fb, w, h, x0 + 4, y, x1 - 4, y + 1, LINE, false); y += 7;
-    hud_text(fb, w, h, x0 + 4, y, s_n ? "KEPT, THE NEWEST FIRST" : "KEPT: NONE YET", GREY); y += 13;
-    for (int i = 0; i < s_n && y + 18 <= y1; i++, y += 23) {
-        spaced(s_list[i].pw, t); hud_text(fb, w, h, x0 + 4, y, t, i ? LIGHT : WHITE);
-        snprintf(t, sizeof t, "%d HEART%s", s_list[i].hearts, s_list[i].hearts == 1 ? "" : "S"); hud_text(fb, w, h, x1 - 4 - 6 * (int)strlen(t), y, t, GREY);
-        note(&s_list[i], t, sizeof t); hud_text(fb, w, h, x0 + 10, y + 9, t, GREY);
-    }
+    if (pre) s_ask = 0;
+    if (s_row > s_n + 1) s_row = s_n + 1;
+    if (!s_row && !now) s_row = 1;
+    hud_text(fb, w, h, x0 + 4, y, "THE PASSWORD OF THIS MOMENT", GREY); y += 12;
+    if (now) {
+        if (!s_row && !pre) hud_fill(fb, w, h, x0, y - 2, x1, y + 16, SEL, false);
+        spaced(pw, t); hud_text_scaled(fb, w, h, x0 + 4, y, t, !s_row && !pre ? YEL : WHITE, x1 - x0 >= 236 ? 2 : 1); y += 19;
+    } else { hud_text(fb, w, h, x0 + 4, y, "There is none yet: the adventure begins", LIGHT); hud_text(fb, w, h, x0 + 4, y + 9, "behind the first castle.", LIGHT); y += 19; }
+    hud_fill(fb, w, h, x0 + 4, y, x1 - 4, y + 1, LINE, false); y += 5;
+    int end = y1 - (pre ? 0 : 11), low = end - 12 - ROW, vis = (low - 5 - y - 12) / ROW;      /* the help line, above it the secret one */
+    if (vis < 1) vis = 1;
+    if (s_row >= 1 && s_row <= s_n) { if (s_row - 1 < s_top) s_top = s_row - 1; if (s_row - 1 >= s_top + vis) s_top = s_row - vis; }
+    if (s_top > s_n - vis) s_top = s_n > vis ? s_n - vis : 0;
+    hud_text(fb, w, h, x0 + 4, y, s_n ? "KEPT, THE NEWEST FIRST" : "KEPT: NONE YET", GREY);
+    if (s_n > vis) { snprintf(t, sizeof t, "%d-%d OF %d", s_top + 1, s_top + vis, s_n); hud_text(fb, w, h, x1 - 4 - 6 * (int)strlen(t), y, t, GREY); }
+    y += 12;
+    for (int i = s_top; i < s_n && i < s_top + vis; i++, y += ROW) line(fb, w, h, x0, x1, y, i, i == s_row - 1 && !pre);
+    hud_fill(fb, w, h, x0 + 4, low - 5, x1 - 4, low - 4, LINE, false);
+    hud_text(fb, w, h, x0 + 4, low, "THE GAME'S OWN SECRET PASSWORD", GREY);
+    line(fb, w, h, x0, x1, low + 12, s_n, s_row == s_n + 1 && !pre);
+    if (pre) return;
+    if (s_said > 0) s_said--;
+    hud_text(fb, w, h, x0 + 4, y1 - 8, !s_row ? s_said > 0 ? "KEPT: CONTINUE HAS IT FILLED IN" : "A  KEEP IT"
+             : !s_ask ? "A  START THE GAME WITH IT" : now ? "A AGAIN  START WITH IT, THIS GAME ENDS" : "A AGAIN  START WITH IT", YEL);
 }
 static void key(int k)
 {
-    char pw[LEN + 1];
-    if (k == HUD_KEY_SELECT && compose(pw, 0)) { remember(pw); wb3_map_keep(pw); s_said = 90; }
+    char pw[LEN + 1]; bool now = compose(pw, 0);
+    if (!s_row && !now) s_row = 1;
+    if (k == HUD_KEY_UP || k == HUD_KEY_DOWN) {
+        int to = s_row + (k == HUD_KEY_UP ? -1 : 1);
+        if (to >= (now ? 0 : 1) && to <= s_n + 1) s_row = to;
+        s_ask = s_said = 0;
+    }
+    else if (k != HUD_KEY_SELECT) s_ask = 0;
+    else if (!s_row) { if (now) { remember(pw); wb3_map_keep(pw); s_said = 90; } }
+    else if (!s_ask) s_ask = 1;
+    else { s_ask = 0; s_go = s_row - 1; s_run = 0; s_row = 0; hud_key(HUD_KEY_CLOSE); }
 }
 void wb3_pass_on(void) { hud_show_page("PASSWORDS", wb3_pass_i != 0); }
 void wb3_pass_init(void)
 {
-    static bool once; s_loaded = false; s_on_screen = 0;
+    static bool once; s_loaded = false; s_on_screen = 0; s_go = -1; s_run = 0;
     if (once) return;
     once = true;
-    static const HudShortcut keys[] = { { "X / Y", "OTHER PASSWORD", "C / V" } };
     hud_add_page("PASSWORDS", draw, key);
-    hud_set_shortcuts(keys, 1);
     hud_set_overlay(overlay);
 }

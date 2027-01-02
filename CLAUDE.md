@@ -101,7 +101,7 @@ sh Tools/lockstep.sh <slug> <outdir> <frames> Tools/test_input/rand1.txt   # rec
 sh Tools/sms/ps_suite.sh lockstep|qol <outdir> [slug] [ini]                # 56 PS scenarios (dungeon map pictures: Tools/sms/ps_mapart_test.c)
 sh Tools/sms/gaw_suite.sh <outdir> [frames]                                # 20 GAW scenarios
 sh Tools/sms/u4_suite.sh <outdir> [scenario...]                            # 70 Ultima IV scenarios (+ u4_map_test.py: can every map reach 100 %, check marks)
-sh Tools/sms/wb3_suite.sh <outdir> [scenario...]                           # 56 Wonder Boy III scenarios (+ wb3_map_test.py: every room on the map, 100 %; wb3_cheat_test.py: moves, shops)
+sh Tools/sms/wb3_suite.sh <outdir> [scenario...]                           # 56 Wonder Boy III scenarios (+ wb3_map_test.py: every room on the map, 100 %; wb3_cheat_test.py: moves, shops; wb3_form_test.py: his form; wb3_pass_test.py: PASSWORDS)
 sh Tools/sms/ys_suite.sh <outdir> [scenario...]                            # 59 Ys scenarios (+ ys_test.py: doors on the map, BUG FIXES)
 sh Tools/sms/ml_suite.sh <outdir> [scenario...]                            # 53 Wonder Boy in Monster Land scenarios (+ ml_cheat_test.py: gates, jumps, no traps)
 sh Tools/sms/mw5_suite.sh <outdir> [scenario...]                           # 59 Wonder Boy in Monster World scenarios (+ mw5_map_test.py: can every region reach 100 %; mw5_cheat_test.py: jumps, water, no traps)
@@ -164,7 +164,7 @@ Tools/sandbox_test.ps1 [-Zip <zip>]                                        # tes
 - **Wonder Boy III**, PC build (2026-12-25): the game (56 scenarios exact, all rooms, enemies, the ending), MAP (the whole world), side panel, FM sound, the common
   options, PASSWORD MEMORY, the other title screen. The user plays it since 2026-12-29. New in v0.9.2, from that: the map goes on after the first dragon, rooms behind doors are on it and
   count, WHOLE MAP shows what is missing, AP / DP / CP in the panel, INFINITE JUMPS, INFINITE KEYS, NO WATER SLOWDOWN; FREE SHOPS
-  asks for no CP either.
+  asks for no CP either. Not released yet (2027-01-02, the user's wishes of that day): page FORMS (ALL FORMS, CHANGE ANYWHERE with X / Y), PASSWORDS starts the game with any password, the secret one too.
 - **Ys**, PC build (2026-12-26): the game (59 scenarios exact), MAP (doors he used carry numbers), side panel with slot preview, the common options, HEAL ANYWHERE, BUG FIXES (a
   crash of the original in the village market; on by default). No FM sound (not in this ROM). Not played yet.
 - **Wonder Boy in Monster Land**, PC build (2026-12-26): the game (53 scenarios exact), MAP (all rounds, the castle's ways), side panel, the common options, FM sound, its

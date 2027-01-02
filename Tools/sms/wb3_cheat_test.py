@@ -11,10 +11,13 @@ Reads where the hero is from the log of WB3_POS (wb3_qol.c), step by step of the
 3. FREE SHOPS: the village's Knight Shield (92 CP, 1140 gold), for a hero with and without the gold and the charm: without the cheat he needs both, with it neither.
 4. INFINITE KEYS: every locked door of the game, without and with a key: without the cheat it opens only with one and takes it; with it always, and the key count stays.
 5. AP / DP / CP in the side panel = the status screen's, for all forms and all 30 pieces of equipment.
+6. GOLD X100: "GET 1100 GOLD" in the header goes away without leaving its first digit behind (the game gives 99 at most and clears one column too few for four digits).
+(The cheats about his form: wb3_form_test.py; PASSWORD MEMORY: wb3_pass_test.py.)
 Facts: Docs/notes/wonder-boy-3.md "One place each"."""
 import glob
 import os
 import random
+import re
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -31,7 +34,7 @@ LAND, SEA = (0x80B4, 360, 176), (0x819E, 296, 176)              # level ground, 
 SKY = (0x8492, 1240, 176)                                       # nothing above him, and no exit there
 OPEN_SEA = (0x81C2, 488, 176)                                   # ten free blocks above him (at the top a way out)
 SPRINGS = (0x80B4, 1096, 160), (0x82BE, 440, 176)               # on land, under water
-OUT = ""
+OUT, LOG = "", {}
 
 
 def run(name, steps, frames, **options):
@@ -45,10 +48,11 @@ def run(name, steps, frames, **options):
     with open(os.path.join(d, "test.ini"), "w") as f:
         f.write("".join("%s = %d\n" % o for o in options.items()))
     n, png = start + frames, os.path.join(d, "last.png")
-    env = dict(os.environ, SMS_NO_SAVE="1", SMS_FIXED_R="0", WB3_QOL_INI="test.ini", WB3_POS="1", PATH="C:/msys64/ucrt64/bin;" + os.environ["PATH"])
+    env = dict(os.environ, SMS_NO_SAVE="1", SMS_FIXED_R="0", WB3_QOL_INI="test.ini", WB3_POS="1", WB3_LOG="1", PATH="C:/msys64/ucrt64/bin;" + os.environ["PATH"])
     r = subprocess.run([EXE, ROM_FILE, "--frames", str(n + 1), "--dump-frame", str(n), "--dump-out", png, "--press-file", os.path.join(d, "in.press.txt"), "--poke-file",
                         os.path.join(d, "in.poke.txt")], cwd=d, env=env, capture_output=True, text=True, errors="replace")
     out = {}
+    LOG[name] = r.stderr
     for line in r.stderr.splitlines():
         if line.startswith("[wb3_pos]"):
             v = line.split()[1:]
@@ -149,6 +153,27 @@ def points(form, gear, stones):
     return r[-1][8:11], r[-1][11:14]
 
 
+def header():
+    """the header's second line while he gets 1000 gold or more at once, and after that"""
+    rom = W.Rom(ROM_FILE)
+
+    def steps(until):
+        def go(s):
+            t = W.SCEN["enemies_0"][0](rom, 0)
+            s.press, s.poke = ([e for e in q if e[0] <= until] for q in (t.press, t.poke))
+            return min(t.f, until)
+        return go
+    options = dict(gold_multiplier=100, infinite_life=1, damage_dealt=10)
+    run("gold", steps(10 ** 9), 0, **options)
+    at = next(int(f) for f, v in re.findall(r"\[wb3\] (\d+) gold \d+ x100 -> (\d+)", LOG["gold"]) if int(v) >= 1000)
+    out = []
+    for k in (20, 90):
+        run("gold%d" % k, steps(at), k, **options)
+        with open(os.path.join(OUT, "gold%d" % k, "last.png.vram"), "rb") as f:
+            out.append("".join(chr(c) for c in f.read()[0x3800 + 64 + 2 * 20:0x3800 + 128:2]))
+    return out
+
+
 def main():
     global OUT
     if len(sys.argv) != 2:
@@ -173,6 +198,7 @@ def main():
         doors = {(room, ex, k, on): go(door, "k%04X%d%d" % (room, k, on), rom, room, ex, k, infinite_keys=on) for room, ex in locked(rom) for k in (0, 1) for on in (0, 1)}
         rnd = random.Random(3)
         stats = {(f, g): go(points, f, g, rnd.choice((0, 1, 7, 40, 99))) for f in range(6) for g in range(10)}
+        gold = go(header)
         for f in range(5):
             for k in ("walk", "jump"):
                 off, on, land = (water[f, k, w].result() for w in (0, 1, 2))
@@ -204,6 +230,8 @@ def main():
         for (f, g), r in stats.items():
             game, panel = r.result()
             check(game == panel, "%s, equipment %d: the game says AP %d DP %d CP %d, the panel %d %d %d" % (FORM[f], g, *game, *panel))
+        get, after = gold.result()
+        check(re.fullmatch(r"01 \d{4} GOLD", get) and re.fullmatch(r"01   [ \d]{5}\d ?", after), "GOLD X100: the header says '%s', then '%s'" % (get, after))
         off, on = (water[0, "jump", w].result() for w in (0, 1))
         print("a jump under water: %d pixels high, %d steps; with NO WATER SLOWDOWN %d, %d" % (top(off), len(off), top(on), len(on)))
         print("%d runs: %s" % (len(water) + len(thrown) + len(air) + len(sea) + len(shops) + len(doors) + len(stats), "; ".join(bad) or "all as it should be"))

@@ -1,7 +1,7 @@
 # Wonder Boy III - The Dragon's Trap
 
 ROM facts, the PC build's options, map, tests and plans. Code: `Common/sms/WonderBoy3/` (`wb3_qol.c` options + hooks, `wb3_map.c` MAP page and
-side panel, `wb3_pass.c` PASSWORD MEMORY; the headers repeat the ROM facts they use). Game folder `Games/sms/wonder-boy-3`.
+side panel, `wb3_pass.c` PASSWORD MEMORY, `wb3_form.c` the hero's form; the headers repeat the ROM facts they use). Game folder `Games/sms/wonder-boy-3`.
 
 ## ROM and recompiling
 
@@ -35,7 +35,9 @@ side panel, `wb3_pass.c` PASSWORD MEMORY; the headers repeat the ROM facts they 
 | `$CF5E`-`$CF65` | the room's record: exits (word), things in blocks (word), enemies (word), ... ; the game changes `$CF65` (`$FE` while its color program runs, `$FF` at the end). `$CB00` its blocks, 96 a row |
 | `$CF87` / `$CF88` / `$CF8A` | 0 = demo / 1 = prologue (the first castle) / 1 = the game goes on after Game Over |
 | `$CF89` | leave the main loop |
+| `$CF66`-`$CF68` | the sword, shield, armor worn (`$09` = Tasmanian Sword, `$1n`, `$2n`) |
 | `$CF90` | the pad now, `$D279` the pad in this step of the game, `$CF95` what was newly pressed in it (bit 5 = jump, 4 = strike) |
+| `$CF91` | the **second controller**: bits 0-3 up, down, left, right, 4 / 5 button 1 / 2, 6 = the console's Reset; `$CF96` newly pressed (see "Forms") |
 | `$CFF9` | the room's song |
 | `$D000` | 1 = the room's hidden door is there (exits of type 9, 10; a certain block has to be broken for it) |
 | `$D16A` | the dragon's hit points |
@@ -43,7 +45,9 @@ side panel, `wb3_pass.c` PASSWORD MEMORY; the headers repeat the ROM facts they 
 ## One place each (for hooks)
 
 - `$2506`: DE (HP x 16) off the hero's life, called only from `$4B49`; `$24DE` adds. `$6793`: HL off an enemy's, `$99CE` off a dragon's.
-- `$2441`: gold found (DE = 4 BCD digits). Prices: compared at `$34C4` (shop) and `$3AB0` (hospital), paid at `$373F` and `$38A1`.
+- `$2441`: gold found (DE = 4 BCD digits; the four callers have one byte, so 99 at most; the total stops at 999999). Prices: compared at `$34C4` (shop) and `$3AB0` (hospital), paid at `$373F` and `$38A1`.
+  The header then says "GET 64 GOLD" for 22 steps (`$D02C`), the amount in columns 23-26 of its second line; `$46E5` takes it away, but only from column 24 on: with GOLD X100 the first of four digits
+  stayed there alone (the user's find, 2027-01-02; `wb3_gold_gone`).
 - `$347E`: **CP** (`$C25A`) against what a shop's thing asks for, the only place in the game: too little = bit 7 of its code in `$D133` = "?", not for sale. Equipping never asks for it.
 - `$2767`: works out **AP** (the sword's for his form), **DP** (shield + armor) and **CP** (the armor's charm for his form + the charm stones), 255 at most each. A
   thing's record (bank 7, lists of addresses at `$8000`: swords, shields, armors, special weapons): the CP a shop asks for, the price (4 digits, ones first), from +5 on AP or DP
@@ -76,10 +80,13 @@ side panel, `wb3_pass.c` PASSWORD MEMORY; the headers repeat the ROM facts they 
 - **Screens** (16 x 11 blocks): bank 5, addresses at `$8000`; packed: below `$E3` a block, `$E3`-`$FE` = the next byte (n - `$E0`) times, `$FF` = the
   next byte is the count (`$FF` = end).
 - **Blocks** (16 x 16 pixels): bank 6 `$8000` + 8 n: name table words left top, left bottom, right top, right bottom. Numbers below `$10` are solid (`$141F`, `cp $10`).
+- **Hidden in blocks** (`$6373`), up to `$FF`: x / 16, y / 16 (row 0 = 1), what; 0 = the hidden door, then its place (x word, y). The blocks with the number `$00` break under every strike once he owns the Thunder Saber (`$CF25`,
+  worn or not: `$11AE`), also under Lizard-Man's flame.
 - **Exits** (`$4810`), 7 bytes each up to `$FF`: x / 8, lowest y, width / 8, height, type (bit 7: with fade out), word. Type 0 and 22-25 =
   the room's edge (at once), 1 and 13 = door, 2 / 10 / 12 = shop, 3 = hospital, 5 = church, 15 = dragon (word = its number, then an entry
-  record), 11, 12 and 18-21 = locked (above), 28 = needs 99 charm stones, 6 / 7 / 9 / 16 / 17 = things in the room (chests, hidden doors), 26 = where the
-  form changes. A door opens after UP has been held for ten steps of the game. No exit works in the first eight steps in a room (`$C27D`).
+  record), 11, 12 and 18-21 = locked (above), 28 = needs 99 charm stones (and sets `$CF5B` to 0: the dragon behind it is there again), 6 / 7 / 9 / 16 / 17 = things in the room (chests, hidden
+  doors), 17 = where the form changes (below; until 2027-01-02 this note said 26: those are the ways between the floors of Daimyo Dragon's castle). A door opens after UP has been held
+  for ten steps of the game. No exit works in the first eight steps in a room (`$C27D`).
   Type 6 / 7 = water / lava, 9 / 10 = a hidden door (to a room / a shop), 14 = a door to another place of the same room, 30 = the door RETURN to the village.
   **A dragon's door (15) has two entry records behind his number**: his chamber (`$8B9A`, ... `$8BF4`: rooms without exits), then where the hero is put after the fight: the first one the
   falling castle (`$805A`, `$806C`, `$807E`, `$8090`, `$80A2`: no exit leads there), the last one the ending's village (`$8C72`).
@@ -124,20 +131,38 @@ record's x tells how far to the side, in whole screens. Doors lead out of the pl
   but 5 (blocks the game changes) were on the screen as the map draws them (method: `testing.md` "Maps").
 - Test env: `WB3_MAP_LOG` (every room's place, then what is new), `WB3_MAP_KEYS` (keys for the page: L R U D A X Y), `WB3_MAP_DUMP=<file>` (the page's picture: a line with its size and place, then ARGB).
 
+## Forms
+
+- **The six rooms that change him** (exit type 17, a place in the air he jumps through): `$8B2E` (village, number 11 on the map; its door is in number 10 and hidden: break the block up in the left wall, tested 2027-01-02), `$8B40` (the castle in the lava), `$8B52`, `$8B64`, `$8B76`, `$8B88`
+  (Vampire Dragon's castle). `$49A9` sets `$CF6A` = 3, the main loop runs `$B6B0` (bank 2): the next form, after `$CF5B` + 1 (or 5) Lizard-Man again; never Hu-Man. `$B6C3` stores it, `$B6CA` changes
+  him: his shots `$C2C0`, `$C300` are gone, he flashes, `$1F28` loads Lizard-Man's flame pictures, `$2767` works out AP / DP / CP. It ends with color program 0, which is right in these rooms only.
+- **The original can change him anywhere** (`$4EEC`, tested 2027-01-02): Tasmanian Sword worn (one shop, room `$85FA`, 1480 gold, 50 CP), a strike in the air, and on the **second controller** button 2 alone
+  (`$CF91` = `$20`): the next of all six forms. It forgets his shots, the flame pictures and AP / DP / CP, so it can go wrong. The second controller does two more things: any direction opens the
+  status screen (`$0C88`, the user remembered it), button 1 ends the scene after a dragon (`$B694`). In our program nothing presses it (all pads are the first one).
+- **His body** (bank 6: `$8718`, form, animation, pictures of 1 + 8 + 4 bytes: time, body and strike, two addresses): from the line above his feet up, 23, 28, 13, 22, 26, 23 pixels high (Hu ... Hawk) and 15 wide, Mouse-Man 13.
+  So only Mouse-Man fits under one block. Each form has its own list of states (`$5069` ...): the same but for 3, 6 and 8.
+- A password keeps any form, whatever the last dragon is, and the original takes it.
+
 ## The password
 
 14 characters from `$3BC1`, 5 bits each; made at `$3B13`, read at `$3C1F`; the 70 bits are listed in the header of `wb3_pass.c`. Gold is
 stored as a 4 bit number and an exponent, so it is rounded down by up to 1/16; every medicine is given back as its price; special
-weapons come back as 5, 5, 5, 1, 3 when there were at least that many. `WE5T 0NE 0000 000` (`$3F43`) is turned into a full one.
+weapons come back as 5, 5, 5, 1, 3 when there were at least that many.
+
+**The secret one**: `WE5T 0NE 0000 000` (Westone made the game; there is no O and no S). `$3F26` compares with `$3F43`, the only password in the ROM, and takes `MKWH WBZ TY3J 0GP` (`$3F51`) for it: Hu-Man, 8 hearts,
+99 charm stones, 983040 gold, all equipment, the key, the four locks open, last dragon 4 (only Vampire Dragon is left).
 
 ## Options and pages
 
-Pages MAP, PASSWORDS (only with its option), MULTIPLIERS, HELPERS, CHEATS, DISPLAY, SOUND; `wb3_qol.ini`.
+Pages MAP, PASSWORDS (only with its option), MULTIPLIERS, HELPERS, CHEATS, FORMS, DISPLAY, SOUND; `wb3_qol.ini`.
 
 - **MULTIPLIERS**: GOLD, DAMAGE DEALT (enemies and dragons), DAMAGE RECEIVED.
 - **PASSWORD MEMORY** (HELPERS): every password the church shows is kept (the last ten, `<save>.passwords`, a text file); the page PASSWORDS
   shows the one of this moment and keeps it on confirm (`compose` packs the state in C like the game: 24 random states, the same
-  as the game's); CONTINUE has the newest one filled in with the cursor on END, X / Y show the others.
+  as the game's); CONTINUE has the newest one filled in with the cursor on END, X / Y show the others. The secret one stands on both, too (the user's wish, 2027-01-02).
+  - **Start with one from the page** (A, A again; the same day): the game begins anew and goes its own way with nothing to wait for, 2 s to the village. `wb3_pass_go`: in the next wait loop
+    (`$0FEE`, `$0FF9`, `$1004`: every loop of the game has one of them, the dragon fight's pause only `$0FF9`) `call_by_address(0x0000)`, as after power-on; the logo and the title see a button (`$CF90`),
+    CONTINUE / NEW GAME is left out (`$2B30`), the password screen presses END by itself (`$3EEC` -> `$3F06`). So the game checks the password itself, and a wrong one stays on the screen.
 - **CHEATS** (seven rows, the most a page takes): INFINITE LIFE, INFINITE WEAPONS (and medicine), INFINITE KEYS, INFINITE JUMPS, FREE SHOPS (and hospital), KEEP WEAPONS (after Game Over), NO WATER
   SLOWDOWN.
   - INFINITE KEYS (`wb3_key`, `wb3_key_used`; the user's wish, 2026-12-29): every locked door opens, with a key or without, and none is taken. His key count stays what it is; the side panel shows KEY all the time. The
@@ -148,6 +173,11 @@ Pages MAP, PASSWORDS (only with its option), MULTIPLIERS, HELPERS, CHEATS, DISPL
     fast is meant for the weak jump there. What water does otherwise stays (Hawk-Man is hurt, bubbles, the splash, Piranha-Man swims).
   - FREE SHOPS: no gold, and no charm points either (`wb3_charm`). IGNORE CP was a row of its own at first; the user joined the two to make room for INFINITE KEYS.
   - The demo plays as it was recorded with the last two that change his moves.
+- **FORMS** (a page of its own, CHEATS is full; the user's wish, 2027-01-02: "change form freely"): ALL FORMS = the rooms offer all six, Hu-Man too (`wb3_form_room`, `$B6C3`). CHANGE ANYWHERE = X / Y, the form before / after,
+  at once, in the air and in fights too (`wb3_form_step`, `$4751`): the same forms as in the rooms, so without ALL FORMS those he has; then Hu-Man stays Hu-Man (he could not come back). Not in the demo, after a hit, at a door, in the ending.
+  - **Room for the body**: Mouse-Man in his tunnels or on a wall would get big inside a block, and the game pushes such a hero to the side, out of the world in the end. So `room_for` looks for the nearest free
+    place (16 pixels at most, never behind a wall), and where there is none the game's "no" (sound `$1C`) is all that happens.
+  - Done by hand, not with the game's `$B6CA`: that one takes 1.7 s, and its last color program is wrong in the 64 rooms that have one of their own. What it does besides is done here, too (shot, pictures, AP / DP / CP).
 - **SIDE PANEL** (DISPLAY, F2 / pad R1): form, hearts, gold, what is worn, AP / DP / CP as on the status screen (worked out anew all the time: `wb3_points`), special weapons, the map around the hero.
 - **TITLE SCREEN** (DISPLAY): MONSTER WORLD II = the runner answers the region test like a Japanese console, from the next start on.
 - **SOUND CHIP**: FM = `$C232`, everything off, the room's song again (`chip_switch`); the original only looks for the unit in Japan.
@@ -166,8 +196,12 @@ Pages MAP, PASSWORDS (only with its option), MULTIPLIERS, HELPERS, CHEATS, DISPL
   water = the one on land, picture by picture), INFINITE JUMPS, FREE SHOPS, INFINITE KEYS at all seven locked doors, AP / DP / CP against the status screen.
 - **Odd jumps to garbage in a scenario** (`$36DD`, `$603A`) were the scenario's fault: the form was changed while Lizard-Man's flame was in the
   air. The original jumps there, too. Look at the state before the miss before blaming the recompiler.
+- `python -I Tools/sms/wb3_form_test.py <outdir>` (15 s): the six rooms, X / Y, the picture after a change = the one of a hero who came in that form, Mouse-Man at 2,600 tight places (the ROM's blocks say how far the
+  nearest free place is; afterwards the game must not push him), all scenarios with X / Y at random, the original's way with the second controller. Six faults put in on purpose were all found.
+- `python -I Tools/sms/wb3_pass_test.py <outdir>` (15 s): the secret password typed in; starting with it from the middle of every scenario gives the same state; the list, CONTINUE, the page with real keys, 150 starts in one run.
 - Options: `Tools/sms/option_check.sh` (test inis `wb3_a`, `wb3_b`). Test env: `WB3_LOG`, `WB3_POS` (where he is, his speed, state and values, every picture), `WB3_PASS_LOG` (the game's password against ours),
-  `WB3_HUD_OPEN` / `_PAGE`, `WB3_SET=<frame>:fm=1`, `WB3_PASS_KEYS=<n>` (Y pressed n times on the password screen), `WB3_QOL_INI`.
+  `WB3_HUD_OPEN` / `_PAGE`, `WB3_SET=<frame>:fm=1`, `WB3_PASS_KEYS=<n>` (Y pressed n times on the password screen), `WB3_PASS_GO=<frame>:<n>,...` (start with the n-th, 0 = the secret one),
+  `WB3_FORM_PRESS=<frame>:1,<frame>:2` (X, Y), `WB3_QOL_INI`.
 
 ## Plans
 
